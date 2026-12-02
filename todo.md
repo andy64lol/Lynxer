@@ -86,11 +86,12 @@ surface stays a documented boundary in
   console process. Still to do: an optional Service Control Manager wrapper.
 ## Distribution
 
-- [ ] **Arch User Repository (AUR).** Two PKGBUILDs are ready in
-  [`packaging/aur/`](packaging/aur/): `lynxer` (source build) and `lynxer-bin`
-  (prebuilt; unpacks the release zip). Still to do: publish them — blocked for
-  now, since AUR account registration is temporarily closed and publishing
-  needs an AUR account with a registered SSH key.
+- [ ] **Arch User Repository (AUR).** Four PKGBUILDs are ready and locally
+  built in [`packaging/aur/`](packaging/aur/): `lynxer` (source), `lynxer-bin`
+  (prebuilt release zip), `wynxer` (source) and `bobcat` (both IDEs, depending
+  on `lynxer` and `wynxer`). Still to do: publish them — blocked for now, since
+  AUR account registration is temporarily closed and publishing needs an AUR
+  account with a registered SSH key.
 
 ## Planning rule
 

@@ -11,7 +11,7 @@ work to take it from scaffolding to a usable web toolchain.
 - [x] Add a README and example files.
 - [x] Add a `wynxer.config` with name, version and CLI messages (mirror lynxer).
 - [x] Add CI workflow for Wynxer (build + test on Linux and Windows).
-- [ ] Add an AUR package (`wynxer`, source; `wynxer-bin` later).
+- [x] Add an AUR package (`wynxer`, source; built and verified with `makepkg`). `wynxer-bin` remains planned.
 - [ ] Add Windows installer / packaging skeleton.
 
 ## 1. Language (Wynxer)
@@ -105,7 +105,7 @@ work to take it from scaffolding to a usable web toolchain.
 
 ## 10. Release and packaging
 - [ ] Version bump workflow (mirror lynxer's release checklist).
-- [ ] AUR package (`wynxer`, `wynxer-bin`).
+- [x] AUR package (`wynxer` source, built and verified; `wynxer-bin` still planned).
 - [ ] Windows installer + release zip.
 - [x] GitHub Actions CI for Linux (amd64/arm64) and Windows (amd64/arm64).
 - [ ] npm-style distribution (optional).

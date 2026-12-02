@@ -12,8 +12,8 @@ for the toolchain. Neither frontend embeds a compiler — both shell out to
 - [x] Add Bobcat to the repository README, docs/ and website.
 - [x] Add Makefile targets (`buildBobcat`, `buildBobcatCli`, `buildBobcatIde`, `test*`, `check*`, `clean*`).
 - [x] Add CI workflows for Linux/Windows on amd64/arm64 (`build-bobcat-*.yml`).
-- [x] Clippy clean with `-D warnings`; 4 CLI + 32 IDE tests passing.
-- [ ] Add an AUR package (`bobcat-cli`, `bobcat-ide`).
+- [x] Clippy clean with `-D warnings`; 6 CLI + 34 IDE tests passing.
+- [x] Add an AUR package (`bobcat`, installs both `bobcat-cli` and `bobcat-ide`; built and verified).
 - [ ] Add Windows installer / release zip.
 
 ## 1. Terminal IDE (`bobcat-cli`)
