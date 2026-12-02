@@ -56,6 +56,14 @@ target = browser
 `target = browser` (default) or `node` (uses `type = module|commonjs`).
 `wynxer build` keeps `package.json` in sync with the config.
 
+## Install / uninstall
+
+A standalone `wynxer` can install itself with `--install` into `WYNXER_PREFIX`
+(default `/usr/local`) and remove that copy with `--uninstall`. When the
+binary is from an Arch package (`/usr/...` plus a matching pacman database
+entry), both flags are hidden from `--help` and refuse to run — use pacman.
+`WYNXER_ARCH_INSTALL=1` forces the managed mode for testing.
+
 ## IDE launchers
 
 | Command | What it does |

@@ -69,3 +69,4 @@ for the toolchain. Neither frontend embeds a compiler — both shell out to
 - [x] `wynxer --cli-ide [file]` / `--gui-ide` launchers added.
 - [x] Bobcat CLI accepts explicit `--wynxer` / `--lynxer` engine paths.
 - [x] `docs/ide.md` restored; `docs/CLI.md` and `docs/wynxer-cli.md` updated.
+- [x] Arch-package detection added to Lynxer and Wynxer; install/uninstall hidden and disabled for pacman-managed binaries.

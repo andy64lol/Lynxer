@@ -202,6 +202,8 @@ build/</code></pre>
 <pre><code>lynxer --build   # compile `entry` into build/&lt;name&gt; only
 lynxer --run     # compile, then execute build/&lt;name&gt; and pass through its exit code</code></pre>
 <p>Both commands require a <code>lynxer.config</code> in the working directory and take no arguments. <code>--run</code> returns the program's exit status. <strong>All build artifacts live inside <code>build/</code></strong> — nothing is written next to the sources.</p>
+<h2 id="install--uninstall">Install / uninstall</h2>
+<p><code>lynxer --install</code> and <code>--uninstall</code> are available for a standalone build. When the running binary comes from an Arch Linux package (<code>/usr/...</code> plus a matching pacman local-database entry), both commands are hidden from <code>--help</code> and refuse to run — pacman owns those files. Set <code>LYNXER_ARCH_INSTALL=1</code> to force that mode when testing a staged binary.</p>
 <h2 id="ide-launchers">IDE launchers</h2>
 <p>The IDEs were moved into the standalone <a href="bobcat.html">Bobcat</a> project, but the interpreter keeps the old flags as launchers:</p>
 <table>

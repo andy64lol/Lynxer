@@ -18,6 +18,12 @@ std::string stdlibDirectory();
 // Full path of the running executable (fallback: empty).
 std::string executablePath();
 
+// True when this executable is part of an installed Arch Linux package.
+// Combines a system prefix (`/usr/...`) with a matching entry in pacman's
+// local database, so a locally built binary dropped in /usr isn't mistaken
+// for a package-managed one.
+bool installedViaArchPackage(const std::string& packageName);
+
 // Loads lynxer.config from the executable directory (or the working
 // directory). When the file is missing the compiled-in defaults are used, so
 // the binary behaves identically to a distribution that ships the file.

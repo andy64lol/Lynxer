@@ -85,6 +85,14 @@ Both commands require a `lynxer.config` in the working directory and take no
 arguments. `--run` returns the program's exit status. **All build artifacts
 live inside `build/`** — nothing is written next to the sources.
 
+## Install / uninstall
+
+`lynxer --install` and `--uninstall` are available for a standalone build.
+When the running binary comes from an Arch Linux package (`/usr/...` plus a
+matching pacman local-database entry), both commands are hidden from `--help`
+and refuse to run — pacman owns those files. Set `LYNXER_ARCH_INSTALL=1` to
+force that mode when testing a staged binary.
+
 ## IDE launchers
 
 The IDEs were moved into the standalone [Bobcat](bobcat.md) project, but the

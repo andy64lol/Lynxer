@@ -127,3 +127,4 @@ work to take it from scaffolding to a usable web toolchain.
 
 ## Session updates (2026-12-02)
 - [x] `wynxer --cli-ide [file]` / `--gui-ide` launchers into Bobcat.
+- [x] Arch-package detection; `--install` / `--uninstall` added and disabled for pacman-managed binaries.

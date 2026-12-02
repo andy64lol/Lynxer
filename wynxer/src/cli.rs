@@ -1,6 +1,6 @@
 //! Command-line interface for the `wynxer` binary.
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::fs;
 
 #[derive(Parser, Debug)]
@@ -28,6 +28,14 @@ pub struct Cli {
     /// Launch the Bobcat native GUI IDE.
     #[arg(long)]
     pub gui_ide: bool,
+
+    /// Install this binary under WYNXER_PREFIX (disabled for Arch packages).
+    #[arg(long)]
+    pub install: bool,
+
+    /// Remove a manual install (disabled for Arch packages).
+    #[arg(long)]
+    pub uninstall: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -93,7 +101,38 @@ pub enum Command {
 }
 
 pub fn run() -> i32 {
-    let cli = Cli::parse();
+    // Hide install/uninstall from help when pacman owns this binary. The
+    // runtime still refuses the commands even if invoked directly.
+    let managed = crate::installed::is_arch_package("wynxer");
+    let mut command = Cli::command();
+    if managed {
+        command = command
+            .mut_arg("install", |a| a.hide(true))
+            .mut_arg("uninstall", |a| a.hide(true));
+    }
+    let matches = command.get_matches();
+    let cli = match Cli::from_arg_matches(&matches) {
+        Ok(cli) => cli,
+        Err(e) => e.exit(),
+    };
+
+    if cli.install || cli.uninstall {
+        let result = if cli.install {
+            crate::installer::install()
+        } else {
+            crate::installer::uninstall()
+        };
+        match result {
+            Ok(msg) => {
+                println!("{}", msg);
+                return 0;
+            }
+            Err(e) => {
+                eprintln!("{}", e);
+                return 1;
+            }
+        }
+    }
 
     // IDE launchers hand this exact Wynxer binary to Bobcat.
     if cli.gui_ide {

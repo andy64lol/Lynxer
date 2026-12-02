@@ -206,10 +206,15 @@ void printUsage() {
     std::cout << "  lynxer --gui-ide                            Launch the Bobcat native GUI IDE\n";
     std::cout << "  lynxer --cli-ide [file.lynx]                Launch the Bobcat terminal IDE\n";
     std::cout << "  lynxer --list-stdlibs                       List available Lynxer stdlib modules\n";
-    std::cout << "  lynxer --install                            Install under "
-              << platform::defaultInstallPrefix()
-              << " (override with LYNXER_PREFIX)\n";
-    std::cout << "  lynxer --uninstall                          Remove the installed interpreter\n";
+    if (installedViaArchPackage("lynxer")) {
+        std::cout << "  (installed via an Arch package — use pacman; "
+                     "--install / --uninstall are disabled)\n";
+    } else {
+        std::cout << "  lynxer --install                            Install under "
+                  << platform::defaultInstallPrefix()
+                  << " (override with LYNXER_PREFIX)\n";
+        std::cout << "  lynxer --uninstall                          Remove the installed interpreter\n";
+    }
     std::cout << "\n";
 }
 
@@ -2116,11 +2121,18 @@ int shellMain(int argc, char** argv) {
         args[0] == "-stdlibs" || args[0] == "-list-stdlibs") {
         return listStdlibs();
     }
-    if (args[0] == "--install") {
-        return installBinary(argv[0]);
-    }
-    if (args[0] == "--uninstall") {
-        return uninstallBinary();
+    if (args[0] == "--install" || args[0] == "--uninstall") {
+        if (installedViaArchPackage("lynxer")) {
+            std::cerr << message(
+                             "error.arch_managed_install",
+                             "lynxer: this installation is managed by an Arch "
+                             "package; use pacman instead of --install / "
+                             "--uninstall")
+                      << '\n';
+            return 1;
+        }
+        return args[0] == "--install" ? installBinary(argv[0])
+                                      : uninstallBinary();
     }
     if (args[0] == "--init") {
         return initProject(

@@ -15,6 +15,8 @@ pub mod diagnostic;
 pub mod format;
 pub mod ide;
 pub mod init;
+pub mod installed;
+pub mod installer;
 pub mod ir;
 pub mod jsabi;
 pub mod lint;

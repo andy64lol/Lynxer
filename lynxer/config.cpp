@@ -130,6 +130,41 @@ std::string stdlibDirectory() {
 
 std::string executablePath() { return platform::executablePath(); }
 
+bool installedViaArchPackage(const std::string& packageName) {
+    // Explicit override, useful for scripted checks and for packaging tools
+    // that stage binaries outside the real /usr tree.
+    if (const char* forced = std::getenv("LYNXER_ARCH_INSTALL");
+        forced != nullptr && std::string(forced) == "1") {
+        return true;
+    }
+#if defined(_WIN32)
+    (void)packageName;
+    return false;
+#else
+    const std::string self = executablePath();
+    if (self.rfind("/usr/", 0) != 0) {
+        return false;
+    }
+    std::error_code error;
+    const std::filesystem::path database("/var/lib/pacman/local");
+    if (!std::filesystem::is_directory(database, error)) {
+        return false;
+    }
+    const std::string prefix = packageName + "-";
+    for (const auto& entry :
+         std::filesystem::directory_iterator(database, error)) {
+        if (error) {
+            break;
+        }
+        const std::string name = entry.path().filename().string();
+        if (entry.is_directory(error) && name.rfind(prefix, 0) == 0) {
+            return true;
+        }
+    }
+    return false;
+#endif
+}
+
 const Config& Config::instance() {
     static const Config config;
     return config;
@@ -157,6 +192,9 @@ Config::Config() {
                "lynxer: interpreter failure in '{0}': {1}");
     setDefault("error.validator_missing",
                "lynxer: comprehensive validator is not available");
+    setDefault("error.arch_managed_install",
+               "lynxer: this installation is managed by an Arch package; "
+               "use pacman instead of --install / --uninstall");
 
     // CLI messages below were previously hard-coded in shell.cpp. The
     // compiled-in defaults keep a config-less binary byte-identical.

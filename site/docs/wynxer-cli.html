@@ -205,6 +205,8 @@ type = commonjs
 package_manager = npm
 target = browser</code></pre>
 <p><code>target = browser</code> (default) or <code>node</code> (uses <code>type = module|commonjs</code>). <code>wynxer build</code> keeps <code>package.json</code> in sync with the config.</p>
+<h2 id="install--uninstall">Install / uninstall</h2>
+<p>A standalone <code>wynxer</code> can install itself with <code>--install</code> into <code>WYNXER_PREFIX</code> (default <code>/usr/local</code>) and remove that copy with <code>--uninstall</code>. When the binary is from an Arch package (<code>/usr/...</code> plus a matching pacman database entry), both flags are hidden from <code>--help</code> and refuse to run — use pacman. <code>WYNXER_ARCH_INSTALL=1</code> forces the managed mode for testing.</p>
 <h2 id="ide-launchers">IDE launchers</h2>
 <table>
 <tr><th>Command</th><th>What it does</th></tr>
