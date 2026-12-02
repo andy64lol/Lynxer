@@ -89,6 +89,26 @@ def apply(staged: list[Path], version: str) -> None:
         )
         print(f"publish: {name}: pushed {branch}")
 
+        # A token that can push can usually open the PR too. If gh is present
+        # and the repo is a fork with a base branch, open one; otherwise leave
+        # the pushed branch for a manual PR.
+        if shutil.which("gh") is None:
+            print(f"publish: {name}: gh not installed; open the PR by hand")
+            continue
+        pr = subprocess.run(
+            ["gh", "pr", "create", "--repo", repository, "--head", branch,
+             "--title", f"Lynxer {version}",
+             "--body", f"Automated package-manager update for Lynxer {version}."],
+            check=False,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "GH_TOKEN": token},
+        )
+        if pr.returncode == 0:
+            print(f"publish: {name}: {pr.stdout.strip()}")
+        else:
+            print(f"publish: {name}: PR not opened ({pr.stderr.strip() or 'manual step'})")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)

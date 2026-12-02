@@ -19,6 +19,10 @@ access returns.
 | `wynxer` | built locally, awaiting publish |
 | `bobcat` | built locally, awaiting publish |
 
+When AUR access returns, clone the four repositories under `$HOME/aur` and run
+`packaging/aur/publish-aur.sh`. It copies the PKGBUILD/.SRCINFO pairs and
+commits them; set `AUR_PUSH=1` to push (needs your registered SSH key).
+
 `make checkAur` validates every PKGBUILD's shell syntax; `make cleanArch`
 removes makepkg's staged output.
 

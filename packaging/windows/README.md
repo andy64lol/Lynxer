@@ -124,3 +124,31 @@ Both GitHub Actions workflows (AMD64 and ARM64) install Inno Setup with
 Chocolatey, run `stage-payload.sh`, compile `lynxer.iss` for their architecture,
 and upload the combined `lynxer-windows-<arch>.zip` artifact. The installers are
 still unsigned.
+
+## Package-manager submissions
+
+`render-package-manifests.py` produces winget, Scoop and Chocolatey manifests
+from the release zips. `publish-package-managers.py` stages them into
+`dist/package-manager-submissions/` and, with repository tokens configured and
+`--apply`, pushes a branch and opens a PR with `gh`. The
+`publish-package-managers.yml` workflow runs this on each published release.
+
+## Authenticode signing
+
+`sign-release.ps1` signs `lynxer.exe`, `liblynxer.dll` and the installer before
+they are bundled, using `WINDOWS_SIGNING_CERT_BASE64` and
+`WINDOWS_SIGNING_CERT_PASSWORD`. Without those secrets it is a no-op, so forks
+still produce unsigned builds.
+
+## Windows service
+
+`lynxer-service.ps1` installs/removes/starts/stops/restarts a Lynxer program as
+a Service Control Manager service (elevated PowerShell required). It complements
+`lynxer-task.ps1`, which uses Task Scheduler.
+
+## Parity report
+
+`bash scripts/windows-parity.sh` (or `make checkWindowsParity`) reports per
+fixture PASS/FAIL/SKIP/NOT RUN. With `LYNXER_WINDOWS_RUNNER=direct` it executes
+`.exe` fixtures natively on a Windows runner; both Windows CI jobs upload the
+result as `lynxer-parity-<arch>`.

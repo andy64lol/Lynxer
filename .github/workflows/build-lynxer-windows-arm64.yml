@@ -124,6 +124,21 @@ jobs:
             exit 1
           fi
 
+      - name: Windows fixture parity report
+        shell: bash
+        continue-on-error: true
+        env:
+          LYNXER_WINDOWS_RUNNER: direct
+          LYNXER_WINDOWS_EXE: ./lynxer/lynxer.exe
+        run: bash scripts/windows-parity.sh | tee "dist/parity-arm64.txt"
+
+      - name: Upload parity report
+        uses: actions/upload-artifact@v4
+        with:
+          name: lynxer-parity-arm64
+          path: dist/parity-arm64.txt
+          if-no-files-found: warn
+
       - name: Upload the Windows ARM64 release zip
         uses: actions/upload-artifact@v4
         with:

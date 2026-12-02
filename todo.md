@@ -80,13 +80,13 @@ surface stays a documented boundary in
   `stdlib_sys`/`stdlib_js`/`stdlib_watch`, the aggregate suite and the OpenGL
   renderers. Remaining: track amd64/ARM64 parity and re-check the remaining
   skips on a real runner.
-  - [x] `scripts/windows-parity.sh` + `make checkWindowsParity` (PASS/FAIL/SKIP/NOT RUN).
+  - [x] `scripts/windows-parity.sh` + `make checkWindowsParity` (PASS/FAIL/SKIP/NOT RUN), direct-runner mode and per-fixture timeout.
+  - [x] Both Windows CI jobs publish a real-runner parity report artifact.
   - [ ] Run amd64/ARM64 fixtures on real Windows runners and shrink the skip list.
 
 - [ ] **Package manager publishing.** Submit the generated manifests to winget,
   Scoop and Chocolatey after signed release zips are published.
-  - [x] `publish-package-managers.py` stages all three targets; `publish-package-managers.yml`
-        runs on release and pushes only when the matching token secret exists.
+  - [x] `publish-package-managers.py` stages all three targets and opens PRs with `gh` when tokens exist; `publish-package-managers.yml` runs on release.
   - [ ] Signed zips + repository tokens, then open the PRs.
 - [ ] **Asynchronous I/O.** An IOCP backend where POSIX uses `epoll`/`poll`, for
   the async task runtime and the networking paths.
@@ -106,7 +106,7 @@ surface stays a documented boundary in
   on `lynxer` and `wynxer`). Still to do: publish them — blocked for now, since
   AUR account registration is temporarily closed and publishing needs an AUR
   account with a registered SSH key. All four PKGBUILDs and `.SRCINFO` files are
-  built locally; `packaging/aur/README.md` records the exact publish procedure.
+  built locally; `packaging/aur/README.md` records the procedure and `publish-aur.sh` stages+commits the four AUR checkouts (push is opt-in via `AUR_PUSH=1`).
 
 ## Planning rule
 

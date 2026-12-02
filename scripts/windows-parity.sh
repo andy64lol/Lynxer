@@ -11,8 +11,26 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
 INTERPRETER="${LYNXER_WINDOWS_EXE:-lynxer/lynxer.exe}"
+# `wine` on a POSIX host, or `direct` on a real Windows runner where the .exe
+# can be launched natively from MSYS2 / Git Bash.
 RUNNER="${LYNXER_WINDOWS_RUNNER:-wine}"
 REPORT="$(mktemp)"
+
+run_fixture() {
+    local command=()
+    if [[ "$RUNNER" == "direct" ]]; then
+        command=("$INTERPRETER" "$1")
+    else
+        command=("$RUNNER" "$INTERPRETER" "$1")
+    fi
+    # Server fixtures would otherwise wait forever. Bound each run when the
+    # coreutils `timeout` helper is available (MSYS2 and POSIX both have it).
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "${LYNXER_PARITY_TIMEOUT:-20}" "${command[@]}"
+    else
+        "${command[@]}"
+    fi
+}
 
 printf '%-42s %s\n' 'FIXTURE' 'STATUS'
 printf '%-42s %s\n' '------------------------------------------' '--------------'
@@ -40,12 +58,12 @@ for fixture in lynxer/examples/*.lynx; do
         not_run=$((not_run + 1))
         continue
     fi
-    if ! command -v "$RUNNER" >/dev/null 2>&1; then
+    if [[ "$RUNNER" != "direct" ]] && ! command -v "$RUNNER" >/dev/null 2>&1; then
         printf '%-42s %s\n' "$stem" 'NOT RUN (no Wine runner)'
         not_run=$((not_run + 1))
         continue
     fi
-    if "$RUNNER" "$INTERPRETER" "$fixture" >"$REPORT" 2>&1; then
+    if run_fixture "$fixture" >"$REPORT" 2>&1; then
         printf '%-42s %s\n' "$stem" 'PASS'
         passed=$((passed + 1))
     else
