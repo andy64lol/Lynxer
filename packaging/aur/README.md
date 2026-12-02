@@ -1,6 +1,26 @@
 # AUR packaging
 
-Arch User Repository packaging for Lynxer.
+Arch User Repository packaging for the Lynxer toolchain: **four packages**
+(`lynxer`, `lynxer-bin`, `wynxer`, `bobcat`), all built locally with `makepkg`
+and pinned to the same commit.
+
+## Publishing status
+
+Nothing here has been published yet. AUR account registration is temporarily
+closed, and even with an account, publishing needs the owner's registered SSH
+key (`ssh://aur@aur.archlinux.org/<package>.git`). This is an external blocker,
+not a code task — the PKGBUILDs and `.SRCINFO` files are ready to copy when
+access returns.
+
+| Package | Status |
+|---------|--------|
+| `lynxer` | built locally, awaiting publish |
+| `lynxer-bin` | built locally at v0.1.9b2, awaiting publish |
+| `wynxer` | built locally, awaiting publish |
+| `bobcat` | built locally, awaiting publish |
+
+`make checkAur` validates every PKGBUILD's shell syntax; `make cleanArch`
+removes makepkg's staged output.
 
 ## `lynxer` (source)
 

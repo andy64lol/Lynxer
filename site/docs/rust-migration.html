@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <meta name="theme-color" content="#4a90e2">
+    <title>Rust migration plan - Lynxer</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<header>
+    <div class="wrap header-inner">
+        <img class="logo" src="../assets/lynxer.png" alt="Lynxer logo" width="48" height="48">
+        <div class="header-text">
+            <h1><a href="../index.html">Lynxer</a></h1>
+            <p>Documentation</p>
+        </div>
+    </div>
+</header>
+
+<div class="layout">
+    <nav class="sidebar">
+<h3 class="sidebar-group-title">Overview</h3><ul class="sidebar-group">
+<li><a href="index.html">README</a></li>
+</ul>
+<h3 class="sidebar-group-title">Getting started</h3><ul class="sidebar-group">
+<li><a href="install.html">install</a></li>
+<li><a href="CLI.html">CLI</a></li>
+<li><a href="ide.html">ide</a></li>
+<li><a href="errorlist.html">errorlist</a></li>
+<li><a href="language-server.html">language-server</a></li>
+<li><a href="benchmarks.html">benchmarks</a></li>
+</ul>
+<h3 class="sidebar-group-title">Language</h3><ul class="sidebar-group">
+<li><a href="language.html">language</a></li>
+<li><a href="functions.html">functions</a></li>
+<li><a href="deprecated.html">deprecated</a></li>
+<li><a href="macros.html">macros</a></li>
+<li><a href="operators.html">operators</a></li>
+<li><a href="conditionals.html">conditionals</a></li>
+<li><a href="loops.html">loops</a></li>
+<li><a href="try-catch.html">try-catch</a></li>
+<li><a href="types.html">types</a></li>
+<li><a href="lists.html">lists</a></li>
+<li><a href="tuples.html">tuples</a></li>
+<li><a href="codeblocks.html">codeblocks</a></li>
+<li><a href="modules.html">modules</a></li>
+<li><a href="importAs.html">importAs</a></li>
+</ul>
+<h3 class="sidebar-group-title">Records</h3><ul class="sidebar-group">
+<li><a href="structs.html">structs</a></li>
+<li><a href="templates.html">templates</a></li>
+<li><a href="classes.html">classes</a></li>
+<li><a href="enums.html">enums</a></li>
+<li><a href="vargroups.html">vargroups</a></li>
+</ul>
+<h3 class="sidebar-group-title">Built-ins and modules</h3><ul class="sidebar-group">
+<li><a href="builtins.html">builtins</a></li>
+<li><a href="syscalls.html">syscalls</a></li>
+<li><a href="syscalls/linux-amd64.html">linux-amd64</a></li>
+<li><a href="syscalls/linux-arm64.html">linux-arm64</a></li>
+<li><a href="native-module-abi.html">native-module-abi</a></li>
+<li><a href="native-modules.html">native-modules</a></li>
+<li><a href="stdlib-contracts.html">stdlib-contracts</a></li>
+<li><a href="extending.html">extending</a></li>
+</ul>
+<h3 class="sidebar-group-title">Runtime</h3><ul class="sidebar-group">
+<li><a href="async.html">async</a></li>
+<li><a href="native-memory.html">native-memory</a></li>
+<li><a href="filesystem.html">filesystem</a></li>
+<li><a href="networking.html">networking</a></li>
+<li><a href="process.html">process</a></li>
+</ul>
+<h3 class="sidebar-group-title">Reference</h3><ul class="sidebar-group">
+<li><a href="legacy-surface.html">legacy-surface</a></li>
+<li><a href="removed-features.html">removed-features</a></li>
+<li><a href="limitations.html">limitations</a></li>
+<li><a href="embedding.html">embedding</a></li>
+<li><a href="windows.html">windows</a></li>
+<li><a href="windows-api.html">windows-api</a></li>
+<li><a href="winapi/windows-amd64.html">windows-amd64</a></li>
+<li><a href="winapi/windows-arm64.html">windows-arm64</a></li>
+<li><a href="rust-migration.html" class="active">rust-migration</a></li>
+</ul>
+<h3 class="sidebar-group-title">Wynxer (web language)</h3><ul class="sidebar-group">
+<li><a href="wynxer.html">wynxer</a></li>
+<li><a href="wynxer-language.html">wynxer-language</a></li>
+<li><a href="wynxer-wpf.html">wynxer-wpf</a></li>
+<li><a href="wynxer-cli.html">wynxer-cli</a></li>
+<li><a href="wynxer-js-abi.html">wynxer-js-abi</a></li>
+</ul>
+<h3 class="sidebar-group-title">Bobcat (IDEs)</h3><ul class="sidebar-group">
+<li><a href="bobcat.html">bobcat</a></li>
+<li><a href="bobcat-cli.html">bobcat-cli</a></li>
+<li><a href="bobcat-ide.html">bobcat-ide</a></li>
+</ul>
+<h3 class="sidebar-group-title">Standard Library</h3><ul class="sidebar-group">
+<li><a href="stdlib/index.html">All modules</a></li>
+<li><a href="stdlib/cli.html">cli</a></li>
+<li><a href="stdlib/colorlib.html">colorlib</a></li>
+<li><a href="stdlib/compress.html">compress</a></li>
+<li><a href="stdlib/crypto.html">crypto</a></li>
+<li><a href="stdlib/csv.html">csv</a></li>
+<li><a href="stdlib/debug.html">debug</a></li>
+<li><a href="stdlib/email.html">email</a></li>
+<li><a href="stdlib/encoding.html">encoding</a></li>
+<li><a href="stdlib/fileIO.html">fileIO</a></li>
+<li><a href="stdlib/game.html">game</a></li>
+<li><a href="stdlib/graphics.html">graphics</a></li>
+<li><a href="stdlib/html.html">html</a></li>
+<li><a href="stdlib/image.html">image</a></li>
+<li><a href="stdlib/ini.html">ini</a></li>
+<li><a href="stdlib/js.html">js</a></li>
+<li><a href="stdlib/json.html">json</a></li>
+<li><a href="stdlib/lua.html">lua</a></li>
+<li><a href="stdlib/markdown.html">markdown</a></li>
+<li><a href="stdlib/math.html">math</a></li>
+<li><a href="stdlib/multiprocessing.html">multiprocessing</a></li>
+<li><a href="stdlib/network.html">network</a></li>
+<li><a href="stdlib/numutils.html">numutils</a></li>
+<li><a href="stdlib/os.html">os</a></li>
+<li><a href="stdlib/path.html">path</a></li>
+<li><a href="stdlib/pdf.html">pdf</a></li>
+<li><a href="stdlib/random.html">random</a></li>
+<li><a href="stdlib/raylib.html">raylib</a></li>
+<li><a href="stdlib/re.html">re</a></li>
+<li><a href="stdlib/regex.html">regex</a></li>
+<li><a href="stdlib/server.html">server</a></li>
+<li><a href="stdlib/shell.html">shell</a></li>
+<li><a href="stdlib/sound.html">sound</a></li>
+<li><a href="stdlib/sqldb.html">sqldb</a></li>
+<li><a href="stdlib/sys.html">sys</a></li>
+<li><a href="stdlib/linux-amd64.html">linux-amd64</a></li>
+<li><a href="stdlib/linux-arm64.html">linux-arm64</a></li>
+<li><a href="stdlib/text.html">text</a></li>
+<li><a href="stdlib/time.html">time</a></li>
+<li><a href="stdlib/toml.html">toml</a></li>
+<li><a href="stdlib/tui.html">tui</a></li>
+<li><a href="stdlib/turtle.html">turtle</a></li>
+<li><a href="stdlib/typing.html">typing</a></li>
+<li><a href="stdlib/uuid.html">uuid</a></li>
+<li><a href="stdlib/watch.html">watch</a></li>
+<li><a href="stdlib/winAPI-amd64.html">winAPI-amd64</a></li>
+<li><a href="stdlib/winAPI-arm64.html">winAPI-arm64</a></li>
+<li><a href="stdlib/winpipe.html">winpipe</a></li>
+<li><a href="stdlib/winreg.html">winreg</a></li>
+<li><a href="stdlib/xml.html">xml</a></li>
+<li><a href="stdlib/yaml.html">yaml</a></li>
+</ul>
+    </nav>
+    <main class="doc">
+        <div class="breadcrumb">
+            <a href="../index.html">Home</a>
+            <a href="../docs/wynxer.html">Wynxer</a>
+            <a href="../docs/bobcat.html">Bobcat</a>
+            <a href="../docs/stdlib/index.html">Standard Library</a>
+            <span>Rust migration plan</span>
+        </div>
+        <div class="search-bar" data-search-index="../search-index.json" data-site-root="../">
+            <label class="visually-hidden" for="docs-search">Search documentation</label>
+            <input id="docs-search" type="search" placeholder="Search documentation..." aria-label="Search documentation" autocomplete="off">
+            <div class="search-results" aria-live="polite"></div>
+        </div>
+<h1 id="rust-migration-plan">Rust migration plan</h1>
+<p>Lynxer's implementation is being moved from C++ to Rust incrementally. This document is the plan: component boundaries, order, invariants and how each slice is accepted. It is the tracked work behind <code>todo.md</code>'s "Migrate most implementation code to Rust" item.</p>
+<h2 id="invariants-never-break-these">Invariants (never break these)</h2>
+<ul>
+<li><strong>Behaviour first.</strong> A migrated component must produce byte-identical output for every existing fixture before it replaces the C++ version.</li>
+<li><strong>ABI stays frozen.</strong> <code>native-module-abi.md</code> and the <code>--emit-library</code> C ABI are contracts. Migration may not change them; the Rust FFI crate (<code>rust/ffi</code>) already proves the pattern.</li>
+<li><strong>Platform support stays.</strong> Linux/Windows on amd64/arm64, including MSYS2 builds and the Linux-only syscall boundary.</li>
+<li><strong>The interpreter remains self-contained.</strong> <code>--compile</code> still produces one executable with no Python or host runtime.</li>
+<li><strong>Both paths are tested during transition.</strong> A ported component is added as a Rust crate with its own tests first, then compared against the C++ fixture output, then wired in behind the same CLI flag.</li>
+</ul>
+<h2 id="component-boundaries">Component boundaries</h2>
+<table>
+<tr><th>#</th><th>Component</th><th>Current home</th><th>Target crate</th><th>State</th></tr>
+<tr><td>1</td><td>AST optimizer</td><td><code>lynxer/optimizer.cpp</code></td><td><code>rust/optimizer</code></td><td><strong>ported, not yet wired</strong></td></tr>
+<tr><td>2</td><td>Config / message catalog</td><td><code>lynxer/config.cpp</code></td><td><code>rust/config</code></td><td>planned</td></tr>
+<tr><td>3</td><td>Lexer</td><td><code>lynxer/lexer.cpp</code></td><td><code>rust/lexer</code></td><td>planned</td></tr>
+<tr><td>4</td><td>Parser</td><td><code>lynxer/parser.cpp</code></td><td><code>rust/parser</code></td><td>planned</td></tr>
+<tr><td>5</td><td>Type checker + linter</td><td><code>lynxer/types.cpp</code>, <code>lint.cpp</code></td><td><code>rust/checker</code></td><td>planned</td></tr>
+<tr><td>6</td><td>Runtime / environment</td><td><code>lynxer/runtime.cpp</code>, <code>ast.cpp</code></td><td><code>rust/runtime</code></td><td>planned</td></tr>
+<tr><td>7</td><td>Builtins</td><td><code>lynxer/builtins.cpp</code></td><td><code>rust/builtins</code></td><td>planned</td></tr>
+<tr><td>8</td><td>CLI + project commands</td><td><code>lynxer/shell.cpp</code></td><td><code>rust/cli</code></td><td>planned</td></tr>
+</table>
+<p>Stdlib backends are already Rust (<code>lynxer/rust/</code>); they are not part of this migration. The C ABI engine (<code>rust/ffi</code>) is the reference for how Rust code is linked into the C++ host today.</p>
+<h2 id="order-and-acceptance">Order and acceptance</h2>
+<ol>
+<li><strong>Pure, side-effect-free passes first</strong> — optimizer, then config parsing. These have no OS or ABI surface and can be compared directly against the C++ results on the existing fixtures.</li>
+<li><strong>Front end next</strong> — lexer and parser, behind a fixture-diff test that runs both implementations over <code>syntax.lynx</code> and every <code>lynxer/examples/*.lynx</code>.</li>
+<li><strong>Runtime last</strong> — environment, builtins, then the CLI. This keeps the stateful and platform-specific code for the end, when the pure layers are already proven.</li>
+</ol>
+<p>A slice is accepted when:</p>
+<ul>
+<li><code>cargo test -p &lt;crate&gt;</code> passes;</li>
+<li>its output matches the C++ implementation on the shared fixture set;</li>
+<li><code>make testLynxer</code> still passes with the C++ path active; and</li>
+<li>any new CLI flag (<code>--no-opt</code>, etc.) behaves identically.</li>
+</ul>
+<h2 id="slice-1-the-optimizer">Slice 1: the optimizer</h2>
+<p><code>rust/optimizer</code> ports the semantics of <code>optimizeExpression</code>, <code>optimizeStatementList</code> and <code>OptimizationStats</code>. It deliberately keeps the same restrictions as the C++ pass:</p>
+<ul>
+<li>fold only expressions built entirely from literals;</li>
+<li>simplify constant <code>and</code>/<code>or</code>;</li>
+<li>drop branches whose condition is a constant;</li>
+<li><strong>never</strong> apply <code>x + 0 -&gt; x</code> or <code>x * 1 -&gt; x</code>. Lynxer is dynamically typed, <code>+</code> may concatenate strings, and arithmetic raises on non-numeric operands — dropping an operand could change a value or swallow a runtime type error.</li>
+</ul>
+<p>It is a library with unit tests today. Wiring it into the interpreter means calling it through the same FFI pattern as <code>rust/ffi</code> and gating it with <code>--no-opt</code>; that is the next slice, not part of this one.</p>
+    </main>
+</div>
+
+<footer>
+    <a class="github" href="https://github.com/andy64lol/Lynxer" aria-label="Lynxer on GitHub" title="Lynxer on GitHub"><svg role="img" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" /></svg></a>
+    <span>Lynxer &middot; MIT License</span>
+</footer>
+
+<script src="../search.js" defer></script>
+</body>
+</html>

@@ -8,7 +8,7 @@ PYTHON   ?= $(shell command -v python3 2>/dev/null || command -v python 2>/dev/n
 # Every path is repo-root relative.
 LYNXER_DIR := lynxer
 LYNXER_TARGET := $(LYNXER_DIR)/lynxer
-LYNXER_SOURCES := $(addprefix $(LYNXER_DIR)/,main.cpp shell.cpp lexer.cpp runtime.cpp types.cpp builtins.cpp ops.cpp ast.cpp optimizer.cpp formatter.cpp parser.cpp lint.cpp debugger.cpp config.cpp bundle.cpp interrupt.cpp native_value.cpp exports.cpp embed.cpp platform.cpp winapi.cpp)
+LYNXER_SOURCES := $(addprefix $(LYNXER_DIR)/,main.cpp shell.cpp lexer.cpp runtime.cpp types.cpp builtins.cpp ops.cpp ast.cpp optimizer.cpp formatter.cpp parser.cpp lint.cpp debugger.cpp config.cpp bundle.cpp interrupt.cpp native_value.cpp exports.cpp embed.cpp platform.cpp winapi.cpp poll_win.cpp)
 LYNXER_OBJECTS := $(LYNXER_SOURCES:.cpp=.o)
 LYNXER_OBJECTS_ARM64 := $(LYNXER_SOURCES:.cpp=.o-arm64)
 LYNXER_HEADERS := $(wildcard $(LYNXER_DIR)/*.hpp)
@@ -687,6 +687,17 @@ packageArch:
 # a missing toolchain or a failed build is a hard error, never a silent skip.
 cargo: lynxerToolchain $(LYNXER_RUST_MODULES) $(LYNXER_FFI_STATICLIB)
 	@echo "✓ Lynxer Rust backends ready ($(LYNXER_RUST_TARGET_DIR))"
+
+# Tests for the Rust migration slices (see docs/rust-migration.md). These are
+# pure Rust crates, independent of the stdlib backends built by `cargo`.
+testRustMigration: lynxerToolchain
+	$(LYNXER_CARGO) test -p lynxer_optimizer --manifest-path $(LYNXER_RUST_DIR)/Cargo.toml
+	@echo "✓ Rust migration slices passed."
+
+# Windows amd64/ARM64 fixture parity (see todo.md). Reports PASS/FAIL/SKIP /
+# NOT RUN without claiming a green result for a fixture that did not execute.
+checkWindowsParity:
+	@bash scripts/windows-parity.sh
 
 # The interpreter links the native-call engine, so `cargo` is a hard build
 # dependency: `-lpthread -ldl -lm` are the Rust runtime's. Windows builds the
@@ -1656,6 +1667,8 @@ help:
 	@echo "  make checkAll                          All checks (Lynxer + Wynxer + Bobcat)"
 	@echo "  make lint                              Clippy (-D warnings) + Python lint"
 	@echo "  make checkAur                          Validate all AUR PKGBUILDs"
+	@echo "  make testRustMigration                 Rust migration slice tests"
+	@echo "  make checkWindowsParity                Windows fixture parity report"
 	@echo "  make testLynxerGui                     Graphics fixtures (needs a display)"
 	@echo "  make testLynxerInstall                 --install into a throwaway prefix"
 	@echo "  make testLynxerProject                --init / --build / --run project workflow"

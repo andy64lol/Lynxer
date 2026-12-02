@@ -37,7 +37,7 @@ GROUPS: list[tuple[str, list[str]]] = [
      ["builtins.md", "syscalls.md", "syscalls/linux-amd64.md", "syscalls/linux-arm64.md", "native-module-abi.md", "native-modules.md", "stdlib-contracts.md", "extending.md"]),
     ("Runtime",
      ["async.md", "native-memory.md", "filesystem.md", "networking.md", "process.md"]),
-    ("Reference", ["legacy-surface.md", "removed-features.md", "limitations.md", "embedding.md", "windows.md", "windows-api.md", "winapi/windows-amd64.md", "winapi/windows-arm64.md"]),
+    ("Reference", ["legacy-surface.md", "removed-features.md", "limitations.md", "embedding.md", "windows.md", "windows-api.md", "winapi/windows-amd64.md", "winapi/windows-arm64.md", "rust-migration.md"]),
     ("Wynxer (web language)",
      ["wynxer.md", "wynxer-language.md", "wynxer-wpf.md", "wynxer-cli.md", "wynxer-js-abi.md"]),
     ("Bobcat (IDEs)",

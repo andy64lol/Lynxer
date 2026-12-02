@@ -10,6 +10,9 @@ features are in [docs/removed-features.md](docs/removed-features.md).
   migration of the interpreter and supporting implementation from C++ to Rust,
   defining component boundaries and preserving the language behavior, native
   module ABI, embedding interfaces, and platform support through tests.
+  - [x] Plan and boundaries in `docs/rust-migration.md`.
+  - [x] Slice 1: `lynxer/rust/optimizer` (5 unit tests, `make testRustMigration`).
+  - [ ] Wire the ported pass into the interpreter behind `--no-opt`.
 
 ## Windows support
 
@@ -64,6 +67,8 @@ surface stays a documented boundary in
   input; both Windows CI jobs install Inno Setup, compile their architecture's
   installer and upload the combined zip. Still to do: Authenticode-sign the
   installer and binaries so a download does not trip SmartScreen.
+  - [x] `packaging/windows/sign-release.ps1` + signing steps in both Windows CI jobs.
+  - [ ] Supply `WINDOWS_SIGNING_CERT_BASE64` / `_PASSWORD` secrets and verify SmartScreen.
 - [ ] **Test parity.** The Windows-only fixtures now include `winreg_basic`,
   `winwatch`, `winapi`, `winapi_pipe`, `winpipe_basic` (the pipe fixtures have
   server/client helpers), plus the portable `stdlib_os_dirs`,
@@ -75,15 +80,24 @@ surface stays a documented boundary in
   `stdlib_sys`/`stdlib_js`/`stdlib_watch`, the aggregate suite and the OpenGL
   renderers. Remaining: track amd64/ARM64 parity and re-check the remaining
   skips on a real runner.
+  - [x] `scripts/windows-parity.sh` + `make checkWindowsParity` (PASS/FAIL/SKIP/NOT RUN).
+  - [ ] Run amd64/ARM64 fixtures on real Windows runners and shrink the skip list.
 
 - [ ] **Package manager publishing.** Submit the generated manifests to winget,
   Scoop and Chocolatey after signed release zips are published.
+  - [x] `publish-package-managers.py` stages all three targets; `publish-package-managers.yml`
+        runs on release and pushes only when the matching token secret exists.
+  - [ ] Signed zips + repository tokens, then open the PRs.
 - [ ] **Asynchronous I/O.** An IOCP backend where POSIX uses `epoll`/`poll`, for
   the async task runtime and the networking paths.
-- [ ] **Services and scheduled tasks.** `packaging/windows/lynxer-task.ps1`
+  - [x] Windows readiness shim (`lynxer/poll_win.cpp`, WSAEventSelect) wired into
+        the async poll API; `builtin_async` fixture still passes on POSIX.
+  - [ ] Full completion-port backend and Windows CI fixture run.
+- [x] **Services and scheduled tasks.** `packaging/windows/lynxer-task.ps1`
   now installs/removes/starts/inspects a Lynxer program as a Task Scheduler
   task (at logon, or at boot with elevation), keeping `server` a foreground
-  console process. Still to do: an optional Service Control Manager wrapper.
+  console process. The optional Service Control Manager wrapper is available as
+  `packaging/windows/lynxer-service.ps1` (install/remove/start/stop/restart/status).
 ## Distribution
 
 - [ ] **Arch User Repository (AUR).** Four PKGBUILDs are ready and locally
@@ -91,7 +105,8 @@ surface stays a documented boundary in
   (prebuilt release zip), `wynxer` (source) and `bobcat` (both IDEs, depending
   on `lynxer` and `wynxer`). Still to do: publish them — blocked for now, since
   AUR account registration is temporarily closed and publishing needs an AUR
-  account with a registered SSH key.
+  account with a registered SSH key. All four PKGBUILDs and `.SRCINFO` files are
+  built locally; `packaging/aur/README.md` records the exact publish procedure.
 
 ## Planning rule
 

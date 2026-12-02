@@ -2185,6 +2185,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lynxer_optimizer"
+version = "0.1.0"
+
+[[package]]
 name = "lynxer_regex_engine"
 version = "0.1.0"
 dependencies = [

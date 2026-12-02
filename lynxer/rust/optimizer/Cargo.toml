@@ -1,0 +1,8 @@
+[package]
+name = "lynxer_optimizer"
+version = "0.1.0"
+edition = "2021"
+description = "First Rust slice of the Lynxer implementation: the AST optimizer"
+publish = false
+
+[dependencies]

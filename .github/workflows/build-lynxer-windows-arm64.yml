@@ -99,6 +99,13 @@ jobs:
           MSYS2_ARG_CONV_EXCL="/D" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
             /DMyArch=arm64 packaging/windows/lynxer.iss
 
+      - name: Sign the binaries and installer
+        shell: powershell
+        env:
+          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
+          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+        run: ./packaging/windows/sign-release.ps1 -Arch arm64
+
       - name: Bundle the installer and portable program
         shell: msys2 {0}
         run: |

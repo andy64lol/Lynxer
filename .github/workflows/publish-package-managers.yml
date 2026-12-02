@@ -1,0 +1,112 @@
+name: Publish Windows package-manager manifests
+
+# Renders winget / Scoop / Chocolatey manifests from the signed release zips
+# and stages them for submission. Pushing to each repository happens only when
+# the matching token secret is configured, so forks and pre-signed releases
+# still get a reviewable artifact instead of a failed job.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (without v), e.g. 0.1.9b2'
+        required: true
+        type: string
+
+jobs:
+  publish:
+    name: Stage package-manager submissions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            version="${{ inputs.version }}"
+          else
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Download release zips
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/release
+          gh release download "v${{ steps.version.outputs.value }}" \
+            --repo "${{ github.repository }}" \
+            --pattern 'lynxer-windows-*.zip' \
+            --dir dist/release
+
+      - name: Render manifests
+        run: |
+          python3 packaging/windows/render-package-manifests.py \
+            --version "${{ steps.version.outputs.value }}" \
+            --amd64 dist/release/lynxer-windows-amd64.zip \
+            --arm64 dist/release/lynxer-windows-arm64.zip \
+            --output packaging/windows/manifests
+
+      - name: Verify manifests
+        run: python3 packaging/windows/test-package-manifests.py
+
+      # Check out the three submission repositories only when their token is
+      # present. The stage script is a no-op for the others.
+      - name: Check out winget-pkgs
+        if: ${{ env.WINGET_PUBLISH_TOKEN != '' }}
+        env:
+          WINGET_PUBLISH_TOKEN: ${{ secrets.WINGET_PUBLISH_TOKEN }}
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/winget-pkgs
+          token: ${{ secrets.WINGET_PUBLISH_TOKEN }}
+          path: dist/package-manager-submissions/winget
+
+      - name: Check out Scoop bucket
+        if: ${{ env.SCOOP_PUBLISH_TOKEN != '' }}
+        env:
+          SCOOP_PUBLISH_TOKEN: ${{ secrets.SCOOP_PUBLISH_TOKEN }}
+        uses: actions/checkout@v4
+        with:
+          repository: ScoopInstaller/Main
+          token: ${{ secrets.SCOOP_PUBLISH_TOKEN }}
+          path: dist/package-manager-submissions/scoop
+
+      - name: Check out chocolatey-packages
+        if: ${{ env.CHOCOLATEY_PUBLISH_TOKEN != '' }}
+        env:
+          CHOCOLATEY_PUBLISH_TOKEN: ${{ secrets.CHOCOLATEY_PUBLISH_TOKEN }}
+        uses: actions/checkout@v4
+        with:
+          repository: chocolatey-packages
+          token: ${{ secrets.CHOCOLATEY_PUBLISH_TOKEN }}
+          path: dist/package-manager-submissions/chocolatey
+
+      - name: Stage and optionally push
+        env:
+          WINGET_PUBLISH_TOKEN: ${{ secrets.WINGET_PUBLISH_TOKEN }}
+          SCOOP_PUBLISH_TOKEN: ${{ secrets.SCOOP_PUBLISH_TOKEN }}
+          CHOCOLATEY_PUBLISH_TOKEN: ${{ secrets.CHOCOLATEY_PUBLISH_TOKEN }}
+        run: |
+          python3 packaging/windows/publish-package-managers.py \
+            --version "${{ steps.version.outputs.value }}" \
+            --manifests packaging/windows/manifests \
+            --target dist/package-manager-submissions \
+            --apply
+
+      - name: Upload staged submissions
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-manager-submissions
+          path: dist/package-manager-submissions
+          if-no-files-found: warn

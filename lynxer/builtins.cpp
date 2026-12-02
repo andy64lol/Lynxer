@@ -43,7 +43,7 @@
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
-#include <poll.h>
+#include "poll_win.hpp"
 #include <elf.h>
 #include <link.h>
 #include <sys/socket.h>
@@ -6016,13 +6016,13 @@ short asyncMask(const Value& value, const char* name, std::string& normalized,
     }
     normalized = lowercase(std::get<std::string>(value));
     if (normalized == "read") {
-        return POLLIN;
+        return LYNXER_POLLIN;
     }
     if (normalized == "write") {
-        return POLLOUT;
+        return LYNXER_POLLOUT;
     }
     if (normalized == "readwrite") {
-        return POLLIN | POLLOUT;
+        return LYNXER_POLLIN | LYNXER_POLLOUT;
     }
     fail(std::string(name) + "() events must be read, write, or readwrite",
          line, column);
@@ -6137,7 +6137,7 @@ Value asyncPollWaitValues(std::int64_t handle, std::int64_t timeout,
     if (maximum <= 0) {
         fail("asyncPollWait max_events must be positive", line, column);
     }
-    std::vector<struct pollfd> descriptors;
+    std::vector<LynxerPollFd> descriptors;
     std::vector<int> fds;
     int waitMs = timeout < 0 ? -1 : static_cast<int>(std::min<std::int64_t>(
                                               timeout, 2147483647));
@@ -6148,13 +6148,13 @@ Value asyncPollWaitValues(std::int64_t handle, std::int64_t timeout,
         }
         AsyncPoll& poll = found->second;
         for (const auto& entry : poll.registrations) {
-            descriptors.push_back(pollfd{entry.first, entry.second.mask, 0});
+            descriptors.push_back(LynxerPollFd{entry.first, entry.second.mask, 0});
             fds.push_back(entry.first);
         }
         for (const auto pollWake : poll.wakeups) {
             const auto wake = asyncWakeups().find(pollWake);
             if (wake != asyncWakeups().end()) {
-                descriptors.push_back(pollfd{wake->second.read, POLLIN, 0});
+                descriptors.push_back(LynxerPollFd{wake->second.read, LYNXER_POLLIN, 0});
                 fds.push_back(wake->second.read);
             }
         }
@@ -6181,7 +6181,7 @@ Value asyncPollWaitValues(std::int64_t handle, std::int64_t timeout,
     // threads make progress. The registries are re-read under the lock after
     // the wait, so the snapshot above is never read concurrently.
     unlockInterpreter();
-    const int status = ::poll(descriptors.data(), descriptors.size(), waitMs);
+    const int status = lynxerPoll(descriptors.data(), descriptors.size(), waitMs);
     lockInterpreter();
     if (status < 0) {
         if (errno == EINTR) {
@@ -6224,10 +6224,10 @@ Value asyncPollWaitValues(std::int64_t handle, std::int64_t timeout,
         const auto registration = poll.registrations.find(fds[index]);
         if (registration != poll.registrations.end()) {
             std::string ready;
-            if (descriptors[index].revents & POLLIN) {
+            if (descriptors[index].revents & LYNXER_POLLIN) {
                 ready = "read";
             }
-            if (descriptors[index].revents & POLLOUT) {
+            if (descriptors[index].revents & LYNXER_POLLOUT) {
                 ready = ready.empty() ? "write" : "readwrite";
             }
             events.push_back(asyncEventJson("io", registration->second.token,
