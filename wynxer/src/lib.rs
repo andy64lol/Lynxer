@@ -13,6 +13,7 @@ pub mod build;
 pub mod cli;
 pub mod diagnostic;
 pub mod format;
+pub mod ide;
 pub mod init;
 pub mod ir;
 pub mod jsabi;

@@ -124,3 +124,6 @@ work to take it from scaffolding to a usable web toolchain.
 - [x] CI: `build-wynxer-{linux-amd64,linux-arm64,windows-amd64,windows-arm64}.yml`.
 - [x] Clippy clean with `-D warnings`; 49 tests passing.
 - [x] `wynxer.config` message keys mirrored from Lynxer (36 keys), compiled-in defaults in sync.
+
+## Session updates (2026-12-02)
+- [x] `wynxer --cli-ide [file]` / `--gui-ide` launchers into Bobcat.

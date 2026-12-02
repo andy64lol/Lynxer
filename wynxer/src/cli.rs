@@ -20,6 +20,14 @@ pub struct Cli {
     /// With --add, save packages as devDependencies.
     #[arg(long, requires = "add")]
     pub dev: bool,
+
+    /// Launch the Bobcat terminal IDE (optionally opening a file).
+    #[arg(long, num_args = 0..=1, default_missing_value = "", value_name = "FILE")]
+    pub cli_ide: Option<String>,
+
+    /// Launch the Bobcat native GUI IDE.
+    #[arg(long)]
+    pub gui_ide: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -86,6 +94,26 @@ pub enum Command {
 
 pub fn run() -> i32 {
     let cli = Cli::parse();
+
+    // IDE launchers hand this exact Wynxer binary to Bobcat.
+    if cli.gui_ide {
+        match crate::ide::launch(false, None) {
+            Ok(code) => return code,
+            Err(e) => {
+                eprintln!("wynxer: {}", e);
+                return 1;
+            }
+        }
+    }
+    if let Some(file) = &cli.cli_ide {
+        match crate::ide::launch(true, Some(file)) {
+            Ok(code) => return code,
+            Err(e) => {
+                eprintln!("wynxer: {}", e);
+                return 1;
+            }
+        }
+    }
 
     // Node/npm package management: `wynxer --add pkg [--dev]` and
     // `wynxer --remove pkg`. These take precedence over subcommands.

@@ -203,6 +203,8 @@ void printUsage() {
     std::cout << "      --cc <compiler>                          C++ compiler used to build the library\n";
     std::cout << "  lynxer --validate-executeable               Run the interpreter self-check\n";
     std::cout << "  lynxer --version                            Print version\n";
+    std::cout << "  lynxer --gui-ide                            Launch the Bobcat native GUI IDE\n";
+    std::cout << "  lynxer --cli-ide [file.lynx]                Launch the Bobcat terminal IDE\n";
     std::cout << "  lynxer --list-stdlibs                       List available Lynxer stdlib modules\n";
     std::cout << "  lynxer --install                            Install under "
               << platform::defaultInstallPrefix()
@@ -1951,6 +1953,109 @@ int runCompiledPayload(const std::vector<uint8_t>& payload) {    ProgramArchive 
     return runProgram(archive.mainPath, archive.mainSource);
 }
 
+// ---------------------------------------------------------------------------
+// IDE launchers. The IDEs themselves were moved into the standalone Bobcat
+// project; these flags stay here for compatibility and resolve a Bobcat
+// binary, hand it this interpreter, and wait for it to exit.
+// ---------------------------------------------------------------------------
+
+std::string bobcatIdeName(bool terminal) {
+    const std::string base = terminal ? "bobcat-cli" : "bobcat-ide";
+    const std::string extension = platform::executableExtension();
+    return extension.empty() ? base : base + extension;
+}
+
+std::string findBobcatIde(bool terminal) {
+    const std::string name = bobcatIdeName(terminal);
+    std::vector<std::filesystem::path> candidates;
+
+    for (const char* variable : {"BOBCAT_IDE", "LYNXER_IDE"}) {
+        if (const char* value = std::getenv(variable);
+            value != nullptr && *value != '\0') {
+            std::filesystem::path override(value);
+            std::error_code error;
+            if (std::filesystem::is_directory(override, error)) {
+                override /= name;
+            }
+            if (!std::filesystem::is_regular_file(override, error)) {
+                return std::string();
+            }
+            return std::filesystem::absolute(override, error).string();
+        }
+    }
+
+    const std::filesystem::path beside(executableDirectory());
+    candidates = {
+        beside / name,
+        beside / ".." / "lib" / "lynxer" / name,
+        beside / ".." / "bobcat" / "cli" / "target" / "release" / name,
+        beside / ".." / "bobcat" / "ide" / "target" / "release" / name,
+        beside / ".." / "bobcat" / "cli" / "target" / "debug" / name,
+        beside / ".." / "bobcat" / "ide" / "target" / "debug" / name,
+    };
+    for (const auto& candidate : candidates) {
+        std::error_code error;
+        if (std::filesystem::is_regular_file(candidate, error)) {
+            return std::filesystem::absolute(candidate, error)
+                .lexically_normal()
+                .string();
+        }
+    }
+    return std::string();
+}
+
+int launchBobcatIde(const char* argv0,
+                    const std::vector<std::string>& arguments,
+                    bool terminal) {
+    const std::string flag = terminal ? "--cli-ide" : "--gui-ide";
+    if (!terminal && !arguments.empty()) {
+        std::cerr << "lynxer: " << flag << " takes no arguments\n";
+        return 1;
+    }
+    if (terminal && arguments.size() > 1) {
+        std::cerr << "lynxer: " << flag << " takes at most one file\n";
+        return 1;
+    }
+
+    const std::string ide = findBobcatIde(terminal);
+    if (ide.empty()) {
+        std::cerr << "lynxer: Bobcat IDE ('" << bobcatIdeName(terminal)
+                  << "') was not found beside the interpreter, in "
+                     "<prefix>/lib/lynxer, or in bobcat/*/target/{release,debug}\n";
+        std::cerr << "lynxer: build it with 'make buildBobcat' from the repo "
+                     "root, or set BOBCAT_IDE to its path\n";
+        return 1;
+    }
+
+    std::string interpreter = runningExecutable(argv0);
+    if (interpreter.empty()) {
+        std::cerr << "lynxer: could not locate the running executable\n";
+        return 1;
+    }
+    std::error_code pathError;
+    const std::filesystem::path absolute =
+        std::filesystem::absolute(interpreter, pathError);
+    if (!pathError) {
+        interpreter = absolute.string();
+    }
+
+    std::vector<std::string> command = {ide};
+    if (terminal) {
+        if (!arguments.empty()) {
+            command.push_back(arguments.front());
+        }
+    } else {
+        command.push_back("--lynxer");
+        command.push_back(interpreter);
+    }
+    const int status = platform::spawnProcess(command);
+    if (status < 0) {
+        std::cerr << "lynxer: could not start the IDE at '" << ide << "'\n";
+        return 1;
+    }
+    return status;
+}
+
 } // namespace
 
 int shellMain(int argc, char** argv) {
@@ -1996,6 +2101,16 @@ int shellMain(int argc, char** argv) {
         args[0] == "--idklmao" || args[0] == "-wnwnerbcyunwrbygnubeuyxnqybxun") {
         printEasterEgg();
         return 0;
+    }
+    if (args[0] == "--gui-ide") {
+        return launchBobcatIde(
+            argv[0], std::vector<std::string>(args.begin() + 1, args.end()),
+            /*terminal=*/false);
+    }
+    if (args[0] == "--cli-ide" || args[0] == "-cli-ide") {
+        return launchBobcatIde(
+            argv[0], std::vector<std::string>(args.begin() + 1, args.end()),
+            /*terminal=*/true);
     }
     if (args[0] == "--list-stdlibs" || args[0] == "--stdlibs" ||
         args[0] == "-stdlibs" || args[0] == "-list-stdlibs") {

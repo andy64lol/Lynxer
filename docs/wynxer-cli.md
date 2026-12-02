@@ -56,6 +56,16 @@ target = browser
 `target = browser` (default) or `node` (uses `type = module|commonjs`).
 `wynxer build` keeps `package.json` in sync with the config.
 
+## IDE launchers
+
+| Command | What it does |
+|---------|--------------|
+| `wynxer --gui-ide` | Launch the Bobcat native GUI IDE, passing this compiler via `--wynxer` |
+| `wynxer --cli-ide [file]` | Launch the Bobcat terminal IDE (specialised Wynxer mode in a project directory) |
+
+Both resolve Bobcat from `BOBCAT_IDE` / `WYNXER_IDE` or an in-tree Cargo build.
+See [ide.md](ide.md) and [bobcat.md](bobcat.md).
+
 ## Errors
 
 Parse and lint errors are reported with a source excerpt and caret:

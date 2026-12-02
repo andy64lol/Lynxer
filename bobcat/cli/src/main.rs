@@ -50,6 +50,9 @@ struct App {
     prompt: Option<(PromptAction, String)>,
     /// Set when launched inside a Wynxer project (`.wynxcfg` + `.wpf`).
     project: Option<project::WynxerProject>,
+    /// Explicit engine paths supplied by a launcher (`wynxer --cli-ide`).
+    wynxer_bin: String,
+    lynxer_bin: String,
 }
 
 impl App {
@@ -69,6 +72,8 @@ impl App {
             quit: false,
             prompt: None,
             project: project.clone(),
+            wynxer_bin: "wynxer".to_string(),
+            lynxer_bin: "lynxer".to_string(),
         };
         if let Some(p) = &project {
             // Open the configured entry page so the specialised mode starts
@@ -152,17 +157,17 @@ impl App {
             let root = project.root.display().to_string();
             let (program, args): (String, Vec<String>) = match action {
                 Action::Run => (
-                    "wynxer".into(),
+                    self.wynxer_bin.clone(),
                     vec!["run".into(), root.clone(), "--port".into(), project.port.to_string()],
                 ),
-                Action::Lint => ("wynxer".into(), vec!["check".into(), root]),
+                Action::Lint => (self.wynxer_bin.clone(), vec!["check".into(), root]),
                 Action::Format => {
                     let file = self
                         .path
                         .as_ref()
                         .map(|p| p.display().to_string())
                         .unwrap_or_else(|| project.root.join(&project.entry).display().to_string());
-                    ("wynxer".into(), vec!["format".into(), file, "--write".into()])
+                    (self.wynxer_bin.clone(), vec!["format".into(), file, "--write".into()])
                 }
             };
             self.log(&format!("> {} {}", program, args.join(" ")));
@@ -214,12 +219,12 @@ impl App {
             .unwrap_or_else(|| PathBuf::from("."));
 
         let (program, args): (String, Vec<String>) = match (engine.as_str(), action) {
-            ("wynxer", Action::Run) => ("wynxer".into(), vec!["build".into(), dir.display().to_string()]),
-            ("wynxer", Action::Lint) => ("wynxer".into(), vec!["lint".into(), display.clone()]),
-            ("wynxer", Action::Format) => ("wynxer".into(), vec!["format".into(), display.clone(), "--write".into()]),
-            (_, Action::Run) => ("lynxer".into(), vec![display.clone()]),
-            (_, Action::Lint) => ("lynxer".into(), vec!["--lint".into(), display.clone()]),
-            (_, Action::Format) => ("lynxer".into(), vec!["--format".into(), display.clone()]),
+            ("wynxer", Action::Run) => (self.wynxer_bin.clone(), vec!["build".into(), dir.display().to_string()]),
+            ("wynxer", Action::Lint) => (self.wynxer_bin.clone(), vec!["lint".into(), display.clone()]),
+            ("wynxer", Action::Format) => (self.wynxer_bin.clone(), vec!["format".into(), display.clone(), "--write".into()]),
+            (_, Action::Run) => (self.lynxer_bin.clone(), vec![display.clone()]),
+            (_, Action::Lint) => (self.lynxer_bin.clone(), vec!["--lint".into(), display.clone()]),
+            (_, Action::Format) => (self.lynxer_bin.clone(), vec!["--format".into(), display.clone()]),
         };
 
         self.log(&format!("> {} {}", program, args.join(" ")));
@@ -554,9 +559,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut terminal = Terminal::new(backend)?;
 
     let mut app = App::new();
-    // Optional first argument: a file to open on startup.
-    if let Some(arg) = std::env::args().nth(1) {
-        app.open(PathBuf::from(arg));
+    // Launcher arguments: --wynxer <path> / --lynxer <path> select explicit
+    // engine binaries; the first positional argument is a file to open.
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--wynxer" => {
+                if let Some(path) = args.next() {
+                    app.wynxer_bin = path;
+                }
+            }
+            "--lynxer" => {
+                if let Some(path) = args.next() {
+                    app.lynxer_bin = path;
+                }
+            }
+            other if !other.starts_with('-') => {
+                app.open(PathBuf::from(other));
+                break;
+            }
+            _ => {}
+        }
     }
 
     let result = run_app(&mut terminal, &mut app);

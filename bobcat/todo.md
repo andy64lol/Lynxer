@@ -63,3 +63,9 @@ for the toolchain. Neither frontend embeds a compiler — both shell out to
 - [x] `bobcat/todo.md` created; `wynxer/todo.md` brought up to date.
 - [x] Bobcat IDE gained Wynxer support: `.wynx`/`.wpf` highlighting, completions,
       engine detection (`--wynxer`), Wynxer build/lint/format commands, diagnostics.
+
+## Session updates (2026-12-02)
+- [x] `lynxer --cli-ide` / `--gui-ide` restored as launchers into Bobcat.
+- [x] `wynxer --cli-ide [file]` / `--gui-ide` launchers added.
+- [x] Bobcat CLI accepts explicit `--wynxer` / `--lynxer` engine paths.
+- [x] `docs/ide.md` restored; `docs/CLI.md` and `docs/wynxer-cli.md` updated.

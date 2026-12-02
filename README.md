@@ -109,6 +109,9 @@ make build                                       # build Lynxer + Wynxer + Bobca
 ./lynxer/lynxer --build                          # compile the project into build/
 ./lynxer/lynxer --run                            # build and run the project
 ./lynxer/lynxer --version                        # print the version
+./lynxer/lynxer --cli-ide [file.lynx]             # launch the Bobcat terminal IDE
+./lynxer/lynxer --gui-ide                         # launch the Bobcat GUI IDE
+./wynxer/target/release/wynxer --cli-ide          # launch Bobcat with Wynxer support
 ./lynxer/lynxer --help                           # list every command
 
 make test                                        # fast suite: Lynxer + Wynxer + Bobcat CLI

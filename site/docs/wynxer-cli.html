@@ -27,6 +27,7 @@
 <h3 class="sidebar-group-title">Getting started</h3><ul class="sidebar-group">
 <li><a href="install.html">install</a></li>
 <li><a href="CLI.html">CLI</a></li>
+<li><a href="ide.html">ide</a></li>
 <li><a href="errorlist.html">errorlist</a></li>
 <li><a href="language-server.html">language-server</a></li>
 <li><a href="benchmarks.html">benchmarks</a></li>
@@ -204,6 +205,13 @@ type = commonjs
 package_manager = npm
 target = browser</code></pre>
 <p><code>target = browser</code> (default) or <code>node</code> (uses <code>type = module|commonjs</code>). <code>wynxer build</code> keeps <code>package.json</code> in sync with the config.</p>
+<h2 id="ide-launchers">IDE launchers</h2>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>wynxer --gui-ide</code></td><td>Launch the Bobcat native GUI IDE, passing this compiler via <code>--wynxer</code></td></tr>
+<tr><td><code>wynxer --cli-ide [file]</code></td><td>Launch the Bobcat terminal IDE (specialised Wynxer mode in a project directory)</td></tr>
+</table>
+<p>Both resolve Bobcat from <code>BOBCAT_IDE</code> / <code>WYNXER_IDE</code> or an in-tree Cargo build. See <a href="ide.html">ide</a> and <a href="bobcat.html">bobcat</a>.</p>
 <h2 id="errors">Errors</h2>
 <p>Parse and lint errors are reported with a source excerpt and caret:</p>
 <pre><code>app.wynx:3:1: error: expected Semicolon

@@ -85,6 +85,20 @@ Both commands require a `lynxer.config` in the working directory and take no
 arguments. `--run` returns the program's exit status. **All build artifacts
 live inside `build/`** — nothing is written next to the sources.
 
+## IDE launchers
+
+The IDEs were moved into the standalone [Bobcat](bobcat.md) project, but the
+interpreter keeps the old flags as launchers:
+
+| Command | What it does |
+|---------|--------------|
+| `lynxer --gui-ide` | Launch the Bobcat native GUI IDE, passing this interpreter via `--lynxer` |
+| `lynxer --cli-ide [file.lynx]` | Launch the Bobcat terminal IDE, optionally opening a file |
+
+Both resolve a Bobcat binary from `BOBCAT_IDE` (or the legacy `LYNXER_IDE`),
+beside the interpreter, under `<prefix>/lib/lynxer`, or from
+`bobcat/*/target/{release,debug}`. See [ide.md](ide.md).
+
 ## The AST optimizer
 
 Before execution Lynxer rewrites the parsed program: constant folding,
