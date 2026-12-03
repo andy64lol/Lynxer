@@ -269,7 +269,7 @@ jobs:
           WakeByAddressAll
           WakeByAddressSingle
           EOF
-          if [[ "$(uname -m)" == aarch64 ]]; then
+          if [[ "$MSYSTEM" == CLANGARM64 ]]; then
             llvm-dlltool --machine arm64 \
               --input-def "$work/synchronization.def" \
               --output-lib "$MINGW_PREFIX/lib/libsynchronization.a"
