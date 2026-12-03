@@ -182,9 +182,11 @@ ifeq ($(LYNXER_ON_WINDOWS),1)
 # Rust's Windows GNU toolchains keep import libraries such as
 # `libsynchronization.a` in the target's `lib/self-contained` directory. They
 # are available to Rust's own linker but not necessarily on MinGW GCC's search
-# path when it links this staticlib, so add that directory explicitly.
+# path when it links this staticlib. MSYS2 also installs the CRT import library
+# in its active prefix, so add both library directories explicitly.
 LYNXER_FFI_RUST_LIBDIR = $(shell cygpath -u "$$($(LYNXER_RUSTC) --print target-libdir 2>/dev/null)" 2>/dev/null)
-LYNXER_FFI_LINK_LIBS = $(if $(LYNXER_FFI_RUST_LIBDIR),-L"$(LYNXER_FFI_RUST_LIBDIR)/self-contained",) $(shell cat $(LYNXER_FFI_NATIVE_LIBS) 2>/dev/null)
+LYNXER_FFI_MINGW_LIBDIR = $(shell cygpath -u "$$MINGW_PREFIX" 2>/dev/null)
+LYNXER_FFI_LINK_LIBS = $(if $(LYNXER_FFI_MINGW_LIBDIR),-L"$(LYNXER_FFI_MINGW_LIBDIR)/lib",) $(if $(LYNXER_FFI_RUST_LIBDIR),-L"$(LYNXER_FFI_RUST_LIBDIR)/self-contained",) $(shell cat $(LYNXER_FFI_NATIVE_LIBS) 2>/dev/null)
 else
 LYNXER_FFI_LINK_LIBS =
 endif
