@@ -256,6 +256,30 @@ jobs:
           cargo --version
           pkg-config --modversion libffi || true
 
+      - name: Prepare Rust synchronization import library
+        if: matrix.runner == 'Windows'
+        shell: msys2 {0}
+        run: |
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/synchronization.def" <<'EOF'
+          LIBRARY api-ms-win-core-synch-l1-2-0.dll
+          EXPORTS
+          WaitOnAddress
+          WakeByAddressAll
+          WakeByAddressSingle
+          EOF
+          if [[ "$(uname -m)" == aarch64 ]]; then
+            llvm-dlltool --machine arm64 \
+              --input-def "$work/synchronization.def" \
+              --output-lib "$MINGW_PREFIX/lib/libsynchronization.a"
+          else
+            dlltool --machine i386:x86-64 \
+              --input-def "$work/synchronization.def" \
+              --output-lib "$MINGW_PREFIX/lib/libsynchronization.a"
+          fi
+          test -s "$MINGW_PREFIX/lib/libsynchronization.a"
+
       - name: Configure bindgen headers
         if: matrix.runner == 'Windows'
         shell: msys2 {0}
