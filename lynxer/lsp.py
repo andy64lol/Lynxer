@@ -40,10 +40,10 @@ BUILD = re.compile(
     r"^\s*build\s+[A-Za-z_]\w*\s*\(.*\)\s+named\s+([A-Za-z_]\w*)\s*;"
 )
 STATIC_DIAGNOSTIC = re.compile(
-    r"^(.+):(\d+):(\d+): (error|warning)(?:\[([A-Za-z0-9]+)\])?: (.*)$"
+    r"^(.+):(\d+):(\d+): (error|warning)(?:\[([A-Za-z0-9]+(?: [A-Za-z0-9]+)?)\])?: (.*)$"
 )
 SOURCE_DIAGNOSTIC = re.compile(
-    r"^lynxer: (.+):(\d+):(\d+): (?:\[([A-Za-z0-9]+)\] )?(.*)$"
+    r"^lynxer: (.+):(\d+):(\d+): (?:\[([A-Za-z0-9]+(?: [A-Za-z0-9]+)?)\] )?(.*)$"
 )
 
 KEYWORDS = [
@@ -200,6 +200,8 @@ class LynxerLanguageServer:
             match = STATIC_DIAGNOSTIC.match(line)
             if match:
                 _, line_number, column, severity, code, message = match.groups()
+                if code:
+                    code = code.split()[-1]
                 diagnostics.append(self.make_diagnostic(
                     int(line_number), int(column), severity, message, code
                 ))
@@ -207,6 +209,8 @@ class LynxerLanguageServer:
             match = SOURCE_DIAGNOSTIC.match(line)
             if match:
                 _, line_number, column, code, message = match.groups()
+                if code:
+                    code = code.split()[-1]
                 diagnostics.append(self.make_diagnostic(
                     int(line_number), int(column), "error", message, code
                 ))

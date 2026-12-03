@@ -738,17 +738,17 @@ testWynxerE2E:
 # system libffi through `LYNXER_PLATFORM_LIBS`.
 $(LYNXER_OPTIMIZER_STATICLIB): $(LYNXER_DIR)/rust/optimizer/src/lib.rs $(LYNXER_DIR)/rust/optimizer/Cargo.toml
 	@command -v $(LYNXER_CARGO) >/dev/null 2>&1 || { echo "lynxer: cargo is required to build the Rust optimizer"; exit 1; }
-	$(LYNXER_CARGO) build -p lynxer_optimizer --release \
+	RUSTFLAGS="-C relocation-model=pic $(LYNXER_ISA_RUSTFLAGS)" $(LYNXER_CARGO) build -p lynxer_optimizer --release \
 	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR)
 
 $(LYNXER_CONFIG_STATICLIB): $(LYNXER_DIR)/rust/config/src/lib.rs $(LYNXER_DIR)/rust/config/Cargo.toml
 	@command -v $(LYNXER_CARGO) >/dev/null 2>&1 || { echo "lynxer: cargo is required to build the Rust config port"; exit 1; }
-	$(LYNXER_CARGO) build -p lynxer_config --release \
+	RUSTFLAGS="-C relocation-model=pic $(LYNXER_ISA_RUSTFLAGS)" $(LYNXER_CARGO) build -p lynxer_config --release \
 	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR)
 
 $(LYNXER_LEXER_STATICLIB): $(LYNXER_DIR)/rust/lexer/src/lib.rs $(LYNXER_DIR)/rust/lexer/Cargo.toml
 	@command -v $(LYNXER_CARGO) >/dev/null 2>&1 || { echo "lynxer: cargo is required to build the Rust lexer port"; exit 1; }
-	$(LYNXER_CARGO) build -p lynxer_lexer --release \
+	RUSTFLAGS="-C relocation-model=pic $(LYNXER_ISA_RUSTFLAGS)" $(LYNXER_CARGO) build -p lynxer_lexer --release \
 	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR)
 
 $(LYNXER_TARGET): $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB)
@@ -758,15 +758,15 @@ $(LYNXER_TARGET): $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_S
 # The embedding runtime: the same objects without `main.o`. Windows uses a
 # DEF file and produces a MinGW import library; ELF uses a version script.
 ifeq ($(LYNXER_ON_WINDOWS),1)
-$(LYNXER_SHARED): $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_SHARED_EXPORTS)
-	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) -shared $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) -o $@ \
+$(LYNXER_SHARED): $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB) $(LYNXER_SHARED_EXPORTS)
+	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) -shared $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB) -o $@ \
 	    $(LYNXER_SHARED_EXPORTS) -Wl,--exclude-all-symbols -Wl,--out-implib=$(LYNXER_SHARED_IMPORT) \
 	    $(LYNXER_PLATFORM_LIBS) $(LYNXER_FFI_LINK_LIBS)
 $(LYNXER_SHARED_IMPORT): $(LYNXER_SHARED)
 	@test -f $@ || { rm -f $(LYNXER_SHARED); $(MAKE) --no-print-directory $(LYNXER_SHARED); }
 else
-$(LYNXER_SHARED): $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_SHARED_EXPORTS)
-	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) -shared $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) -o $@ \
+$(LYNXER_SHARED): $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB) $(LYNXER_SHARED_EXPORTS)
+	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) -shared $(LYNXER_SHARED_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB) -o $@ \
 	    -Wl,--version-script=$(LYNXER_SHARED_EXPORTS) -Wl,-soname,liblynxer.so \
 	    $(LYNXER_PLATFORM_LIBS) $(LYNXER_FFI_LINK_LIBS)
 endif
@@ -974,7 +974,7 @@ expected="program must define fn main()"; \
 	output="$$($(CLYX) $(LYNXER_ERROR_FIXTURE) 2>&1)"; \
 	status=$$?; \
 	set -e; \
-expected="lynxer: $(LYNXER_ERROR_FIXTURE):4:8: [variableUnknown] unknown variable 'missing'"; \
+expected="lynxer: $(LYNXER_ERROR_FIXTURE):4:8: [LE067 variableUnknown] unknown variable 'missing'"; \
 	case "$$output" in "$$expected"*) ;; \
 	*) echo "expected source-located error: $$expected"; \
 	echo "received (status $$status): $$output"; exit 1;; \
@@ -988,7 +988,7 @@ expected="lynxer: $(LYNXER_ERROR_FIXTURE):4:8: [variableUnknown] unknown variabl
 	output="$$($(CLYX) $(LYNXER_MODULE_ERROR_FIXTURE) 2>&1)"; \
 	status=$$?; \
 	set -e; \
-expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [charAtIndexIsOutOfRange] charAt() index is out of range"; \
+expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [LE000 charAtIndexIsOutOfRange] charAt() index is out of range"; \
 	case "$$output" in "$$expected"*) ;; \
 	*) echo "expected module-located error: $$expected"; \
 	echo "received (status $$status): $$output"; exit 1;; \
@@ -1136,7 +1136,7 @@ expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [charAtIndexIsOutOfRange] cha
 	output="$$($(CLYX) $(LYNXER_DIR)/examples/m3_errors.lynx 2>&1)"; \
 	status=$$?; \
 	set -e; \
-expected="lynxer: $(LYNXER_DIR)/examples/m3_errors.lynx:4:5: [valueIsOutOfRangeForType] value 200 is out of range for type 'int8'"; \
+expected="lynxer: $(LYNXER_DIR)/examples/m3_errors.lynx:4:5: [LE000 valueIsOutOfRangeForType] value 200 is out of range for type 'int8'"; \
 	case "$$output" in "$$expected"*) ;; \
 	*) echo "expected out-of-range error: $$expected"; \
 	echo "received (status $$status): $$output"; exit 1;; \
@@ -1150,7 +1150,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_errors.lynx:4:5: [valueIsOutOfRangeF
 	output="$$($(CLYX) $(LYNXER_DIR)/examples/m3_const.lynx 2>&1)"; \
 	status=$$?; \
 	set -e; \
-expected="lynxer: $(LYNXER_DIR)/examples/m3_const.lynx:5:5: [variableIsConstantAndCannotBeReassigned] variable 'frozen' is constant and cannot be reassigned"; \
+expected="lynxer: $(LYNXER_DIR)/examples/m3_const.lynx:5:5: [LE000 variableIsConstantAndCannotBeReassigned] variable 'frozen' is constant and cannot be reassigned"; \
 	case "$$output" in "$$expected"*) ;; \
 	*) echo "expected const reassignment error: $$expected"; \
 	echo "received (status $$status): $$output"; exit 1;; \
@@ -1164,7 +1164,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_const.lynx:5:5: [variableIsConstantA
 	output="$$($(CLYX) $(LYNXER_DIR)/examples/m3_vargroup.lynx 2>&1)"; \
 	status=$$?; \
 	set -e; \
-expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [vargroupAndLegacyClassFieldAssignmentRequiresAnExplicitType] Vargroup and legacy class-field assignment requires an explicit type"; \
+expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [LE000 vargroupAndLegacyClassFieldAssignmentRequiresAnExplicitType] Vargroup and legacy class-field assignment requires an explicit type"; \
 	case "$$output" in "$$expected"*) ;; \
 	*) echo "expected vargroup explicit-type error: $$expected"; \
 	echo "received (status $$status): $$output"; exit 1;; \
@@ -1203,7 +1203,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [vargroupAndLegac
 	$(CLYX_TMP)_function_deprecations.out; then \
 	echo "function declaration fixture output mismatch"; \
 	rm -f $(CLYX_TMP)_function_deprecations.out $(CLYX_TMP)_function_deprecations.err; exit 1; fi
-	@if [ "$$(grep -c 'warning\[deprecatedFunctionDeclaration\]' $(CLYX_TMP)_function_deprecations.err)" -ne 4 ] || \
+	@if [ "$$(grep -c 'warning\[.*deprecatedFunctionDeclaration\]' $(CLYX_TMP)_function_deprecations.err)" -ne 4 ] || \
 	! grep -Fq "'global' function declarations are deprecated; use 'fn'" $(CLYX_TMP)_function_deprecations.err || \
 	! grep -Fq "'func' function declarations are deprecated; use 'fn'" $(CLYX_TMP)_function_deprecations.err || \
 	! grep -Fq "'local' function declarations are deprecated; use 'fn'" $(CLYX_TMP)_function_deprecations.err; then \
@@ -1217,7 +1217,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [vargroupAndLegac
 	cat $(CLYX_TMP)_function_deprecations_lint.out $(CLYX_TMP)_function_deprecations_lint.err; \
 	rm -f $(CLYX_TMP)_function_deprecations_lint.out $(CLYX_TMP)_function_deprecations_lint.err; exit 1; }
 	@if ! grep -Fq '(4 warning(s))' $(CLYX_TMP)_function_deprecations_lint.out || \
-	[ "$$(grep -c 'warning\[deprecatedFunctionDeclaration\]' $(CLYX_TMP)_function_deprecations_lint.err)" -ne 4 ]; then \
+	[ "$$(grep -c 'warning\[.*deprecatedFunctionDeclaration\]' $(CLYX_TMP)_function_deprecations_lint.err)" -ne 4 ]; then \
 	echo "expected lint to count all four legacy function warnings"; \
 	cat $(CLYX_TMP)_function_deprecations_lint.out $(CLYX_TMP)_function_deprecations_lint.err; \
 	rm -f $(CLYX_TMP)_function_deprecations_lint.out $(CLYX_TMP)_function_deprecations_lint.err; exit 1; fi
@@ -1230,7 +1230,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [vargroupAndLegac
 	rm -f $(CLYX_TMP)_class_template.out $(CLYX_TMP)_class_template.err; exit 1; }
 	@if ! diff -u $(LYNXER_CLASS_TEMPLATE_DEPRECATIONS_FIXTURE:.lynx=.expected) \
 	$(CLYX_TMP)_class_template.out || \
-	[ "$$(grep -c 'warning\[deprecatedClassDeclaration\]' $(CLYX_TMP)_class_template.err)" -ne 1 ] || \
+	[ "$$(grep -c 'warning\[.*deprecatedClassDeclaration\]' $(CLYX_TMP)_class_template.err)" -ne 1 ] || \
 	! grep -Fq "'class' declarations are deprecated; use 'template'" $(CLYX_TMP)_class_template.err; then \
 	echo "expected a working template and one deprecated class warning"; \
 	cat $(CLYX_TMP)_class_template.out $(CLYX_TMP)_class_template.err; \
@@ -1343,7 +1343,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [vargroupAndLegac
 	done
 	@echo "architecture module host-guard tests passed"
 	@if output="$$($(CLYX) $(LYNXER_DIR)/examples/winapi_legacy_deprecation.lynx 2>&1)"; then status=0; else status=$$?; fi; \
-	if [ $$status -eq 0 ] || ! printf '%s\n' "$$output" | grep -q 'warning\[deprecatedWinApiBuiltin\]'; then \
+	if [ $$status -eq 0 ] || ! printf '%s\n' "$$output" | grep -q 'warning\[.*deprecatedWinApiBuiltin\]'; then \
 	echo "legacy WinAPI calls did not produce the deprecation warning:"; printf '%s\n' "$$output"; exit 1; fi
 	@if [ -n "$(LYNXER_PROGRAM_ARGS_FIXTURE)" ]; then \
 	output="$$(LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 $(CLYX) $(LYNXER_PROGRAM_ARGS_FIXTURE) alpha "beta gamma" 2>&1)"; \
@@ -1525,7 +1525,7 @@ testLynxerGlobalDeprecation: $(LYNXER_TARGET)
 	printf 'fn setup(){ int total = 7; }\nfn main(){ println(global.total); global.println("ok"); }\n' > "$$src"; \
 	if ! $(CLYX) "$$src" > $(CLYX_TMP)_gp.out 2> $(CLYX_TMP)_gp.err; then \
 		echo "global-prefix program failed to run"; cat $(CLYX_TMP)_gp.err; cleanup; exit 1; fi; \
-	if [ "$$(grep -c 'warning\[deprecatedGlobalPrefix\]' $(CLYX_TMP)_gp.err)" -ne 2 ]; then \
+	if [ "$$(grep -c 'warning\[.*deprecatedGlobalPrefix\]' $(CLYX_TMP)_gp.err)" -ne 2 ]; then \
 		echo "expected 2 global-prefix warnings on a source run"; cat $(CLYX_TMP)_gp.err; cleanup; exit 1; fi; \
 	if ! grep -Fq "use 'total' instead" $(CLYX_TMP)_gp.err || \
 	   ! grep -Fq "use 'println' instead" $(CLYX_TMP)_gp.err; then \
@@ -1534,7 +1534,7 @@ testLynxerGlobalDeprecation: $(LYNXER_TARGET)
 		echo "deprecation warning changed program output"; cleanup; exit 1; fi; \
 	if ! $(CLYX) --lint "$$src" > $(CLYX_TMP)_gp_lint.out 2> $(CLYX_TMP)_gp_lint.err; then \
 		echo "--lint failed on a global-prefix program"; cleanup; exit 1; fi; \
-	if [ "$$(grep -c 'warning\[deprecatedGlobalPrefix\]' $(CLYX_TMP)_gp_lint.err)" -ne 2 ]; then \
+	if [ "$$(grep -c 'warning\[.*deprecatedGlobalPrefix\]' $(CLYX_TMP)_gp_lint.err)" -ne 2 ]; then \
 		echo "--lint did not report the global-prefix warnings"; cleanup; exit 1; fi; \
 	cp "$$src" "$$tooling"; \
 	$(CLYX) --format "$$tooling" > /dev/null 2> $(CLYX_TMP)_gp_tool.err; \

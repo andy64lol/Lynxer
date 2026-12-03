@@ -625,7 +625,7 @@ int installBinary(const char* argv0) {
         std::cerr << message("error.retry_permission",
                              "lynxer: re-run with permission to write {0} "
                              "(for example with sudo)",
-                             {{"{0}", prefix}}) << '\n';
+                             {{"{0}", prefix.string()}}) << '\n';
         return 1;
     }
 
@@ -650,12 +650,13 @@ int uninstallBinary() {
     if (linkError) {
         std::cerr << message("error.could_not_remove",
                              "lynxer: could not remove {0}: {1}",
-                             {{"{0}", linkPath}, {"{1}", linkError.message()}})
+                             {{"{0}", linkPath.string()},
+                              {"{1}", linkError.message()}})
                   << '\n';
         std::cerr << message("error.retry_permission",
                              "lynxer: re-run with permission to write {0} "
                              "(for example with sudo)",
-                             {{"{0}", prefix}}) << '\n';
+                             {{"{0}", prefix.string()}}) << '\n';
         return 1;
     }
     std::error_code libError;
@@ -664,18 +665,19 @@ int uninstallBinary() {
     if (libError) {
         std::cerr << message("error.could_not_remove",
                              "lynxer: could not remove {0}: {1}",
-                             {{"{0}", libDir}, {"{1}", libError.message()}})
+                             {{"{0}", libDir.string()},
+                              {"{1}", libError.message()}})
                   << '\n';
         std::cerr << message("error.retry_permission",
                              "lynxer: re-run with permission to write {0} "
                              "(for example with sudo)",
-                             {{"{0}", prefix}}) << '\n';
+                             {{"{0}", prefix.string()}}) << '\n';
         return 1;
     }
     if (!removedLink && removedLib == 0) {
         std::cerr << message("error.nothing_to_uninstall",
                              "lynxer: nothing to uninstall under {0}",
-                             {{"{0}", prefix}}) << '\n';
+                             {{"{0}", prefix.string()}}) << '\n';
         return 1;
     }
     if (removedLink) {
