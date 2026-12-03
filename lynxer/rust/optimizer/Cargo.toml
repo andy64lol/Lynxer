@@ -5,4 +5,7 @@ edition = "2021"
 description = "First Rust slice of the Lynxer implementation: the AST optimizer"
 publish = false
 
+[lib]
+crate-type = ["lib", "staticlib"]
+
 [dependencies]

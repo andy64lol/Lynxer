@@ -8,7 +8,7 @@ PYTHON   ?= $(shell command -v python3 2>/dev/null || command -v python 2>/dev/n
 # Every path is repo-root relative.
 LYNXER_DIR := lynxer
 LYNXER_TARGET := $(LYNXER_DIR)/lynxer
-LYNXER_SOURCES := $(addprefix $(LYNXER_DIR)/,main.cpp shell.cpp lexer.cpp runtime.cpp types.cpp builtins.cpp ops.cpp ast.cpp optimizer.cpp formatter.cpp parser.cpp lint.cpp debugger.cpp config.cpp bundle.cpp interrupt.cpp native_value.cpp exports.cpp embed.cpp platform.cpp winapi.cpp poll_win.cpp)
+LYNXER_SOURCES := $(addprefix $(LYNXER_DIR)/,main.cpp shell.cpp lexer.cpp runtime.cpp types.cpp builtins.cpp ops.cpp ast.cpp optimizer.cpp formatter.cpp parser.cpp lint.cpp debugger.cpp config.cpp bundle.cpp interrupt.cpp native_value.cpp exports.cpp embed.cpp platform.cpp winapi.cpp poll_win.cpp iocp.cpp)
 LYNXER_OBJECTS := $(LYNXER_SOURCES:.cpp=.o)
 LYNXER_OBJECTS_ARM64 := $(LYNXER_SOURCES:.cpp=.o-arm64)
 LYNXER_HEADERS := $(wildcard $(LYNXER_DIR)/*.hpp)
@@ -158,6 +158,7 @@ LYNXER_RUST_STDLIB_STAMP := $(LYNXER_RUST_TARGET_DIR)/release/lynxer_stdlib.stam
 # directly into the interpreter, and cargo is required to build it.
 LYNXER_FFI_ABI_HEADER := $(LYNXER_DIR)/ffi_abi.h
 LYNXER_FFI_STATICLIB := $(LYNXER_RUST_TARGET_DIR)/release/liblynxer_ffi.a
+LYNXER_OPTIMIZER_STATICLIB := $(LYNXER_RUST_TARGET_DIR)/release/liblynxer_optimizer.a
 # `rustc --print native-static-libs` records the native libraries the staticlib
 # needs at the final link: Windows system DLL imports (ntdll, ws2_32, userenv,
 # ...) and the C runtime. A Rust staticlib does not carry its dependencies'
@@ -724,8 +725,13 @@ testWynxerE2E:
 # dependency: `-lpthread -ldl -lm` are the Rust runtime's. Windows builds the
 # vendored libffi into the staticlib, so it needs no `-lffi`; POSIX links the
 # system libffi through `LYNXER_PLATFORM_LIBS`.
-$(LYNXER_TARGET): $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB)
-	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) $(LYNXER_EXE_LDFLAGS) $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) -o $@ \
+$(LYNXER_OPTIMIZER_STATICLIB): $(LYNXER_DIR)/rust/optimizer/src/lib.rs $(LYNXER_DIR)/rust/optimizer/Cargo.toml
+	@command -v $(LYNXER_CARGO) >/dev/null 2>&1 || { echo "lynxer: cargo is required to build the Rust optimizer"; exit 1; }
+	$(LYNXER_CARGO) build -p lynxer_optimizer --release \
+	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR)
+
+$(LYNXER_TARGET): $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB)
+	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) $(LYNXER_EXE_LDFLAGS) $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) -o $@ \
 	    $(LYNXER_PLATFORM_LIBS) $(LYNXER_FFI_LINK_LIBS)
 
 # The embedding runtime: the same objects without `main.o`. Windows uses a

@@ -767,6 +767,11 @@ int validateInterpreter() {
 
 // The optimizer report is diagnostic only: it goes to stderr and only when
 // LYNXER_OPT_REPORT is set, so no program output ever depends on it.
+// Rust migration slice 1 is linked in as a static library. The C++ pass is
+// still authoritative for program semantics; the Rust side reports its ABI
+// version under the opt-in diagnostic so the wired path is observable.
+extern "C" unsigned int lynxer_rust_optimizer_version();
+
 void reportOptimization() {
     if (std::getenv("LYNXER_OPT_REPORT") == nullptr) {
         return;
@@ -775,6 +780,7 @@ void reportOptimization() {
     std::cerr << "optimizer: constant folds=" << stats.constantFolds
               << ", short-circuits=" << stats.shortCircuits
               << ", dead branches=" << stats.deadBranches << '\n';
+    std::cerr << "optimizer: rust slice v" << lynxer_rust_optimizer_version() << '\n';
 }
 
 int runProgram(const std::string& display, const std::string& source) {

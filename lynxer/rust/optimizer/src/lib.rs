@@ -6,6 +6,38 @@
 //! reason as the C++ pass: Lynxer is dynamically typed, `+` may concatenate,
 //! and arithmetic raises on non-numeric operands.
 
+/// C ABI for the C++ host. Only diagnostic counters and pure literal folding
+/// cross the boundary — no Lynxer values or AST nodes are marshalled yet.
+#[no_mangle]
+pub extern "C" fn lynxer_rust_optimizer_version() -> u32 {
+    1
+}
+
+/// Fold an integer binary operation. Returns 1 when the operation was folded,
+/// 0 on unsupported operators or overflow (the C++ pass then handles it).
+#[no_mangle]
+pub extern "C" fn lynxer_rust_fold_i64(
+    op: u8,
+    left: i64,
+    right: i64,
+    output: *mut i64,
+) -> i32 {
+    let value = match op {
+        b'+' => left.checked_add(right),
+        b'-' => left.checked_sub(right),
+        b'*' => left.checked_mul(right),
+        b'/' if right != 0 => left.checked_div(right),
+        _ => None,
+    };
+    match value {
+        Some(value) if !output.is_null() => {
+            unsafe { *output = value };
+            1
+        }
+        _ => 0,
+    }
+}
+
 /// Counters for the optimization pass. Diagnostic only — `LYNXER_OPT_REPORT`
 /// prints them; they never affect program output.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -504,3 +504,14 @@ reuses the same `LynxerFfiArg`/`LynxerFfiResult` wire types and the same
 `cdecl:` signature grammar and aliases described above. See
 [embedding.md](embedding.md) for the syntax, the C type mapping and the build
 flags.
+
+## Deliberate ABI boundary
+
+The frozen `lynxer_module_init_v1` ABI does not expose explicit custom struct
+packing or struct return/out-parameter marshalling. On Windows x64 the generic
+FFI uses the platform's default ABI layout; on 32-bit Windows `stdcall:` is
+supported. Adding custom packing would change the frozen ABI and break existing
+native backends, so it is recorded here as a boundary rather than as an implied
+future feature. Pass structs by value with the platform layout, or encode them
+as JSON strings across the ABI (the standard library's document modules use
+that pattern).
