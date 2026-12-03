@@ -9,3 +9,7 @@ build/
 *.swp
 *.swo
 .DS_Store
+
+# WASM build artifacts
+wasm/target/
+wasm/*.wasm
