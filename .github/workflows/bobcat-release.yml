@@ -1,0 +1,102 @@
+name: Release Bobcat
+
+# Tag-triggered release for both Bobcat IDEs. The GUI IDE has a slow LTO link,
+# so each job gets a generous timeout and its own Rust cache.
+
+on:
+  push:
+    tags:
+      - 'bobcat-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Bobcat version (without v)'
+        required: true
+        type: string
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+            suffix: ''
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+            suffix: ''
+          - os: windows-latest
+            target: windows-amd64
+            suffix: '.exe'
+          - os: windows-11-arm
+            target: windows-arm64
+            suffix: '.exe'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            bobcat/cli -> target
+            bobcat/ide -> target
+
+      - name: Install GUI dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1 libx11-6 libxkbcommon0 libwayland-client0 libudev1
+
+      - name: Build both IDEs
+        run: |
+          cargo build --release --manifest-path bobcat/cli/Cargo.toml
+          cargo build --release --manifest-path bobcat/ide/Cargo.toml
+
+      - name: Test the terminal IDE
+        run: cargo test --manifest-path bobcat/cli/Cargo.toml
+
+      - name: Stage binaries
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "bobcat/cli/target/release/bobcat-cli${{ matrix.suffix }}" dist/
+          cp "bobcat/ide/target/release/bobcat-ide${{ matrix.suffix }}" dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bobcat-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="${{ inputs.version || github.ref_name }}"
+          version="${ref#bobcat-v}"
+          gh release create "bobcat-v$version" dist/* --generate-notes \
+            --title "Bobcat v$version" \
+            --notes "Standalone Bobcat terminal and GUI IDEs for Linux and Windows on amd64/arm64."

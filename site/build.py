@@ -41,7 +41,7 @@ GROUPS: list[tuple[str, list[str]]] = [
     ("Wynxer (web language)",
      ["wynxer.md", "wynxer-language.md", "wynxer-wpf.md", "wynxer-cli.md", "wynxer-js-abi.md"]),
     ("Bobcat (IDEs)",
-     ["bobcat.md", "bobcat-cli.md", "bobcat-ide.md"]),
+     ["bobcat.md", "bobcat-cli.md", "bobcat-ide.md", "bobcat-showcase.md"]),
 ]
 
 STDLIB_MODULES = [

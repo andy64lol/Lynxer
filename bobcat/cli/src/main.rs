@@ -4,6 +4,7 @@
 //! into an independent binary. It edits `.lynx`, `.wynx` and `.wpf` files and
 //! drives the matching engine (`lynxer` or `wynxer`) for Run / Lint / Format.
 
+mod config;
 mod project;
 
 use crossterm::{
@@ -53,6 +54,14 @@ struct App {
     /// Explicit engine paths supplied by a launcher (`wynxer --cli-ide`).
     wynxer_bin: String,
     lynxer_bin: String,
+    config: config::Config,
+    /// Optional second editor buffer (split panes).
+    secondary: Option<(PathBuf, Vec<String>, (usize, usize))>,
+    active_pane: usize,
+    /// Integrated terminal panel: visible flag, input buffer, output lines.
+    terminal_open: bool,
+    terminal_input: String,
+    terminal_output: Vec<String>,
 }
 
 impl App {
@@ -74,7 +83,21 @@ impl App {
             project: project.clone(),
             wynxer_bin: "wynxer".to_string(),
             lynxer_bin: "lynxer".to_string(),
+            config: config::Config::load(),
+            secondary: None,
+            active_pane: 0,
+            terminal_open: false,
+            terminal_input: String::new(),
+            terminal_output: Vec::new(),
         };
+        // Configured workspace roots: open the first valid one on startup.
+        for root in app.config.roots.clone() {
+            if root.is_dir() {
+                app.status = format!("Workspace root: {}", root.display());
+                app.log(&app.status.clone());
+                break;
+            }
+        }
         if let Some(p) = &project {
             // Open the configured entry page so the specialised mode starts
             // with the project's page already loaded.
@@ -284,11 +307,11 @@ impl App {
     }
 
     fn insert(&mut self, text: &str) {
-        let (line, col) = self.cursor;
-        if line >= self.lines.len() {
+        let (line, col) = *self.active_cursor();
+        if line >= self.active_lines().len() {
             return;
         }
-        let chars: Vec<char> = self.lines[line].chars().collect();
+        let chars: Vec<char> = self.active_lines()[line].chars().collect();
         let mut new_line = String::new();
         for c in chars.iter().take(col) {
             new_line.push(*c);
@@ -297,35 +320,35 @@ impl App {
         for c in chars.iter().skip(col) {
             new_line.push(*c);
         }
-        self.lines[line] = new_line;
-        self.cursor.1 += text.chars().count();
+        self.active_lines()[line] = new_line;
+        self.active_cursor().1 += text.chars().count();
         self.dirty = true;
     }
 
     fn backspace(&mut self) {
-        let (line, col) = self.cursor;
+        let (line, col) = *self.active_cursor();
         if col > 0 {
-            if let Some(cur) = self.lines.get_mut(line) {
+            if let Some(cur) = self.active_lines().get_mut(line) {
                 let mut chars: Vec<char> = cur.chars().collect();
                 if col <= chars.len() {
                     chars.remove(col - 1);
                     *cur = chars.into_iter().collect();
                 }
             }
-            self.cursor.1 -= 1;
+            self.active_cursor().1 -= 1;
         } else if line > 0 {
-            let current = self.lines.remove(line);
-            let prev_len = self.lines[line - 1].chars().count();
-            self.lines[line - 1].push_str(&current);
-            self.cursor = (line - 1, prev_len);
+            let current = self.active_lines().remove(line);
+            let prev_len = self.active_lines()[line - 1].chars().count();
+            self.active_lines()[line - 1].push_str(&current);
+            *self.active_cursor() = (line - 1, prev_len);
         }
         self.ensure_visible();
         self.dirty = true;
     }
 
     fn delete(&mut self) {
-        let (line, col) = self.cursor;
-        if let Some(cur) = self.lines.get_mut(line) {
+        let (line, col) = *self.active_cursor();
+        if let Some(cur) = self.active_lines().get_mut(line) {
             let mut chars: Vec<char> = cur.chars().collect();
             if col < chars.len() {
                 chars.remove(col);
@@ -336,16 +359,127 @@ impl App {
     }
 
     fn enter(&mut self) {
-        let (line, col) = self.cursor;
-        let current = self.lines[line].clone();
+        let (line, col) = *self.active_cursor();
+        let current = self.active_lines()[line].clone();
         let chars: Vec<char> = current.chars().collect();
         let before: String = chars.iter().take(col).collect();
         let after: String = chars.iter().skip(col).collect();
-        self.lines[line] = before;
-        self.lines.insert(line + 1, after);
-        self.cursor = (line + 1, 0);
+        self.active_lines()[line] = before;
+        self.active_lines().insert(line + 1, after);
+        *self.active_cursor() = (line + 1, 0);
         self.ensure_visible();
         self.dirty = true;
+    }
+
+    /// Lines of the focused pane.
+    fn active_lines(&mut self) -> &mut Vec<String> {
+        if self.active_pane == 1 {
+            &mut self.secondary.as_mut().expect("split pane").1
+        } else {
+            &mut self.lines
+        }
+    }
+
+    /// Cursor of the focused pane.
+    fn active_cursor(&mut self) -> &mut (usize, usize) {
+        if self.active_pane == 1 {
+            &mut self.secondary.as_mut().expect("split pane").2
+        } else {
+            &mut self.cursor
+        }
+    }
+
+    fn toggle_split(&mut self) {
+        if self.secondary.is_none() {
+            let path = self.path.clone().unwrap_or_else(|| PathBuf::from("<untitled>"));
+            self.secondary = Some((path, self.lines.clone(), self.cursor));
+            self.status = "Split pane opened (Ctrl+Tab to switch)".into();
+        } else {
+            self.secondary = None;
+            self.active_pane = 0;
+            self.status = "Split pane closed".into();
+        }
+    }
+
+    fn next_pane(&mut self) {
+        if self.secondary.is_some() {
+            self.active_pane = if self.active_pane == 0 { 1 } else { 0 };
+            self.status = format!("Pane {}", self.active_pane + 1);
+        }
+    }
+
+    fn run_terminal(&mut self, command: &str) {
+        if command.trim().is_empty() {
+            return;
+        }
+        self.terminal_output.push(format!("$ {}", command));
+        let result = if cfg!(windows) {
+            std::process::Command::new("cmd").args(["/C", command]).output()
+        } else {
+            std::process::Command::new("sh").args(["-c", command]).output()
+        };
+        match result {
+            Ok(output) => {
+                for line in String::from_utf8_lossy(&output.stdout).lines() {
+                    self.terminal_output.push(line.to_string());
+                }
+                for line in String::from_utf8_lossy(&output.stderr).lines() {
+                    self.terminal_output.push(line.to_string());
+                }
+            }
+            Err(e) => self.terminal_output.push(format!("error: {e}")),
+        }
+        if self.terminal_output.len() > 200 {
+            self.terminal_output.drain(..self.terminal_output.len() - 200);
+        }
+    }
+
+    /// Move the cursor to the start of the previous / next word.
+    fn move_word(&mut self, direction: isize) {
+        let line = self.cursor.0;
+        let chars: Vec<char> = self.active_lines()[line].chars().collect();
+        let mut col = self.cursor.1 as isize;
+        loop {
+            col += direction;
+            if col < 0 { col = 0; break; }
+            if col as usize >= chars.len() { col = chars.len() as isize; break; }
+            if !chars[col as usize].is_alphanumeric() && chars[col as usize] != '_' { break; }
+        }
+        self.cursor.1 = col as usize;
+    }
+
+    fn duplicate_line(&mut self) {
+        let line = self.cursor.0;
+        if let Some(text) = self.active_lines().get(line).cloned() {
+            self.active_lines().insert(line + 1, text);
+            *self.active_cursor() = (line + 1, self.cursor.1);
+            self.dirty = true;
+        }
+    }
+
+    fn delete_line(&mut self) {
+        let line = self.cursor.0;
+        if self.active_lines().len() <= 1 {
+            self.active_lines()[0].clear();
+            self.cursor.1 = 0;
+        } else {
+            self.active_lines().remove(line);
+            self.cursor.0 = line.min(self.active_lines().len() - 1);
+            self.cursor.1 = 0;
+        }
+        self.dirty = true;
+    }
+
+    fn toggle_comment(&mut self) {
+        let line = self.cursor.0;
+        if let Some(text) = self.active_lines().get_mut(line) {
+            if let Some(rest) = text.strip_prefix("// ") {
+                *text = rest.to_string();
+            } else {
+                *text = format!("// {}", text);
+            }
+            self.dirty = true;
+        }
     }
 
     fn handle_key(&mut self, key: KeyEvent) {
@@ -374,14 +508,59 @@ impl App {
             return;
         }
 
+        // Integrated terminal panel input takes priority over editor keys.
+        if self.terminal_open {
+            match key.code {
+                KeyCode::Esc => self.terminal_open = false,
+                KeyCode::Enter => {
+                    let command = std::mem::take(&mut self.terminal_input);
+                    self.run_terminal(&command);
+                }
+                KeyCode::Backspace => { self.terminal_input.pop(); }
+                KeyCode::Char(c) if !ctrl => self.terminal_input.push(c),
+                _ => {}
+            }
+            return;
+        }
+
+        let key_name = match key.code {
+            KeyCode::Char(c) => c.to_ascii_lowercase().to_string(),
+            KeyCode::Backspace => "backspace".to_string(),
+            KeyCode::Tab => "tab".to_string(),
+            _ => String::new(),
+        };
+        if self.config.matches("quit", ctrl, &key_name) { self.quit = true; }
+        if self.config.matches("save", ctrl, &key_name) { self.save(); }
+        if self.config.matches("open", ctrl, &key_name) {
+            self.prompt = Some((PromptAction::Open, String::new()));
+        }
+        if self.config.matches("panel", ctrl, &key_name) {
+            self.show_output = !self.show_output;
+        }
+        if self.config.matches("split", ctrl, &key_name) { self.toggle_split(); }
+        if self.config.matches("next-pane", ctrl, &key_name) { self.next_pane(); }
+        if self.config.matches("terminal", ctrl, &key_name) {
+            self.terminal_open = !self.terminal_open;
+        }
+
         match key.code {
-            KeyCode::Char('q') if ctrl => self.quit = true,
+            KeyCode::Char('q') if ctrl && !self.config.matches("quit", true, "q") => self.quit = true,
             KeyCode::Esc => self.show_output = false,
-            KeyCode::Char('s') if ctrl => self.save(),
-            KeyCode::Char('o') if ctrl => {
+            KeyCode::Char('s') if ctrl && !self.config.matches("save", true, "s") => self.save(),
+            KeyCode::Char('o') if ctrl && !self.config.matches("open", true, "o") => {
                 self.prompt = Some((PromptAction::Open, String::new()));
             }
-            KeyCode::Char('p') if ctrl => self.show_output = !self.show_output,
+            KeyCode::Char('p') if ctrl && !self.config.matches("panel", true, "p") => {
+                self.show_output = !self.show_output;
+            }
+            KeyCode::Char('\\') if ctrl => self.toggle_split(),
+            KeyCode::Tab if ctrl => self.next_pane(),
+            KeyCode::Char('`') if ctrl => self.terminal_open = !self.terminal_open,
+            KeyCode::Left if ctrl => self.move_word(-1),
+            KeyCode::Right if ctrl => self.move_word(1),
+            KeyCode::Char('d') if ctrl => self.duplicate_line(),
+            KeyCode::Char('k') if ctrl => self.delete_line(),
+            KeyCode::Char('/') if ctrl => self.toggle_comment(),
             KeyCode::F(1) => {
                 if let Some(project) = &self.project {
                     self.log(&format!(
@@ -389,7 +568,7 @@ impl App {
                         project.name, project.port, project.entry
                     ));
                 } else {
-                    self.log("Keys: Ctrl+O open | Ctrl+S save | F5 run | F6 lint | F7 format | Ctrl+P panel | Ctrl+Q quit");
+                    self.log("Keys: Ctrl+O open | Ctrl+S save | F5 run | F6 lint | F7 format | Ctrl+P panel | Ctrl+Q quit | Ctrl+D duplicate  Ctrl+K delete line  Ctrl+/ comment  Ctrl+Left/Right word");
                 }
                 self.show_output = true;
             }
@@ -414,29 +593,108 @@ impl App {
     }
 }
 
+fn highlight_style(text: &str, theme: config::Theme) -> Vec<Span<'static>> {
+    let trimmed = text.trim_start();
+    let style = match theme {
+        config::Theme::Dark => Style::default().fg(Color::Rgb(0x56, 0x9c, 0xd6)),
+        config::Theme::Light => Style::default().fg(Color::Rgb(0x0b, 0x4d, 0x82)),
+    };
+    let comment = match theme {
+        config::Theme::Dark => Style::default().fg(Color::Rgb(0x6a, 0x99, 0x55)),
+        config::Theme::Light => Style::default().fg(Color::Rgb(0x3a, 0x6b, 0x2a)),
+    };
+    if trimmed.starts_with("//") || trimmed.starts_with('#') {
+        return vec![Span::styled(text.to_string(), comment)];
+    }
+    let keywords = ["fn", "int", "str", "float", "bool", "if", "elif", "else",
+                    "while", "for", "return", "import", "export", "struct",
+                    "enum", "macro", "pub", "js", "jsExpr", "jsImport"];
+    if keywords.iter().any(|k| trimmed.starts_with(k)
+        && trimmed[k.len()..].chars().next().map(|c| !c.is_alphanumeric() && c != '_').unwrap_or(true)) {
+        return vec![Span::styled(text.to_string(), style)];
+    }
+    vec![Span::raw(text.to_string())]
+}
+
+fn render_editor(frame: &mut Frame, area: ratatui::layout::Rect, app: &App, pane: usize) {
+    let (lines, cursor, scroll, active) = if pane == 1 {
+        if let Some((_, secondary, secondary_cursor)) = &app.secondary {
+            (secondary.as_slice(), *secondary_cursor, 0usize, app.active_pane == 1)
+        } else {
+            return;
+        }
+    } else {
+        (app.lines.as_slice(), app.cursor, app.scroll, app.active_pane == 0)
+    };
+    let blocks = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(5), Constraint::Min(1)])
+        .split(area);
+    let height = blocks[1].height as usize;
+    let gutter: Vec<Line> = (scroll..scroll + height)
+        .map(|n| Line::from(if n < lines.len() { format!("{:>4}", n + 1) } else { "    ".into() }))
+        .collect();
+    frame.render_widget(
+        Paragraph::new(gutter).style(Style::default().fg(Color::DarkGray)),
+        blocks[0],
+    );
+    let body: Vec<Line> = lines
+        .iter()
+        .skip(scroll)
+        .take(height)
+        .enumerate()
+        .map(|(i, text)| {
+            let absolute = scroll + i;
+            if active && absolute == cursor.0 {
+                let chars: Vec<char> = text.chars().collect();
+                let col = cursor.1.min(chars.len());
+                let before: String = chars.iter().take(col).collect();
+                let at: String = chars.iter().skip(col).take(1).collect();
+                let after: String = chars.iter().skip(col + 1).collect();
+                Line::from(vec![
+                    Span::raw(before),
+                    Span::styled(if at.is_empty() { " ".into() } else { at },
+                                 Style::default().bg(Color::Yellow).fg(Color::Black)),
+                    Span::raw(after),
+                ])
+            } else {
+                let mut spans = highlight_style(text, app.config.theme);
+                spans.insert(0, Span::raw(""));
+                Line::from(spans)
+            }
+        })
+        .collect();
+    let border = if app.secondary.is_some() {
+        Block::default().borders(Borders::LEFT).title(if pane == 0 { " Pane 1 " } else { " Pane 2 " })
+    } else {
+        Block::default()
+    };
+    frame.render_widget(
+        Paragraph::new(body).block(border).wrap(Wrap { trim: false }),
+        blocks[1],
+    );
+}
+
 fn ui(frame: &mut Frame, app: &App) {
     let size = frame.size();
+    let panels = if app.terminal_open || app.show_output { 10 } else { 1 };
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1),
             Constraint::Min(3),
-            Constraint::Length(if app.show_output { 10 } else { 1 }),
+            Constraint::Length(panels),
             Constraint::Length(1),
         ])
         .split(size);
 
-    // Title bar — show the specialised mode when a Wynxer project was found.
     let title = if let Some(project) = &app.project {
         format!(
-            " Bobcat IDE [Wynxer project: {}] — {}{}",
+            " Bobcat IDE [Wynxer project: {}] — {}{} | theme={}",
             project.name,
-            app.path
-                .as_ref()
-                .and_then(|p| p.file_name())
-                .and_then(|s| s.to_str())
-                .unwrap_or(&project.entry),
-            if app.dirty { " *" } else { "" }
+            app.path.as_ref().and_then(|p| p.file_name()).and_then(|s| s.to_str()).unwrap_or(&project.entry),
+            if app.dirty { " *" } else { "" },
+            if app.config.theme == config::Theme::Light { "light" } else { "dark" }
         )
     } else {
         match &app.path {
@@ -454,61 +712,28 @@ fn ui(frame: &mut Frame, app: &App) {
         chunks[0],
     );
 
-    // Editor with line numbers.
-    let editor_chunks = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([Constraint::Length(5), Constraint::Min(1)])
-        .split(chunks[1]);
+    if app.secondary.is_some() {
+        let panes = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+            .split(chunks[1]);
+        render_editor(frame, panes[0], app, 0);
+        render_editor(frame, panes[1], app, 1);
+    } else {
+        render_editor(frame, chunks[1], app, 0);
+    }
 
-    let visible_height = editor_chunks[1].height as usize;
-    let gutter: Vec<Line> = (app.scroll..app.scroll + visible_height)
-        .map(|n| {
-            if n < app.lines.len() {
-                Line::from(format!("{:>4}", n + 1))
-            } else {
-                Line::from("    ")
-            }
-        })
-        .collect();
-    frame.render_widget(
-        Paragraph::new(gutter).style(Style::default().fg(Color::DarkGray)),
-        editor_chunks[0],
-    );
-
-    let body: Vec<Line> = app
-        .lines
-        .iter()
-        .skip(app.scroll)
-        .take(visible_height)
-        .enumerate()
-        .map(|(i, text)| {
-            let absolute = app.scroll + i;
-            if absolute == app.cursor.0 {
-                let col = app.cursor.1;
-                let chars: Vec<char> = text.chars().collect();
-                let before: String = chars.iter().take(col).collect();
-                let at: String = chars.iter().skip(col).take(1).collect();
-                let after: String = chars.iter().skip(col + 1).collect();
-                Line::from(vec![
-                    Span::styled(before, Style::default()),
-                    Span::styled(
-                        if at.is_empty() { " ".to_string() } else { at },
-                        Style::default().bg(Color::Yellow).fg(Color::Black),
-                    ),
-                    Span::styled(after, Style::default()),
-                ])
-            } else {
-                Line::from(text.clone())
-            }
-        })
-        .collect();
-    frame.render_widget(
-        Paragraph::new(body).wrap(Wrap { trim: false }),
-        editor_chunks[1],
-    );
-
-    // Output pane.
-    if app.show_output {
+    if app.terminal_open {
+        let mut items: Vec<Line> = app.terminal_output.iter().rev().take(8).rev()
+            .map(|line| Line::from(line.clone())).collect();
+        items.push(Line::from(format!("$ {}_", app.terminal_input)));
+        frame.render_widget(
+            Paragraph::new(items)
+                .block(Block::default().borders(Borders::TOP).title(" Terminal (Esc to close) "))
+                .wrap(Wrap { trim: false }),
+            chunks[2],
+        );
+    } else if app.show_output {
         let out: Vec<Line> = app.output.iter().rev().take(10).rev().map(|l| Line::from(l.clone())).collect();
         frame.render_widget(
             Paragraph::new(out)
@@ -520,17 +745,13 @@ fn ui(frame: &mut Frame, app: &App) {
         frame.render_widget(Paragraph::new(""), chunks[2]);
     }
 
-    // Status bar / prompt.
     let status = if let Some((_, value)) = &app.prompt {
         format!(" Open file: {}_", value)
     } else {
         let (line, col) = app.cursor;
         format!(
-            " {} | Ln {}, Col {} | {} | Ctrl+O open  Ctrl+S save  F5 run  F6 lint  F7 format  Ctrl+Q quit",
-            app.status,
-            line + 1,
-            col + 1,
-            app.engine()
+            " {} | Ln {}, Col {} | {} | pane {} | Ctrl+\\ split  Ctrl+Tab next  Ctrl+` terminal  Ctrl+O open  Ctrl+S save  F5 run  Ctrl+Q quit",
+            app.status, line + 1, col + 1, app.engine(), app.active_pane + 1
         )
     };
     frame.render_widget(
