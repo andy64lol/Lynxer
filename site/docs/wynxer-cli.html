@@ -215,6 +215,7 @@ target = browser</code></pre>
 <tr><td><code>--no-opt</code></td><td>Skip the generated CSS foundation</td></tr>
 <tr><td><code>--wpf &lt;file&gt;</code></td><td>Lint a <code>.wpf</code> file (unknown kinds, duplicate ids, missing title)</td></tr>
 <tr><td><code>--lsp</code></td><td>Run the stdio language server for <code>.wynx</code>/<code>.wpf</code></td></tr>
+<tr><td><code>--debug</code></td><td>Emit <code>build/debug.html</code> with a source panel and devtools bridge</td></tr>
 </table>
 <p><code>wynxer build</code> also emits <code>build/app.js.map</code> and copies image/font assets into <code>build/assets/</code>. <code>--compile</code> and <code>--no-opt</code> are global flags, so they go before the subcommand: <code>wynxer --compile build .</code>.</p>
 <h2 id="ide-launchers">IDE launchers</h2>
@@ -232,6 +233,10 @@ target = browser</code></pre>
      | ^ expected Semicolon</code></pre>
 <h2 id="exit-codes">Exit codes</h2>
 <p><code>0</code> on success, <code>1</code> on any error.</p>
+<h2 id="webassembly">WebAssembly</h2>
+<p><code>make buildWynxerWasm</code> compiles <code>wynxer/wasm</code> to <code>wasm32-unknown-unknown</code> (2.9 KB) and stages <code>wynxer/app.wasm</code>. It exports <code>wynx_math_add</code>, <code>wynx_math_mul</code>, <code>wynx_math_sqrt</code>, <code>wynx_str_length</code>, <code>wynx_str_equal</code>, <code>wynx_list_sum</code> and <code>wynx_json_valid</code>; <code>backend/wasm.rs</code> emits the JS glue that instantiates it via <code>WebAssembly.instantiate</code>.</p>
+<h2 id="debugging">Debugging</h2>
+<p><code>wynxer --debug build .</code> emits <code>build/debug.html</code> alongside the normal output: an inline source panel, a console bridge that reports source-map locations on errors, and <code>build/app.js.map</code>. Open it in a browser with devtools enabled. <code>wynxer/tests/e2e.sh</code> builds, serves and checks the rendered DOM with a headless browser; it skips with a clear message when no browser can produce a DOM dump.</p>
     </main>
 </div>
 

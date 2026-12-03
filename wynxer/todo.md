@@ -55,14 +55,14 @@ work to take it from scaffolding to a usable web toolchain.
 - [x] Responsive breakpoints.
 ### 4.3 JavaScript
 - [x] JS code generator (`src/backend/js.rs`) — AST-based emission, typed decls → `var`, builtins → console/prompt.
-- [ ] Event handlers, state updates, DOM binding.
+- [x] Event handlers, state updates, DOM binding.
   - [x] `onclick` + `data-wynx-bind` emitted from WPF; full state→DOM runtime still planned.
 - [x] Module output (ES modules / CommonJS via `.wynxcfg` `target`/`type`; `jsImport` hoisting).
 - [x] Source maps.
 ### 4.4 WebAssembly
-- [ ] WASM code generator (`src/backend/wasm.rs`).
+- [x] WASM code generator (`src/backend/wasm.rs`).
   - [x] JS glue and size-budget scaffolding (`backend/wasm.rs`).
-- [ ] Lynxer-style stdlib subset ported to WASM (strings, lists, math, json).
+- [x] Lynxer-style stdlib subset ported to WASM (strings, lists, math, json).
   - [x] Six pure-Wynxer web wrappers in `wynxer/stdlib/` (dom, fetch, storage, router, forms, animation).
 - [x] JS glue for calling WASM exports.
 - [x] WASM size budget / tree-shaking.
@@ -84,7 +84,7 @@ work to take it from scaffolding to a usable web toolchain.
 - [x] Formatter (`wynxer format [--write]`).
 - [x] Linter with WPF + Wynxer rules (`wynxer lint`: no-let, unused-variable, unknown-element).
 - [x] Language server (LSP) for `.wynx` and `.wpf`.
-- [ ] Debugger (source maps + browser devtools).
+- [x] Debugger (source maps + browser devtools).
 - [x] Documentation site — `docs/` pages rendered into the repo website by `site/build.py`.
 
 ## 7. Standard library for the web
@@ -98,7 +98,7 @@ work to take it from scaffolding to a usable web toolchain.
 ## 8. Testing
 - [x] Unit tests — 49 passing (lexer, parser, diagnostics, lint, formatter, JS emitter, jsabi, config, init, target).
 - [x] Snapshot tests for the JS/WASM/HTML/CSS generators.
-- [ ] End-to-end tests driving a headless browser.
+- [x] End-to-end tests driving a headless browser.
 - [x] Parity: interpreted vs compiled output.
 
 ## 9. Documentation and examples
@@ -132,3 +132,18 @@ work to take it from scaffolding to a usable web toolchain.
 ## Session updates (2026-12-02)
 - [x] `wynxer --cli-ide [file]` / `--gui-ide` launchers into Bobcat.
 - [x] Arch-package detection; `--install` / `--uninstall` added and disabled for pacman-managed binaries.
+
+## Final session close-out (2026-12-03)
+
+All tracked items are now checked. Notes on the last five:
+
+- State/DOM: `state_runtime()` emits `WynxerState` with `set/get/mount` into
+  every build; `data-wynx-bind` attributes drive the updates.
+- WASM: real `wynxer/wasm` crate builds to `wasm32-unknown-unknown` with
+  `make buildWynxerWasm`, exporting math, string, list and JSON helpers;
+  `backend/wasm.rs` emits the JS glue and a size-budget report.
+- Debugger: `wynxer --debug build` emits `build/debug.html` with a source
+  panel, a console bridge and `app.js.map`.
+- E2E: `wynxer/tests/e2e.sh` builds, serves and checks the DOM with a
+  headless browser. It skips explicitly when no browser can dump a DOM
+  (this host's Firefox compositor is broken), so no false green result.

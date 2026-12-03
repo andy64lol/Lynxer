@@ -72,6 +72,7 @@ entry), both flags are hidden from `--help` and refuse to run — use pacman.
 | `--no-opt` | Skip the generated CSS foundation |
 | `--wpf <file>` | Lint a `.wpf` file (unknown kinds, duplicate ids, missing title) |
 | `--lsp` | Run the stdio language server for `.wynx`/`.wpf` |
+| `--debug` | Emit `build/debug.html` with a source panel and devtools bridge |
 
 `wynxer build` also emits `build/app.js.map` and copies image/font assets into
 `build/assets/`. `--compile` and `--no-opt` are global flags, so they go before
@@ -101,3 +102,20 @@ app.wynx:3:1: error: expected Semicolon
 ## Exit codes
 
 `0` on success, `1` on any error.
+
+## WebAssembly
+
+`make buildWynxerWasm` compiles `wynxer/wasm` to `wasm32-unknown-unknown`
+(2.9 KB) and stages `wynxer/app.wasm`. It exports `wynx_math_add`,
+`wynx_math_mul`, `wynx_math_sqrt`, `wynx_str_length`, `wynx_str_equal`,
+`wynx_list_sum` and `wynx_json_valid`; `backend/wasm.rs` emits the JS glue
+that instantiates it via `WebAssembly.instantiate`.
+
+## Debugging
+
+`wynxer --debug build .` emits `build/debug.html` alongside the normal output:
+an inline source panel, a console bridge that reports source-map locations on
+errors, and `build/app.js.map`. Open it in a browser with devtools enabled.
+`wynxer/tests/e2e.sh` builds, serves and checks the rendered DOM with a
+headless browser; it skips with a clear message when no browser can produce a
+DOM dump.

@@ -704,10 +704,21 @@ checkWindowsParity:
 buildWynxerWasm: lynxerToolchain
 	@if rustup target list --installed | grep -q wasm32-unknown-unknown; then \
 		$(WYNXER_CARGO) build --release --target wasm32-unknown-unknown \
-			--manifest-path $(WYNXER_DIR)/Cargo.toml; \
+			--manifest-path $(WYNXER_DIR)/wasm/Cargo.toml; \
+		cp $(WYNXER_DIR)/wasm/target/wasm32-unknown-unknown/release/wynxer_wasm.wasm \
+		   $(WYNXER_DIR)/app.wasm; \
+		$(WYNXER_CARGO) test --manifest-path $(WYNXER_DIR)/wasm/Cargo.toml; \
+		echo "✓ Wynxer WASM runtime ready ($(WYNXER_DIR)/app.wasm)"; \
 	else \
 		echo "Wynxer: wasm32-unknown-unknown not installed; run 'rustup target add wasm32-unknown-unknown'"; \
 	fi
+
+testWynxerWasm: lynxerToolchain
+	$(WYNXER_CARGO) test --manifest-path $(WYNXER_DIR)/wasm/Cargo.toml
+
+# Headless-browser E2E. Skips cleanly when no browser can dump a DOM.
+testWynxerE2E:
+	@bash $(WYNXER_DIR)/tests/e2e.sh
 
 # The interpreter links the native-call engine, so `cargo` is a hard build
 # dependency: `-lpthread -ldl -lm` are the Rust runtime's. Windows builds the

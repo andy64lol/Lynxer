@@ -52,6 +52,10 @@ pub struct Cli {
     /// Run the stdio language server for .wynx / .wpf.
     #[arg(long)]
     pub lsp: bool,
+
+    /// Emit a debug harness (source panel + devtools console bridge).
+    #[arg(long)]
+    pub debug: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -289,7 +293,16 @@ pub fn run() -> i32 {
         Some(Command::Build { path }) => {
             let dir = std::path::Path::new(&path);
             match crate::build::build_project_with(dir, cli.compile, cli.no_opt) {
-                Ok(()) => 0,
+                Ok(()) => {
+                    if cli.debug {
+                        match crate::build::build_debug_harness(dir) {
+                            Ok(()) => 0,
+                            Err(e) => { eprintln!("wynxer: debug build failed: {}", e); 1 }
+                        }
+                    } else {
+                        0
+                    }
+                }
                 Err(e) => { eprintln!("wynxer: build failed: {}", e); 1 }
             }
         }

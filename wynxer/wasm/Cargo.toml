@@ -1,0 +1,15 @@
+[package]
+name = "wynxer_wasm"
+version = "0.1.0"
+edition = "2021"
+description = "Wynxer WebAssembly runtime: a Lynxer-style stdlib subset exported to JS"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"
