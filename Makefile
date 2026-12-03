@@ -159,6 +159,8 @@ LYNXER_RUST_STDLIB_STAMP := $(LYNXER_RUST_TARGET_DIR)/release/lynxer_stdlib.stam
 LYNXER_FFI_ABI_HEADER := $(LYNXER_DIR)/ffi_abi.h
 LYNXER_FFI_STATICLIB := $(LYNXER_RUST_TARGET_DIR)/release/liblynxer_ffi.a
 LYNXER_OPTIMIZER_STATICLIB := $(LYNXER_RUST_TARGET_DIR)/release/liblynxer_optimizer.a
+LYNXER_CONFIG_STATICLIB := $(LYNXER_RUST_TARGET_DIR)/release/liblynxer_config.a
+LYNXER_LEXER_STATICLIB := $(LYNXER_RUST_TARGET_DIR)/release/liblynxer_lexer.a
 # `rustc --print native-static-libs` records the native libraries the staticlib
 # needs at the final link: Windows system DLL imports (ntdll, ws2_32, userenv,
 # ...) and the C runtime. A Rust staticlib does not carry its dependencies'
@@ -700,6 +702,11 @@ testRustMigration: lynxerToolchain
 checkWindowsParity:
 	@bash scripts/windows-parity.sh
 
+# Compare the C++ interpreter against the Rust config/lexer slices on every
+# example fixture. Hard-fails on any difference.
+checkRustSlices: lynxer/lynxer
+	@bash scripts/rust-slice-parity.sh
+
 # Optional WASM target build. Skips with a clear message when the target is
 # not installed, so this never breaks the default build.
 buildWynxerWasm: lynxerToolchain
@@ -730,8 +737,18 @@ $(LYNXER_OPTIMIZER_STATICLIB): $(LYNXER_DIR)/rust/optimizer/src/lib.rs $(LYNXER_
 	$(LYNXER_CARGO) build -p lynxer_optimizer --release \
 	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR)
 
-$(LYNXER_TARGET): $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB)
-	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) $(LYNXER_EXE_LDFLAGS) $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) -o $@ \
+$(LYNXER_CONFIG_STATICLIB): $(LYNXER_DIR)/rust/config/src/lib.rs $(LYNXER_DIR)/rust/config/Cargo.toml
+	@command -v $(LYNXER_CARGO) >/dev/null 2>&1 || { echo "lynxer: cargo is required to build the Rust config port"; exit 1; }
+	$(LYNXER_CARGO) build -p lynxer_config --release \
+	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR)
+
+$(LYNXER_LEXER_STATICLIB): $(LYNXER_DIR)/rust/lexer/src/lib.rs $(LYNXER_DIR)/rust/lexer/Cargo.toml
+	@command -v $(LYNXER_CARGO) >/dev/null 2>&1 || { echo "lynxer: cargo is required to build the Rust lexer port"; exit 1; }
+	$(LYNXER_CARGO) build -p lynxer_lexer --release \
+	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR)
+
+$(LYNXER_TARGET): $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB)
+	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) $(LYNXER_EXE_LDFLAGS) $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB) -o $@ \
 	    $(LYNXER_PLATFORM_LIBS) $(LYNXER_FFI_LINK_LIBS)
 
 # The embedding runtime: the same objects without `main.o`. Windows uses a

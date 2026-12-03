@@ -2169,6 +2169,10 @@ name = "lynxer_abi"
 version = "0.1.0"
 
 [[package]]
+name = "lynxer_config"
+version = "0.1.0"
+
+[[package]]
 name = "lynxer_ffi"
 version = "0.1.0"
 dependencies = [
@@ -2183,6 +2187,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "lynxer_lexer"
+version = "0.1.0"
 
 [[package]]
 name = "lynxer_optimizer"

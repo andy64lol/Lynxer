@@ -1,0 +1,9 @@
+[package]
+name = "lynxer_config"
+version = "0.1.0"
+edition = "2021"
+description = "Rust port of Lynxer's configuration and message catalog"
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib"]

@@ -336,7 +336,7 @@ resolver = "2"
 # shared libraries; `json` is a module kept out of the root package so its
 # `serde_json/preserve_order` feature cannot leak into the others; `ffi` is the
 # native-call engine linked into the interpreter, not a stdlib module.
-members = ["abi", "json", "regex_engine", "ffi", "optimizer"]
+members = ["abi", "json", "regex_engine", "ffi", "optimizer", "config", "lexer"]
 
 # Every module is built by the lynxer Makefile with an explicit --target-dir
 # (lynxer/build/rust), so this profile applies to the whole workspace.

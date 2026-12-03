@@ -177,8 +177,8 @@
 <table>
 <tr><th>#</th><th>Component</th><th>Current home</th><th>Target crate</th><th>State</th></tr>
 <tr><td>1</td><td>AST optimizer</td><td><code>lynxer/optimizer.cpp</code></td><td><code>rust/optimizer</code></td><td><strong>ported, not yet wired</strong></td></tr>
-<tr><td>2</td><td>Config / message catalog</td><td><code>lynxer/config.cpp</code></td><td><code>rust/config</code></td><td>planned</td></tr>
-<tr><td>3</td><td>Lexer</td><td><code>lynxer/lexer.cpp</code></td><td><code>rust/lexer</code></td><td>planned</td></tr>
+<tr><td>2</td><td>Config / message catalog</td><td><code>lynxer/config.cpp</code></td><td><code>rust/config</code></td><td><strong>ported, C ABI wired</strong></td></tr>
+<tr><td>3</td><td>Lexer</td><td><code>lynxer/lexer.cpp</code></td><td><code>rust/lexer</code></td><td><strong>ported, C ABI wired</strong></td></tr>
 <tr><td>4</td><td>Parser</td><td><code>lynxer/parser.cpp</code></td><td><code>rust/parser</code></td><td>planned</td></tr>
 <tr><td>5</td><td>Type checker + linter</td><td><code>lynxer/types.cpp</code>, <code>lint.cpp</code></td><td><code>rust/checker</code></td><td>planned</td></tr>
 <tr><td>6</td><td>Runtime / environment</td><td><code>lynxer/runtime.cpp</code>, <code>ast.cpp</code></td><td><code>rust/runtime</code></td><td>planned</td></tr>
@@ -208,6 +208,9 @@
 <li><strong>never</strong> apply <code>x + 0 -&gt; x</code> or <code>x * 1 -&gt; x</code>. Lynxer is dynamically typed, <code>+</code> may concatenate strings, and arithmetic raises on non-numeric operands — dropping an operand could change a value or swallow a runtime type error.</li>
 </ul>
 <p>It is a library with unit tests today. Wiring it into the interpreter means calling it through the same FFI pattern as <code>rust/ffi</code> and gating it with <code>--no-opt</code>; that is the next slice, not part of this one.</p>
+<h2 id="slices-2-and-3-config-and-lexer">Slices 2 and 3: config and lexer</h2>
+<p><code>lynxer/rust/config</code> ports key/value parsing, unescaping, message formatting, defaults and Arch-package detection to Rust. <code>lynxer/rust/lexer</code> ports the token stream byte-for-byte: identifiers, numbers, strings, chars, <code>inter&quot;...&quot;</code> and printf-interpolated strings, delimited comments, compound operators, line/column and byte ranges. Both expose C ABIs and are linked as staticlibs into the interpreter.</p>
+<p>The C++ paths remain authoritative by default. Set <code>LYNXER_RUST_CONFIG=1</code> or <code>LYNXER_RUST_LEXER=1</code> to route through the Rust slices. <code>make checkRustSlices</code> runs both against the C++ implementation on every example fixture: currently <strong>160 match, 0 mismatch, 3 timeout</strong> (the timeouts are server fixtures).</p>
     </main>
 </div>
 

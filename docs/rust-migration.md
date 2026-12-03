@@ -25,8 +25,8 @@ implementation code to Rust" item.
 | # | Component | Current home | Target crate | State |
 |---|-----------|--------------|--------------|-------|
 | 1 | AST optimizer | `lynxer/optimizer.cpp` | `rust/optimizer` | **ported, not yet wired** |
-| 2 | Config / message catalog | `lynxer/config.cpp` | `rust/config` | planned |
-| 3 | Lexer | `lynxer/lexer.cpp` | `rust/lexer` | planned |
+| 2 | Config / message catalog | `lynxer/config.cpp` | `rust/config` | **ported, C ABI wired** |
+| 3 | Lexer | `lynxer/lexer.cpp` | `rust/lexer` | **ported, C ABI wired** |
 | 4 | Parser | `lynxer/parser.cpp` | `rust/parser` | planned |
 | 5 | Type checker + linter | `lynxer/types.cpp`, `lint.cpp` | `rust/checker` | planned |
 | 6 | Runtime / environment | `lynxer/runtime.cpp`, `ast.cpp` | `rust/runtime` | planned |
@@ -70,3 +70,17 @@ same restrictions as the C++ pass:
 It is a library with unit tests today. Wiring it into the interpreter means
 calling it through the same FFI pattern as `rust/ffi` and gating it with
 `--no-opt`; that is the next slice, not part of this one.
+
+## Slices 2 and 3: config and lexer
+
+`lynxer/rust/config` ports key/value parsing, unescaping, message formatting,
+defaults and Arch-package detection to Rust. `lynxer/rust/lexer` ports the
+token stream byte-for-byte: identifiers, numbers, strings, chars,
+`inter"..."` and printf-interpolated strings, delimited comments, compound
+operators, line/column and byte ranges. Both expose C ABIs and are linked as
+staticlibs into the interpreter.
+
+The C++ paths remain authoritative by default. Set `LYNXER_RUST_CONFIG=1` or
+`LYNXER_RUST_LEXER=1` to route through the Rust slices. `make checkRustSlices`
+runs both against the C++ implementation on every example fixture: currently
+**160 match, 0 mismatch, 3 timeout** (the timeouts are server fixtures).

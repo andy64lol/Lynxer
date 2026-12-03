@@ -3,10 +3,53 @@
 #include "error.hpp"
 
 #include <cctype>
+#include <cstdint>
 
 namespace lynxer {
 
+// Rust lexer slice, enabled with LYNXER_RUST_LEXER=1. Both lexers must produce
+// the same token stream; the env flag lets CI compare them on every fixture.
+struct RustToken {
+    std::int32_t kind;
+    const char* text;
+    std::int32_t line;
+    std::int32_t column;
+    std::size_t start;
+    std::size_t end;
+};
+extern "C" std::int32_t lynxer_lex(const char*, std::size_t, RustToken*, std::size_t);
+extern "C" void lynxer_lex_free(RustToken*, std::int32_t);
+
 std::vector<Token> Lexer::scan() {
+    if (const char* useRust = std::getenv("LYNXER_RUST_LEXER");
+        useRust != nullptr && std::string(useRust) == "1") {
+        std::vector<RustToken> rust(source_.size() + 1);
+        const std::int32_t count = lynxer_lex(
+            source_.data(), source_.size(), rust.data(), rust.size());
+        if (count >= 0) {
+            std::vector<Token> tokens;
+            tokens.reserve(static_cast<std::size_t>(count));
+            for (std::int32_t index = 0; index < count; ++index) {
+                const RustToken& token = rust[static_cast<std::size_t>(index)];
+                TokenKind kind = TokenKind::Symbol;
+                switch (token.kind) {
+                case 0: kind = TokenKind::End; break;
+                case 1: kind = TokenKind::Identifier; break;
+                case 2: kind = TokenKind::Number; break;
+                case 3: kind = TokenKind::String; break;
+                case 4: kind = TokenKind::Char; break;
+                case 5: kind = TokenKind::InterpString; break;
+                default: break;
+                }
+                tokens.push_back(Token{kind, token.text ? token.text : "",
+                                       token.line, token.column,
+                                       token.start, token.end});
+            }
+            lynxer_lex_free(rust.data(), count);
+            return tokens;
+        }
+        lynxer_lex_free(rust.data(), 0);
+    }
     std::vector<Token> tokens;
     int parenDepth = 0;
     bool interpCall = false;

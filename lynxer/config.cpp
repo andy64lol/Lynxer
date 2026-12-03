@@ -267,8 +267,23 @@ void Config::setDefault(const std::string& key, const std::string& value) {
     values_.emplace(key, value);
 }
 
+// Rust config slice, enabled with LYNXER_RUST_CONFIG=1. The C++ map remains
+// authoritative by default; this path exists so fixture parity can be checked
+// before the port replaces the implementation.
+extern "C" char* lynxer_config_get(const char*, const char*);
+extern "C" void lynxer_config_free(char*);
+
 std::string Config::get(const std::string& key,
                         const std::string& fallback) const {
+    if (const char* useRust = std::getenv("LYNXER_RUST_CONFIG");
+        useRust != nullptr && std::string(useRust) == "1") {
+        char* value = lynxer_config_get(key.c_str(), fallback.c_str());
+        if (value != nullptr) {
+            std::string result(value);
+            lynxer_config_free(value);
+            return result;
+        }
+    }
     const auto found = values_.find(key);
     if (found == values_.end()) {
         return fallback;

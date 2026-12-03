@@ -1,0 +1,9 @@
+[package]
+name = "lynxer_lexer"
+version = "0.1.0"
+edition = "2021"
+description = "Rust port of Lynxer's lexer, exposed through a C ABI for parity checks"
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib"]
