@@ -1446,7 +1446,10 @@ StatementPtr Parser::parseTryCatch() {
                 clause.column = name.column;
                 catchAllSeen = true;
             } else {
-                clause.errorCode = selector.text;
+                // Accept both the named code and its LE### number. Normalising
+                // here also makes `catch (LE015)` and `catch (divisionByZero)`
+                // count as the same handler for duplicate detection.
+                clause.errorCode = namedCodeFor(selector.text);
                 if (!seenErrorCodes.insert(clause.errorCode).second) {
                     fail("duplicate catch code '" + clause.errorCode + "'",
                          selector);

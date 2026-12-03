@@ -251,6 +251,7 @@ LYNXER_SUPER_FIXTURE := $(LYNXER_DIR)/examples/super_constructors.lynx
 LYNXER_TEMPLATE_FIXTURE := $(LYNXER_DIR)/examples/templates.lynx
 LYNXER_FUNCTION_VALUE_FIXTURE := $(LYNXER_DIR)/examples/function_values.lynx
 LYNXER_TRY_FINALLY_FIXTURE := $(LYNXER_DIR)/examples/try_finally.lynx
+LYNXER_CATCH_ERROR_CODE_FIXTURE := $(LYNXER_DIR)/examples/catch_error_code.lynx
 LYNXER_FUNCTION_DEPRECATIONS_FIXTURE := $(LYNXER_DIR)/examples/function_deprecations.lynx
 LYNXER_CLASS_TEMPLATE_DEPRECATIONS_FIXTURE := $(LYNXER_DIR)/examples/class_template_deprecations.lynx
 LYNXER_LINT_FIXTURE := $(LYNXER_DIR)/examples/lint_static.lynx
@@ -1183,7 +1184,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [vargroupAndLegac
 	if [ "$$output" != "$$expected" ]; then \
 	echo "expected milestone5 codeblock output:"; printf '%s\n' "$$expected"; \
 	echo "received:"; printf '%s\n' "$$output"; exit 1; fi
-	@for fixture in $(LYNXER_SUPER_FIXTURE) $(LYNXER_TEMPLATE_FIXTURE) $(LYNXER_FUNCTION_VALUE_FIXTURE) $(LYNXER_TRY_FINALLY_FIXTURE); do \
+	@for fixture in $(LYNXER_SUPER_FIXTURE) $(LYNXER_TEMPLATE_FIXTURE) $(LYNXER_FUNCTION_VALUE_FIXTURE) $(LYNXER_TRY_FINALLY_FIXTURE) $(LYNXER_CATCH_ERROR_CODE_FIXTURE); do \
 	$(CLYX) "$$fixture" > $(CLYX_TMP)_feature.out 2>&1; \
 	if [ $$? -ne 0 ]; then \
 	echo "feature fixture failed: $$fixture"; cat $(CLYX_TMP)_feature.out; \

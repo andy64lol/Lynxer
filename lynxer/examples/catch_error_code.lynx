@@ -1,0 +1,23 @@
+fn setup(){ }
+
+fn main(){
+    try {
+        int value = 1 /% 0;
+    } catch (LE015) {
+        println("numeric: ", exceptionCode());
+    }
+
+    try {
+        int value = 1 /% 0;
+    } catch (divisionByZero) {
+        println("named: ", exceptionCode());
+    }
+
+    try {
+        int value = 1 /% 0;
+    } catch (LE001) {
+        println("wrong handler");
+    } catch (str message) {
+        println("fallback: ", exceptionCode());
+    }
+}

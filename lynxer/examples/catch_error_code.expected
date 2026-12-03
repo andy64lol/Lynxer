@@ -1,0 +1,3 @@
+numeric: divisionByZero
+named: divisionByZero
+fallback: divisionByZero

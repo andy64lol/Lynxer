@@ -1,9 +1,11 @@
 #pragma once
 
-// Stable numeric diagnostic codes (LE001 ...). The named codes from
-// error.hpp remain the primary category names; these numbers give every
-// diagnostic a short, greppable identifier, e.g. LE001 setupFunctionMissing.
-// Generated from lynxer/errorcodes.txt by scripts/check-error-codes.sh.
+// Stable numeric diagnostic codes (LE001 ...). Generated from
+// lynxer/errorcodes.txt by scripts/gen-error-codes.py.
+// The named codes in error.hpp remain the primary category names;
+// these numbers give each diagnostic a short, greppable identifier.
+// Both spellings work in `catch`, e.g. catch (LE001) and
+// catch (binaryOperatorUnsupported).
 
 #include <string>
 
@@ -78,6 +80,83 @@ inline const char* leCodeFor(const std::string& name) {
     if (name == "valueTypeMismatch") return "LE066";
     if (name == "variableUnknown") return "LE067";
     return "LE000";
+}
+
+inline std::string namedCodeFor(const std::string& code) {
+    if (code == "LE001") return "binaryOperatorUnsupported";
+    if (code == "LE002") return "charEscapeCharacterUnknown";
+    if (code == "LE003") return "charEscapeUnterminated";
+    if (code == "LE004") return "charLengthInvalid";
+    if (code == "LE005") return "charUnterminated";
+    if (code == "LE006") return "characterUnexpected";
+    if (code == "LE007") return "classUnknown";
+    if (code == "LE008") return "commentMultilineUnterminated";
+    if (code == "LE009") return "deprecatedClassDeclaration";
+    if (code == "LE010") return "deprecatedFunctionDeclaration";
+    if (code == "LE011") return "deprecatedGlobalPrefix";
+    if (code == "LE012") return "deprecatedOperator";
+    if (code == "LE013") return "deprecatedTupleCoercion";
+    if (code == "LE014") return "deprecatedWinApiBuiltin";
+    if (code == "LE015") return "divisionByZero";
+    if (code == "LE016") return "fieldAccessOnNone";
+    if (code == "LE017") return "fieldUnknown";
+    if (code == "LE018") return "foreverMissingBreak";
+    if (code == "LE019") return "functionDuplicated";
+    if (code == "LE020") return "functionUnknown";
+    if (code == "LE021") return "integerLiteralOutOfRange";
+    if (code == "LE022") return "iterateCountInvalid";
+    if (code == "LE023") return "lintConversionMayLoseInformation";
+    if (code == "LE024") return "lintTypeMismatch";
+    if (code == "LE025") return "lintUnreachableStatement";
+    if (code == "LE026") return "lintUnusedParameter";
+    if (code == "LE027") return "lintUnusedVariable";
+    if (code == "LE028") return "macroBodyExpected";
+    if (code == "LE029") return "macroCodeblockUnterminated";
+    if (code == "LE030") return "macroDeclarationExpected";
+    if (code == "LE031") return "macroDuplicated";
+    if (code == "LE032") return "macroExpansionLimitExceeded";
+    if (code == "LE033") return "macroImportDuplicated";
+    if (code == "LE034") return "macroInvocationUnterminated";
+    if (code == "LE035") return "macroUnknown";
+    if (code == "LE036") return "mainFunctionMissing";
+    if (code == "LE037") return "methodUnknown";
+    if (code == "LE038") return "moduleNameMissing";
+    if (code == "LE039") return "moduleNotFound";
+    if (code == "LE040") return "nameDuplicated";
+    if (code == "LE041") return "nameUnknown";
+    if (code == "LE042") return "nativeModuleLifecycleFailure";
+    if (code == "LE043") return "nativeModuleLoadFailed";
+    if (code == "LE044") return "nativeValueInvalid";
+    if (code == "LE045") return "nativeValueNestingExceeded";
+    if (code == "LE046") return "nativeValueResultNull";
+    if (code == "LE047") return "nativeValueTooManyItems";
+    if (code == "LE048") return "nativeValueTypeTagUnknown";
+    if (code == "LE049") return "nativeValueTypeUnsupported";
+    if (code == "LE050") return "numericValueExpected";
+    if (code == "LE051") return "parameterExpected";
+    if (code == "LE052") return "parserExpected";
+    if (code == "LE053") return "rangeStepZero";
+    if (code == "LE054") return "rangeTypeInvalid";
+    if (code == "LE055") return "runtimeError";
+    if (code == "LE056") return "setupFunctionMissing";
+    if (code == "LE057") return "stringEscapeCharacterUnknown";
+    if (code == "LE058") return "stringEscapeUnterminated";
+    if (code == "LE059") return "stringUnterminated";
+    if (code == "LE060") return "structHasNoField";
+    if (code == "LE061") return "typeDuplicated";
+    if (code == "LE062") return "typeUnknown";
+    if (code == "LE063") return "unaryNumberRequired";
+    if (code == "LE064") return "unaryOperatorUnsupported";
+    if (code == "LE065") return "valueNotCallable";
+    if (code == "LE066") return "valueTypeMismatch";
+    if (code == "LE067") return "variableUnknown";
+    return code;
+}
+
+// True when either spelling refers to the same diagnostic category.
+inline bool diagnosticCodesMatch(const std::string& left,
+                                 const std::string& right) {
+    return namedCodeFor(left) == namedCodeFor(right);
 }
 
 inline std::string displayCode(const std::string& name) {

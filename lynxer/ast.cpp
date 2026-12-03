@@ -1988,7 +1988,8 @@ void TryCatchStatement::execute(Environment& environment) const {
         const auto handler = std::find_if(
             catches_.begin(), catches_.end(),
             [&error](const CatchClause& clause) {
-                return clause.errorCode.empty() || clause.errorCode == error.code;
+                return clause.errorCode.empty() ||
+                       diagnosticCodesMatch(clause.errorCode, error.code);
             });
         if (handler == catches_.end()) {
             pending = std::current_exception();
