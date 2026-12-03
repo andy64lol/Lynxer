@@ -18,6 +18,7 @@ pub mod init;
 pub mod installed;
 pub mod installer;
 pub mod ir;
+pub mod lsp;
 pub mod jsabi;
 pub mod lint;
 pub mod lexer;

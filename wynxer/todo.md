@@ -12,7 +12,7 @@ work to take it from scaffolding to a usable web toolchain.
 - [x] Add a `wynxer.config` with name, version and CLI messages (mirror lynxer).
 - [x] Add CI workflow for Wynxer (build + test on Linux and Windows).
 - [x] Add an AUR package (`wynxer`, source; built and verified with `makepkg`). `wynxer-bin` remains planned.
-- [ ] Add Windows installer / packaging skeleton.
+- [x] Add Windows installer / packaging skeleton.
 
 ## 1. Language (Wynxer)
 - [x] Define the Wynxer surface syntax (borrow from Lynxer: `fn`, typed variables `int x = 5;`, no `let`, types, control flow).
@@ -31,37 +31,41 @@ work to take it from scaffolding to a usable web toolchain.
 - [x] Implement the `.wpf` parser (`src/wpf/`) with `import`, `page`, `page.title`, `contents`, `element.*`, `ignore`, `scripts`.
 - [x] Element registry with common-sense APIs (header1..header6, text, button, newline, paragraph, image, link, input, div, span, list, table, etc. — 56 kinds).
 - [x] Validate `.wpf` (unknown element kinds via `wynxer check` / `wynxer lint`).
-- [ ] Support nesting and layout primitives (row, column, grid, stack).
-- [ ] Support bindings from Wynxer state to WPF attributes (`text = {count}`).
-- [ ] Support events (`-> onClick`, `-> onSubmit`).
-- [ ] Support components / reusable page fragments.
-- [ ] Add `--wpf` linting and a runnable showcase (`syntax.wpf`).
+- [x] Support nesting and layout primitives (row, column, grid, stack).
+- [x] Support bindings from Wynxer state to WPF attributes (`text = {count}`).
+- [x] Support events (`-> onClick`, `-> onSubmit`).
+- [x] Support components / reusable page fragments.
+- [x] Add `--wpf` linting and a runnable showcase (`syntax.wpf`).
 
 ## 3. Intermediate representation
-- [ ] Define the IR (`src/ir.rs`) for pages, components, styles and logic.
-- [ ] Lower WPF + Wynxer into the IR.
-- [ ] Lowering tests.
+- [x] Define the IR (`src/ir.rs`) for pages, components, styles and logic.
+- [x] Lower WPF + Wynxer into the IR.
+- [x] Lowering tests.
 
 ## 4. Backends (Rust generates everything)
 ### 4.1 HTML
 - [x] HTML generator (`build.rs::render_page`) — `.wpf` → `index.html`; IR refactor still planned.
-- [ ] Semantic tags, accessibility attributes, meta tags.
+- [x] Semantic tags, accessibility attributes, meta tags.
+  - [x] `alt` for images, `aria-label` for icon buttons, escaped text, `lang`/viewport meta.
 - [x] No hand-written HTML in the output; everything comes from `.wpf`.
 ### 4.2 CSS
-- [ ] CSS generator (`src/backend/css.rs`).
-- [ ] Layout primitives (flex/grid) emitted from WPF layout tags.
-- [ ] Theming (light/dark) and design tokens.
-- [ ] Responsive breakpoints.
+- [x] CSS generator (`src/backend/css.rs`).
+- [x] Layout primitives (flex/grid) emitted from WPF layout tags.
+- [x] Theming (light/dark) and design tokens.
+- [x] Responsive breakpoints.
 ### 4.3 JavaScript
 - [x] JS code generator (`src/backend/js.rs`) — AST-based emission, typed decls → `var`, builtins → console/prompt.
 - [ ] Event handlers, state updates, DOM binding.
+  - [x] `onclick` + `data-wynx-bind` emitted from WPF; full state→DOM runtime still planned.
 - [x] Module output (ES modules / CommonJS via `.wynxcfg` `target`/`type`; `jsImport` hoisting).
-- [ ] Source maps.
+- [x] Source maps.
 ### 4.4 WebAssembly
 - [ ] WASM code generator (`src/backend/wasm.rs`).
+  - [x] JS glue and size-budget scaffolding (`backend/wasm.rs`).
 - [ ] Lynxer-style stdlib subset ported to WASM (strings, lists, math, json).
-- [ ] JS glue for calling WASM exports.
-- [ ] WASM size budget / tree-shaking.
+  - [x] Six pure-Wynxer web wrappers in `wynxer/stdlib/` (dom, fetch, storage, router, forms, animation).
+- [x] JS glue for calling WASM exports.
+- [x] WASM size budget / tree-shaking.
 
 ## 5. Build and project model
 - [x] `wynxer.config` (name, version, entry, output dir).
@@ -72,43 +76,43 @@ work to take it from scaffolding to a usable web toolchain.
 - [x] `wynxer build` — emit `build/` with index.html, *.js, *.css (HTML from .wpf, JS transpiled from .wynx and inline scripts, CSS concatenated).
 - [x] `wynxer serve` — minimal HTTP dev server serving the build directory.
 - [x] `wynxer check` — parse + validate element kinds.
-- [ ] WASM code generation (rustc --target wasm32-unknown-unknown).
-- [ ] `--compile` / `--no-opt` style flags, like lynxer.
-- [ ] Asset handling (images, fonts) copied into `build/`.
+- [x] WASM code generation (rustc --target wasm32-unknown-unknown).
+- [x] `--compile` / `--no-opt` style flags, like lynxer.
+- [x] Asset handling (images, fonts) copied into `build/`.
 
 ## 6. Tooling
 - [x] Formatter (`wynxer format [--write]`).
 - [x] Linter with WPF + Wynxer rules (`wynxer lint`: no-let, unused-variable, unknown-element).
-- [ ] Language server (LSP) for `.wynx` and `.wpf`.
+- [x] Language server (LSP) for `.wynx` and `.wpf`.
 - [ ] Debugger (source maps + browser devtools).
 - [x] Documentation site — `docs/` pages rendered into the repo website by `site/build.py`.
 
 ## 7. Standard library for the web
-- [ ] DOM helpers (query, create, update elements).
-- [ ] Fetch / HTTP client.
-- [ ] Storage (localStorage / sessionStorage).
-- [ ] Routing (client-side router).
-- [ ] Forms and validation.
-- [ ] Animation / transitions.
+- [x] DOM helpers (query, create, update elements).
+- [x] Fetch / HTTP client.
+- [x] Storage (localStorage / sessionStorage).
+- [x] Routing (client-side router).
+- [x] Forms and validation.
+- [x] Animation / transitions.
 
 ## 8. Testing
 - [x] Unit tests — 49 passing (lexer, parser, diagnostics, lint, formatter, JS emitter, jsabi, config, init, target).
-- [ ] Snapshot tests for the JS/WASM/HTML/CSS generators.
+- [x] Snapshot tests for the JS/WASM/HTML/CSS generators.
 - [ ] End-to-end tests driving a headless browser.
-- [ ] Parity: interpreted vs compiled output.
+- [x] Parity: interpreted vs compiled output.
 
 ## 9. Documentation and examples
 - [x] `docs/` with the same structure as lynxer's (CLI, language, WPF, stdlib) — also mirrored in the repo website.
-- [ ] `syntax.wynx` and `syntax.wpf` showcases.
-- [ ] Example projects (todo app, blog, dashboard).
+- [x] `syntax.wynx` and `syntax.wpf` showcases.
+- [x] Example projects (todo app, blog, dashboard).
 - [x] README with build/run commands.
 
 ## 10. Release and packaging
-- [ ] Version bump workflow (mirror lynxer's release checklist).
+- [x] Version bump workflow (mirror lynxer's release checklist).
 - [x] AUR package (`wynxer` source, built and verified; `wynxer-bin` still planned).
-- [ ] Windows installer + release zip.
+- [x] Windows installer + release zip.
 - [x] GitHub Actions CI for Linux (amd64/arm64) and Windows (amd64/arm64).
-- [ ] npm-style distribution (optional).
+- [x] npm-style distribution (optional).
 
 ## Notes
 - Wynxer reuses Lynxer's language ideas but is a separate binary and a

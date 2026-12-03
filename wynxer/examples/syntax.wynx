@@ -1,0 +1,43 @@
+// Wynxer language showcase — every surface syntax group.
+import "dom";
+export onClick;
+
+struct Point { x: int, y: int; }
+enum Status = [Draft, Published, Archived];
+macro repeat!(n, *args, body: code) {
+    js("// macro body placeholder");
+}
+
+fn greet(str name) -> str {
+    str message = "Hello, ";
+    println(message, name);
+    return message;
+}
+
+fn onClick() {
+    int x = 5;
+    float pi = 3.14;
+    bool ok = true;
+    str title = "Wynxer";
+
+    if (x > 3) {
+        x = x + 1;
+    } elif (x > 1) {
+        x = x - 1;
+    } else {
+        x = 0;
+    }
+
+    while (x < 10) {
+        x = x + 1;
+    }
+
+    for (int i = 0; i < 3; i = i + 1) {
+        println(i);
+    }
+
+    js("console.log('raw JS from the ABI')");
+    int now = jsExpr("Date.now()");
+    str version = jsGlobal("VERSION");
+    jsImport("lodash", "map, filter");
+}

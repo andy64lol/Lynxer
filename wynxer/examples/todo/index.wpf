@@ -1,0 +1,21 @@
+import script app;
+import styles styles;
+
+page index {
+  page.title = "Wynxer Todo";
+
+  contents {
+    element.header1("Todo");
+    element.input("new task");
+    element.button("Add", app.add);
+    element.newline();
+    element.list {
+      element.listItem("first task");
+    }
+    element.divider();
+    element.text("Generated from .wpf — no hand-written HTML");
+  }
+
+  scripts {
+  }
+}

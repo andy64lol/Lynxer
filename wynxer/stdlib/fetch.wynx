@@ -1,0 +1,8 @@
+// HTTP client built on the browser fetch API.
+fn get(str url) -> any {
+    return jsExpr("fetch(" + url + ")");
+}
+
+fn post(str url, str body) -> any {
+    return jsExpr("fetch(" + url + ", {method: 'POST', body: " + body + "})");
+}

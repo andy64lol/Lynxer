@@ -1,0 +1,18 @@
+{
+  "name": "@andy64lol/wynxer",
+  "version": "0.1.0",
+  "description": "Wynxer — a Lynxer-like language for the web (native binary wrapper)",
+  "bin": {
+    "wynxer": "bin/wynxer"
+  },
+  "scripts": {
+    "postinstall": "node scripts/install.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andy64lol/Lynxer.git"
+  },
+  "license": "MIT",
+  "os": ["linux", "win32", "darwin"],
+  "cpu": ["x64", "arm64"]
+}

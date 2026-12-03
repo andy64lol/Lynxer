@@ -64,6 +64,19 @@ binary is from an Arch package (`/usr/...` plus a matching pacman database
 entry), both flags are hidden from `--help` and refuse to run — use pacman.
 `WYNXER_ARCH_INSTALL=1` forces the managed mode for testing.
 
+## Build and tooling flags
+
+| Flag | Effect |
+|------|--------|
+| `--compile` | Inline CSS and JS into a self-contained `build/index.html` |
+| `--no-opt` | Skip the generated CSS foundation |
+| `--wpf <file>` | Lint a `.wpf` file (unknown kinds, duplicate ids, missing title) |
+| `--lsp` | Run the stdio language server for `.wynx`/`.wpf` |
+
+`wynxer build` also emits `build/app.js.map` and copies image/font assets into
+`build/assets/`. `--compile` and `--no-opt` are global flags, so they go before
+the subcommand: `wynxer --compile build .`.
+
 ## IDE launchers
 
 | Command | What it does |

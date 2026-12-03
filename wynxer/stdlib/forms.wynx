@@ -1,0 +1,8 @@
+// Form helpers and validation.
+fn value(str selector) -> str {
+    return jsExpr("document.querySelector(" + selector + ").value");
+}
+
+fn validate(str selector, str pattern) -> bool {
+    return jsExpr("new RegExp(" + pattern + ").test(document.querySelector(" + selector + ").value)");
+}

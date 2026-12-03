@@ -208,6 +208,15 @@ target = browser</code></pre>
 <p><code>target = browser</code> (default) or <code>node</code> (uses <code>type = module|commonjs</code>). <code>wynxer build</code> keeps <code>package.json</code> in sync with the config.</p>
 <h2 id="install--uninstall">Install / uninstall</h2>
 <p>A standalone <code>wynxer</code> can install itself with <code>--install</code> into <code>WYNXER_PREFIX</code> (default <code>/usr/local</code>) and remove that copy with <code>--uninstall</code>. When the binary is from an Arch package (<code>/usr/...</code> plus a matching pacman database entry), both flags are hidden from <code>--help</code> and refuse to run — use pacman. <code>WYNXER_ARCH_INSTALL=1</code> forces the managed mode for testing.</p>
+<h2 id="build-and-tooling-flags">Build and tooling flags</h2>
+<table>
+<tr><th>Flag</th><th>Effect</th></tr>
+<tr><td><code>--compile</code></td><td>Inline CSS and JS into a self-contained <code>build/index.html</code></td></tr>
+<tr><td><code>--no-opt</code></td><td>Skip the generated CSS foundation</td></tr>
+<tr><td><code>--wpf &lt;file&gt;</code></td><td>Lint a <code>.wpf</code> file (unknown kinds, duplicate ids, missing title)</td></tr>
+<tr><td><code>--lsp</code></td><td>Run the stdio language server for <code>.wynx</code>/<code>.wpf</code></td></tr>
+</table>
+<p><code>wynxer build</code> also emits <code>build/app.js.map</code> and copies image/font assets into <code>build/assets/</code>. <code>--compile</code> and <code>--no-opt</code> are global flags, so they go before the subcommand: <code>wynxer --compile build .</code>.</p>
 <h2 id="ide-launchers">IDE launchers</h2>
 <table>
 <tr><th>Command</th><th>What it does</th></tr>

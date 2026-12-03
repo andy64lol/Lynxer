@@ -22,6 +22,7 @@ path = "src/lib.rs"
 # Deliberately kept minimal for the 0.1.0 scaffold. Codegen backends, the
 # WASM emitter and the .wpf parser land in later versions (see todo.md).
 clap = { version = "4", features = ["derive"] }
+serde_json = "1"
 
 [profile.release]
 opt-level = 3

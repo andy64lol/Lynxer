@@ -699,6 +699,16 @@ testRustMigration: lynxerToolchain
 checkWindowsParity:
 	@bash scripts/windows-parity.sh
 
+# Optional WASM target build. Skips with a clear message when the target is
+# not installed, so this never breaks the default build.
+buildWynxerWasm: lynxerToolchain
+	@if rustup target list --installed | grep -q wasm32-unknown-unknown; then \
+		$(WYNXER_CARGO) build --release --target wasm32-unknown-unknown \
+			--manifest-path $(WYNXER_DIR)/Cargo.toml; \
+	else \
+		echo "Wynxer: wasm32-unknown-unknown not installed; run 'rustup target add wasm32-unknown-unknown'"; \
+	fi
+
 # The interpreter links the native-call engine, so `cargo` is a hard build
 # dependency: `-lpthread -ldl -lm` are the Rust runtime's. Windows builds the
 # vendored libffi into the staticlib, so it needs no `-lffi`; POSIX links the

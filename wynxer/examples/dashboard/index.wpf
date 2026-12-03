@@ -1,0 +1,16 @@
+import script app;
+import styles styles;
+
+page index {
+  page.title = "Wynxer dashboard";
+
+  contents {
+    element.header1("dashboard");
+    element.paragraph("A Wynxer example project.");
+    element.newline();
+    element.button("Run", app.main);
+  }
+
+  scripts {
+  }
+}

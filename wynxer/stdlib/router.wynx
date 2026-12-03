@@ -1,0 +1,12 @@
+// Minimal client-side router.
+fn path() -> str {
+    return jsExpr("location.pathname");
+}
+
+fn navigate(str url) {
+    js("location.href = " + url + ";");
+}
+
+fn onRoute(str pattern, any handler) {
+    js("window.addEventListener('popstate', " + handler + ");");
+}

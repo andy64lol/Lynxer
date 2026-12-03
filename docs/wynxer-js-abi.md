@@ -76,3 +76,15 @@ build` keeps `package.json` in sync:
   "devDependencies": {}
 }
 ```
+
+## Web standard library
+
+Pure Wynxer wrappers in `wynxer/stdlib/` use the ABI above: `dom`, `fetch`,
+`storage`, `router`, `forms` and `animation`. Import them with
+`import "dom";` and call the typed functions.
+
+## WebAssembly (scaffolding)
+
+`backend/wasm.rs` emits JS glue that instantiates `app.wasm` and a size-budget
+report. `make buildWynxerWasm` builds the `wasm32-unknown-unknown` target when
+it is installed; the full stdlib port is still planned.

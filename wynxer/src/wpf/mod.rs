@@ -61,13 +61,21 @@ pub enum Content {
     Element(Element),
     Ignore(String),
     Assignment { key: String, value: String },
+    /// A reusable page fragment: `component card(title);`
+    Component { name: String, args: Vec<String> },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Element {
     pub kind: String,
     pub args: Vec<String>,
     pub style: Option<String>,
+    /// Nested children: `element.row { ... }`
+    pub children: Vec<Content>,
+    /// State bindings: `text = {count};`
+    pub bindings: Vec<(String, String)>,
+    /// Event bindings: `-> onClick;`
+    pub events: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -221,13 +229,14 @@ fn parse_page_body(name: &str, body: &[&str]) -> Result<Page, String> {
 
 fn parse_contents(lines: &[&str]) -> Result<Vec<Content>, String> {
     let mut out = Vec::new();
-    for line in lines {
-        let line = line.trim();
+    let mut index = 0usize;
+    while index < lines.len() {
+        let line = lines[index].trim();
+        index += 1;
         if line.is_empty() || line.starts_with("//") {
             continue;
         }
         if line.starts_with("ignore(") {
-            // ignore("...");
             let start = line.find('(').unwrap_or(0);
             let end = line.rfind(')').unwrap_or(line.len());
             let val = line[start + 1..end].trim().trim_matches('"').to_string();
@@ -235,12 +244,51 @@ fn parse_contents(lines: &[&str]) -> Result<Vec<Content>, String> {
             continue;
         }
         if line.starts_with("element.") {
-            let elem = parse_element(line)?;
+            let mut elem = parse_element(line)?;
+            // A trailing `{` opens a nested block of children.
+            if line.trim_end().ends_with('{') {
+                let mut depth = 1i32;
+                let mut children = Vec::new();
+                while index < lines.len() && depth > 0 {
+                    let child = lines[index];
+                    index += 1;
+                    for c in child.chars() {
+                        if c == '{' { depth += 1; }
+                        else if c == '}' { depth -= 1; }
+                    }
+                    if depth > 0 {
+                        children.push(child);
+                    }
+                }
+                elem.children = parse_contents(&children)?;
+            }
+            // Following indented binding/event lines belong to this element.
+            while index < lines.len() {
+                let next = lines[index].trim();
+                if !is_binding(next) && !is_event(next) {
+                    break;
+                }
+                index += 1;
+                let body = next.trim_end_matches(';').trim();
+                if let Some(value) = body.strip_prefix("->") {
+                    elem.events.push((
+                        value.trim().to_string(),
+                        value.trim().trim_start_matches("app.").trim_start_matches("local.").to_string(),
+                    ));
+                } else if let Some((key, value)) = body.split_once('=') {
+                    elem.bindings.push((key.trim().to_string(), value.trim().to_string()));
+                }
+            }
             out.push(Content::Element(elem));
             continue;
         }
+        if line.starts_with("component ") {
+            let rest = line.trim_start_matches("component ").trim().trim_end_matches(';');
+            let (name, args) = split_call(rest);
+            out.push(Content::Component { name, args });
+            continue;
+        }
         if line.contains('=') && !line.starts_with("page.") {
-            // generic assignment
             let parts: Vec<&str> = line.splitn(2, '=').collect();
             if parts.len() == 2 {
                 out.push(Content::Assignment {
@@ -254,12 +302,35 @@ fn parse_contents(lines: &[&str]) -> Result<Vec<Content>, String> {
     Ok(out)
 }
 
+fn is_binding(line: &str) -> bool {
+    line.contains('=') && line.trim_end().ends_with(';')
+}
+
+fn is_event(line: &str) -> bool {
+    line.trim_start().starts_with("->")
+}
+
+fn split_call(rest: &str) -> (String, Vec<String>) {
+    if let Some(open) = rest.find('(') {
+        let name = rest[..open].trim().to_string();
+        let close = rest.rfind(')').unwrap_or(rest.len());
+        let args = split_args(&rest[open + 1..close]);
+        (name, args)
+    } else {
+        (rest.trim().to_string(), Vec::new())
+    }
+}
+
 fn parse_element(line: &str) -> Result<Element, String> {
     // element.header1("Hello World!"){styles.blue-text};
     let mut rest = line.trim().trim_start_matches("element.").trim();
     rest = rest.trim_end_matches(';').trim();
     // kind
-    let paren = rest.find('(').ok_or("element missing '('")?;
+    // `element.row { ... }` is valid with no arguments.
+    let Some(paren) = rest.find('(') else {
+        let kind = rest.trim_end_matches('{').trim().to_string();
+        return Ok(Element { kind, ..Default::default() });
+    };
     let kind = rest[..paren].trim().to_string();
     // args
     let close_paren = rest.rfind(')').ok_or("element missing ')'")?;
@@ -273,7 +344,7 @@ fn parse_element(line: &str) -> Result<Element, String> {
     } else {
         None
     };
-    Ok(Element { kind, args, style })
+    Ok(Element { kind, args, style, ..Default::default() })
 }
 
 fn split_args(s: &str) -> Vec<String> {
@@ -352,4 +423,46 @@ pub fn element_kinds() -> &'static [&'static str] {
 /// True if `kind` is a known element kind.
 pub fn is_element_kind(kind: &str) -> bool {
     element_kinds().contains(&kind)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_nested_layout_and_bindings() {
+        let source = r#"page index {
+  contents {
+    element.row {
+      element.text("Item");
+      text = {count};
+      -> onClick;
+    }
+    component card("Title");
+  }
+}
+"#;
+        let file = parse(source).unwrap();
+        let page = &file.pages[0];
+        match &page.contents[0] {
+            Content::Element(element) => {
+                assert_eq!(element.kind, "row");
+                assert_eq!(element.children.len(), 1);
+                // Bindings and events attach to the element they follow — the
+                // nested text element here.
+                match &element.children[0] {
+                    Content::Element(child) => {
+                        assert_eq!(child.kind, "text");
+                        assert_eq!(child.bindings.len(), 1);
+                        assert_eq!(child.bindings[0].1, "{count}");
+                        assert_eq!(child.events.len(), 1);
+                        assert_eq!(child.events[0].1, "onClick");
+                    }
+                    other => panic!("expected child element, got {other:?}"),
+                }
+            }
+            other => panic!("expected element, got {other:?}"),
+        }
+        assert!(matches!(page.contents[1], Content::Component { .. }));
+    }
 }

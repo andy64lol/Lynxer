@@ -208,6 +208,10 @@ wynxer --remove chalk              # npm uninstall + update config</code></pre>
   &quot;dependencies&quot;: { &quot;lodash&quot;: &quot;latest&quot; },
   &quot;devDependencies&quot;: {}
 }</code></pre>
+<h2 id="web-standard-library">Web standard library</h2>
+<p>Pure Wynxer wrappers in <code>wynxer/stdlib/</code> use the ABI above: <code>dom</code>, <code>fetch</code>, <code>storage</code>, <code>router</code>, <code>forms</code> and <code>animation</code>. Import them with <code>import &quot;dom&quot;;</code> and call the typed functions.</p>
+<h2 id="webassembly-scaffolding">WebAssembly (scaffolding)</h2>
+<p><code>backend/wasm.rs</code> emits JS glue that instantiates <code>app.wasm</code> and a size-budget report. <code>make buildWynxerWasm</code> builds the <code>wasm32-unknown-unknown</code> target when it is installed; the full stdlib port is still planned.</p>
     </main>
 </div>
 

@@ -352,30 +352,37 @@ impl Parser {
             self.expect(TokenKind::Semicolon)?;
             return Ok(Stmt::Var { ty, name, value });
         }
-        // if / elif / else
+        // if / elif / else — collect every branch, then build the nested
+        // chain from the end so a trailing `else` lands in the innermost arm.
         if self.match_kind(TokenKind::If) {
-            self.expect(TokenKind::LParen)?;
-            let cond = self.parse_expr()?;
-            self.expect(TokenKind::RParen)?;
-            self.expect(TokenKind::LBrace)?;
-            let then_branch = self.parse_block()?;
-            let mut else_branch = Vec::new();
-            if self.match_kind(TokenKind::Elif) {
+            let mut branches: Vec<(Expr, Vec<Stmt>)> = Vec::new();
+            loop {
                 self.expect(TokenKind::LParen)?;
-                let else_cond = self.parse_expr()?;
+                let cond = self.parse_expr()?;
                 self.expect(TokenKind::RParen)?;
                 self.expect(TokenKind::LBrace)?;
-                let elif_body = self.parse_block()?;
-                else_branch.push(Stmt::If {
-                    cond: else_cond,
-                    then_branch: elif_body,
-                    else_branch: Vec::new(),
-                });
-            } else if self.match_kind(TokenKind::Else) {
-                self.expect(TokenKind::LBrace)?;
-                else_branch = self.parse_block()?;
+                let body = self.parse_block()?;
+                branches.push((cond, body));
+                if !self.match_kind(TokenKind::Elif) {
+                    break;
+                }
             }
-            return Ok(Stmt::If { cond, then_branch, else_branch });
+            let mut else_branch = if self.match_kind(TokenKind::Else) {
+                self.expect(TokenKind::LBrace)?;
+                self.parse_block()?
+            } else {
+                Vec::new()
+            };
+            for (cond, then_branch) in branches.into_iter().rev() {
+                else_branch = vec![Stmt::If {
+                    cond,
+                    then_branch,
+                    else_branch,
+                }];
+            }
+            return Ok(else_branch
+                .pop()
+                .unwrap_or(Stmt::Block(Vec::new())));
         }
         // while
         if self.match_kind(TokenKind::While) {
@@ -752,7 +759,8 @@ impl Parser {
                     || n == "null"
                     || n == "None"
                     || n == "code"
-                    || n == "block" =>
+                    || n == "block"
+                    || n == "any" =>
             {
                 n.clone()
             }
@@ -765,7 +773,7 @@ impl Parser {
     }
 
     fn is_type_keyword(&self) -> bool {
-        matches!(
+        if matches!(
             self.current().kind,
             TokenKind::Int
                 | TokenKind::Float
@@ -774,7 +782,10 @@ impl Parser {
                 | TokenKind::Void
                 | TokenKind::List
                 | TokenKind::Map
-        )
+        ) {
+            return true;
+        }
+        matches!(&self.current().kind, TokenKind::Ident(n) if n == "any")
     }
 }
 

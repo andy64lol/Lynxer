@@ -1,0 +1,12 @@
+// DOM helpers — pure Wynxer wrappers over the JS ABI.
+fn query(str selector) -> any {
+    return jsExpr("document.querySelector(" + selector + ")");
+}
+
+fn create(str tag) -> any {
+    return jsExpr("document.createElement(" + tag + ")");
+}
+
+fn update(any element, str property, str value) {
+    js(element + "." + property + " = " + value + ";");
+}

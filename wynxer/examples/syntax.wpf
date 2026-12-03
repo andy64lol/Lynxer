@@ -1,0 +1,57 @@
+// Wynxer Page Format showcase — all element groups and newer features.
+import script app;
+import styles styles;
+
+page showcase {
+  page.title = "Wynxer syntax showcase";
+
+  contents {
+    element.header1("Wynxer WPF showcase");
+    element.paragraph("Typed declarations, no let. This file demonstrates every syntax group.");
+    element.newline();
+
+    element.row {
+      element.column {
+        element.header2("Layout");
+        element.text("row / column / grid / stack nest with braces");
+        text = {count};
+        -> onClick;
+      }
+      element.card {
+        element.header3("Card");
+        element.text("Reusable containers");
+      }
+    }
+
+    element.grid {
+      element.button("Click me!", app.onClick);
+      element.link("Docs");
+      element.input("default");
+      element.checkbox();
+      element.radio();
+      element.select();
+    }
+
+    element.divider();
+    element.list {
+      element.listItem("first");
+      element.listItem("second");
+    }
+    element.table {
+      element.tr {
+        element.th("Key");
+        element.td("Value");
+      }
+    }
+
+    element.image("photo.png");
+    element.footer("Generated from .wpf");
+    component reusable("a component");
+  }
+
+  scripts {
+    fn onClick() {
+      int count = 0;
+    }
+  }
+}

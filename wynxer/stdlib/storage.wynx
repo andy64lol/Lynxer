@@ -1,0 +1,16 @@
+// localStorage / sessionStorage wrappers.
+fn localGet(str key) -> str {
+    return jsExpr("localStorage.getItem(" + key + ")");
+}
+
+fn localSet(str key, str value) {
+    js("localStorage.setItem(" + key + ", " + value + ");");
+}
+
+fn sessionGet(str key) -> str {
+    return jsExpr("sessionStorage.getItem(" + key + ")");
+}
+
+fn sessionSet(str key, str value) {
+    js("sessionStorage.setItem(" + key + ", " + value + ");");
+}

@@ -1,0 +1,4 @@
+fn main() {
+    int count = 0;
+    println(count);
+}

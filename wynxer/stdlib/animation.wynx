@@ -1,0 +1,8 @@
+// Animation / transition helpers.
+fn frame(any callback) -> int {
+    return jsExpr("requestAnimationFrame(" + callback + ")");
+}
+
+fn transition(any element, str property, str duration) {
+    js(element + ".style.transition = " + property + " " + duration + ";");
+}

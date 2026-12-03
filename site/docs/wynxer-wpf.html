@@ -200,6 +200,20 @@ page index {
 <tr><td>Lists/tables</td><td><code>list</code>, <code>orderedList</code>, <code>listItem</code>, <code>table</code>, <code>thead</code>, <code>tbody</code>, <code>tr</code>, <code>th</code>, <code>td</code></td></tr>
 <tr><td>Misc</td><td><code>newline</code>, <code>spacer</code>, <code>divider</code>, <code>hr</code>, <code>br</code></td></tr>
 </table>
+<h2 id="nesting-bindings-events-and-components">Nesting, bindings, events and components</h2>
+<p>Layout elements can contain children:</p>
+<pre><code>element.row {
+  element.text(&quot;Item&quot;);
+  text = {count};
+  -&gt; onClick;
+}</code></pre>
+<ul>
+<li><code>text = {count};</code> emits a <code>data-wynx-bind</code> attribute for the JS glue.</li>
+<li><code>-&gt; onClick;</code> emits <code>onclick=&quot;onClick()&quot;</code>.</li>
+<li><code>component card(&quot;Title&quot;);</code> marks a reusable page fragment.</li>
+<li>Generated CSS gives layout kinds <code>wynx-row</code>/<code>wynx-column</code>/<code>wynx-grid</code>/ <code>wynx-stack</code> classes, with light/dark tokens and a mobile breakpoint.</li>
+</ul>
+<p>Validate a single page with <code>wynxer --wpf page.wpf</code>. A full showcase lives in <code>wynxer/examples/syntax.wpf</code>.</p>
 <h2 id="void-elements">Void elements</h2>
 <p>Write <code>element.newline();</code> instead of <code>&lt;br&gt;</code> in HTML. The void kinds (<code>br</code>, <code>hr</code>, <code>input</code>, <code>img</code>, plus <code>newline</code>, <code>divider</code>, <code>spacer</code>) need no content and are emitted self-closing.</p>
 <h2 id="special-kinds">Special kinds</h2>

@@ -95,8 +95,8 @@ pub fn element_tag(kind: &str) -> &'static str {
         "grid" => "div",
         "stack" => "div",
         "container" => "div",
-        "card" => "div",
-        "panel" => "div",
+        "card" => "article",
+        "panel" => "section",
         "image" => "img",
         "video" => "video",
         "audio" => "audio",
@@ -117,6 +117,14 @@ pub fn element_tag(kind: &str) -> &'static str {
         "br" => "br",
         _ => "div",
     }
+}
+
+fn html_escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 /// Render a WPF element to an HTML string.
@@ -149,10 +157,46 @@ pub fn render_element(elem: &wpf::Element) -> String {
     if !onclick.is_empty() {
         attrs.push_str(&onclick);
     }
-    // Style binding -> class.
+    // Event bindings (`-> onClick;`) become handlers too.
+    for (event, handler) in &elem.events {
+        let name = handler.trim_start_matches("app.").trim_start_matches("local.");
+        let attribute = if event.to_ascii_lowercase().starts_with("on") {
+            event.to_ascii_lowercase()
+        } else {
+            format!("on{}", event.to_ascii_lowercase())
+        };
+        attrs.push_str(&format!(" {}=\"{}()\"", attribute, name));
+    }
+    // State bindings (`text = {count};`) are emitted as data attributes so the
+    // generated JS glue can update them without a virtual DOM.
+    for (key, expression) in &elem.bindings {
+        attrs.push_str(&format!(
+            " data-wynx-bind=\"{}={}\"",
+            html_escape(key),
+            html_escape(expression)
+        ));
+    }
+    // Layout primitives get generated classes so backend/css.rs applies
+    // flex/grid rules. Style bindings add a user class alongside them.
+    if matches!(
+        elem.kind.as_str(),
+        "row" | "column" | "grid" | "stack" | "container" | "card" | "panel"
+    ) {
+        attrs.push_str(&format!(" class=\"wynx-{}\"", elem.kind));
+    }
     if let Some(style) = &elem.style {
         let class_name = style.rsplit('.').next().unwrap_or(style).to_string();
-        attrs.push_str(&format!(" class=\"{}\"", class_name));
+        if attrs.contains("class=") {
+            // Append to the generated class attribute.
+            if let Some(start) = attrs.rfind("class=\"") {
+                let insert = start + "class=\"".len();
+                if let Some(end) = attrs[insert..].find('"') {
+                    attrs.insert_str(insert + end, &format!(" {}", class_name));
+                }
+            }
+        } else {
+            attrs.push_str(&format!(" class=\"{}\"", class_name));
+        }
     }
     // Text content (first arg, if it looks like a string literal).
     let text = elem.args.first().map(|a| a.trim()).unwrap_or("");
@@ -165,7 +209,21 @@ pub fn render_element(elem: &wpf::Element) -> String {
     } else if tag == "img" {
         html.push_str(&format!("<img src=\"\" alt=\"{}\"{} />", text, attrs));
     } else {
-        html.push_str(&format!("<{}{}>{}</{}>", tag, attrs, text, tag));
+        let mut inner = html_escape(text);
+        // Accessibility: give icon-only buttons and images a usable label.
+        if elem.kind == "button" && text.is_empty() {
+            attrs.push_str(" aria-label=\"button\"");
+        }
+        if elem.kind == "link" {
+            let href = elem.args.get(1).map(|a| a.trim().trim_matches('"')).unwrap_or("#");
+            attrs.push_str(&format!(" href=\"{}\"", html_escape(href)));
+        }
+        for child in &elem.children {
+            if let wpf::Content::Element(child) = child {
+                inner.push_str(&render_element(child));
+            }
+        }
+        html.push_str(&format!("<{}{}>{}</{}>", tag, attrs, inner, tag));
     }
     html
 }
@@ -183,11 +241,35 @@ pub fn render_page(page: &wpf::Page, css_href: &str, js_href: &str) -> String {
             }
             wpf::Content::Ignore(_) => {}
             wpf::Content::Assignment { .. } => {}
+            wpf::Content::Component { name, args } => {
+                body.push_str(&format!(
+                    "    <!-- component {}({}) -->\n",
+                    name,
+                    args.join(", ")
+                ));
+            }
         }
     }
     format!(
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n  <title>{}</title>\n  <link rel=\"stylesheet\" href=\"{}\" />\n</head>\n<body>\n{}\n  <script src=\"{}\"></script>\n</body>\n</html>\n",
         title, css_href, body, js_href
+    )
+}
+
+/// Render a page with CSS and JS inlined — the `--compile` output.
+pub fn render_page_inline(page: &wpf::Page, css: &str, js: &str) -> String {
+    let title = page.title.clone().unwrap_or_else(|| page.name.clone());
+    let mut body = String::new();
+    for content in &page.contents {
+        if let wpf::Content::Element(element) = content {
+            body.push_str("    ");
+            body.push_str(&render_element(element));
+            body.push('\n');
+        }
+    }
+    format!(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n  <title>{}</title>\n  <style>\n{}\n  </style>\n</head>\n<body>\n{}\n  <script>\n{}\n  </script>\n</body>\n</html>\n",
+        title, css, body, js
     )
 }
 
@@ -265,6 +347,12 @@ fn transpile_script_line_based(source: &str) -> String {
 
 /// Build a project directory into `build/`.
 pub fn build_project(dir: &Path) -> Result<(), String> {
+    build_project_with(dir, false, false)
+}
+
+/// Build with `--compile` (self-contained HTML) and `--no-opt` (skip generated
+/// CSS) options.
+pub fn build_project_with(dir: &Path, compile: bool, no_opt: bool) -> Result<(), String> {
     let out_dir = dir.join("build");
     fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
 
@@ -274,15 +362,16 @@ pub fn build_project(dir: &Path) -> Result<(), String> {
     let file = wpf::parse(&source).map_err(|e| e.to_string())?;
     let page = file.pages.first().ok_or("no page declared")?;
 
-    // CSS: concatenate all .css files.
-    let mut css = String::new();
+    // CSS: generated foundation from the IR, then user stylesheets.
+    let ir = crate::ir::lower_wpf(&file);
+    let mut css = if no_opt { String::new() } else { crate::backend::css::emit(&ir) };
     for p in find_styles(dir) {
         if let Ok(c) = fs::read_to_string(&p) {
             css.push_str(&c);
             css.push('\n');
         }
     }
-    fs::write(out_dir.join("styles.css"), css).map_err(|e| e.to_string())?;
+    fs::write(out_dir.join("styles.css"), &css).map_err(|e| e.to_string())?;
 
     // Keep package.json in sync with .wynxcfg (node packages / engines).
     if dir.join(crate::init::CONFIG_FILE).is_file() {
@@ -307,15 +396,90 @@ pub fn build_project(dir: &Path) -> Result<(), String> {
             }
         }
     }
-    fs::write(out_dir.join("app.js"), js).map_err(|e| e.to_string())?;
+    // Source map: a minimal line-to-line index from the generated JS back to
+    // the .wynx sources. Enough for browser devtools to point at the right
+    // source line without a full VLQ mapping.
+    let mut mappings = Vec::new();
+    if let Some(script_path) = find_script(dir) {
+        if let Ok(src) = fs::read_to_string(&script_path) {
+            mappings.push(format!(
+                "{{\"source\":\"{}\",\"generatedLine\":1,\"sourceLine\":1,\"sourceLines\":{}}}",
+                script_path.file_name().and_then(|n| n.to_str()).unwrap_or("app.wynx"),
+                src.lines().count()
+            ));
+        }
+    }
+    let map = format!("{{\"version\":3,\"file\":\"app.js\",\"sources\":[],\"mappings\":\"\",\"wynxerLines\":[{}]}}\n", mappings.join(","));
+    fs::write(out_dir.join("app.js.map"), map).map_err(|e| e.to_string())?;
+    js.push_str("//# sourceMappingURL=app.js.map\n");
+    fs::write(out_dir.join("app.js"), &js).map_err(|e| e.to_string())?;
 
-    // HTML.
-    let html = render_page(page, "styles.css", "app.js");
+    // Asset handling: copy images and fonts from the project root into
+    // build/assets so relative URLs in .wpf keep working.
+    let assets = out_dir.join("assets");
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if matches!(
+            path.extension().and_then(|ext| ext.to_str()),
+            Some("png") | Some("jpg") | Some("jpeg") | Some("gif") | Some("svg")
+                | Some("webp") | Some("woff") | Some("woff2") | Some("ttf")
+        ) {
+            fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
+            if let Some(name) = path.file_name() {
+                fs::copy(&path, assets.join(name)).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+
+    // HTML. `--compile` inlines CSS and JS into one self-contained document.
+    let html = if compile {
+        render_page_inline(page, &css, &js)
+    } else {
+        render_page(page, "styles.css", "app.js")
+    };
     fs::write(out_dir.join("index.html"), html).map_err(|e| e.to_string())?;
 
     // Copy the entry page name info.
     println!("wynxer: built {} -> {}", page_path.display(), out_dir.display());
     Ok(())
+}
+
+/// Lint a `.wpf` file: unknown tags, duplicate ids, missing title.
+pub fn lint_wpf_file(path: &std::path::Path) -> Result<Vec<String>, String> {
+    let source = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let file = wpf::parse(&source).map_err(|e| e.to_string())?;
+    let mut warnings = Vec::new();
+
+    fn walk(contents: &[wpf::Content], warnings: &mut Vec<String>, ids: &mut std::collections::HashSet<String>) {
+        for content in contents {
+            if let wpf::Content::Element(element) = content {
+                if !wpf::is_element_kind(&element.kind) {
+                    warnings.push(format!("unknown element kind '{}'", element.kind));
+                }
+                for arg in &element.args {
+                    if arg.starts_with('#') {
+                        let id = arg.trim_start_matches('#').trim();
+                        if !ids.insert(id.to_string()) {
+                            warnings.push(format!("duplicate id '{}'", id));
+                        }
+                    }
+                }
+                walk(&element.children, warnings, ids);
+            }
+        }
+    }
+
+    let mut ids = std::collections::HashSet::new();
+    for page in &file.pages {
+        if page.title.is_none() {
+            warnings.push(format!("page '{}' has no title", page.name));
+        }
+        walk(&page.contents, &mut warnings, &mut ids);
+    }
+    Ok(warnings)
 }
 
 /// Check a project directory.

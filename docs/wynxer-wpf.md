@@ -49,6 +49,27 @@ element.<kind>("text", handler){style};
 | Lists/tables | `list`, `orderedList`, `listItem`, `table`, `thead`, `tbody`, `tr`, `th`, `td` |
 | Misc | `newline`, `spacer`, `divider`, `hr`, `br` |
 
+## Nesting, bindings, events and components
+
+Layout elements can contain children:
+
+```wpf
+element.row {
+  element.text("Item");
+  text = {count};
+  -> onClick;
+}
+```
+
+- `text = {count};` emits a `data-wynx-bind` attribute for the JS glue.
+- `-> onClick;` emits `onclick="onClick()"`.
+- `component card("Title");` marks a reusable page fragment.
+- Generated CSS gives layout kinds `wynx-row`/`wynx-column`/`wynx-grid`/
+  `wynx-stack` classes, with light/dark tokens and a mobile breakpoint.
+
+Validate a single page with `wynxer --wpf page.wpf`. A full showcase lives in
+`wynxer/examples/syntax.wpf`.
+
 ## Void elements
 
 Write `element.newline();` instead of `<br>` in HTML. The void kinds

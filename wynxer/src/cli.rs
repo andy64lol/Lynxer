@@ -36,6 +36,22 @@ pub struct Cli {
     /// Remove a manual install (disabled for Arch packages).
     #[arg(long)]
     pub uninstall: bool,
+
+    /// Build a self-contained HTML document (inline CSS and JS).
+    #[arg(long)]
+    pub compile: bool,
+
+    /// Skip generated CSS optimisations (like lynxer --no-opt).
+    #[arg(long)]
+    pub no_opt: bool,
+
+    /// Lint a single .wpf file and print warnings.
+    #[arg(long, value_name = "FILE")]
+    pub wpf: Option<String>,
+
+    /// Run the stdio language server for .wynx / .wpf.
+    #[arg(long)]
+    pub lsp: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -134,6 +150,33 @@ pub fn run() -> i32 {
         }
     }
 
+    if cli.lsp {
+        return match crate::lsp::serve() {
+            Ok(()) => 0,
+            Err(e) => { eprintln!("wynxer: language server failed: {e}"); 1 }
+        };
+    }
+
+    if let Some(path) = &cli.wpf {
+        let file = std::path::Path::new(path);
+        match crate::build::lint_wpf_file(file) {
+            Ok(warnings) => {
+                if warnings.is_empty() {
+                    println!("WPF OK: {}", path);
+                } else {
+                    for warning in warnings {
+                        println!("{}: warning: {}", path, warning);
+                    }
+                }
+                return 0;
+            }
+            Err(e) => {
+                eprintln!("wynxer: {}", e);
+                return 1;
+            }
+        }
+    }
+
     // IDE launchers hand this exact Wynxer binary to Bobcat.
     if cli.gui_ide {
         match crate::ide::launch(false, None) {
@@ -203,6 +246,9 @@ pub fn run() -> i32 {
                                             crate::wpf::Content::Assignment { key, value } => {
                                                 println!("  {} = {}", key, value);
                                             }
+                                            crate::wpf::Content::Component { name, args } => {
+                                                println!("  component {}({})", name, args.join(", "));
+                                            }
                                         }
                                     }
                                 }
@@ -242,7 +288,7 @@ pub fn run() -> i32 {
         }
         Some(Command::Build { path }) => {
             let dir = std::path::Path::new(&path);
-            match crate::build::build_project(dir) {
+            match crate::build::build_project_with(dir, cli.compile, cli.no_opt) {
                 Ok(()) => 0,
                 Err(e) => { eprintln!("wynxer: build failed: {}", e); 1 }
             }
