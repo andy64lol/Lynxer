@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LE039: moduleNotFound - Lynxer errors</title>
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<header><div class="wrap header-inner"><div class="header-text"><h1><a href="../../index.html">Lynxer</a></h1><p>Error reference</p></div></div></header>
+<main class="wrap">
+  <p><a href="index.html">All error codes</a> · <a href="../errorlist.html">Full error reference</a></p>
+  <h1>LE039: moduleNotFound</h1>
+  <p><strong>Category:</strong> Runtime and types<br><strong>Message pattern:</strong> <code>module &#x27; /  was not found</code></p>
+  <h2>How to resolve it</h2>
+  <p>Check the import path and file name, then ensure the module exists in a configured search location.</p>
+  <h2>Catch this runtime error</h2>
+  <p>For catchable runtime errors, match the stable code directly:</p>
+  <pre><code>try {
+    // operation that may raise moduleNotFound
+} catch (LE039) {
+    println(exceptionInfo());
+}</code></pre>
+  <p>Some codes describe lexer, parser, lint, or warning diagnostics and cannot be caught at runtime. See the <a href="../errorlist.html">complete error reference</a> for details.</p>
+</main>
+</body>
+</html>

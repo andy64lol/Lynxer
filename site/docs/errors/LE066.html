@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LE066: valueTypeMismatch - Lynxer errors</title>
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+<header><div class="wrap header-inner"><div class="header-text"><h1><a href="../../index.html">Lynxer</a></h1><p>Error reference</p></div></div></header>
+<main class="wrap">
+  <p><a href="index.html">All error codes</a> · <a href="../errorlist.html">Full error reference</a></p>
+  <h1>LE066: valueTypeMismatch</h1>
+  <p><strong>Category:</strong> Runtime and types<br><strong>Message pattern:</strong> <code>value cannot be assigned</code></p>
+  <h2>How to resolve it</h2>
+  <p>Make the value compatible with the destination type or add an explicit supported conversion.</p>
+  <h2>Catch this runtime error</h2>
+  <p>For catchable runtime errors, match the stable code directly:</p>
+  <pre><code>try {
+    // operation that may raise valueTypeMismatch
+} catch (LE066) {
+    println(exceptionInfo());
+}</code></pre>
+  <p>Some codes describe lexer, parser, lint, or warning diagnostics and cannot be caught at runtime. See the <a href="../errorlist.html">complete error reference</a> for details.</p>
+</main>
+</body>
+</html>

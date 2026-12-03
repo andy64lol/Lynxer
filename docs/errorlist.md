@@ -1,6 +1,8 @@
 # Error and warning messages
 
 This is a message reference, not a description of diagnostic categories.
+
+Individual resolution guides are available for [each stable `LE###` code](errors/index.md), in both Markdown and HTML form.
 `{name}`, `{type}`, `{value}`, and similar placeholders stand for text Lynxer
 inserts into a message. The set of possible final strings is therefore
 runtime-dependent. Operating-system, compiler, loader, and native-library
