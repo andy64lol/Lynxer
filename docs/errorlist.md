@@ -15,26 +15,106 @@ the imported file. Lint diagnostics use
 for a diagnostic category; names and dynamic values in messages are not part
 of the code.
 
-| Message | Code |
-| --- | --- |
-| `unterminated string` | `stringUnterminated` |
-| `unterminated multiline comment; expected matching slash delimiter` | `commentMultilineUnterminated` |
-| `unknown string escape ...` | `stringEscapeCharacterUnknown` |
-| `expected macro declaration ...` | `macroDeclarationExpected` |
-| `expected macro body` | `macroBodyExpected` |
-| `duplicate macro ...` | `macroDuplicated` |
-| `duplicate imported macro ...` | `macroImportDuplicated` |
-| `expected parameter ...` | `parameterExpected` |
-| `division by zero` | `divisionByZero` |
-| `numeric value required` | `numericValueExpected` |
-| `unary '-' requires a number` | `unaryNumberRequired` |
-| `native value result is null` | `nativeValueResultNull` |
-| `Struct '...' has no field '...'` | `structHasNoField` |
-| `WinAPI built-in calls are deprecated; import the matching ... standard library` | `deprecatedWinApiBuiltin` |
+## Diagnostic code reference
 
-Other diagnostics also receive non-empty lower-camel-case codes. For source
-errors not in the explicit code table, Lynxer forms the code from the
-message's static words, omitting quoted names and numeric values.
+Every stable code produced by `diagnosticCodeForMessage`, with the message pattern that triggers it. `...` stands for dynamic text. Codes not listed here are formed from the message words (lower-camel-case) or fall back to `runtimeError`.
+
+### Lexer
+
+| Code | Message pattern |
+| --- | --- |
+| `charEscapeCharacterUnknown` | `unknown char escape` |
+| `charEscapeUnterminated` | `unterminated char escape` |
+| `charLengthInvalid` | `char literal must contain` |
+| `charUnterminated` | `unterminated char literal` |
+| `characterUnexpected` | `unexpected character` |
+| `commentMultilineUnterminated` | `unterminated multiline comment` |
+| `stringEscapeCharacterUnknown` | `unknown string escape` |
+| `stringEscapeUnterminated` | `unterminated string escape` |
+| `stringUnterminated` | `unterminated string` |
+
+### Parser and declarations
+
+| Code | Message pattern |
+| --- | --- |
+| `functionDuplicated` | `duplicate function` |
+| `integerLiteralOutOfRange` | `integer literal` |
+| `macroBodyExpected` | `expected macro body` |
+| `macroCodeblockUnterminated` | `unterminated caller-supplied macro codeblock` |
+| `macroDeclarationExpected` | `expected macro declaration` |
+| `macroDuplicated` | `duplicate macro` |
+| `macroExpansionLimitExceeded` | `macro expansion exceeded` |
+| `macroImportDuplicated` | `duplicate imported macro` |
+| `macroInvocationUnterminated` | `unterminated macro invocation` |
+| `macroUnknown` | `unknown macro` |
+| `mainFunctionMissing` | `program must define fn main` |
+| `moduleNameMissing` | `module path has no name` |
+| `nameDuplicated` | `duplicate ` |
+| `nameUnknown` | `unknown ` |
+| `parameterExpected` | `expected parameter` |
+| `parserExpected` | `expected ` |
+| `setupFunctionMissing` | `setup() is optional` |
+| `typeDuplicated` | `duplicate named type` |
+
+### Runtime and types
+
+| Code | Message pattern |
+| --- | --- |
+| `binaryOperatorUnsupported` | `unsupported binary operator` |
+| `classUnknown` | `unknown class` |
+| `divisionByZero` | `division by zero` |
+| `fieldAccessOnNone` | `cannot access field of none` |
+| `fieldUnknown` | `value of type /  has no field ` |
+| `functionUnknown` | `unknown function` |
+| `iterateCountInvalid` | `iterate() count` |
+| `methodUnknown` | `value of type /  has no method ` |
+| `moduleNotFound` | `module ' /  was not found` |
+| `numericValueExpected` | `numeric value required` |
+| `rangeStepZero` | `for range step must not be zero` |
+| `rangeTypeInvalid` | `for range bounds and step` |
+| `runtimeError` | fallback for any other message |
+| `structHasNoField` | `Struct ' / ' has no field '` |
+| `typeUnknown` | `unknown type` |
+| `unaryNumberRequired` | `unary '-' requires a number` |
+| `unaryOperatorUnsupported` | `unsupported unary operator` |
+| `valueNotCallable` | `value is not a function` |
+| `valueTypeMismatch` | `value cannot be assigned` |
+| `variableUnknown` | `unknown variable` |
+
+### Native module / ABI
+
+| Code | Message pattern |
+| --- | --- |
+| `nativeModuleLifecycleFailure` | `native module lifecycle failure` |
+| `nativeModuleLoadFailed` | `could not load native module` |
+| `nativeValueInvalid` | `native value contains an invalid` |
+| `nativeValueNestingExceeded` | `native value nesting exceeds` |
+| `nativeValueResultNull` | `native value result is null` |
+| `nativeValueTooManyItems` | `native value contains too many items` |
+| `nativeValueTypeTagUnknown` | `native value result has an unknown type tag` |
+| `nativeValueTypeUnsupported` | `native value ABI does not support` |
+
+### Lint
+
+| Code | Message pattern |
+| --- | --- |
+| `lintConversionMayLoseInformation` | `converts '` |
+| `lintTypeMismatch` | `cannot be assigned to '` |
+| `lintUnreachableStatement` | fallback for any other message |
+| `lintUnusedParameter` | `unused parameter` |
+| `lintUnusedVariable` | `unused variable` |
+
+### Deprecation / warnings
+
+| Code | Message pattern |
+| --- | --- |
+| `deprecatedClassDeclaration` | `'class' declarations are deprecated; use 'template'` |
+| `deprecatedFunctionDeclaration` | `function declarations are deprecated` |
+| `deprecatedGlobalPrefix` | `'global.' prefix is deprecated` |
+| `deprecatedOperator` | ` is deprecated; use ` |
+| `deprecatedTupleCoercion` | `tuple assigned from a bracketed list is deprecated` |
+| `deprecatedWinApiBuiltin` | `WinAPI built-in calls are deprecated` |
+| `foreverMissingBreak` | `forever() has no break` |
 
 ## Lexer
 

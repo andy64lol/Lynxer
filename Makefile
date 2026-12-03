@@ -462,11 +462,14 @@ check: testLynxer
 	@echo "✓ Lynxer checks passed."
 
 # Everything: the default checks plus Wynxer and Bobcat compile/lint checks.
-checkAll: check checkWynxer checkBobcat checkAur
+checkAll: check checkWynxer checkBobcat checkAur checkErrorCodes
 	@echo "✓ All checks passed."
 
 # Validate every AUR PKGBUILD's shell syntax and refresh the new .SRCINFO
 # files. A full `makepkg` build is intentionally not part of `make check`.
+checkErrorCodes:
+	@bash scripts/check-error-codes.sh
+
 checkAur:
 	@for pkg in lynxer lynxer-bin wynxer bobcat; do \
 		(cd packaging/aur/$$pkg && bash -n PKGBUILD) || exit 1; \
