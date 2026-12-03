@@ -279,6 +279,7 @@ jobs:
               --output-lib "$MINGW_PREFIX/lib/libsynchronization.a"
           fi
           test -s "$MINGW_PREFIX/lib/libsynchronization.a"
+          ls -l "$MINGW_PREFIX/lib/libsynchronization.a"
 
       - name: Configure bindgen headers
         if: matrix.runner == 'Windows'
