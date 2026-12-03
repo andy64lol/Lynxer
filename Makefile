@@ -838,12 +838,12 @@ $(LYNXER_DIR)/stdlib/json.so: $(LYNXER_RUST_STDLIB_STAMP)
 $(LYNXER_FFI_STATICLIB): $(LYNXER_RUST_SOURCES) $(LYNXER_FFI_ABI_HEADER)
 	@command -v $(LYNXER_CARGO) >/dev/null 2>&1 || { echo "lynxer: cargo is required to build the native-call engine"; exit 1; }
 	@mkdir -p $(dir $(LYNXER_FFI_BUILD_LOG))
-	@RUSTFLAGS="-C relocation-model=pic $(LYNXER_ISA_RUSTFLAGS)" $(LYNXER_CARGO) rustc -p lynxer_ffi --release \
+	@RUSTFLAGS="-C relocation-model=pic $(LYNXER_ISA_RUSTFLAGS)" $(LYNXER_CARGO) --color never rustc -p lynxer_ffi --release \
 	    --manifest-path $(LYNXER_RUST_MANIFEST) --target-dir $(LYNXER_RUST_TARGET_DIR) \
 	    -- --print native-static-libs > $(LYNXER_FFI_BUILD_LOG) 2>&1 \
 	    || { cat $(LYNXER_FFI_BUILD_LOG); exit 1; }
 	@cat $(LYNXER_FFI_BUILD_LOG)
-	@sed -n 's/.*native-static-libs: //p' $(LYNXER_FFI_BUILD_LOG) | tail -n 1 > $(LYNXER_FFI_NATIVE_LIBS)
+	@sed -n 's/.*native-static-libs: //p' $(LYNXER_FFI_BUILD_LOG) | sed -E 's/\x1B\[[0-9;]*m//g' | tail -n 1 > $(LYNXER_FFI_NATIVE_LIBS)
 	@test -s $(LYNXER_FFI_NATIVE_LIBS) || rm -f $(LYNXER_FFI_NATIVE_LIBS)
 
 $(LYNXER_SIGNATURE_MODULE): $(LYNXER_SIGNATURE_SOURCE) $(LYNXER_DIR)/ffi_abi.h $(LYNXER_DIR)/stdlib/lynxer_native_abi.h
