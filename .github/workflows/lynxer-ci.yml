@@ -3,6 +3,7 @@ name: Lynxer CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -406,3 +407,62 @@ jobs:
           name: lynxer-native-module-msvc-${{ matrix.target }}
           path: dist/native_signatures.dll
           if-no-files-found: error
+
+  publish-release:
+    name: Publish Lynxer, Bobcat and Wynxer
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build-all, native-module-msvc ]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist/artifacts
+
+      - name: Prepare release packages
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python3 .github/scripts/prepare-release-assets.py
+
+      - name: Write release notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          config_version="$(sed -n 's/^version *= *//p' lynxer/lynxer.config | head -n1)"
+          test "$version" = "$config_version"
+          previous_tag="$(git tag --list 'v*' --sort=-version:refname | head -n2 | tail -n1)"
+          if [ -z "$previous_tag" ]; then
+            previous_tag="$RELEASE_TAG"
+          fi
+          cat > dist/release-notes.md <<EOF
+          # Lynxer $RELEASE_TAG
+
+          We basically got some stuff done:
+          * Lynxer, Bobcat and Wynxer build together now, on Linux and Windows for amd64 and arm64
+          * catch takes error codes like LE001 now
+          * every error got its own page that says how to fix it
+          * some other fixes and stuff 💀
+
+          Full Changelog: https://github.com/${GITHUB_REPOSITORY}/compare/${previous_tag}...${RELEASE_TAG}
+          EOF
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          release_flags=()
+          if [[ "$RELEASE_TAG" =~ (alpha|beta|rc|b[0-9]) ]]; then
+            release_flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" dist/release-assets/* \
+            --title "Lynxer $RELEASE_TAG" "${release_flags[@]}" \
+            --notes-file dist/release-notes.md

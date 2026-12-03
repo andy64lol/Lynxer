@@ -169,6 +169,7 @@ LYNXER_LEXER_STATICLIB := $(LYNXER_RUST_TARGET_DIR)/release/liblynxer_lexer.a
 # already inside the archive on Windows.
 LYNXER_FFI_BUILD_LOG := $(LYNXER_RUST_TARGET_DIR)/release/lynxer_ffi-build.log
 LYNXER_FFI_NATIVE_LIBS := $(LYNXER_RUST_TARGET_DIR)/release/lynxer_ffi.native-libs
+LYNXER_RUSTC ?= rustc
 # A Rust `staticlib` does not carry its dependencies' link directives. On Windows
 # the archive needs the system DLL import libraries (`ntdll`, `ws2_32`,
 # `userenv`, ...) that nothing else supplies, so add what
@@ -178,7 +179,12 @@ LYNXER_FFI_NATIVE_LIBS := $(LYNXER_RUST_TARGET_DIR)/release/lynxer_ffi.native-li
 # Recursive (`=`) so the `cat` runs when the link recipe expands, after the
 # archive and its `.native-libs` file have been built.
 ifeq ($(LYNXER_ON_WINDOWS),1)
-LYNXER_FFI_LINK_LIBS = $(shell cat $(LYNXER_FFI_NATIVE_LIBS) 2>/dev/null)
+# Rust's Windows GNU toolchains keep import libraries such as
+# `libsynchronization.a` in the target's `lib/self-contained` directory. They
+# are available to Rust's own linker but not necessarily on MinGW GCC's search
+# path when it links this staticlib, so add that directory explicitly.
+LYNXER_FFI_RUST_LIBDIR = $(shell cygpath -u "$$($(LYNXER_RUSTC) --print target-libdir 2>/dev/null)" 2>/dev/null)
+LYNXER_FFI_LINK_LIBS = $(if $(LYNXER_FFI_RUST_LIBDIR),-L"$(LYNXER_FFI_RUST_LIBDIR)/self-contained",) $(shell cat $(LYNXER_FFI_NATIVE_LIBS) 2>/dev/null)
 else
 LYNXER_FFI_LINK_LIBS =
 endif
