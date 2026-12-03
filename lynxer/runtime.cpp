@@ -1,4 +1,5 @@
 #include "runtime.hpp"
+#include "errorcodes.hpp"
 
 #include "error.hpp"
 #include "types.hpp"
@@ -786,7 +787,7 @@ void Environment::warnTupleBracketLiteral(int line, int column) {
         "tuple assigned from a bracketed list is deprecated; use "
         "the '(int 1, int 2)' form instead.";
     std::cerr << "Warning: line " << line << ", column " << column << " ["
-              << diagnosticCodeForMessage(message) << "]: " << message << '\n';
+              << displayCode(diagnosticCodeForMessage(message)) << "]: " << message << '\n';
 }
 
 std::string Environment::declaredTypeOf(const std::string& name) const {

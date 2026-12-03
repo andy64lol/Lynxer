@@ -286,6 +286,7 @@ These projects live in this repository but have their own sources and docs.
 | [wynxer-language.md](wynxer-language.md) | Types, functions, control flow, structs, enums, macros |
 | [wynxer-wpf.md](wynxer-wpf.md) | The `.wpf` page format and all 56 element kinds |
 | [wynxer-cli.md](wynxer-cli.md) | CLI commands, `.wynxcfg` and error format |
+| [wynxer-errors.md](wynxer-errors.md) | Wynxer error codes (WE001–WE025) |
 | [wynxer-js-abi.md](wynxer-js-abi.md) | JS interop ABI and Node/npm packages |
 
 **Bobcat** — standalone IDEs extracted from Lynxer's editors, with the

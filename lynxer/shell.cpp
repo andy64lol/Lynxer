@@ -1,4 +1,5 @@
 #include "shell.hpp"
+#include "errorcodes.hpp"
 
 #include "bundle.hpp"
 #include "config.hpp"
@@ -128,7 +129,7 @@ std::string formatSourceError(const std::string& display,
                               const SourceError& error) {
     std::ostringstream message;
     message << "lynxer: " << describeSourceError(display, error) << ": "
-            << '[' << error.code << "] " << error.what();
+            << '[' << displayCode(error.code) << "] " << error.what();
 
     const std::string tip = sourceErrorTip(error);
     if (error.line <= 0 || error.column <= 0) {
@@ -360,7 +361,7 @@ int lintFile(const std::string& display, const std::string& source) {
             if (diagnostic.column > 0) std::cerr << ':' << diagnostic.column;
         }
         std::cerr << ": " << severity << '['
-                  << diagnosticCodeForMessage(diagnostic.message)
+                  << displayCode(diagnosticCodeForMessage(diagnostic.message))
                   << "]: " << diagnostic.message << '\n';
     }
     if (errors != 0) {
@@ -955,7 +956,7 @@ bool collectArchive(const std::string& mainPath, const std::string& mainSource,
                                      /*emitDeprecationWarnings=*/false);
         } catch (const SourceError& importError) {
             std::cerr << "lynxer: " << current.path << ':' << importError.line
-                      << ':' << importError.column << ": [" << importError.code
+                      << ':' << importError.column << ": [" << displayCode(importError.code)
                       << "] " << importError.what() << '\n';
             return false;
         }
@@ -1014,7 +1015,7 @@ bool collectArchive(const std::string& mainPath, const std::string& mainSource,
 int failWith(const char* key, const char* fallback, const std::string& value) {
     const std::string message =
         Config::instance().format(key, fallback, "{0}", value);
-    std::cerr << '[' << diagnosticCodeForMessage(message) << "] " << message
+    std::cerr << '[' << displayCode(diagnosticCodeForMessage(message)) << "] " << message
               << '\n';
     return 1;
 }
@@ -1748,7 +1749,7 @@ int emitLibrary(const std::vector<std::string>& arguments) {
                                       reason)) {
                 std::cerr << "lynxer: " << file << ':' << record.line << ':'
                           << record.column << ": ["
-                          << diagnosticCodeForMessage(reason) << "] " << reason
+                          << displayCode(diagnosticCodeForMessage(reason)) << "] " << reason
                           << '\n';
                 return 1;
             }
@@ -1756,7 +1757,7 @@ int emitLibrary(const std::vector<std::string>& arguments) {
         }
     } catch (const SourceError& parseError) {
         std::cerr << "lynxer: " << file << ':' << parseError.line << ':'
-                  << parseError.column << ": [" << parseError.code << "] "
+                  << parseError.column << ": [" << displayCode(parseError.code) << "] "
                   << parseError.what() << '\n';
         return 1;
     }

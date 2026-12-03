@@ -1,4 +1,5 @@
 #include "builtins.hpp"
+#include "errorcodes.hpp"
 
 #include "ast.hpp"
 #include "error.hpp"
@@ -7103,7 +7104,7 @@ Value callBuiltin(const std::string& name, const std::vector<Value>& args,
             "winAPI-amd64 or winAPI-arm64 standard library";
         if (!environment.deprecationWarningSuppressed()) {
             std::cerr << line << ':' << column << ": warning["
-                      << diagnosticCodeForMessage(deprecation) << "]: "
+                      << displayCode(diagnosticCodeForMessage(deprecation)) << "]: "
                       << deprecation << '\n';
         }
         const std::string function = resolved.substr(dot + 1);

@@ -8,10 +8,10 @@ messages are supplied by those external components and cannot be listed
 verbatim here.
 
 Source diagnostics are normally printed as
-`file.lynx:line:column: [diagnosticCode] message`. Imported-source errors name
+`file.lynx:line:column: [LE### namedCode] message`. Imported-source errors name
 the imported file. Lint diagnostics use
-`file.lynx:line:column: error[diagnosticCode]: message` or
-`warning[diagnosticCode]: message`. Error-code identifiers are stable names
+`file.lynx:line:column: error[LE### namedCode]: message` or
+`warning[LE### namedCode]: message`. Error-code identifiers are stable names
 for a diagnostic category; names and dynamic values in messages are not part
 of the code.
 
@@ -21,100 +21,100 @@ Every stable code produced by `diagnosticCodeForMessage`, with the message patte
 
 ### Lexer
 
-| Code | Message pattern |
-| --- | --- |
-| `charEscapeCharacterUnknown` | `unknown char escape` |
-| `charEscapeUnterminated` | `unterminated char escape` |
-| `charLengthInvalid` | `char literal must contain` |
-| `charUnterminated` | `unterminated char literal` |
-| `characterUnexpected` | `unexpected character` |
-| `commentMultilineUnterminated` | `unterminated multiline comment` |
-| `stringEscapeCharacterUnknown` | `unknown string escape` |
-| `stringEscapeUnterminated` | `unterminated string escape` |
-| `stringUnterminated` | `unterminated string` |
+| Code | Named code | Message pattern |
+| --- | --- | --- |
+| `LE002` | `charEscapeCharacterUnknown` | `unknown char escape` |
+| `LE003` | `charEscapeUnterminated` | `unterminated char escape` |
+| `LE004` | `charLengthInvalid` | `char literal must contain` |
+| `LE005` | `charUnterminated` | `unterminated char literal` |
+| `LE006` | `characterUnexpected` | `unexpected character` |
+| `LE008` | `commentMultilineUnterminated` | `unterminated multiline comment` |
+| `LE057` | `stringEscapeCharacterUnknown` | `unknown string escape` |
+| `LE058` | `stringEscapeUnterminated` | `unterminated string escape` |
+| `LE059` | `stringUnterminated` | `unterminated string` |
 
 ### Parser and declarations
 
-| Code | Message pattern |
-| --- | --- |
-| `functionDuplicated` | `duplicate function` |
-| `integerLiteralOutOfRange` | `integer literal` |
-| `macroBodyExpected` | `expected macro body` |
-| `macroCodeblockUnterminated` | `unterminated caller-supplied macro codeblock` |
-| `macroDeclarationExpected` | `expected macro declaration` |
-| `macroDuplicated` | `duplicate macro` |
-| `macroExpansionLimitExceeded` | `macro expansion exceeded` |
-| `macroImportDuplicated` | `duplicate imported macro` |
-| `macroInvocationUnterminated` | `unterminated macro invocation` |
-| `macroUnknown` | `unknown macro` |
-| `mainFunctionMissing` | `program must define fn main` |
-| `moduleNameMissing` | `module path has no name` |
-| `nameDuplicated` | `duplicate ` |
-| `nameUnknown` | `unknown ` |
-| `parameterExpected` | `expected parameter` |
-| `parserExpected` | `expected ` |
-| `setupFunctionMissing` | `setup() is optional` |
-| `typeDuplicated` | `duplicate named type` |
+| Code | Named code | Message pattern |
+| --- | --- | --- |
+| `LE019` | `functionDuplicated` | `duplicate function` |
+| `LE021` | `integerLiteralOutOfRange` | `integer literal` |
+| `LE028` | `macroBodyExpected` | `expected macro body` |
+| `LE029` | `macroCodeblockUnterminated` | `unterminated caller-supplied macro codeblock` |
+| `LE030` | `macroDeclarationExpected` | `expected macro declaration` |
+| `LE031` | `macroDuplicated` | `duplicate macro` |
+| `LE032` | `macroExpansionLimitExceeded` | `macro expansion exceeded` |
+| `LE033` | `macroImportDuplicated` | `duplicate imported macro` |
+| `LE034` | `macroInvocationUnterminated` | `unterminated macro invocation` |
+| `LE035` | `macroUnknown` | `unknown macro` |
+| `LE036` | `mainFunctionMissing` | `program must define fn main` |
+| `LE038` | `moduleNameMissing` | `module path has no name` |
+| `LE040` | `nameDuplicated` | `duplicate ` |
+| `LE041` | `nameUnknown` | `unknown ` |
+| `LE051` | `parameterExpected` | `expected parameter` |
+| `LE052` | `parserExpected` | `expected ` |
+| `LE056` | `setupFunctionMissing` | `setup() is optional` |
+| `LE061` | `typeDuplicated` | `duplicate named type` |
 
 ### Runtime and types
 
-| Code | Message pattern |
-| --- | --- |
-| `binaryOperatorUnsupported` | `unsupported binary operator` |
-| `classUnknown` | `unknown class` |
-| `divisionByZero` | `division by zero` |
-| `fieldAccessOnNone` | `cannot access field of none` |
-| `fieldUnknown` | `value of type /  has no field ` |
-| `functionUnknown` | `unknown function` |
-| `iterateCountInvalid` | `iterate() count` |
-| `methodUnknown` | `value of type /  has no method ` |
-| `moduleNotFound` | `module ' /  was not found` |
-| `numericValueExpected` | `numeric value required` |
-| `rangeStepZero` | `for range step must not be zero` |
-| `rangeTypeInvalid` | `for range bounds and step` |
-| `runtimeError` | fallback for any other message |
-| `structHasNoField` | `Struct ' / ' has no field '` |
-| `typeUnknown` | `unknown type` |
-| `unaryNumberRequired` | `unary '-' requires a number` |
-| `unaryOperatorUnsupported` | `unsupported unary operator` |
-| `valueNotCallable` | `value is not a function` |
-| `valueTypeMismatch` | `value cannot be assigned` |
-| `variableUnknown` | `unknown variable` |
+| Code | Named code | Message pattern |
+| --- | --- | --- |
+| `LE001` | `binaryOperatorUnsupported` | `unsupported binary operator` |
+| `LE007` | `classUnknown` | `unknown class` |
+| `LE015` | `divisionByZero` | `division by zero` |
+| `LE016` | `fieldAccessOnNone` | `cannot access field of none` |
+| `LE017` | `fieldUnknown` | `value of type /  has no field ` |
+| `LE020` | `functionUnknown` | `unknown function` |
+| `LE022` | `iterateCountInvalid` | `iterate() count` |
+| `LE037` | `methodUnknown` | `value of type /  has no method ` |
+| `LE039` | `moduleNotFound` | `module ' /  was not found` |
+| `LE050` | `numericValueExpected` | `numeric value required` |
+| `LE053` | `rangeStepZero` | `for range step must not be zero` |
+| `LE054` | `rangeTypeInvalid` | `for range bounds and step` |
+| `LE055` | `runtimeError` | fallback for any other message |
+| `LE060` | `structHasNoField` | `Struct ' / ' has no field '` |
+| `LE062` | `typeUnknown` | `unknown type` |
+| `LE063` | `unaryNumberRequired` | `unary '-' requires a number` |
+| `LE064` | `unaryOperatorUnsupported` | `unsupported unary operator` |
+| `LE065` | `valueNotCallable` | `value is not a function` |
+| `LE066` | `valueTypeMismatch` | `value cannot be assigned` |
+| `LE067` | `variableUnknown` | `unknown variable` |
 
 ### Native module / ABI
 
-| Code | Message pattern |
-| --- | --- |
-| `nativeModuleLifecycleFailure` | `native module lifecycle failure` |
-| `nativeModuleLoadFailed` | `could not load native module` |
-| `nativeValueInvalid` | `native value contains an invalid` |
-| `nativeValueNestingExceeded` | `native value nesting exceeds` |
-| `nativeValueResultNull` | `native value result is null` |
-| `nativeValueTooManyItems` | `native value contains too many items` |
-| `nativeValueTypeTagUnknown` | `native value result has an unknown type tag` |
-| `nativeValueTypeUnsupported` | `native value ABI does not support` |
+| Code | Named code | Message pattern |
+| --- | --- | --- |
+| `LE042` | `nativeModuleLifecycleFailure` | `native module lifecycle failure` |
+| `LE043` | `nativeModuleLoadFailed` | `could not load native module` |
+| `LE044` | `nativeValueInvalid` | `native value contains an invalid` |
+| `LE045` | `nativeValueNestingExceeded` | `native value nesting exceeds` |
+| `LE046` | `nativeValueResultNull` | `native value result is null` |
+| `LE047` | `nativeValueTooManyItems` | `native value contains too many items` |
+| `LE048` | `nativeValueTypeTagUnknown` | `native value result has an unknown type tag` |
+| `LE049` | `nativeValueTypeUnsupported` | `native value ABI does not support` |
 
 ### Lint
 
-| Code | Message pattern |
-| --- | --- |
-| `lintConversionMayLoseInformation` | `converts '` |
-| `lintTypeMismatch` | `cannot be assigned to '` |
-| `lintUnreachableStatement` | fallback for any other message |
-| `lintUnusedParameter` | `unused parameter` |
-| `lintUnusedVariable` | `unused variable` |
+| Code | Named code | Message pattern |
+| --- | --- | --- |
+| `LE023` | `lintConversionMayLoseInformation` | `converts '` |
+| `LE024` | `lintTypeMismatch` | `cannot be assigned to '` |
+| `LE025` | `lintUnreachableStatement` | fallback for any other message |
+| `LE026` | `lintUnusedParameter` | `unused parameter` |
+| `LE027` | `lintUnusedVariable` | `unused variable` |
 
 ### Deprecation / warnings
 
-| Code | Message pattern |
-| --- | --- |
-| `deprecatedClassDeclaration` | `'class' declarations are deprecated; use 'template'` |
-| `deprecatedFunctionDeclaration` | `function declarations are deprecated` |
-| `deprecatedGlobalPrefix` | `'global.' prefix is deprecated` |
-| `deprecatedOperator` | ` is deprecated; use ` |
-| `deprecatedTupleCoercion` | `tuple assigned from a bracketed list is deprecated` |
-| `deprecatedWinApiBuiltin` | `WinAPI built-in calls are deprecated` |
-| `foreverMissingBreak` | `forever() has no break` |
+| Code | Named code | Message pattern |
+| --- | --- | --- |
+| `LE009` | `deprecatedClassDeclaration` | `'class' declarations are deprecated; use 'template'` |
+| `LE010` | `deprecatedFunctionDeclaration` | `function declarations are deprecated` |
+| `LE011` | `deprecatedGlobalPrefix` | `'global.' prefix is deprecated` |
+| `LE012` | `deprecatedOperator` | ` is deprecated; use ` |
+| `LE013` | `deprecatedTupleCoercion` | `tuple assigned from a bracketed list is deprecated` |
+| `LE014` | `deprecatedWinApiBuiltin` | `WinAPI built-in calls are deprecated` |
+| `LE018` | `foreverMissingBreak` | `forever() has no break` |
 
 ## Lexer
 

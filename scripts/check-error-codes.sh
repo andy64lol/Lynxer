@@ -17,7 +17,7 @@ body = header[header.index('diagnosticCodeForMessage'):header.index('std::string
 codes = set(re.findall(r'return "([A-Za-z][A-Za-z0-9]*)"', body))
 codes.add('runtimeError')  # fallback branch
 
-documented = set(re.findall(r'^\| `([A-Za-z][A-Za-z0-9]*)` \|', doc, re.M))
+documented = set(re.findall(r'^\| `LE\d{3}` \| `([A-Za-z][A-Za-z0-9]*)` \|', doc, re.M))
 
 missing_doc = sorted(codes - documented)
 missing_list = sorted(codes - listed)
@@ -32,5 +32,21 @@ if missing_doc or missing_list or extra_doc or extra_list:
     if extra_list: print('  extra in errorcodes.txt:', ', '.join(extra_list))
     sys.exit(1)
 
-print(f'error codes: {len(codes)} stable codes documented and listed')
+print(f'Lynxer error codes: {len(codes)} stable codes documented and listed')
+
+# Wynxer WE codes: source enum vs both docs copies
+import re as _re
+src = open('wynxer/src/errors.rs').read()
+doc = open('docs/wynxer-errors.md').read()
+second = open('wynxer/docs/errors.md').read()
+source_codes = set(_re.findall(r'"(WE\d{3})"', src))
+doc_codes = set(_re.findall(r'`(WE\d{3})`', doc))
+second_codes = set(_re.findall(r'`(WE\d{3})`', second))
+if source_codes != doc_codes or source_codes != second_codes:
+    print('Wynxer error code drift:')
+    print('  missing in docs:', ', '.join(sorted(source_codes - doc_codes)))
+    print('  extra in docs:', ', '.join(sorted(doc_codes - source_codes)))
+    print('  missing in wynxer/docs:', ', '.join(sorted(source_codes - second_codes)))
+    sys.exit(1)
+print(f'Wynxer error codes: {len(source_codes)} stable codes documented')
 PY

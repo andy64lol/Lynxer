@@ -1,4 +1,5 @@
 #include "ast.hpp"
+#include "errorcodes.hpp"
 
 #include "builtins.hpp"
 #include "config.hpp"
@@ -1530,7 +1531,7 @@ Value UnaryExpression::evaluate(Environment& environment) const {
                 "operator '" + operation_ + "' is deprecated; use '" +
                 replacement + "' instead.";
             std::cerr << "Warning: line " << line_ << ", column " << column_
-                      << " [" << diagnosticCodeForMessage(message) << "]: "
+                      << " [" << displayCode(diagnosticCodeForMessage(message)) << "]: "
                       << message << '\n';
         }
     }
@@ -1561,7 +1562,7 @@ Value BinaryExpression::evaluate(Environment& environment) const {
                 "operator '" + operation_ + "' is deprecated; use '" +
                 replacement + "' instead.";
             std::cerr << "Warning: line " << line_ << ", column " << column_
-                      << " [" << diagnosticCodeForMessage(message) << "]: "
+                      << " [" << displayCode(diagnosticCodeForMessage(message)) << "]: "
                       << message << '\n';
         }
     }
@@ -2949,7 +2950,7 @@ void ForeverStatement::execute(Environment& environment) const {
             "forever() has no break; it will run until the process is "
             "stopped. Add break; or call suppressForeverWarning() in "
             "fn setup(){}.");
-        std::cerr << "Warning: [" << diagnosticCodeForMessage(message) << "] "
+        std::cerr << "Warning: [" << displayCode(diagnosticCodeForMessage(message)) << "] "
                   << message << '\n';
     }
     for (;;) {

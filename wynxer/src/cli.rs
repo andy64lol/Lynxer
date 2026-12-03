@@ -148,7 +148,7 @@ pub fn run() -> i32 {
                 return 0;
             }
             Err(e) => {
-                eprintln!("{}", e);
+                eprintln!("{}", crate::errors::coded(e));
                 return 1;
             }
         }
@@ -157,7 +157,10 @@ pub fn run() -> i32 {
     if cli.lsp {
         return match crate::lsp::serve() {
             Ok(()) => 0,
-            Err(e) => { eprintln!("wynxer: language server failed: {e}"); 1 }
+            Err(e) => {
+                eprintln!("{}", crate::errors::coded(format!("wynxer: language server failed: {e}")));
+                1
+            }
         };
     }
 
@@ -175,7 +178,7 @@ pub fn run() -> i32 {
                 return 0;
             }
             Err(e) => {
-                eprintln!("wynxer: {}", e);
+                eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e)));
                 return 1;
             }
         }
@@ -186,7 +189,7 @@ pub fn run() -> i32 {
         match crate::ide::launch(false, None) {
             Ok(code) => return code,
             Err(e) => {
-                eprintln!("wynxer: {}", e);
+                eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e)));
                 return 1;
             }
         }
@@ -195,7 +198,7 @@ pub fn run() -> i32 {
         match crate::ide::launch(true, Some(file)) {
             Ok(code) => return code,
             Err(e) => {
-                eprintln!("wynxer: {}", e);
+                eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e)));
                 return 1;
             }
         }
@@ -207,13 +210,13 @@ pub fn run() -> i32 {
     if let Some(packages) = &cli.add {
         match crate::init::add_packages(dir, packages, cli.dev) {
             Ok(msg) => { println!("{}", msg); return 0; }
-            Err(e) => { eprintln!("wynxer: {}", e); return 1; }
+            Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e))); return 1; }
         }
     }
     if let Some(packages) = &cli.remove {
         match crate::init::remove_packages(dir, packages) {
             Ok(msg) => { println!("{}", msg); return 0; }
-            Err(e) => { eprintln!("wynxer: {}", e); return 1; }
+            Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e))); return 1; }
         }
     }
 
@@ -285,7 +288,7 @@ pub fn run() -> i32 {
                     }
                 }
                 Err(e) => {
-                    eprintln!("wynxer: cannot read '{}': {}", path, e);
+                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
                     1
                 }
             }
@@ -297,13 +300,13 @@ pub fn run() -> i32 {
                     if cli.debug {
                         match crate::build::build_debug_harness(dir) {
                             Ok(()) => 0,
-                            Err(e) => { eprintln!("wynxer: debug build failed: {}", e); 1 }
+                            Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: debug build failed: {}", e))); 1 }
                         }
                     } else {
                         0
                     }
                 }
-                Err(e) => { eprintln!("wynxer: build failed: {}", e); 1 }
+                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: build failed: {}", e))); 1 }
             }
         }
         Some(Command::Serve { path, port }) => {
@@ -312,28 +315,28 @@ pub fn run() -> i32 {
             let _ = crate::build::build_project(dir);
             match crate::build::serve(&dir.join("build"), port) {
                 Ok(()) => 0,
-                Err(e) => { eprintln!("wynxer: serve failed: {}", e); 1 }
+                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: serve failed: {}", e))); 1 }
             }
         }
         Some(Command::Check { path }) => {
             let dir = std::path::Path::new(&path);
             match crate::build::check_project(dir) {
                 Ok(()) => 0,
-                Err(e) => { eprintln!("wynxer: check failed: {}", e); 1 }
+                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: check failed: {}", e))); 1 }
             }
         }
         Some(Command::Init { name }) => {
             let dir = std::path::Path::new(".");
             match crate::init::init_project(dir, name.as_deref()) {
                 Ok(msg) => { println!("{}", msg); 0 }
-                Err(e) => { eprintln!("wynxer: {}", e); 1 }
+                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e))); 1 }
             }
         }
         Some(Command::Run { path, port }) => {
             let dir = std::path::Path::new(&path);
             // Build first (mirrors `lynxer --run` building before launching).
             if let Err(e) = crate::build::build_project(dir) {
-                eprintln!("wynxer: build failed: {}", e);
+                eprintln!("{}", crate::errors::coded(format!("wynxer: build failed: {}", e)));
                 return 1;
             }
             // Determine port from .wynxcfg, with an optional CLI override.
@@ -348,7 +351,7 @@ pub fn run() -> i32 {
             let serve_dir = dir.join(output);
             match crate::build::serve(&serve_dir, port) {
                 Ok(()) => 0,
-                Err(e) => { eprintln!("wynxer: serve failed: {}", e); 1 }
+                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: serve failed: {}", e))); 1 }
             }
         }
         Some(Command::Ast { path }) => {
@@ -379,7 +382,7 @@ pub fn run() -> i32 {
                     }
                 }
                 Err(e) => {
-                    eprintln!("wynxer: cannot read '{}': {}", path, e);
+                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
                     1
                 }
             }
@@ -398,7 +401,7 @@ pub fn run() -> i32 {
                     if had_error { 1 } else { 0 }
                 }
                 Err(e) => {
-                    eprintln!("wynxer: cannot read '{}': {}", path, e);
+                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
                     1
                 }
             }
@@ -409,7 +412,7 @@ pub fn run() -> i32 {
                     let formatted = crate::format::format_script(&source);
                     if write {
                         if let Err(e) = fs::write(&path, &formatted) {
-                            eprintln!("wynxer: cannot write '{}': {}", path, e);
+                            eprintln!("{}", crate::errors::coded(format!("wynxer: cannot write '{}': {}", path, e)));
                             return 1;
                         }
                         println!("wynxer: formatted {}", path);
@@ -419,7 +422,7 @@ pub fn run() -> i32 {
                     0
                 }
                 Err(e) => {
-                    eprintln!("wynxer: cannot read '{}': {}", path, e);
+                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
                     1
                 }
             }

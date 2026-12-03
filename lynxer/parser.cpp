@@ -1,4 +1,5 @@
 #include "parser.hpp"
+#include "errorcodes.hpp"
 
 #include "error.hpp"
 #include "exports.hpp"
@@ -2487,7 +2488,7 @@ void Parser::warn(const std::string& message, const Token& token) const {
         std::cerr << sourcePath_ << ':';
     }
     std::cerr << token.line << ':' << token.column << ": warning["
-              << diagnosticCodeForMessage(message) << "]: " << message << '\n';
+              << displayCode(diagnosticCodeForMessage(message)) << "]: " << message << '\n';
 }
 
 void Parser::fail(const std::string& message, const Token& token) const {

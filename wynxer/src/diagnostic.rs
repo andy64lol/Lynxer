@@ -24,37 +24,54 @@ pub struct Diagnostic {
     pub file: Option<String>,
     pub line: usize,
     pub column: usize,
+    /// Stable numeric code, e.g. WE001.
+    pub code: String,
 }
 
 impl Diagnostic {
     pub fn error(message: impl Into<String>) -> Self {
+        let message = message.into();
+        let code = crate::errors::code_for_message(&message).as_str().to_string();
         Self {
             severity: Severity::Error,
-            message: message.into(),
+            message,
             file: None,
             line: 0,
             column: 0,
+            code,
         }
     }
 
     pub fn warning(message: impl Into<String>) -> Self {
+        let message = message.into();
+        let code = crate::errors::code_for_message(&message).as_str().to_string();
         Self {
             severity: Severity::Warning,
-            message: message.into(),
+            message,
             file: None,
             line: 0,
             column: 0,
+            code,
         }
     }
 
     pub fn note(message: impl Into<String>) -> Self {
+        let message = message.into();
+        let code = crate::errors::code_for_message(&message).as_str().to_string();
         Self {
             severity: Severity::Note,
-            message: message.into(),
+            message,
             file: None,
             line: 0,
             column: 0,
+            code,
         }
+    }
+
+    /// Override the stable numeric code.
+    pub fn with_code(mut self, code: &str) -> Self {
+        self.code = code.to_string();
+        self
     }
 
     /// Attach a source location (file, line, column) to a diagnostic.
@@ -76,9 +93,9 @@ impl Diagnostic {
     pub fn render(&self, source: Option<&str>) -> String {
         let file = self.file.as_deref().unwrap_or("<input>");
         let mut out = if self.line > 0 && self.column > 0 {
-            format!("{}:{}:{}: {}: {}", file, self.line, self.column, self.severity.label(), self.message)
+            format!("{}:{}:{}: {}[{}]: {}", file, self.line, self.column, self.severity.label(), self.code, self.message)
         } else {
-            format!("{}: {}: {}", file, self.severity.label(), self.message)
+            format!("{}: {}[{}]: {}", file, self.severity.label(), self.code, self.message)
         };
         if let Some(source) = source {
             if self.line > 0 {
@@ -88,7 +105,7 @@ impl Diagnostic {
                     out.push('\n');
                     out.push_str("     |\n");
                     out.push_str(&format!("{} | {}\n", gutter, text));
-                    out.push_str(&format!("     | {}^ {}", pad, self.message));
+                    out.push_str(&format!("     | {}^ [{}] {}", pad, self.code, self.message));
                 }
             }
         }
@@ -136,8 +153,8 @@ mod tests {
     fn test_render_with_caret() {
         let d = Diagnostic::error("expected ';'").at(Some("x.wynx"), 2, 6);
         let rendered = d.render(Some("int x = 5\nint y = 6\n"));
-        assert!(rendered.contains("x.wynx:2:6: error: expected ';'"));
+        assert!(rendered.contains("x.wynx:2:6: error[WE006]: expected ';'"));
         assert!(rendered.contains("int y = 6"));
-        assert!(rendered.contains("^ expected ';'"));
+        assert!(rendered.contains("^ [WE006] expected ';'"));
     }
 }

@@ -39,7 +39,7 @@ GROUPS: list[tuple[str, list[str]]] = [
      ["async.md", "native-memory.md", "filesystem.md", "networking.md", "process.md"]),
     ("Reference", ["legacy-surface.md", "removed-features.md", "limitations.md", "embedding.md", "windows.md", "windows-api.md", "winapi/windows-amd64.md", "winapi/windows-arm64.md", "rust-migration.md"]),
     ("Wynxer (web language)",
-     ["wynxer.md", "wynxer-language.md", "wynxer-wpf.md", "wynxer-cli.md", "wynxer-js-abi.md"]),
+     ["wynxer.md", "wynxer-language.md", "wynxer-wpf.md", "wynxer-cli.md", "wynxer-js-abi.md", "wynxer-errors.md"]),
     ("Bobcat (IDEs)",
      ["bobcat.md", "bobcat-cli.md", "bobcat-ide.md", "bobcat-showcase.md"]),
 ]

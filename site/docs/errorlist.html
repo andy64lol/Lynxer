@@ -89,6 +89,7 @@
 <li><a href="wynxer-wpf.html">wynxer-wpf</a></li>
 <li><a href="wynxer-cli.html">wynxer-cli</a></li>
 <li><a href="wynxer-js-abi.html">wynxer-js-abi</a></li>
+<li><a href="wynxer-errors.html">wynxer-errors</a></li>
 </ul>
 <h3 class="sidebar-group-title">Bobcat (IDEs)</h3><ul class="sidebar-group">
 <li><a href="bobcat.html">bobcat</a></li>
@@ -165,99 +166,99 @@
         </div>
 <h1 id="error-and-warning-messages">Error and warning messages</h1>
 <p>This is a message reference, not a description of diagnostic categories. <code>{name}</code>, <code>{type}</code>, <code>{value}</code>, and similar placeholders stand for text Lynxer inserts into a message. The set of possible final strings is therefore runtime-dependent. Operating-system, compiler, loader, and native-library messages are supplied by those external components and cannot be listed verbatim here.</p>
-<p>Source diagnostics are normally printed as <code>file.lynx:line:column: [diagnosticCode] message</code>. Imported-source errors name the imported file. Lint diagnostics use <code>file.lynx:line:column: error[diagnosticCode]: message</code> or <code>warning[diagnosticCode]: message</code>. Error-code identifiers are stable names for a diagnostic category; names and dynamic values in messages are not part of the code.</p>
+<p>Source diagnostics are normally printed as <code>file.lynx:line:column: [LE### namedCode] message</code>. Imported-source errors name the imported file. Lint diagnostics use <code>file.lynx:line:column: error[LE### namedCode]: message</code> or <code>warning[LE### namedCode]: message</code>. Error-code identifiers are stable names for a diagnostic category; names and dynamic values in messages are not part of the code.</p>
 <h2 id="diagnostic-code-reference">Diagnostic code reference</h2>
 <p>Every stable code produced by <code>diagnosticCodeForMessage</code>, with the message pattern that triggers it. <code>...</code> stands for dynamic text. Codes not listed here are formed from the message words (lower-camel-case) or fall back to <code>runtimeError</code>.</p>
 <h3 id="lexer">Lexer</h3>
 <table>
-<tr><th>Code</th><th>Message pattern</th></tr>
-<tr><td><code>charEscapeCharacterUnknown</code></td><td><code>unknown char escape</code></td></tr>
-<tr><td><code>charEscapeUnterminated</code></td><td><code>unterminated char escape</code></td></tr>
-<tr><td><code>charLengthInvalid</code></td><td><code>char literal must contain</code></td></tr>
-<tr><td><code>charUnterminated</code></td><td><code>unterminated char literal</code></td></tr>
-<tr><td><code>characterUnexpected</code></td><td><code>unexpected character</code></td></tr>
-<tr><td><code>commentMultilineUnterminated</code></td><td><code>unterminated multiline comment</code></td></tr>
-<tr><td><code>stringEscapeCharacterUnknown</code></td><td><code>unknown string escape</code></td></tr>
-<tr><td><code>stringEscapeUnterminated</code></td><td><code>unterminated string escape</code></td></tr>
-<tr><td><code>stringUnterminated</code></td><td><code>unterminated string</code></td></tr>
+<tr><th>Code</th><th>Named code</th><th>Message pattern</th></tr>
+<tr><td><code>LE002</code></td><td><code>charEscapeCharacterUnknown</code></td><td><code>unknown char escape</code></td></tr>
+<tr><td><code>LE003</code></td><td><code>charEscapeUnterminated</code></td><td><code>unterminated char escape</code></td></tr>
+<tr><td><code>LE004</code></td><td><code>charLengthInvalid</code></td><td><code>char literal must contain</code></td></tr>
+<tr><td><code>LE005</code></td><td><code>charUnterminated</code></td><td><code>unterminated char literal</code></td></tr>
+<tr><td><code>LE006</code></td><td><code>characterUnexpected</code></td><td><code>unexpected character</code></td></tr>
+<tr><td><code>LE008</code></td><td><code>commentMultilineUnterminated</code></td><td><code>unterminated multiline comment</code></td></tr>
+<tr><td><code>LE057</code></td><td><code>stringEscapeCharacterUnknown</code></td><td><code>unknown string escape</code></td></tr>
+<tr><td><code>LE058</code></td><td><code>stringEscapeUnterminated</code></td><td><code>unterminated string escape</code></td></tr>
+<tr><td><code>LE059</code></td><td><code>stringUnterminated</code></td><td><code>unterminated string</code></td></tr>
 </table>
 <h3 id="parser-and-declarations">Parser and declarations</h3>
 <table>
-<tr><th>Code</th><th>Message pattern</th></tr>
-<tr><td><code>functionDuplicated</code></td><td><code>duplicate function</code></td></tr>
-<tr><td><code>integerLiteralOutOfRange</code></td><td><code>integer literal</code></td></tr>
-<tr><td><code>macroBodyExpected</code></td><td><code>expected macro body</code></td></tr>
-<tr><td><code>macroCodeblockUnterminated</code></td><td><code>unterminated caller-supplied macro codeblock</code></td></tr>
-<tr><td><code>macroDeclarationExpected</code></td><td><code>expected macro declaration</code></td></tr>
-<tr><td><code>macroDuplicated</code></td><td><code>duplicate macro</code></td></tr>
-<tr><td><code>macroExpansionLimitExceeded</code></td><td><code>macro expansion exceeded</code></td></tr>
-<tr><td><code>macroImportDuplicated</code></td><td><code>duplicate imported macro</code></td></tr>
-<tr><td><code>macroInvocationUnterminated</code></td><td><code>unterminated macro invocation</code></td></tr>
-<tr><td><code>macroUnknown</code></td><td><code>unknown macro</code></td></tr>
-<tr><td><code>mainFunctionMissing</code></td><td><code>program must define fn main</code></td></tr>
-<tr><td><code>moduleNameMissing</code></td><td><code>module path has no name</code></td></tr>
-<tr><td><code>nameDuplicated</code></td><td><code>duplicate </code></td></tr>
-<tr><td><code>nameUnknown</code></td><td><code>unknown </code></td></tr>
-<tr><td><code>parameterExpected</code></td><td><code>expected parameter</code></td></tr>
-<tr><td><code>parserExpected</code></td><td><code>expected </code></td></tr>
-<tr><td><code>setupFunctionMissing</code></td><td><code>setup() is optional</code></td></tr>
-<tr><td><code>typeDuplicated</code></td><td><code>duplicate named type</code></td></tr>
+<tr><th>Code</th><th>Named code</th><th>Message pattern</th></tr>
+<tr><td><code>LE019</code></td><td><code>functionDuplicated</code></td><td><code>duplicate function</code></td></tr>
+<tr><td><code>LE021</code></td><td><code>integerLiteralOutOfRange</code></td><td><code>integer literal</code></td></tr>
+<tr><td><code>LE028</code></td><td><code>macroBodyExpected</code></td><td><code>expected macro body</code></td></tr>
+<tr><td><code>LE029</code></td><td><code>macroCodeblockUnterminated</code></td><td><code>unterminated caller-supplied macro codeblock</code></td></tr>
+<tr><td><code>LE030</code></td><td><code>macroDeclarationExpected</code></td><td><code>expected macro declaration</code></td></tr>
+<tr><td><code>LE031</code></td><td><code>macroDuplicated</code></td><td><code>duplicate macro</code></td></tr>
+<tr><td><code>LE032</code></td><td><code>macroExpansionLimitExceeded</code></td><td><code>macro expansion exceeded</code></td></tr>
+<tr><td><code>LE033</code></td><td><code>macroImportDuplicated</code></td><td><code>duplicate imported macro</code></td></tr>
+<tr><td><code>LE034</code></td><td><code>macroInvocationUnterminated</code></td><td><code>unterminated macro invocation</code></td></tr>
+<tr><td><code>LE035</code></td><td><code>macroUnknown</code></td><td><code>unknown macro</code></td></tr>
+<tr><td><code>LE036</code></td><td><code>mainFunctionMissing</code></td><td><code>program must define fn main</code></td></tr>
+<tr><td><code>LE038</code></td><td><code>moduleNameMissing</code></td><td><code>module path has no name</code></td></tr>
+<tr><td><code>LE040</code></td><td><code>nameDuplicated</code></td><td><code>duplicate </code></td></tr>
+<tr><td><code>LE041</code></td><td><code>nameUnknown</code></td><td><code>unknown </code></td></tr>
+<tr><td><code>LE051</code></td><td><code>parameterExpected</code></td><td><code>expected parameter</code></td></tr>
+<tr><td><code>LE052</code></td><td><code>parserExpected</code></td><td><code>expected </code></td></tr>
+<tr><td><code>LE056</code></td><td><code>setupFunctionMissing</code></td><td><code>setup() is optional</code></td></tr>
+<tr><td><code>LE061</code></td><td><code>typeDuplicated</code></td><td><code>duplicate named type</code></td></tr>
 </table>
 <h3 id="runtime-and-types">Runtime and types</h3>
 <table>
-<tr><th>Code</th><th>Message pattern</th></tr>
-<tr><td><code>binaryOperatorUnsupported</code></td><td><code>unsupported binary operator</code></td></tr>
-<tr><td><code>classUnknown</code></td><td><code>unknown class</code></td></tr>
-<tr><td><code>divisionByZero</code></td><td><code>division by zero</code></td></tr>
-<tr><td><code>fieldAccessOnNone</code></td><td><code>cannot access field of none</code></td></tr>
-<tr><td><code>fieldUnknown</code></td><td><code>value of type /  has no field </code></td></tr>
-<tr><td><code>functionUnknown</code></td><td><code>unknown function</code></td></tr>
-<tr><td><code>iterateCountInvalid</code></td><td><code>iterate() count</code></td></tr>
-<tr><td><code>methodUnknown</code></td><td><code>value of type /  has no method </code></td></tr>
-<tr><td><code>moduleNotFound</code></td><td><code>module &#x27; /  was not found</code></td></tr>
-<tr><td><code>numericValueExpected</code></td><td><code>numeric value required</code></td></tr>
-<tr><td><code>rangeStepZero</code></td><td><code>for range step must not be zero</code></td></tr>
-<tr><td><code>rangeTypeInvalid</code></td><td><code>for range bounds and step</code></td></tr>
-<tr><td><code>runtimeError</code></td><td>fallback for any other message</td></tr>
-<tr><td><code>structHasNoField</code></td><td><code>Struct &#x27; / &#x27; has no field &#x27;</code></td></tr>
-<tr><td><code>typeUnknown</code></td><td><code>unknown type</code></td></tr>
-<tr><td><code>unaryNumberRequired</code></td><td><code>unary &#x27;-&#x27; requires a number</code></td></tr>
-<tr><td><code>unaryOperatorUnsupported</code></td><td><code>unsupported unary operator</code></td></tr>
-<tr><td><code>valueNotCallable</code></td><td><code>value is not a function</code></td></tr>
-<tr><td><code>valueTypeMismatch</code></td><td><code>value cannot be assigned</code></td></tr>
-<tr><td><code>variableUnknown</code></td><td><code>unknown variable</code></td></tr>
+<tr><th>Code</th><th>Named code</th><th>Message pattern</th></tr>
+<tr><td><code>LE001</code></td><td><code>binaryOperatorUnsupported</code></td><td><code>unsupported binary operator</code></td></tr>
+<tr><td><code>LE007</code></td><td><code>classUnknown</code></td><td><code>unknown class</code></td></tr>
+<tr><td><code>LE015</code></td><td><code>divisionByZero</code></td><td><code>division by zero</code></td></tr>
+<tr><td><code>LE016</code></td><td><code>fieldAccessOnNone</code></td><td><code>cannot access field of none</code></td></tr>
+<tr><td><code>LE017</code></td><td><code>fieldUnknown</code></td><td><code>value of type /  has no field </code></td></tr>
+<tr><td><code>LE020</code></td><td><code>functionUnknown</code></td><td><code>unknown function</code></td></tr>
+<tr><td><code>LE022</code></td><td><code>iterateCountInvalid</code></td><td><code>iterate() count</code></td></tr>
+<tr><td><code>LE037</code></td><td><code>methodUnknown</code></td><td><code>value of type /  has no method </code></td></tr>
+<tr><td><code>LE039</code></td><td><code>moduleNotFound</code></td><td><code>module &#x27; /  was not found</code></td></tr>
+<tr><td><code>LE050</code></td><td><code>numericValueExpected</code></td><td><code>numeric value required</code></td></tr>
+<tr><td><code>LE053</code></td><td><code>rangeStepZero</code></td><td><code>for range step must not be zero</code></td></tr>
+<tr><td><code>LE054</code></td><td><code>rangeTypeInvalid</code></td><td><code>for range bounds and step</code></td></tr>
+<tr><td><code>LE055</code></td><td><code>runtimeError</code></td><td>fallback for any other message</td></tr>
+<tr><td><code>LE060</code></td><td><code>structHasNoField</code></td><td><code>Struct &#x27; / &#x27; has no field &#x27;</code></td></tr>
+<tr><td><code>LE062</code></td><td><code>typeUnknown</code></td><td><code>unknown type</code></td></tr>
+<tr><td><code>LE063</code></td><td><code>unaryNumberRequired</code></td><td><code>unary &#x27;-&#x27; requires a number</code></td></tr>
+<tr><td><code>LE064</code></td><td><code>unaryOperatorUnsupported</code></td><td><code>unsupported unary operator</code></td></tr>
+<tr><td><code>LE065</code></td><td><code>valueNotCallable</code></td><td><code>value is not a function</code></td></tr>
+<tr><td><code>LE066</code></td><td><code>valueTypeMismatch</code></td><td><code>value cannot be assigned</code></td></tr>
+<tr><td><code>LE067</code></td><td><code>variableUnknown</code></td><td><code>unknown variable</code></td></tr>
 </table>
 <h3 id="native-module--abi">Native module / ABI</h3>
 <table>
-<tr><th>Code</th><th>Message pattern</th></tr>
-<tr><td><code>nativeModuleLifecycleFailure</code></td><td><code>native module lifecycle failure</code></td></tr>
-<tr><td><code>nativeModuleLoadFailed</code></td><td><code>could not load native module</code></td></tr>
-<tr><td><code>nativeValueInvalid</code></td><td><code>native value contains an invalid</code></td></tr>
-<tr><td><code>nativeValueNestingExceeded</code></td><td><code>native value nesting exceeds</code></td></tr>
-<tr><td><code>nativeValueResultNull</code></td><td><code>native value result is null</code></td></tr>
-<tr><td><code>nativeValueTooManyItems</code></td><td><code>native value contains too many items</code></td></tr>
-<tr><td><code>nativeValueTypeTagUnknown</code></td><td><code>native value result has an unknown type tag</code></td></tr>
-<tr><td><code>nativeValueTypeUnsupported</code></td><td><code>native value ABI does not support</code></td></tr>
+<tr><th>Code</th><th>Named code</th><th>Message pattern</th></tr>
+<tr><td><code>LE042</code></td><td><code>nativeModuleLifecycleFailure</code></td><td><code>native module lifecycle failure</code></td></tr>
+<tr><td><code>LE043</code></td><td><code>nativeModuleLoadFailed</code></td><td><code>could not load native module</code></td></tr>
+<tr><td><code>LE044</code></td><td><code>nativeValueInvalid</code></td><td><code>native value contains an invalid</code></td></tr>
+<tr><td><code>LE045</code></td><td><code>nativeValueNestingExceeded</code></td><td><code>native value nesting exceeds</code></td></tr>
+<tr><td><code>LE046</code></td><td><code>nativeValueResultNull</code></td><td><code>native value result is null</code></td></tr>
+<tr><td><code>LE047</code></td><td><code>nativeValueTooManyItems</code></td><td><code>native value contains too many items</code></td></tr>
+<tr><td><code>LE048</code></td><td><code>nativeValueTypeTagUnknown</code></td><td><code>native value result has an unknown type tag</code></td></tr>
+<tr><td><code>LE049</code></td><td><code>nativeValueTypeUnsupported</code></td><td><code>native value ABI does not support</code></td></tr>
 </table>
 <h3 id="lint">Lint</h3>
 <table>
-<tr><th>Code</th><th>Message pattern</th></tr>
-<tr><td><code>lintConversionMayLoseInformation</code></td><td><code>converts &#x27;</code></td></tr>
-<tr><td><code>lintTypeMismatch</code></td><td><code>cannot be assigned to &#x27;</code></td></tr>
-<tr><td><code>lintUnreachableStatement</code></td><td>fallback for any other message</td></tr>
-<tr><td><code>lintUnusedParameter</code></td><td><code>unused parameter</code></td></tr>
-<tr><td><code>lintUnusedVariable</code></td><td><code>unused variable</code></td></tr>
+<tr><th>Code</th><th>Named code</th><th>Message pattern</th></tr>
+<tr><td><code>LE023</code></td><td><code>lintConversionMayLoseInformation</code></td><td><code>converts &#x27;</code></td></tr>
+<tr><td><code>LE024</code></td><td><code>lintTypeMismatch</code></td><td><code>cannot be assigned to &#x27;</code></td></tr>
+<tr><td><code>LE025</code></td><td><code>lintUnreachableStatement</code></td><td>fallback for any other message</td></tr>
+<tr><td><code>LE026</code></td><td><code>lintUnusedParameter</code></td><td><code>unused parameter</code></td></tr>
+<tr><td><code>LE027</code></td><td><code>lintUnusedVariable</code></td><td><code>unused variable</code></td></tr>
 </table>
 <h3 id="deprecation--warnings">Deprecation / warnings</h3>
 <table>
-<tr><th>Code</th><th>Message pattern</th></tr>
-<tr><td><code>deprecatedClassDeclaration</code></td><td><code>&#x27;class&#x27; declarations are deprecated; use &#x27;template&#x27;</code></td></tr>
-<tr><td><code>deprecatedFunctionDeclaration</code></td><td><code>function declarations are deprecated</code></td></tr>
-<tr><td><code>deprecatedGlobalPrefix</code></td><td><code>&#x27;global.&#x27; prefix is deprecated</code></td></tr>
-<tr><td><code>deprecatedOperator</code></td><td><code> is deprecated; use </code></td></tr>
-<tr><td><code>deprecatedTupleCoercion</code></td><td><code>tuple assigned from a bracketed list is deprecated</code></td></tr>
-<tr><td><code>deprecatedWinApiBuiltin</code></td><td><code>WinAPI built-in calls are deprecated</code></td></tr>
-<tr><td><code>foreverMissingBreak</code></td><td><code>forever() has no break</code></td></tr>
+<tr><th>Code</th><th>Named code</th><th>Message pattern</th></tr>
+<tr><td><code>LE009</code></td><td><code>deprecatedClassDeclaration</code></td><td><code>&#x27;class&#x27; declarations are deprecated; use &#x27;template&#x27;</code></td></tr>
+<tr><td><code>LE010</code></td><td><code>deprecatedFunctionDeclaration</code></td><td><code>function declarations are deprecated</code></td></tr>
+<tr><td><code>LE011</code></td><td><code>deprecatedGlobalPrefix</code></td><td><code>&#x27;global.&#x27; prefix is deprecated</code></td></tr>
+<tr><td><code>LE012</code></td><td><code>deprecatedOperator</code></td><td><code> is deprecated; use </code></td></tr>
+<tr><td><code>LE013</code></td><td><code>deprecatedTupleCoercion</code></td><td><code>tuple assigned from a bracketed list is deprecated</code></td></tr>
+<tr><td><code>LE014</code></td><td><code>deprecatedWinApiBuiltin</code></td><td><code>WinAPI built-in calls are deprecated</code></td></tr>
+<tr><td><code>LE018</code></td><td><code>foreverMissingBreak</code></td><td><code>forever() has no break</code></td></tr>
 </table>
 <h2 id="lexer">Lexer</h2>
 <ul>

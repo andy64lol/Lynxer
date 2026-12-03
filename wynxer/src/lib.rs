@@ -12,6 +12,7 @@ pub mod ast;
 pub mod build;
 pub mod cli;
 pub mod diagnostic;
+pub mod errors;
 pub mod format;
 pub mod ide;
 pub mod init;
