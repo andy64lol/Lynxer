@@ -284,7 +284,14 @@ jobs:
       - name: Configure bindgen headers
         if: matrix.runner == 'Windows'
         shell: msys2 {0}
-        run: echo "BINDGEN_EXTRA_CLANG_ARGS=-I$(gcc -print-file-name=include)" >> "$GITHUB_ENV"
+        run: |
+          if [[ "$MSYSTEM" == CLANGARM64 ]]; then
+            bindgen_include="$(clang -print-resource-dir)/include"
+          else
+            bindgen_include="$(gcc -print-file-name=include)"
+          fi
+          test -f "$bindgen_include/stdbool.h"
+          printf 'BINDGEN_EXTRA_CLANG_ARGS=-I%s\n' "$bindgen_include" >> "$GITHUB_ENV"
 
       - name: Build and test Lynxer on Windows
         if: matrix.runner == 'Windows'
