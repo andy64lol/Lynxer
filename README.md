@@ -2,7 +2,10 @@
 
 ![Lynxer logo](assets/lynxer.png)
 ![](https://img.shields.io/badge/-Custom%20programming%20language-blue?style=for-the-badge)
-[![Lynxer CI](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml/badge.svg)](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml)
+[![Linux AMD64](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml/badge.svg)](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml)
+[![Linux ARM64](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml/badge.svg)](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml)
+[![Windows AMD64](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml/badge.svg)](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml)
+[![Windows ARM64](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml/badge.svg)](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml)
 
 Lynxer is a small, statically-flavoured, C-style scripting language. Programs use
 the `.lynx` extension and run on the standalone native interpreter in `lynxer/` —
