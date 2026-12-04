@@ -1,81 +1,121 @@
 #!/usr/bin/env bash
-# Track Windows test parity across amd64 / arm64, as tracked in todo.md.
-#
-# Reads the intentional skip list from docs/windows.md, runs a locally
-# cross-linked interpreter under Wine when one is available, and prints a
-# per-fixture status table. It never claims a green result for a fixture that
-# was not actually executed — skipped means skipped.
+# Compare interpreted and compiled Windows runs for the Makefile's curated
+# parity fixtures. Other example files include expected-error and CLI tests;
+# they belong to the dedicated test targets, not this parity check.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
 INTERPRETER="${LYNXER_WINDOWS_EXE:-lynxer/lynxer.exe}"
-# `wine` on a POSIX host, or `direct` on a real Windows runner where the .exe
-# can be launched natively from MSYS2 / Git Bash.
+# `wine` on a POSIX host, or `direct` on a real Windows runner.
 RUNNER="${LYNXER_WINDOWS_RUNNER:-wine}"
-REPORT="$(mktemp)"
+TIMEOUT="${LYNXER_PARITY_TIMEOUT:-20}"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 
-run_fixture() {
+fixtures="$(make -s --no-print-directory LYNXER_HOST_OS=windows \
+    --eval='print-windows-parity:;@printf "%s\n" "$(LYNXER_PARITY_FIXTURES)"' \
+    print-windows-parity)" || {
+    echo "windows parity: could not read LYNXER_PARITY_FIXTURES from Makefile" >&2
+    exit 1
+}
+
+if [[ ! -x "$INTERPRETER" && ! -f "$INTERPRETER" ]]; then
+    echo "windows parity: no Windows binary at $INTERPRETER" >&2
+    exit 1
+fi
+if [[ "$RUNNER" != direct ]] && ! command -v "$RUNNER" >/dev/null 2>&1; then
+    echo "windows parity: runner '$RUNNER' is not installed" >&2
+    exit 1
+fi
+if [[ -z "$fixtures" ]]; then
+    echo "windows parity: Makefile returned no fixtures" >&2
+    exit 1
+fi
+
+run_binary() {
+    local binary="$1" fixture="$2" output="$3"
     local command=()
-    if [[ "$RUNNER" == "direct" ]]; then
-        command=("$INTERPRETER" "$1")
+    if [[ "$RUNNER" == direct ]]; then
+        command=("$binary" "$fixture")
     else
-        command=("$RUNNER" "$INTERPRETER" "$1")
+        command=("$RUNNER" "$binary" "$fixture")
     fi
-    # Server fixtures would otherwise wait forever. Bound each run when the
-    # coreutils `timeout` helper is available (MSYS2 and POSIX both have it).
+
     if command -v timeout >/dev/null 2>&1; then
-        timeout "${LYNXER_PARITY_TIMEOUT:-20}" "${command[@]}"
+        LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 \
+            timeout "$TIMEOUT" "${command[@]}" </dev/null >"$output" 2>&1
     else
-        "${command[@]}"
+        LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 \
+            "${command[@]}" </dev/null >"$output" 2>&1
+    fi
+}
+
+compile_fixture() {
+    local fixture="$1" executable="$2" output="$3"
+    local command=("$INTERPRETER" --compile "$fixture" "$executable")
+    if [[ "$RUNNER" != direct ]]; then
+        command=("$RUNNER" "${command[@]}")
+    fi
+
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$TIMEOUT" "${command[@]}" >"$output" 2>&1
+    else
+        "${command[@]}" >"$output" 2>&1
     fi
 }
 
 printf '%-42s %s\n' 'FIXTURE' 'STATUS'
 printf '%-42s %s\n' '------------------------------------------' '--------------'
 
-skipped=0
 passed=0
 failed=0
-not_run=0
 
-# The Makefile variable is the source of truth for which fixtures Windows
-# intentionally skips; docs/windows.md explains each one.
-skip_list="$(sed -n '/^LYNXER_WINDOWS_SKIP_STEMS :=/,/^$/p' Makefile \
-    | tr -d '\\' | tr '[:space:]' '\n' \
-    | grep -E '^[A-Za-z0-9_]+$' | grep -vE '^LYNXER|^SKIP|^STEMS' | sort -u)"
+for stem in $fixtures; do
+    fixture="lynxer/examples/$stem.lynx"
+    compiled="$WORK/$stem.exe"
+    direct_output="$WORK/$stem.direct.out"
+    compiled_output="$WORK/$stem.compiled.out"
+    compile_output="$WORK/$stem.compile.out"
 
-for fixture in lynxer/examples/*.lynx; do
-    stem="$(basename "$fixture" .lynx)"
-    if printf '%s\n' "$skip_list" | grep -qx "$stem"; then
-        printf '%-42s %s\n' "$stem" 'SKIP (documented)'
-        skipped=$((skipped + 1))
+    if [[ ! -f "$fixture" ]]; then
+        printf '%-42s %s\n' "$stem" 'FAIL (fixture missing)'
+        failed=$((failed + 1))
         continue
     fi
-    if [[ ! -x "$INTERPRETER" && ! -f "$INTERPRETER" ]]; then
-        printf '%-42s %s\n' "$stem" 'NOT RUN (no Windows binary)'
-        not_run=$((not_run + 1))
+
+    if run_binary "$INTERPRETER" "$fixture" "$direct_output"; then
+        direct_status=0
+    else
+        direct_status=$?
+    fi
+
+    if compile_fixture "$fixture" "$compiled" "$compile_output"; then
+        :
+    else
+        compile_status=$?
+        printf '%-42s %s\n' "$stem" "FAIL (compile status $compile_status)"
+        sed -n '1,12p' "$compile_output"
+        failed=$((failed + 1))
         continue
     fi
-    if [[ "$RUNNER" != "direct" ]] && ! command -v "$RUNNER" >/dev/null 2>&1; then
-        printf '%-42s %s\n' "$stem" 'NOT RUN (no Wine runner)'
-        not_run=$((not_run + 1))
-        continue
+
+    if run_binary "$compiled" "$fixture" "$compiled_output"; then
+        compiled_status=0
+    else
+        compiled_status=$?
     fi
-    if run_fixture "$fixture" >"$REPORT" 2>&1; then
+
+    if [[ "$direct_status" -eq "$compiled_status" ]] && cmp -s "$direct_output" "$compiled_output"; then
         printf '%-42s %s\n' "$stem" 'PASS'
         passed=$((passed + 1))
     else
-        printf '%-42s %s\n' "$stem" 'FAIL'
+        printf '%-42s %s\n' "$stem" "FAIL (direct=$direct_status, compiled=$compiled_status)"
+        diff -u "$direct_output" "$compiled_output" | sed -n '1,16p' || true
         failed=$((failed + 1))
     fi
 done
 
-printf '\nSummary: %d pass, %d fail, %d documented skips, %d not run.\n' \
-    "$passed" "$failed" "$skipped" "$not_run"
-printf 'Documented skips: %s\n' "$(printf '%s' "$skip_list" | paste -sd, -)"
-
-rm -f "$REPORT"
-# Only fail when something actually ran and failed.
+printf '\nSummary: %d pass, %d fail.\n' "$passed" "$failed"
 [[ "$failed" -eq 0 ]]
