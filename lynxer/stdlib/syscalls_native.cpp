@@ -57,9 +57,12 @@ extern "C" const char* syscalls_architecture() {
 }
 
 extern "C" std::int64_t syscalls_call(const char* name, std::int64_t count,
-                                       std::int64_t arg0, std::int64_t arg1,
-                                       std::int64_t arg2, std::int64_t arg3,
-                                       std::int64_t arg4, std::int64_t arg5) {
+                                       [[maybe_unused]] std::int64_t arg0,
+                                       [[maybe_unused]] std::int64_t arg1,
+                                       [[maybe_unused]] std::int64_t arg2,
+                                       [[maybe_unused]] std::int64_t arg3,
+                                       [[maybe_unused]] std::int64_t arg4,
+                                       [[maybe_unused]] std::int64_t arg5) {
     lastError.clear();
     if (name == nullptr || count < 0 || count > 6) {
         setError("syscalls accept a name and at most six arguments");

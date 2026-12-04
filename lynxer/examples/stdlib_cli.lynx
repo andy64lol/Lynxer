@@ -26,7 +26,10 @@ fn main(){
     println(cli.isFile(scratch));
     println(cli.isDirectory("."));
     fileIO.deleteFile(scratch);
-    println(cli.which("sh") isnt "");
+    // `sh` is not on the Windows PATH used by SearchPath; `cmd` always is.
+    str shellProbe = "sh";
+    if (os.getSystemName() is "Windows") { shellProbe = "cmd"; }
+    println(cli.which(shellProbe) isnt "");
     println(cli.which("definitely-not-a-command") is "");
 
     cli.writeStdout("written\n");

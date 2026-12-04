@@ -211,7 +211,8 @@ std::string osVersion() {
         ntdll == nullptr
             ? nullptr
             : reinterpret_cast<RtlGetVersionFn>(
-                  ::GetProcAddress(ntdll, "RtlGetVersion"));
+                  reinterpret_cast<void (*)()>(
+                      ::GetProcAddress(ntdll, "RtlGetVersion")));
     if (rtlGetVersion == nullptr) {
         return std::string();
     }

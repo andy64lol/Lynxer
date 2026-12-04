@@ -148,6 +148,7 @@ jobs:
             runs_on: windows-latest
             msystem: UCRT64
             compiler: g++
+            ccompiler: gcc
             msys2_packages: >-
               mingw-w64-ucrt-x86_64-gcc
               mingw-w64-ucrt-x86_64-libffi
@@ -161,6 +162,7 @@ jobs:
             runs_on: windows-11-arm
             msystem: CLANGARM64
             compiler: clang++
+            ccompiler: clang
             msys2_packages: >-
               mingw-w64-clang-aarch64-clang
               mingw-w64-clang-aarch64-libffi
@@ -263,6 +265,18 @@ jobs:
       - name: Build and test Lynxer on Windows
         shell: msys2 {0}
         run: |
+          # raylib-sys configures raylib through CMake, and CMake's MSYS
+          # Makefiles generator defaults to the MINGW64 prefix that
+          # setup-msys2 only fetches as a base image (no compiler in it).
+          # Point CMake at the toolchain this job actually installed.
+          export CC="$(cygpath -m "$MINGW_PREFIX/bin/${{ matrix.ccompiler }}.exe")"
+          export CXX="$(cygpath -m "$MINGW_PREFIX/bin/${{ matrix.compiler }}.exe")"
+          # A configure restored from an earlier cache may have recorded that
+          # missing MINGW64 compiler; drop it so CMake re-detects CC/CXX.
+          if [ -d lynxer/build/rust ]; then
+            find lynxer/build/rust -path '*raylib-sys*/out/build*' \
+              -name CMakeCache.txt -delete
+          fi
           make buildLynxer LYNXER_CXX=${{ matrix.compiler }}
           make testLynxer LYNXER_CXX=${{ matrix.compiler }}
       - name: Test Windows shared-library embedding
