@@ -286,8 +286,9 @@ sudo lynxer --uninstall    # remove the installed interpreter</code></pre>
 <tr><td><code>LYNXER_OPT_REPORT=1</code></td><td>print the optimizer counts to stderr after the run</td></tr>
 <tr><td><code>LYNXER_GAME_HEADLESS=1</code></td><td>run the <code>game</code> module without opening a window</td></tr>
 <tr><td><code>LYNXER_GRAPHICS_HEADLESS=1</code></td><td>run the <code>graphics</code> module without opening a window</td></tr>
+<tr><td><code>LYNXER_SOUND_NULL=1</code></td><td>run the <code>sound</code> module without opening an output device</td></tr>
 </table>
-<p><code>LYNXER_SKIP_DISPLAY=1</code> is a <strong>build/test</strong> variable, not a run-time one: it makes <code>make testLynxer</code> skip the display and audio fixtures. See <a href="install.html#environment-variables">install</a>.</p>
+<p><code>LYNXER_SKIP_DISPLAY=1</code> is a <strong>build/test</strong> variable, not a run-time one: it omits the two window-path game/graphics fixtures from <code>make testLynxer</code>. CI does not set it: the graphics and game fixtures run headless there. See <a href="install.html#environment-variables">install</a>.</p>
 <p>If <code>LYNXER_STDLIB</code> is unset, empty, or does not name an existing directory, Lynxer uses its normal executable-relative stdlib lookup. Imports still check project and local stdlib paths before this bundled-stdlib location; see <a href="modules.html#search-order">modules</a>.</p>
 <h2 id="see-also">See also</h2>
 <ul>

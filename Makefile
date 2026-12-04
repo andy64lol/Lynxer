@@ -281,40 +281,33 @@ LYNXER_SIGNATURE_SOURCE := $(LYNXER_DIR)/examples/native_signatures.cpp
 LYNXER_SIGNATURE_MODULE := $(LYNXER_DIR)/examples/native_signatures.so
 LYNXER_SIGNATURE_FIXTURE := $(LYNXER_DIR)/examples/native_signatures.lynx
 # Every lynxer/examples/stdlib_<name>.lynx must ship a sibling .expected file.
-# The sound fixture is split out: although the backend tolerates a missing
-# output device, several of its assertions (playback, stop, per-handle volume)
-# only hold on a host with a real ALSA card. Hosts without one — CI containers,
-# headless boxes — skip it and say so instead of failing.
-HAVE_AUDIO := $(if $(wildcard /dev/snd/controlC*),1,)
+# The sound fixture runs with a null output device (`LYNXER_SOUND_NULL=1`):
+# loading, duration, handle bookkeeping and every error path are device
+# independent, so headless CI hosts exercise the same expected output as a box
+# with a real ALSA card.
 LYNXER_SOUND_FIXTURE := $(LYNXER_DIR)/examples/stdlib_sound.lynx
-# The server TLS fixture completes a real handshake, so it needs `curl` to make
-# the request and `openssl` to mint a throwaway certificate. Both are on CI
-# runners and normal dev boxes; when either is missing the fixture is skipped
-# and says so, the way `stdlib_sound` is skipped without an audio device.
-HAVE_TLS_TOOLS := $(if $(and $(shell command -v curl 2>/dev/null),$(shell command -v openssl 2>/dev/null)),1,)
+# The server TLS fixture completes a real handshake, so it needs `curl`. The
+# certificates are checked in under `examples/assets`, so `openssl` is not
+# required. When curl is missing the fixture is skipped and says so.
+HAVE_TLS_TOOLS := $(if $(shell command -v curl 2>/dev/null),1,)
 LYNXER_SERVER_TLS_FIXTURE := $(LYNXER_DIR)/examples/stdlib_server_tls.lynx
 LYNXER_GUI_FIXTURES := $(LYNXER_DIR)/examples/gui_graphics_window.lynx \
 	$(LYNXER_DIR)/examples/gui_game_window.lynx
-# Display/audio tests. CI runners have neither a display nor an audio device, and
-# the graphics backend crashes without a display, so the workflows pass
-# LYNXER_SKIP_DISPLAY=1 to drop the fixtures that need one.
+# Real-window tests. The normal fixtures run headless (the callbacks are driven
+# by LYNXER_GAME_HEADLESS/LYNXER_GRAPHICS_HEADLESS), so a display is only needed
+# for the explicit testLynxerGui target. Set LYNXER_SKIP_DISPLAY=1 to drop the
+# general game/graphics fixtures from this run.
 LYNXER_SKIP_DISPLAY ?= 0
 ifeq ($(LYNXER_SKIP_DISPLAY),1)
-LYNXER_DISPLAY_FIXTURES := stdlib_game stdlib_graphics stdlib_sound
+LYNXER_DISPLAY_FIXTURES := stdlib_game stdlib_graphics
 else
 LYNXER_DISPLAY_FIXTURES :=
 endif
 LYNXER_DISPLAY_FIXTURE_FILES := $(LYNXER_DISPLAY_FIXTURES:%=$(LYNXER_DIR)/examples/%.lynx)
-# The tui fixture is split out like sound: its prompts read stdin, which the
-# generic loop does not feed, so it runs from a dedicated target with piped
-# input (see below).
+# The tui fixture is split out: its prompts read stdin, which the generic loop
+# does not feed, so it runs from a dedicated target with piped input (see below).
 LYNXER_TUI_FIXTURE := $(LYNXER_DIR)/examples/stdlib_tui.lynx
-LYNXER_STDLIB_FIXTURES := $(filter-out $(LYNXER_SOUND_FIXTURE) $(LYNXER_TUI_FIXTURE) $(LYNXER_SERVER_TLS_FIXTURE) $(LYNXER_DISPLAY_FIXTURE_FILES),$(wildcard $(LYNXER_DIR)/examples/stdlib_*.lynx))
-ifeq ($(HAVE_AUDIO),1)
-LYNXER_AUDIO_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURE_FILES),$(LYNXER_SOUND_FIXTURE))
-else
-LYNXER_AUDIO_FIXTURES :=
-endif
+LYNXER_STDLIB_FIXTURES := $(filter-out $(LYNXER_TUI_FIXTURE) $(LYNXER_SERVER_TLS_FIXTURE) $(LYNXER_DISPLAY_FIXTURE_FILES),$(wildcard $(LYNXER_DIR)/examples/stdlib_*.lynx))
 # Built-in-family fixtures (lynxer/examples/builtin_<name>.lynx) do too.
 LYNXER_MILESTONE7_NEW_FIXTURES := $(LYNXER_DIR)/examples/builtin_async.lynx $(LYNXER_DIR)/examples/builtin_ffi.lynx $(LYNXER_DIR)/examples/builtin_ffi_errors.lynx $(LYNXER_DIR)/examples/builtin_bytes.lynx
 # Ownership/borrowing built-ins: moves, borrows, swaps and their error paths.
@@ -366,29 +359,22 @@ LYNXER_FORMATTER_INPUT := $(LYNXER_DIR)/examples/formatter_input.lynx
 LYNXER_FORMATTER_EXPECTED := $(LYNXER_DIR)/examples/formatter_expected.lynx
 LYNXER_LIST_STDLIB_MODULES := cli colorlib compress crypto csv debug email encoding fileIO game graphics html image js json lua markdown math \
 	multiprocessing network numutils os path pdf random raylib re regex server shell sound sqldb sys linux-amd64 linux-arm64 text time toml tui turtle typing uuid watch winAPI-amd64 winAPI-arm64 xml yaml
-# Import-parity fixtures (interpreted vs compiled). The sound one needs a device.
+# Import-parity fixtures (interpreted vs compiled).
 LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module testPathImport importAll importAll_collision importAll_local_collision functions_fn macros milestone6_math_native stdlib_encoding stdlib_crypto stdlib_compress stdlib_json stdlib_uuid \
- stdlib_toml stdlib_ini stdlib_xml stdlib_yaml stdlib_watch stdlib_numutils \
+ stdlib_toml stdlib_ini stdlib_xml stdlib_yaml stdlib_watch stdlib_numutils stdlib_sound \
 	stdlib_re stdlib_path stdlib_text stdlib_game stdlib_graphics stdlib_image stdlib_image_svg stdlib_image_formats stdlib_lua stdlib_raylib stdlib_sqldb stdlib_tui deprecated_operators optimizer \
 	lowlevel_memory lowlevel_syscalls lowlevel_arch language_fields ownership \
 	templates class_template_deprecations foo_example range_for
-ifeq ($(HAVE_AUDIO),1)
-LYNXER_PARITY_FIXTURES += stdlib_sound
-endif
 LYNXER_PARITY_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURES),$(LYNXER_PARITY_FIXTURES))
 
 # --- Checks that cannot run on Windows -------------------------------------
-# The named syscalls and native memory/sync surface are Linux-only. Some
-# module fixtures also assert POSIX paths or shell commands although their
-# portable modules now build on Windows. See docs/windows.md.
-# The last group renders through the `graphics`/`game` backend, which needs an
-# OpenGL context; the Windows runner has none (the Linux CI installs Mesa
-# llvmpipe, so those fixtures do run there).
+# The named syscalls and native memory/sync surface are Linux-only. The `sys`
+# module is not built there, the os/path fixtures assert POSIX semantics, and
+# `watchFd` has no pollable descriptor on Windows (winwatch covers that backend).
+# See docs/windows.md.
 LYNXER_WINDOWS_SKIP_STEMS := \
-	stdlib_cli stdlib_js stdlib_multiprocessing stdlib_os stdlib_path \
-	stdlib_sys stdlib_watch stdlibTestAll native_stdlibs program_args \
-	stdlib_game_api stdlib_graphics_raster stdlib_graphics_raster_shapes \
-	stdlib_turtle
+	stdlib_os stdlib_path stdlib_sys stdlib_watch stdlibTestAll \
+	native_stdlibs program_args
 
 ifeq ($(LYNXER_ON_WINDOWS),1)
 LYNXER_WINDOWS_SKIP_FILES := $(addprefix $(LYNXER_DIR)/examples/,$(addsuffix .lynx,$(LYNXER_WINDOWS_SKIP_STEMS)))
@@ -414,9 +400,6 @@ LYNXER_WINWATCH_FIXTURE := $(LYNXER_DIR)/examples/winwatch.lynx
 # the library is absent; `builtin_async` drives `filesystemOpen`, part of the
 # POSIX-only managed built-in family. Neither can run on Windows.
 LYNXER_MILESTONE7_NEW_FIXTURES := $(filter-out $(addprefix $(LYNXER_DIR)/examples/,builtin_ffi.lynx builtin_ffi_errors.lynx builtin_async.lynx),$(LYNXER_MILESTONE7_NEW_FIXTURES))
-# The TLS fixture mints certificates under a hard-coded `/tmp/...` and serves
-# them by absolute POSIX path, so it cannot run where `/tmp` is not a real path.
-HAVE_TLS_TOOLS :=
 else
 LYNXER_EXIT_FIXTURES := sys_exit cli_exit
 LYNXER_EXIT_THREAD_FIXTURES := sys_exit_thread sys_exit_worker
@@ -1076,11 +1059,11 @@ expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [LE000 charAtIndexIsOutOfRang
 	if grep -q '__ARCH__' "$$run"; then \
 	sed -e "s/__ARCH__/$(SYSCALL_ARCH)/g" -e "s/__OS__/$(SYSCALL_OS)/g" "$$run" > $(CLYX_TMP)_arch.lynx; \
 	run="$(CLYX_TMP)_arch.lynx"; fi; \
-	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 $(CLYX) "$$run" < /dev/null > $(CLYX_TMP)_direct.out 2>&1; \
+	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 LYNXER_SOUND_NULL=1 $(CLYX) "$$run" < /dev/null > $(CLYX_TMP)_direct.out 2>&1; \
 	direct_status=$$?; \
 	if ! $(CLYX) --compile "$$run" $(CLYX_TMP)_compiled > /dev/null; then \
 	echo "compile failed for $$fixture (imports)"; exit 1; fi; \
-	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 $(CLYX_TMP)_compiled < /dev/null > $(CLYX_TMP)_compiled.out 2>&1; \
+	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 LYNXER_SOUND_NULL=1 $(CLYX_TMP)_compiled < /dev/null > $(CLYX_TMP)_compiled.out 2>&1; \
 	compiled_status=$$?; \
 	if ! diff -q $(CLYX_TMP)_direct.out $(CLYX_TMP)_compiled.out > /dev/null || \
 	   [ "$$direct_status" -ne "$$compiled_status" ]; then \
@@ -1376,13 +1359,11 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [LE000 vargroupAn
 	if ! printf '%s\n' "$$list_output" | grep -Fqx "  $$module"; then \
 	echo "stdlib listing is missing module: $$module"; exit 1; fi; \
 	done
-	@if [ -z "$(HAVE_AUDIO)" ]; then \
-	echo "lynxer: skipping $(notdir $(LYNXER_SOUND_FIXTURE)): no audio device (/dev/snd/controlC*) on this host"; fi
-	@for fixture in $(LYNXER_STDLIB_FIXTURES) $(LYNXER_AUDIO_FIXTURES) $(LYNXER_DEPRECATED_FIXTURES); do \
+	@for fixture in $(LYNXER_STDLIB_FIXTURES) $(LYNXER_DEPRECATED_FIXTURES); do \
 	expected="$${fixture%.lynx}.expected"; \
 	if [ ! -f "$$expected" ]; then \
 	echo "missing expected output for $$fixture"; exit 1; fi; \
-	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 $(CLYX) "$$fixture" > $(CLYX_TMP)_stdlib.out 2>&1; \
+	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 LYNXER_SOUND_NULL=1 $(CLYX) "$$fixture" > $(CLYX_TMP)_stdlib.out 2>&1; \
 	if [ $$? -ne 0 ]; then \
 	echo "stdlib fixture failed: $$fixture"; cat $(CLYX_TMP)_stdlib.out; \
 	rm -f $(CLYX_TMP)_stdlib.out; exit 1; fi; \
@@ -1476,19 +1457,15 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [LE000 vargroupAn
 	{ echo "lynxer --validate-executeable reported a failure:"; \
 	$(CLYX) --validate-executeable; exit 1; }
 	@if [ -n "$(LYNXER_STDLIB_TEST_ALL)" ]; then \
-	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 LYNXER_SKIP_DISPLAY=$(LYNXER_SKIP_DISPLAY) $(CLYX) $(LYNXER_STDLIB_TEST_ALL) > $(CLYX_TMP)_stdlib_all.out 2>&1; \
+	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 LYNXER_SOUND_NULL=1 LYNXER_SKIP_DISPLAY=$(LYNXER_SKIP_DISPLAY) $(CLYX) $(LYNXER_STDLIB_TEST_ALL) > $(CLYX_TMP)_stdlib_all.out 2>&1; \
 	if [ $$? -ne 0 ]; then \
 	echo "consolidated stdlib test failed: $(LYNXER_STDLIB_TEST_ALL)"; \
 	cat $(CLYX_TMP)_stdlib_all.out; \
 	rm -f $(CLYX_TMP)_stdlib_all.out; exit 1; fi; \
 	rm -f $(CLYX_TMP)_stdlib_all.out; \
 	fi
-	@if [ "$(LYNXER_SKIP_DISPLAY)" = "1" ]; then \
-	echo "lynxer: skipping game_clicker.lynx: display tests disabled (LYNXER_SKIP_DISPLAY=1)"; \
-	else \
-	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 $(CLYX) $(LYNXER_DIR)/examples/game_clicker.lynx >/dev/null 2>&1 || \
-	{ echo "example failed: $(LYNXER_DIR)/examples/game_clicker.lynx"; exit 1; }; \
-	fi
+	@LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 $(CLYX) $(LYNXER_DIR)/examples/game_clicker.lynx >/dev/null 2>&1 || \
+	{ echo "example failed: $(LYNXER_DIR)/examples/game_clicker.lynx"; exit 1; }
 	@rm -f $(CLYX_TMP)_stdin $(CLYX_TMP)_tui_stdin
 	@echo "lynxer smoke test passed"
 

@@ -1,8 +1,8 @@
 ////
 Fixture for the Rust-backed sound stdlib. Loading, duration, handle bookkeeping
-and every error path are device-independent; playback, stop and per-handle
-volume are not, and only hold on a host with a real ALSA card. `make testLynxer`
-skips this fixture (with a message) when there is no `/dev/snd/controlC*`.
+and every error path are device-independent. `make testLynxer` sets
+`LYNXER_SOUND_NULL=1`, so playback reports "did not start" instead of opening
+ALSA/WASAPI; the assertions therefore hold on headless CI hosts too.
 ////
 
 fn setup(){ import("sound"); import("fileIO"); }

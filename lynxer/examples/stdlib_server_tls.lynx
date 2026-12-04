@@ -1,52 +1,74 @@
 ////
 Fixture for the `server` TLS paths. Both listeners are real: `curl` performs
 the handshake, so a broken acceptor fails here rather than passing silently.
-`openssl` mints the throwaway certificate. The Makefile skips this fixture when
-curl or openssl is missing, the way it skips `stdlib_sound` without a device.
+The throwaway PEM files live in `assets/`, so the fixture needs no `openssl`
+and behaves the same on POSIX and Windows. The Makefile skips it only when
+`curl` is missing.
 ////
-fn setup(){ import("server"); import("shell"); }
+fn setup(){ import("server"); import("shell"); import("os"); import("fileIO"); import("path"); import("text"); }
+
+// Fixtures run both from the repository root and from `lynxer/`.
+fn assetPath(str name) -> str {
+    str candidate = "examples/assets/" + name;
+    if(not fileIO.fileExists(candidate)){
+        candidate = "lynxer/examples/assets/" + name;
+    }
+    return candidate;
+}
+
+// The OS error text after the path differs between POSIX and Windows; keep the
+// asserted prefix and normalize the rest so one expected file fits both.
+fn readError(str message) -> str {
+    int marker = text.indexOf(message, "': ");
+    if(marker < 0){
+        return message;
+    }
+    return substring(message, 0, marker + 2) + " <os error>";
+}
 
 fn main(){
-    str dir = "/tmp/lynxer_server_tls";
-    shell.runShellSilent("rm -rf " + dir + " && mkdir -p " + dir);
-    // A one-day, self-signed EC certificate for 127.0.0.1, written as PEM.
-    println(shell.runShellSilent(
-        "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes " +
-        "-keyout " + dir + "/key.pem -out " + dir + "/cert.pem -days 1 " +
-        "-subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1"));
+    str dir = ".lynxer_server_tls";
+    os.rmTree(dir);
+    os.makedirs(dir);
+
+    str cert = assetPath("tls-cert.pem");
+    str key = assetPath("tls-key.pem");
+    str otherKey = assetPath("tls-other-key.pem");
+    fileIO.writeFile(dir + "/bad.pem", "not a pem\n");
 
     server.clearRoutes();
     println(server.get("/hello", "<!doctype html><html><body>world</body></html>"));
 
     // Both entry points need a port before they can listen.
-    println(server.runHTTPS(dir + "/cert.pem", dir + "/key.pem"));
+    println(server.runHTTPS(cert, key));
     println(server.runSSLAdhoc());
 
     // A missing or malformed PEM file is reported before a socket is bound.
     println(server.init("127.0.0.1", 18443));
-    println(server.runHTTPS(dir + "/missing.pem", dir + "/key.pem"));
-    println(server.runHTTPS(dir + "/cert.pem", dir + "/missing.pem"));
-    shell.runShellSilent("printf 'not a pem\\n' > " + dir + "/bad.pem");
+    println(readError(server.runHTTPS(dir + "/missing.pem", key)));
+    println(readError(server.runHTTPS(cert, dir + "/missing.pem")));
     println(server.runHTTPS(dir + "/bad.pem", dir + "/bad.pem"));
-    println(shell.runShellSilent(
-        "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes " +
-        "-keyout " + dir + "/other-key.pem -out " + dir + "/other-cert.pem -days 1 " +
-        "-subj /CN=other"));
-    println(server.runHTTPS(dir + "/cert.pem", dir + "/other-key.pem"));
+    println(server.runHTTPS(cert, otherKey));
 
     // A real HTTPS listener from PEM files, verified by a TLS client.
-    println(server.runHTTPS(dir + "/cert.pem", dir + "/key.pem"));
+    println(server.runHTTPS(cert, key));
     println(server.running(), " port=", server.port());
     sleep(0.3);
     println(shell.runShellCapture("curl -sk --max-time 5 https://127.0.0.1:18443/hello"));
     // ssl_verify_result 18 is "self-signed certificate": curl *did* verify the
     // chain, which a plaintext listener could never produce.
+    str nullDevice = "/dev/null";
+    if(path.platform() is "windows"){
+        nullDevice = "NUL";
+    }
     println(shell.runShellCapture(
-        "curl -sk --max-time 5 -o /dev/null -w '%{http_code} %{ssl_verify_result}' " +
+        "curl -sk --max-time 5 -o " + nullDevice +
+        " -w \"%{http_code} %{ssl_verify_result}\" " +
         "https://127.0.0.1:18443/hello"));
     // Plain HTTP cannot talk to the TLS port.
     println(shell.runShellCapture(
-        "curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:18443/hello"));
+        "curl -s --max-time 5 -o " + nullDevice + " -w \"%{http_code}\" " +
+        "http://127.0.0.1:18443/hello"));
     println(server.stop());
 
     // The same end to end, with a certificate generated in-process by rcgen.
@@ -56,8 +78,9 @@ fn main(){
     sleep(0.3);
     println(shell.runShellCapture("curl -sk --max-time 5 https://127.0.0.1:18444/hello"));
     println(shell.runShellCapture(
-        "curl -sk --max-time 5 -o /dev/null -w '%{http_code}' https://127.0.0.1:18444/hello"));
+        "curl -sk --max-time 5 -o " + nullDevice + " -w \"%{http_code}\" " +
+        "https://127.0.0.1:18444/hello"));
     println(server.stop());
 
-    shell.runShellSilent("rm -rf " + dir);
+    os.rmTree(dir);
 }

@@ -98,10 +98,10 @@ The root `Makefile` builds both implementations; `make` alone builds everything.
    self-check.
 5. The bundled-executable, `--include`, and bytecode-removal checks.
 
-Both Lynxer CI workflows (`.github/workflows/build-lynxer-linux-amd64.yml` and
-`build-lynxer-linux-arm64.yml`) run `make testLynxer LYNXER_SKIP_DISPLAY=1`, which
-drops the fixtures that need a display or an audio device (a CI runner has
-neither, and the graphics backend crashes without a display).
+The CI workflow (`.github/workflows/lynxer-ci.yml`) runs `make testLynxer` on
+Linux and Windows. The display, sound and TLS fixtures are not skipped: the
+graphics/game fixtures run headless, the sound backend uses a null output device
+(`LYNXER_SOUND_NULL=1`), and the TLS fixture uses checked-in certificates.
 
 A Rust toolchain is required: every Rust-backed module and the native-call
 engine are built by `cargo`, and a missing toolchain or a failed build fails
@@ -242,7 +242,8 @@ for the full checklist and the contract.
 | `LYNXER_OPT_REPORT=1` | Print the AST optimizer's transformation counts to stderr after the run |
 | `LYNXER_GAME_HEADLESS=1` | Run the `game` module without opening a window |
 | `LYNXER_GRAPHICS_HEADLESS=1` | Run the `graphics` module without opening a window |
-| `LYNXER_SKIP_DISPLAY=1` | `make testLynxer` skips the display/audio fixtures (used by CI) |
+| `LYNXER_SOUND_NULL=1` | Run the `sound` module without opening an output device |
+| `LYNXER_SKIP_DISPLAY=1` | `make testLynxer` omits the two window-path game/graphics fixtures; CI runs them headless instead |
 
 ## Function declarations
 

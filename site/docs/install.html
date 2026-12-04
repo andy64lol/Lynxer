@@ -222,7 +222,8 @@ sudo ./lynxer/lynxer --uninstall    # remove the installed interpreter</code></p
 <tr><td><code>LYNXER_OPT_REPORT=1</code></td><td>the interpreter</td><td>print the AST optimizer counts to stderr after the run</td></tr>
 <tr><td><code>LYNXER_GAME_HEADLESS=1</code></td><td>the <code>game</code> module</td><td>run without opening a window</td></tr>
 <tr><td><code>LYNXER_GRAPHICS_HEADLESS=1</code></td><td>the <code>graphics</code> module</td><td>run without opening a window</td></tr>
-<tr><td><code>LYNXER_SKIP_DISPLAY=1</code></td><td><code>make testLynxer</code></td><td>skip the display and audio fixtures (used by CI)</td></tr>
+<tr><td><code>LYNXER_SOUND_NULL=1</code></td><td>the <code>sound</code> module</td><td>run without opening an output device</td></tr>
+<tr><td><code>LYNXER_SKIP_DISPLAY=1</code></td><td><code>make testLynxer</code></td><td>omit the two window-path game/graphics fixtures; CI runs them headless instead</td></tr>
 </table>
 <p><code>LYNXER_STDLIB</code> must name an existing directory; an unset, empty, or invalid value leaves the normal executable-relative lookup in place. For imports, the override is the final bundled-stdlib fallback, after project and local stdlib paths. The remaining variables are described in more detail in <a href="CLI.html#environment-variables">CLI</a> and <a href="limitations.html">limitations</a>.</p>
 <h2 id="see-also">See also</h2>

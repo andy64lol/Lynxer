@@ -17,9 +17,16 @@ fn setup(){ importAs("numutils.so", "nativeNumutils"); }
 
 // Constructs a canonical decimal string from any value (int, float, or str).
 fn decimal(any value) -> str {
-    if (returnType(value) is "int") { return global.nativeNumutils.decimalFromInt(value); }
-    if (returnType(value) is "float") { return global.nativeNumutils.decimalFromFloat(value); }
-    return global.nativeNumutils.decimalFromStr(strOf(value));
+    if (returnType(value) is "int") {
+        int whole = value;
+        return global.nativeNumutils.decimalFromInt(whole);
+    }
+    if (returnType(value) is "float") {
+        float fractional = value;
+        return global.nativeNumutils.decimalFromFloat(fractional);
+    }
+    str text = strOf(value);
+    return global.nativeNumutils.decimalFromStr(text);
 }
 
 // Exact decimal arithmetic. Operands may be int, float, str, or decimal strings.
@@ -84,7 +91,9 @@ fn decimalToInt(str value) -> int {
 // Builds a canonical (reduced) fraction string from a numerator and denominator.
 fn fraction(any num, any den) -> str {
     if (returnType(num) is "int" and returnType(den) is "int") {
-        return global.nativeNumutils.fractionFromInts(num, den);
+        int numerator = num;
+        int denominator = den;
+        return global.nativeNumutils.fractionFromInts(numerator, denominator);
     }
     str n = decimal(num);
     str d = decimal(den);
@@ -154,7 +163,8 @@ fn fractionToFraction(any value) -> str {
         return global.nativeNumutils.fractionFromStr(s);
     }
     if (returnType(value) is "int") {
-        return global.nativeNumutils.fractionFromInts(value, 1);
+        int whole = value;
+        return global.nativeNumutils.fractionFromInts(whole, 1);
     }
     str d = decimal(value);
     return global.nativeNumutils.fractionFromDecimal(d);

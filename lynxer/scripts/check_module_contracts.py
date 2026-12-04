@@ -95,6 +95,26 @@ ACCESSOR_KIND = {
 
 RETURN_KINDS = {"int64": NUMBER, "float64": NUMBER, "cstring": STRING, "bytes": BYTES}
 
+# Built-ins the wrappers pass straight into a packed backend. Their return type
+# is known even though they are not declared in the wrapper itself.
+BUILTIN_RETURNS = {
+    "exceptionInfo": STRING,
+    "strOf": STRING,
+    "toString": STRING,
+    "string": STRING,
+}
+
+
+def kind_of_type(name: str) -> str | None:
+    """Map a Lynxer type spelling to the packed-argument channel it uses."""
+    if name == "str" or name == "cstring":
+        return STRING
+    if name == "bytes":
+        return BYTES
+    if name in NUMBER_TYPES:
+        return NUMBER
+    return None
+
 
 class Finding:
     def __init__(self, path: Path, line: int, message: str, fatal: bool):
@@ -337,8 +357,11 @@ def parse_wrapper(path: Path, module: str) -> Wrapper:
         r"\bglobal\." + re.escape(wrapper.alias) + r"\.([A-Za-z_][A-Za-z0-9_]*)\s*\("
     )
 
+    # Collect the declarations first so a call can infer its kind from a
+    # wrapper helper declared later in the file (for example `decimal(value)`).
+    functions: list[tuple[re.Match[str], int, str]] = []
+    function_returns: dict[str, str | None] = {}
     for function in FUNCTION_DECL.finditer(text):
-        # Parameters run from the `(` to its matching `)`.
         params_open = function.end() - 1
         params_close = params_open
         depth = 0
@@ -350,12 +373,36 @@ def parse_wrapper(path: Path, module: str) -> Wrapper:
                 if depth == 0:
                     break
             params_close += 1
-        params_text = text[params_open + 1 : params_close]
-
-        # The body is the next `{` and its match.
         body_open = text.find("{", params_close)
         if body_open == -1:
             continue
+        tail = re.match(
+            r"\s*->\s*([A-Za-z_][A-Za-z0-9_]*)", text[params_close + 1 : body_open]
+        )
+        function_returns[function.group(1)] = (
+            kind_of_type(tail.group(1)) if tail else None
+        )
+        functions.append((function, params_open, body_open))
+
+    local_decl = re.compile(
+        r"\b(" + "|".join(sorted(NUMBER_TYPES | {"str", "bytes"})) + r")\s+"
+        r"([A-Za-z_][A-Za-z0-9_]*)\s*="
+    )
+    call_return = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+    builtin_call = re.compile(r"^global\.([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+
+    for function, params_open, body_open in functions:
+        params_close = params_open
+        depth = 0
+        while params_close < len(text):
+            if text[params_close] == "(":
+                depth += 1
+            elif text[params_close] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            params_close += 1
+        params_text = text[params_open + 1 : params_close]
         body = text[body_open : match_brace(text, body_open)]
 
         param_kinds: dict[str, str] = {}
@@ -367,13 +414,17 @@ def parse_wrapper(path: Path, module: str) -> Wrapper:
             pieces = declaration.split()
             if len(pieces) < 2:
                 continue
-            kind, name = pieces[0], pieces[-1]
-            if kind == "str":
-                param_kinds[name] = STRING
-            elif kind == "bytes":
-                param_kinds[name] = BYTES
-            elif kind in NUMBER_TYPES:
-                param_kinds[name] = NUMBER
+            kind = kind_of_type(pieces[0])
+            if kind is not None:
+                param_kinds[pieces[-1]] = kind
+
+        # Locals make common wrapper shapes readable:
+        #   str da = decimal(a);  global.native.decimalAdd(da, db);
+        local_kinds = dict(param_kinds)
+        for declaration in local_decl.finditer(body):
+            kind = kind_of_type(declaration.group(1))
+            if kind is not None:
+                local_kinds[declaration.group(2)] = kind
 
         for call in call_pattern.finditer(body):
             op = call.group(1)
@@ -395,8 +446,8 @@ def parse_wrapper(path: Path, module: str) -> Wrapper:
             for raw in split_top_level(args_text):
                 if not raw:
                     continue
-                if raw in param_kinds:
-                    kinds.append(param_kinds[raw])
+                if raw in local_kinds:
+                    kinds.append(local_kinds[raw])
                 elif re.fullmatch(r"-?\d+(\.\d+)?", raw) or raw in (
                     "true",
                     "false",
@@ -405,6 +456,14 @@ def parse_wrapper(path: Path, module: str) -> Wrapper:
                 elif len(raw) >= 2 and raw.startswith('"') and raw.endswith('"'):
                     kinds.append(STRING)
                 else:
+                    helper = call_return.match(raw)
+                    if helper is not None:
+                        kinds.append(function_returns.get(helper.group(1)))
+                        continue
+                    builtin = builtin_call.match(raw)
+                    if builtin is not None:
+                        kinds.append(BUILTIN_RETURNS.get(builtin.group(1)))
+                        continue
                     kinds.append(None)
             wrapper.calls.append(WrapperCall(op, kinds, line))
     return wrapper

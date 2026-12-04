@@ -18,8 +18,8 @@ fn main(){
     graphics.drawHexagon(40.0, 8.0, 6.0, 0.0, true, 0, 0, 255);
     graphics.drawArc(56.0, 8.0, 16, 6.0, 0.0, 2.0, 180.0, 255, 255, 0);
 
-    println(graphics.screenshot("/tmp/lynxer_graphics_shapes.png"));
-    int shot = image.open("/tmp/lynxer_graphics_shapes.png");
+    println(graphics.screenshot(".lynxer_graphics_shapes.png"));
+    int shot = image.open(".lynxer_graphics_shapes.png");
     println(image.getWidth(shot), "x", image.getHeight(shot));
     println(image.getPixel(shot, 8, 8));
     println(image.getPixel(shot, 24, 8));
@@ -29,8 +29,8 @@ fn main(){
 
     // A texture loaded from a file blits into the frame.
     int image = image.create(4, 4, "RGBA", 255, 128, 0);
-    image.save(image, "/tmp/lynxer_graphics_tex.png");
-    int texture = graphics.loadTexture("/tmp/lynxer_graphics_tex.png");
+    image.save(image, ".lynxer_graphics_tex.png");
+    int texture = graphics.loadTexture(".lynxer_graphics_tex.png");
     println(graphics.textureWidth(texture), "x",
             graphics.textureHeight(texture));
     graphics.drawTexture(texture, 8.0, 20.0);
@@ -48,13 +48,13 @@ fn main(){
     println(graphics.measureWidth("Hi", -1, 16.0) > 0.0);
     graphics.drawText("Hi", 44.0, 30.0, 16.0, 255, 255, 255);
 
-    println(graphics.screenshot("/tmp/lynxer_graphics_shapes2.png"));
-    int shot2 = image.open("/tmp/lynxer_graphics_shapes2.png");
+    println(graphics.screenshot(".lynxer_graphics_shapes2.png"));
+    int shot2 = image.open(".lynxer_graphics_shapes2.png");
     println(image.getPixel(shot2, 10, 22));
     println(image.getPixel(shot2, 30, 20));
     println(image.getPixel(shot2, 8, 8));
 
-    fileIO.deleteFile("/tmp/lynxer_graphics_shapes.png");
-    fileIO.deleteFile("/tmp/lynxer_graphics_shapes2.png");
-    fileIO.deleteFile("/tmp/lynxer_graphics_tex.png");
+    fileIO.deleteFile(".lynxer_graphics_shapes.png");
+    fileIO.deleteFile(".lynxer_graphics_shapes2.png");
+    fileIO.deleteFile(".lynxer_graphics_tex.png");
 }

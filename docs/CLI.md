@@ -310,9 +310,11 @@ is a copy (`bin\lynxer.exe`) rather than a symlink, and the installed binary is
 | `LYNXER_OPT_REPORT=1` | print the optimizer counts to stderr after the run |
 | `LYNXER_GAME_HEADLESS=1` | run the `game` module without opening a window |
 | `LYNXER_GRAPHICS_HEADLESS=1` | run the `graphics` module without opening a window |
+| `LYNXER_SOUND_NULL=1` | run the `sound` module without opening an output device |
 
 `LYNXER_SKIP_DISPLAY=1` is a **build/test** variable, not a run-time one: it
-makes `make testLynxer` skip the display and audio fixtures. See
+omits the two window-path game/graphics fixtures from `make testLynxer`. CI does
+not set it: the graphics and game fixtures run headless there. See
 [install.md](install.md#environment-variables).
 
 If `LYNXER_STDLIB` is unset, empty, or does not name an existing directory,

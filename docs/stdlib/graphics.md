@@ -294,9 +294,10 @@ read them after its `uiWindowEnd`/`uiGroupEnd`.
 - **No window retitle, `setTargetFps` on the backend, or window-resize query.**
   miniquad 0.4.11 exposes none of them; the title is set once by `run()` and the
   frame rate is capped by sleeping in the loop.
-- **The windowed path is not covered by CI.** CI runs with
-  `LYNXER_SKIP_DISPLAY=1`, which skips the graphics fixture; the build, the
-  module-contract check and the headless fixture are what gate it there.
+- **The windowed path is not covered by CI.** CI runs the graphics fixture with
+  `LYNXER_GRAPHICS_HEADLESS=1`, so it exercises the module without opening a
+  window; the build, the module-contract check and the headless fixture are what
+  gate it there. `make testLynxerGui` covers the real window on a desktop host.
 
 ## Rust / C ABI
 

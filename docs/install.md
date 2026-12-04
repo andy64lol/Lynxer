@@ -136,7 +136,8 @@ from the repository root.
 | `LYNXER_OPT_REPORT=1` | the interpreter | print the AST optimizer counts to stderr after the run |
 | `LYNXER_GAME_HEADLESS=1` | the `game` module | run without opening a window |
 | `LYNXER_GRAPHICS_HEADLESS=1` | the `graphics` module | run without opening a window |
-| `LYNXER_SKIP_DISPLAY=1` | `make testLynxer` | skip the display and audio fixtures (used by CI) |
+| `LYNXER_SOUND_NULL=1` | the `sound` module | run without opening an output device |
+| `LYNXER_SKIP_DISPLAY=1` | `make testLynxer` | omit the two window-path game/graphics fixtures; CI runs them headless instead |
 
 `LYNXER_STDLIB` must name an existing directory; an unset, empty, or invalid
 value leaves the normal executable-relative lookup in place. For imports, the

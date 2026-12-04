@@ -89,10 +89,12 @@ upload, or publish without the user providing the credentials and asking for it.
 
 The workflows under `.github/workflows/` build:
 
-- Linux AMD64 and ARM64 (`make buildLynxer`, `make testLynxer
-  LYNXER_SKIP_DISPLAY=1`, plus the ARM64 syscall fixture);
-- Windows AMD64 and ARM64 (MSYS2/CLANGARM64, release zip upload);
-- Arch package builds for AMD64 and ARM64.
+- `lynxer-ci.yml` on Linux AMD64/ARM64 (`make buildLynxer`, `make testLynxer`,
+  plus the ARM64 syscall fixture) and Windows AMD64/ARM64 (MSYS2 UCRT64 and
+  CLANGARM64, release zip upload), then publishes the release;
+- Arch package builds for AMD64 and ARM64 inside the Linux jobs;
+- `publish-package-managers.yml` renders the winget/Scoop/Chocolatey manifests
+  and is called by `lynxer-ci.yml` after a release is published.
 
 When changing a workflow, keep the existing artifact names and upload paths
 stable unless the change explicitly requires a new layout.

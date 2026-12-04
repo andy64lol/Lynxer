@@ -169,14 +169,14 @@
 <h2 id="syntax">Syntax</h2>
 <pre><code>try {
     int value = 1 /% 0;
-} catch (divisionByZero) {
+} catch (LE015) {
     println(&quot;matched code: &quot;, exceptionCode());
 } catch (str error) {
     println(&quot;other failure: &quot;, error);
 } finally {
     println(&quot;cleanup&quot;);
 }</code></pre>
-<p><code>catch(errorCode)</code> matches only the named diagnostic code and does not declare a variable. <code>exceptionCode()</code> returns the active code, and <code>exceptionInfo()</code> returns the formatted traceback. <code>catch(str error)</code> remains a catch-all for compatibility and binds the error message to <code>error</code>; a bare <code>catch</code> is also a catch-all without a binding. Multiple code-specific handlers are allowed. A catch-all may occur only once and must be the final handler.</p>
+<p><code>catch(errorCode)</code> matches only the named diagnostic code and does not declare a variable. <code>exceptionCode()</code> returns the active code, and <code>exceptionInfo()</code> returns the formatted traceback. The numeric <code>LE###</code> spelling also works (<code>catch (LE015)</code> is the same as <code>catch (divisionByZero)</code>) and the parser normalises it to the named form. <code>catch(str error)</code> remains a catch-all for compatibility and binds the error message to <code>error</code>; a bare <code>catch</code> is also a catch-all without a binding. Multiple code-specific handlers are allowed. A catch-all may occur only once and must be the final handler.</p>
 <p>A <code>try</code> must have at least one <code>catch</code> or a <code>finally</code>. A <code>finally</code> without any catch handlers is valid:</p>
 <pre><code>try {
     performWork();
@@ -185,7 +185,7 @@
 }</code></pre>
 <h2 id="handler-selection">Handler selection</h2>
 <p>Only catchable runtime errors are considered. Catch clauses are checked in source order; the first matching code-specific clause or catch-all runs. If no clause matches, the error continues propagating after <code>finally</code> runs.</p>
-<p>Examples of diagnostic codes include <code>divisionByZero</code>, <code>numericValueExpected</code>, <code>stringUnterminated</code>, <code>macroDuplicated</code>, <code>nativeValueResultNull</code>, and <code>structHasNoField</code>. The complete message and code reference is <a href="errorlist.html">errorlist</a>.</p>
+<p>Examples of diagnostic codes include <code>divisionByZero</code> (<code>LE015</code>), <code>numericValueExpected</code> (<code>LE050</code>), <code>stringUnterminated</code> (<code>LE059</code>), <code>macroDuplicated</code> (<code>LE031</code>), <code>nativeValueResultNull</code> (<code>LE046</code>), and <code>structHasNoField</code> (<code>LE060</code>). The complete message and code reference is <a href="errorlist.html">errorlist</a>. The <code>LE###</code> numbers are generated from <code>lynxer/errorcodes.txt</code>; <code>scripts/check-error-codes.sh</code> keeps the table, the list and the emitted codes in sync.</p>
 <p>Errors raised inside an <a href="modules.html">imported module</a> retain their code and source location when caught by the importer. <code>exceptionInfo()</code> identifies the module file where the error originated.</p>
 <p>A <code>catch</code> does not intercept:</p>
 <ul>

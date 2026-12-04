@@ -5,8 +5,8 @@ The `sound` module provides audio playback functionality using Rust's `rodio` an
 > **Requires:** a Rust toolchain (`cargo`) to build it, and an ALSA sound card
 > to play. Loading, decoding, handle bookkeeping and the error paths work
 > without a device; playback simply reports "did not start". `make testLynxer`
-> skips `stdlib_sound.lynx`, with a printed message, on hosts without
-> `/dev/snd/controlC*`.
+> sets `LYNXER_SOUND_NULL=1`, which makes the backend skip opening an output
+> device entirely, so the fixture runs unchanged on headless CI hosts.
 
 ## Functions
 

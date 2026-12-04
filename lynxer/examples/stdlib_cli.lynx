@@ -30,11 +30,13 @@ fn main(){
     println(cli.which("definitely-not-a-command") is "");
 
     cli.writeStdout("written\n");
-    println(cli.run("printf cli-ok", true));
-    println(cli.run("true", false));
-    println(cli.run("false", false));
-    println(cli.runCode("true"));
-    println(cli.runCode("false"));
+    // `echo` and `exit` are builtins in both POSIX shells and cmd.exe; trimming
+    // keeps the captured output identical (cmd echoes CRLF).
+    println(text.trim(cli.run("echo cli-ok", true)));
+    println(cli.run("exit 0", false));
+    println(cli.run("exit 1", false));
+    println(cli.runCode("exit 0"));
+    println(cli.runCode("exit 1"));
 
     // Click-style builders: command, argument, flag, shell template, invoke.
     cli.clickInit();
@@ -42,9 +44,9 @@ fn main(){
     println(greet > 0);
     println(cli.clickAddArgument(greet, "name", true, 1) is 1);
     println(cli.clickAddOption(greet, "--shout,-s", "Use uppercase", "", true, false, "bool") is 1);
-    println(cli.clickCommandSetShell(greet, "printf 'Hello {name}'") is 1);
+    println(cli.clickCommandSetShell(greet, "echo Hello {name}") is 1);
     str greetResult = cli.clickInvoke(greet, "[\"Ada\", \"--shout\"]");
-    println(json.jsonGet(greetResult, "output") is "Hello Ada");
+    println(text.trim(json.jsonGet(greetResult, "output")) is "Hello Ada");
     println(json.jsonGetInt(greetResult, "exitCode") is 0);
     println(json.jsonGet(cli.clickLastParams(), "name") is "Ada");
     println(json.jsonGetBool(cli.clickLastParams(), "shout"));
@@ -69,9 +71,9 @@ fn main(){
     int tgreet = cli.typerCommandCreate(app, "greet", "Greet");
     cli.typerAddArgument(tgreet, "name", true, 1);
     cli.typerAddOption(tgreet, "--loud", "Loud", "", true, false, "bool");
-    cli.typerCommandSetShell(tgreet, "printf 'hi {name}'");
+    cli.typerCommandSetShell(tgreet, "echo hi {name}");
     str typerResult = cli.typerInvoke(app, "[\"Ada\"]");
-    println(json.jsonGet(typerResult, "output") is "hi Ada");
+    println(text.trim(json.jsonGet(typerResult, "output")) is "hi Ada");
     println(json.jsonGet(cli.typerLastParams(), "name") is "Ada");
 
     // Help, flag negation, repeated options and environment defaults.
@@ -81,7 +83,7 @@ fn main(){
     cli.clickAddOption(helpCommand, "--shout,-s", "Uppercase", "", true, false, "bool");
     cli.clickAddOption(helpCommand, "--tag", "Tag", "", false, false, "text", "", true);
     cli.clickAddOption(helpCommand, "--port", "Port", "0", false, false, "int", "LYNXER_CLI_PORT");
-    cli.clickCommandSetShell(helpCommand, "printf 'Hello {name} tags={tag}'");
+    cli.clickCommandSetShell(helpCommand, "echo Hello {name} tags={tag}");
     str help = json.jsonGet(cli.clickInvoke(helpCommand, "[\"--help\"]"), "help");
     println(text.contains(help, "Usage: greet"));
     println(text.contains(help, "Who to greet"));
@@ -90,7 +92,7 @@ fn main(){
     println(json.jsonGetBool(cli.clickLastParams(), "shout"));
     cli.clickInvoke(helpCommand, "[\"Ada\", \"--tag\", \"a\", \"--tag\", \"b\"]");
     println(json.jsonGet(cli.clickLastParams(), "tag") is "[\"a\", \"b\"]");
-    println(json.jsonGet(cli.clickInvoke(helpCommand, "[\"Ada\", \"--tag\", \"a\", \"--tag\", \"b\"]"), "output") is "Hello Ada tags=a b");
+    println(text.trim(json.jsonGet(cli.clickInvoke(helpCommand, "[\"Ada\", \"--tag\", \"a\", \"--tag\", \"b\"]"), "output")) is "Hello Ada tags=a b");
     os.setenv("LYNXER_CLI_PORT", "9");
     cli.clickInvoke(helpCommand, "[\"Ada\"]");
     println(json.jsonGetInt(cli.clickLastParams(), "port") is 9);

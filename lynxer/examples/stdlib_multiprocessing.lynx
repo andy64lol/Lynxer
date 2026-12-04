@@ -1,40 +1,60 @@
 ////
 Fixture for the multiprocessing stdlib. Interpreted only (module imports are not
 bytecode-compilable). Commands are chosen so results are order-independent and
-contain no newlines.
+the captured output is trimmed, so the same expected file fits POSIX shells and
+cmd.exe.
 ////
-fn setup(){ import("multiprocessing"); import("os"); }
+fn setup(){ import("multiprocessing"); import("os"); import("text"); }
+
+fn trimAll(list values) -> list {
+    list out = listRepeat("", 0);
+    int index = 0;
+    while(index < returnLength(values)){
+        out = listPush(out, text.trim(listGet(values, index)));
+        index = index + 1;
+    }
+    return out;
+}
 
 fn main(){
+    bool windows = os.getSystemName() is "Windows";
     println(multiprocessing.workerCount() > 0);
 
-    list commands = listPush(listPush(listPush(listRepeat("", 0), "printf a"), "printf b"), "printf c");
-    println(multiprocessing.runParallel(commands));
-    println(multiprocessing.runParallelProcess(commands));
+    list commands = listPush(listPush(listPush(listRepeat("", 0), "echo a"), "echo b"), "echo c");
+    println(trimAll(multiprocessing.runParallel(commands)));
+    println(trimAll(multiprocessing.runParallelProcess(commands)));
 
-    list silent = listPush(listPush(listRepeat("", 0), "true"), "false");
+    list silent = listPush(listPush(listRepeat("", 0), "exit 0"), "exit 1");
     println(multiprocessing.runParallelSilent(silent));
 
     list items = listPush(listPush(listRepeat("", 0), "x"), "y");
-    println(multiprocessing.mapShell("printf {}", items));
-    println(multiprocessing.threadMap("printf {}", items));
+    println(trimAll(multiprocessing.mapShell("echo {}", items)));
+    println(trimAll(multiprocessing.threadMap("echo {}", items)));
 
     // A command's stderr is captured into its output, and a failing command
     // still reports its exit code.
-    list noisy = listPush(listRepeat("", 0), "printf boom >&2; exit 3");
-    println(multiprocessing.runParallel(noisy));
+    str noisyCommand = "printf boom >&2; exit 3";
+    if(windows){
+        noisyCommand = "echo boom 1>&2 & exit 3";
+    }
+    list noisy = listPush(listRepeat("", 0), noisyCommand);
+    println(trimAll(multiprocessing.runParallel(noisy)));
     println(multiprocessing.runParallelSilent(noisy));
 
     // A command that outlives the limit is killed and reports exit code 124.
     os.setenv("LYNXER_MP_TIMEOUT", "1");
-    list slow = listPush(listRepeat("", 0), "sleep 30");
+    str slowCommand = "sleep 30";
+    if(windows){
+        slowCommand = "ping -n 30 127.0.0.1 >nul";
+    }
+    list slow = listPush(listRepeat("", 0), slowCommand);
     println(multiprocessing.runParallelSilent(slow));
 
     // Native handles remain queryable until released and become invalid
     // immediately after release.
     int handle = multiprocessing.runParallelHandle(
-        listPush(listRepeat("", 0), "printf handled"));
-    println(multiprocessing.resultAt(handle, 0));
+        listPush(listRepeat("", 0), "echo handled"));
+    println(text.trim(multiprocessing.resultAt(handle, 0)));
     println(multiprocessing.release(handle));
     println(multiprocessing.resultCount(handle));
 }

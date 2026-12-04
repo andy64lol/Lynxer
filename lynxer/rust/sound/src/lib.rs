@@ -65,9 +65,18 @@ struct SoundState {
 
 impl SoundState {
     fn new() -> Self {
+        // Tests set `LYNXER_SOUND_NULL=1` so the device-independent parts of
+        // the fixture run on headless CI hosts instead of opening ALSA/WASAPI
+        // and printing driver errors to stderr. Playback then reports "did not
+        // start", which the fixture does not assert.
+        let output = if std::env::var_os("LYNXER_SOUND_NULL").is_some() {
+            None
+        } else {
+            OutputStream::try_default().ok()
+        };
         SoundState {
             entries: Vec::new(),
-            output: OutputStream::try_default().ok(),
+            output,
         }
     }
 }

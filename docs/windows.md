@@ -105,16 +105,16 @@ Windows build yet:
   host; a Windows implementation comes later.
 - **Low-level fixtures.** `lowlevel_*` and `syscall*` fixtures are Linux-only
   and stay out of the Windows test run.
-- **Windows-specific stdlib fixture parity.** `cli`, `debug`, `os` and `path`
-  now build with Win32 equivalents for their OS calls. `path`/`fileIO` also
-  accept `/` and `\`, open absolute paths beyond `MAX_PATH` through the
-  `\\?\` extended-length prefix, and normalize CRLF/lone-CR on Windows text
-  reads. The current fixture exclusions remain because they assert POSIX
-  separators or invoke shell commands such as `sh`/`printf`; they do not
-  indicate missing module DLLs.
-- **Process modules.** `js` and `multiprocessing` now run commands through a
-  `CreateProcess`/pipe backend with timeout termination through Job Objects.
-  Their fixtures remain filtered because they use POSIX shell commands.
+- **Windows-specific stdlib fixture parity.** `cli`, `debug`, `os`, `path`,
+  `js` and `multiprocessing` now build with Win32 equivalents for their OS
+  calls and run their fixtures on Windows. `path`/`fileIO` also accept `/` and
+  `\`, open absolute paths beyond `MAX_PATH` through the `\\?\` extended-length
+  prefix, and normalize CRLF/lone-CR on Windows text reads. The `cli` and
+  `multiprocessing` fixtures use `echo`/`exit` rather than `printf`, and trim
+  captured output so CRLF is immaterial. `js` runs through Node.js, which the
+  Windows CI installs. Only the `os`/`path` fixtures stay filtered, because
+  they assert POSIX separators and path semantics rather than merely exercising
+  a portable API.
 - **The `watch` Rust backend.** Windows uses `ReadDirectoryChangesW` with
   overlapped I/O. Directory watches have no pollable descriptor there, so
   `watchFd` returns `-1` and programs must use `watchWait`; the dedicated
@@ -122,23 +122,22 @@ Windows build yet:
 - **Test groups.** `testLynxer` skips low-level/syscall fixtures and tests that
   assume POSIX command names, paths or exit behavior: `native_stdlibs`,
   `program_args`, `stdlibTestAll`, and the entries in
-  `LYNXER_WINDOWS_SKIP_STEMS`. The module DLLs for `cli`, `debug`, `os` and
-  `path` are built; their current fixtures still contain POSIX-specific
-  expectations. A locally cross-linked x86_64 build (vendored libffi) passes
-  `winapi`, `winapi_pipe`, `winreg_basic`, `winpipe_basic`, `winwatch`,
-  `stdlib_os_dirs`, `stdlib_debug_crash`, `stdlib_debug`, `stdlib_fileIO`,
-  `stdlib_compress`, `stdlib_compress_limits`, `stdlib_crypto`,
+  `LYNXER_WINDOWS_SKIP_STEMS`. A locally cross-linked x86_64 build (vendored
+  libffi) passes `winapi`, `winapi_pipe`, `winreg_basic`, `winpipe_basic`,
+  `winwatch`, `stdlib_os_dirs`, `stdlib_debug_crash`, `stdlib_debug`,
+  `stdlib_fileIO`, `stdlib_compress`, `stdlib_compress_limits`, `stdlib_crypto`,
   `stdlib_image_codecs`, `stdlib_image_formats`, `stdlib_image_svg` and
   `stdlib_xml_limits` under Wine; the CI jobs run the same fixtures on real
-  Windows. Fixtures that render through `graphics`/`game` are skipped
-  too (`stdlib_game_api`, `stdlib_graphics_raster*`, `stdlib_turtle`): they need
-  an OpenGL context, which the Windows runner does not have, whereas the Linux
-  CI installs Mesa llvmpipe. Three more fixtures are skipped: `builtin_ffi` and
-  `builtin_ffi_errors` load `libc.so.6` by name (and `ffiLoadLibrary` fails hard
-  when a library is missing), `builtin_async` drives the POSIX-only
-  `filesystem*` built-ins, and `stdlib_server_tls` mints its certificates under
-  a hard-coded `/tmp/...`. The `Makefile` variables default to the full lists
-  off Windows, so POSIX coverage is unchanged.
+  Windows. The graphics/game fixtures run headless on Windows too
+  (`LYNXER_GAME_HEADLESS`/`LYNXER_GRAPHICS_HEADLESS`), so `stdlib_game_api`,
+  `stdlib_graphics_raster*` and `stdlib_turtle` are part of the Windows suite.
+  Two more fixtures are skipped: `builtin_ffi` and `builtin_ffi_errors` load
+  `libc.so.6` by name (and `ffiLoadLibrary` fails hard when a library is
+  missing), and `builtin_async` drives the POSIX-only `filesystem*` built-ins.
+  `stdlib_server_tls` now uses checked-in certificates and a relative scratch
+  directory, so it runs on Windows when `curl` is available (the Windows CI
+  installs it). The `Makefile` variables default to the full lists off Windows,
+  so POSIX coverage is unchanged.
 
 `LYNXER_WINDOWS_SKIP_MODULES` in the `Makefile` names the C++ module a Windows
 build skips (`sys`); `watch` now builds on Windows.
@@ -188,16 +187,12 @@ GNU ABI used in CI; an MSVC/clang-cl runtime is still unavailable.
 
   | Fixture | Why it is skipped |
   | --- | --- |
-  | `stdlib_cli` | Drives `printf` through the shell |
-  | `stdlib_js` | Needs Node.js on `PATH`; the Windows runner does not install it |
-  | `stdlib_multiprocessing` | Uses `printf` commands |
   | `stdlib_os`, `stdlib_path` | Assert POSIX separators, `/tmp`, and POSIX path semantics |
   | `stdlib_sys` | The `sys` module is not built on Windows |
   | `stdlib_watch` | Replaced by the Windows-only `winwatch` fixture |
   | `stdlibTestAll` | Runs the aggregate suite, including POSIX-only modules |
   | `native_stdlibs` | Imports `sys` and checks for `sh` |
-  | `program_args` | Launched with POSIX shell quoting in the gate |
-  | `stdlib_game_api`, `stdlib_graphics_raster`, `stdlib_graphics_raster_shapes`, `stdlib_turtle` | Need an OpenGL context; the Windows runner has none |
+  | `program_args` | Imports `sys`, and the gate quotes arguments with the POSIX shell |
 
 - **Embedding and `--emit-library`.** Supported on the MinGW-w64 builds. A
   Windows emitted DLL depends on `lynxer.dll`, which must be available through
@@ -206,8 +201,8 @@ GNU ABI used in CI; an MSVC/clang-cl runtime is still unavailable.
 ## C runtime and minimum Windows version
 
 Lynxer targets **Windows 10 or newer** on both x64 and ARM64. The AMD64 build
-uses the MSYS2 MINGW64 toolchain and therefore `msvcrt.dll` plus the MSYS2 GCC
-runtime DLLs (`libgcc_s_seh-1.dll`, `libstdc++-6.dll`,
+uses the MSYS2 UCRT64 toolchain and therefore the UCRT (`ucrtbase.dll`) plus the
+MSYS2 GCC runtime DLLs (`libgcc_s_seh-1.dll`, `libstdc++-6.dll`,
 `libwinpthread-1.dll`). `libffi` is built from the vendored crate and linked
 into the interpreter, so no separate `libffi` DLL is shipped. The ARM64 build
 uses CLANGARM64 and the UCRT plus the CLANGARM64 runtime DLLs. The Windows CI
@@ -232,7 +227,7 @@ install, update and tool the way Windows users expect.
 | Editor and shell | **done** | `editors/vscode` (syntax highlighting, `--lint`/`--format`) plus PowerShell and Clink completion |
 | Background tasks | **partial** | `packaging/windows/lynxer-task.ps1` registers a program with Task Scheduler; a SCM service host is not shipped |
 | Code signing | todo | Authenticode signatures so a download does not trip SmartScreen |
-| C runtime | **done** | Windows 10+; AMD64 MSYS2 MINGW64 (`msvcrt.dll` + GCC runtime DLLs), ARM64 CLANGARM64 (UCRT + CLANGARM64 runtime DLLs); CI collects them with `ldd` |
+| C runtime | **done** | Windows 10+; AMD64 MSYS2 UCRT64 (`ucrtbase.dll` + GCC runtime DLLs), ARM64 CLANGARM64 (UCRT + CLANGARM64 runtime DLLs); CI collects them with `ldd` |
 
 ## Runtime breadth
 
@@ -262,9 +257,9 @@ backend behind `lynxer/platform.*`:
 - **Diagnostics.** A crash handler that can print a readable trace (the
   `debug`/`--debug` path is POSIX-only today) and `OutputDebugString` wiring.
 
-Both Windows jobs are **required** (no `continue-on-error`):
-`.github/workflows/build-lynxer-windows-amd64.yml` (MSYS2 MINGW64) and
-`.github/workflows/build-lynxer-windows-arm64.yml` (MSYS2 CLANGARM64).
+Both Windows jobs in `.github/workflows/lynxer-ci.yml` are **required** (no
+`continue-on-error`): AMD64 uses the MSYS2 UCRT64 toolchain, ARM64 uses
+CLANGARM64.
 
 See the **Windows support** section of [../todo.md](../todo.md) for the tracked
 items.

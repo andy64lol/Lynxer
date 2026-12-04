@@ -31,11 +31,11 @@ fn main(){
     turtle.home();
     println(turtle.x(), ",", turtle.y(), ",", turtle.heading());
 
-    println(graphics.screenshot("/tmp/lynxer_turtle.png"));
-    int shot = image.open("/tmp/lynxer_turtle.png");
+    println(graphics.screenshot(".lynxer_turtle.png"));
+    int shot = image.open(".lynxer_turtle.png");
     println(image.getPixel(shot, 5, 0));
     println(image.getPixel(shot, 10, 5));
     println(image.getPixel(shot, 12, 0));
 
-    fileIO.deleteFile("/tmp/lynxer_turtle.png");
+    fileIO.deleteFile(".lynxer_turtle.png");
 }

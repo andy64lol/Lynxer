@@ -17,9 +17,10 @@ commands, the layers of the test suite, and the practical limits of this host.
   `df -h .` before a clean rebuild, `make dist`, or any large artifact.
 - Available: `git`, `make`, `c++`/`gcc`, `clang`, `cargo`/`rustc`, `python3`,
   `node`, `npm`, `cmake`, `ninja`.
-- Optional: `aarch64-linux-gnu-g++` for ARM64 cross-builds; `curl` plus
-  `openssl` for the server TLS fixture; a display and audio device for GUI and
-  sound fixtures.
+- Optional: `aarch64-linux-gnu-g++` for ARM64 cross-builds; `curl` for the
+  server TLS fixture. The graphics/game fixtures run headless and the sound
+  fixture uses a null output device (`LYNXER_SOUND_NULL=1`), so no display or
+  audio hardware is needed.
 - `cargo` is mandatory: `lynxerToolchain` fails immediately if it is missing.
   Do not install packages or toolchains without the user's approval.
 
@@ -82,8 +83,8 @@ file with uncommitted work without checking the diff first.
    survive `--compile` as well as the interpreter.
 5. Debugger and language-server tests.
 6. `--install` layout and `--emit-library` C ABI checks.
-7. Conditional GUI, audio, and TLS fixtures. CI sets `LYNXER_SKIP_DISPLAY=1`
-   when no display is available.
+7. Headless GUI, sound and TLS fixtures. CI runs them without a display or
+   audio device; `LYNXER_SKIP_DISPLAY=1` is only an optional local shortcut.
 
 ## Common failures
 

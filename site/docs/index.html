@@ -173,6 +173,7 @@
 <tr><td><a href="install.html">install</a></td><td>Requirements, build commands, artifacts, environment variables</td></tr>
 <tr><td><a href="CLI.html">CLI</a></td><td>Every flag, exit code, and error behaviour of the <code>lynxer</code> executable</td></tr>
 <tr><td><a href="errorlist.html">errorlist</a></td><td>Lexer, parser, lint, runtime, CLI, and standard-library errors and warnings</td></tr>
+<tr><td><a href="errors/index.html">errors/index</a></td><td>Individual resolution guides for every stable <code>LE###</code> diagnostic</td></tr>
 <tr><td><a href="language-server.html">language-server</a></td><td>stdio LSP setup, diagnostics, completion, hover and navigation</td></tr>
 <tr><td><a href="benchmarks.html">benchmarks</a></td><td>Interpreter, optimizer and compiled startup measurements</td></tr>
 </table>
@@ -241,7 +242,7 @@ lynxer/lynxer --list-stdlibs</code></pre>
 <li>The <code>--format</code>/<code>--format-oneline</code> formatter fixture (output, idempotence, and that the formatted file still runs) and the <code>--validate-executeable</code> self-check.</li>
 <li>The bundled-executable, <code>--include</code>, and bytecode-removal checks.</li>
 </ol>
-<p>Both Lynxer CI workflows (<code>.github/workflows/build-lynxer-linux-amd64.yml</code> and <code>build-lynxer-linux-arm64.yml</code>) run <code>make testLynxer LYNXER_SKIP_DISPLAY=1</code>, which drops the fixtures that need a display or an audio device (a CI runner has neither, and the graphics backend crashes without a display).</p>
+<p>The CI workflow (<code>.github/workflows/lynxer-ci.yml</code>) runs <code>make testLynxer</code> on Linux and Windows. The display, sound and TLS fixtures are not skipped: the graphics/game fixtures run headless, the sound backend uses a null output device (<code>LYNXER_SOUND_NULL=1</code>), and the TLS fixture uses checked-in certificates.</p>
 <p>A Rust toolchain is required: every Rust-backed module and the native-call engine are built by <code>cargo</code>, and a missing toolchain or a failed build fails <code>make</code> instead of dropping a backend. <code>python3</code> is required for the two check scripts in the test suite.</p>
 <h2 id="standard-library-modules">Standard library modules</h2>
 <p>There are 50 bundled modules. A module is exposed to Lynxer by <code>stdlib/&lt;name&gt;.lynx</code> and backed by a <code>stdlib/&lt;name&gt;.so</code>. The backends marked <em>Rust</em> come from the <code>lynxer_stdlib</code> package under <code>rust/</code> (<code>json</code> is its own package in the same workspace); <em>pure</em> modules are written in Lynxer only and need no shared library.</p>
@@ -315,7 +316,8 @@ lynxer/lynxer --list-stdlibs</code></pre>
 <tr><td><code>LYNXER_OPT_REPORT=1</code></td><td>Print the AST optimizer's transformation counts to stderr after the run</td></tr>
 <tr><td><code>LYNXER_GAME_HEADLESS=1</code></td><td>Run the <code>game</code> module without opening a window</td></tr>
 <tr><td><code>LYNXER_GRAPHICS_HEADLESS=1</code></td><td>Run the <code>graphics</code> module without opening a window</td></tr>
-<tr><td><code>LYNXER_SKIP_DISPLAY=1</code></td><td><code>make testLynxer</code> skips the display/audio fixtures (used by CI)</td></tr>
+<tr><td><code>LYNXER_SOUND_NULL=1</code></td><td>Run the <code>sound</code> module without opening an output device</td></tr>
+<tr><td><code>LYNXER_SKIP_DISPLAY=1</code></td><td><code>make testLynxer</code> omits the two window-path game/graphics fixtures; CI runs them headless instead</td></tr>
 </table>
 <h2 id="function-declarations">Function declarations</h2>
 <p>Declare functions with <code>fn</code>. <code>main()</code> is required; <code>setup()</code> is optional. Functions may appear before or after either entry point, and nested functions can be called through their parent path:</p>

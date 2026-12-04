@@ -1,12 +1,10 @@
-0
 ok
 ERROR: call init(host, port) before runHTTPS()
 ERROR: call init(host, port) before runSSLAdhoc()
 ok
-ERROR: cannot read '/tmp/lynxer_server_tls/missing.pem': No such file or directory (os error 2)
-ERROR: cannot read '/tmp/lynxer_server_tls/missing.pem': No such file or directory (os error 2)
+ERROR: cannot read '.lynxer_server_tls/missing.pem': <os error>
+ERROR: cannot read '.lynxer_server_tls/missing.pem': <os error>
 ERROR: the certificate file contains no PEM certificate
-0
 ERROR: the certificate and private key do not match
 ok
 true port=18443

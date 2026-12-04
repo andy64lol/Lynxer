@@ -373,7 +373,7 @@ fn main(){
 <li><strong>No gamepad input.</strong> macroquad 0.4.16 has no gamepad API.</li>
 <li><strong>No 3D model loading.</strong> macroquad can draw generated primitives but has no model importer, and <code>Mesh</code> cannot be built from Lynxer.</li>
 <li><strong>No window retitle, <code>setTargetFps</code> on the backend, or window-resize query.</strong> miniquad 0.4.11 exposes none of them; the title is set once by <code>run()</code> and the frame rate is capped by sleeping in the loop.</li>
-<li><strong>The windowed path is not covered by CI.</strong> CI runs with <code>LYNXER_SKIP_DISPLAY=1</code>, which skips the graphics fixture; the build, the module-contract check and the headless fixture are what gate it there.</li>
+<li><strong>The windowed path is not covered by CI.</strong> CI runs the graphics fixture with <code>LYNXER_GRAPHICS_HEADLESS=1</code>, so it exercises the module without opening a window; the build, the module-contract check and the headless fixture are what gate it there. <code>make testLynxerGui</code> covers the real window on a desktop host.</li>
 </ul>
 <h2 id="rust--c-abi">Rust / C ABI</h2>
 <p>The backend is the <code>lynxer_graphics</code> <code>cdylib</code> example target in <code>rust/Cargo.toml</code> (source under <code>rust/graphics</code>), exporting <code>lynxer_module_init_v1</code> and <code>lynxer_module_attach_v1</code>. Every op is registered with the packed signature (<code>cdecl:int64(...)</code>, <code>cdecl:float64(...)</code> or <code>cdecl:cstring(...)</code>) because several take more than the four arguments the fixed grammar allows. See <a href="../native-module-abi.html">native-module-abi</a>.</p>

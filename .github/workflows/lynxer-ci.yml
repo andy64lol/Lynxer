@@ -26,7 +26,7 @@ jobs:
     runs-on: ${{ matrix.runs_on }}
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -39,7 +39,7 @@ jobs:
             bobcat/ide -> target
             wynxer -> target
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.14"
       - name: Install Linux build dependencies
@@ -56,7 +56,7 @@ jobs:
           CXXFLAGS: ${{ matrix.baseline_isa == 1 && '-O2 -march=x86-64' || '' }}
         run: make -j"$(nproc)" buildLynxer LYNXER_BASELINE_ISA=${{ matrix.baseline_isa }}
       - name: Test Lynxer on Linux
-        run: make testLynxer LYNXER_SKIP_DISPLAY=1
+        run: make testLynxer
       - name: Test ARM64 syscalls
         run: |
           if [ "$(uname -m)" = aarch64 ]; then
@@ -93,7 +93,7 @@ jobs:
           test "$actual" = "$expected"
           test "$actual" != "Lynxer 0.1.9b1"
       - name: Upload Linux Lynxer runtime
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lynxer-${{ matrix.target }}
           path: |
@@ -105,7 +105,7 @@ jobs:
             lynxer/ffi_abi.h
           if-no-files-found: error
       - name: Upload Linux Lynxer Arch package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lynxer-arch-${{ matrix.package_arch }}
           path: dist/lynxer-*.zip
@@ -119,7 +119,7 @@ jobs:
           make checkBobcatIde
           make testBobcatIde
       - name: Upload Linux Bobcat binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bobcat-${{ matrix.target }}
           path: |
@@ -132,7 +132,7 @@ jobs:
           make testWynxer
           make checkWynxer
       - name: Upload Linux Wynxer binary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wynxer-${{ matrix.target }}
           path: wynxer/target/release/wynxer
@@ -146,16 +146,16 @@ jobs:
         include:
           - target: windows-amd64
             runs_on: windows-latest
-            msystem: MINGW64
+            msystem: UCRT64
             compiler: g++
             msys2_packages: >-
-              mingw-w64-x86_64-gcc
-              mingw-w64-x86_64-libffi
-              mingw-w64-x86_64-pkgconf
-              mingw-w64-x86_64-python
-              mingw-w64-x86_64-rust
-              mingw-w64-x86_64-cmake
-              mingw-w64-x86_64-crt
+              mingw-w64-ucrt-x86_64-gcc
+              mingw-w64-ucrt-x86_64-libffi
+              mingw-w64-ucrt-x86_64-pkgconf
+              mingw-w64-ucrt-x86_64-python
+              mingw-w64-ucrt-x86_64-rust
+              mingw-w64-ucrt-x86_64-cmake
+              mingw-w64-ucrt-x86_64-crt
           - target: windows-arm64
             runs_on: windows-11-arm
             msystem: CLANGARM64
@@ -171,7 +171,7 @@ jobs:
     runs-on: ${{ matrix.runs_on }}
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Bobcat and Wynxer use the native Windows MSVC Rust toolchain. Build
       # them before adding the separate MSYS2 GNU/Clang toolchain used by Lynxer.
@@ -211,6 +211,8 @@ jobs:
             make
             coreutils
             diffutils
+            curl
+            nodejs
             ${{ matrix.msys2_packages }}
       - name: Cache Lynxer Rust dependencies
         uses: Swatinem/rust-cache@v2
@@ -261,7 +263,7 @@ jobs:
         shell: msys2 {0}
         run: |
           make buildLynxer LYNXER_CXX=${{ matrix.compiler }}
-          make testLynxer LYNXER_SKIP_DISPLAY=1 LYNXER_CXX=${{ matrix.compiler }}
+          make testLynxer LYNXER_CXX=${{ matrix.compiler }}
       - name: Test Windows shared-library embedding
         shell: msys2 {0}
         run: |
@@ -282,7 +284,7 @@ jobs:
           mkdir -p lynxer/runtime
           ldd lynxer/lynxer.exe | awk '/=> \// {print $3}' | while IFS= read -r dll; do
             case "$dll" in
-              /mingw64/*|/clangarm64/*) cp "$dll" lynxer/runtime/; cp "$dll" lynxer/ ;;
+              /ucrt64/*|/clang64/*|/clangarm64/*) cp "$dll" lynxer/runtime/; cp "$dll" lynxer/ ;;
             esac
           done
       - name: Install Inno Setup
@@ -317,19 +319,19 @@ jobs:
           set -o pipefail
           bash scripts/windows-parity.sh | tee "dist/parity-${{ matrix.target }}.txt"
       - name: Upload Windows Lynxer release bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lynxer-${{ matrix.target }}
           path: dist/lynxer-${{ matrix.target }}.zip
           if-no-files-found: error
       - name: Upload Windows parity report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lynxer-parity-${{ matrix.target }}
           path: dist/parity-${{ matrix.target }}.txt
           if-no-files-found: warn
       - name: Upload Windows Bobcat binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bobcat-${{ matrix.target }}
           path: |
@@ -337,7 +339,7 @@ jobs:
             bobcat/ide/target/release/bobcat-ide.exe
           if-no-files-found: error
       - name: Upload Windows Wynxer binary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: wynxer-${{ matrix.target }}
           path: wynxer/target/release/wynxer.exe
@@ -358,10 +360,10 @@ jobs:
     runs-on: ${{ matrix.runs_on }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up MSVC
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: TheMrMilchmann/setup-msvc-dev@v4.1.1
         with:
           arch: ${{ matrix.msvc_arch }}
 
@@ -376,7 +378,7 @@ jobs:
           dumpbin /exports dist\native_signatures.dll | findstr /C:"sig_ii"
 
       - name: Upload MSVC native module
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lynxer-native-module-msvc-${{ matrix.target }}
           path: dist/native_signatures.dll
@@ -391,12 +393,12 @@ jobs:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist/artifacts
 
@@ -417,7 +419,7 @@ jobs:
             previous_tag="$RELEASE_TAG"
           fi
           cat > dist/release-notes.md <<EOF
-          # $version
+          # Lynxer $version
 
           We basically got some stuff done:
           * Lynxer, Bobcat and Wynxer build together now, on Linux and Windows for amd64 and arm64
@@ -442,5 +444,16 @@ jobs:
             release_flags+=(--latest)
           fi
           gh release create "$RELEASE_TAG" dist/release-assets/* \
-            --title "${RELEASE_TAG#v}" "${release_flags[@]}" \
+            --title "Lynxer ${RELEASE_TAG#v}" "${release_flags[@]}" \
             --notes-file dist/release-notes.md
+
+  publish-package-managers:
+    name: Publish Windows package-manager manifests
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish-release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-package-managers.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit

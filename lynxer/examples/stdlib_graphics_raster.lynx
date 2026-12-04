@@ -16,9 +16,9 @@ fn main(){
     graphics.drawCircle(24.0, 8.0, 4.0, 0, 255, 0);
     graphics.drawLine(0.0, 15.0, 31.0, 15.0, 1.0, 255, 255, 255);
 
-    println(graphics.screenshot("/tmp/lynxer_graphics_raster.png"));
+    println(graphics.screenshot(".lynxer_graphics_raster.png"));
 
-    int shot = image.open("/tmp/lynxer_graphics_raster.png");
+    int shot = image.open(".lynxer_graphics_raster.png");
     println(image.getWidth(shot), "x", image.getHeight(shot));
     // The PNG is in the same top-left origin the drawing ops use.
     println(image.getPixel(shot, 30, 2));
@@ -38,11 +38,11 @@ fn main(){
     graphics.uiGroupEnd();
     graphics.uiWindowEnd();
     println("nested-ui-value ", graphics.uiCheckboxValue(77));
-    graphics.screenshot("/tmp/lynxer_graphics_nested_ui.png");
-    int nested = image.open("/tmp/lynxer_graphics_nested_ui.png");
+    graphics.screenshot(".lynxer_graphics_nested_ui.png");
+    int nested = image.open(".lynxer_graphics_nested_ui.png");
     println("nested-window-pixel ", image.getPixel(nested, 4, 4));
     println("nested-group-pixel ", image.getPixel(nested, 13, 39));
-    fileIO.deleteFile("/tmp/lynxer_graphics_nested_ui.png");
+    fileIO.deleteFile(".lynxer_graphics_nested_ui.png");
 
-    fileIO.deleteFile("/tmp/lynxer_graphics_raster.png");
+    fileIO.deleteFile(".lynxer_graphics_raster.png");
 }

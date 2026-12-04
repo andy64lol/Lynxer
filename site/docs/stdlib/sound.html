@@ -166,7 +166,7 @@
         </div>
 <h1 id="sound-module">Sound Module</h1>
 <p>The <code>sound</code> module provides audio playback functionality using Rust's <code>rodio</code> and <code>cpal</code> crates.</p>
-<blockquote><strong>Requires:</strong> a Rust toolchain (<code>cargo</code>) to build it, and an ALSA sound card to play. Loading, decoding, handle bookkeeping and the error paths work without a device; playback simply reports "did not start". <code>make testLynxer</code> skips <code>stdlib_sound.lynx</code>, with a printed message, on hosts without <code>/dev/snd/controlC*</code>.</blockquote>
+<blockquote><strong>Requires:</strong> a Rust toolchain (<code>cargo</code>) to build it, and an ALSA sound card to play. Loading, decoding, handle bookkeeping and the error paths work without a device; playback simply reports "did not start". <code>make testLynxer</code> sets <code>LYNXER_SOUND_NULL=1</code>, which makes the backend skip opening an output device entirely, so the fixture runs unchanged on headless CI hosts.</blockquote>
 <h2 id="functions">Functions</h2>
 <ul>
 <li><code>loadSound(path: string) -&gt; int</code> Loads an audio file (WAV, OGG, MP3 or FLAC) <strong>into memory</strong>: it is decoded here, so playback no longer needs the file and the length is known immediately. Returns a stable handle, or <code>-1</code> on failure.</li>
