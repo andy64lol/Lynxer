@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-all:
+  build-linux:
     name: Build all products on ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -17,67 +17,20 @@ jobs:
         include:
           - target: linux-amd64
             runs_on: ubuntu-24.04
-            runner: Linux
             baseline_isa: 1
             package_arch: x86_64
           - target: linux-arm64
             runs_on: ubuntu-24.04-arm
-            runner: Linux
             baseline_isa: 0
             package_arch: aarch64
-          - target: windows-amd64
-            runs_on: windows-latest
-            runner: Windows
-            msystem: MINGW64
-            compiler: g++
-            msys2_packages: >-
-              mingw-w64-x86_64-gcc
-              mingw-w64-x86_64-libffi
-              mingw-w64-x86_64-pkgconf
-              mingw-w64-x86_64-python
-              mingw-w64-x86_64-rust
-              mingw-w64-x86_64-cmake
-              mingw-w64-x86_64-crt
-          - target: windows-arm64
-            runs_on: windows-11-arm
-            runner: Windows
-            msystem: CLANGARM64
-            compiler: clang++
-            msys2_packages: >-
-              mingw-w64-clang-aarch64-clang
-              mingw-w64-clang-aarch64-libffi
-              mingw-w64-clang-aarch64-pkgconf
-              mingw-w64-clang-aarch64-python
-              mingw-w64-clang-aarch64-rust
-              mingw-w64-clang-aarch64-cmake
-              mingw-w64-clang-aarch64-crt
     runs-on: ${{ matrix.runs_on }}
     timeout-minutes: 180
-
     steps:
       - uses: actions/checkout@v4
 
-      # Bobcat and Wynxer use the native Windows MSVC Rust toolchain. Build
-      # them before adding the separate MSYS2 GNU/Clang toolchain used by Lynxer.
-      - name: Set up native Rust
-        if: matrix.runner == 'Windows'
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache native Rust dependencies
-        if: matrix.runner == 'Windows'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            bobcat/cli -> target
-            bobcat/ide -> target
-            wynxer -> target
-
       - name: Set up Rust
-        if: matrix.runner == 'Linux'
         uses: dtolnay/rust-toolchain@stable
-
       - name: Cache Rust dependencies
-        if: matrix.runner == 'Linux'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -85,15 +38,11 @@ jobs:
             bobcat/cli -> target
             bobcat/ide -> target
             wynxer -> target
-
       - name: Set up Python
-        if: matrix.runner == 'Linux'
         uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-
       - name: Install Linux build dependencies
-        if: matrix.runner == 'Linux'
         timeout-minutes: 15
         run: |
           bash .github/scripts/apt-install.sh \
@@ -101,32 +50,27 @@ jobs:
             libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxi-dev \
             libxinerama-dev libxcursor-dev libxxf86vm-dev libxkbcommon-dev \
             libwayland-dev libudev-dev qemu-user curl libarchive-tools
-
       - name: Build Lynxer on Linux
-        if: matrix.runner == 'Linux'
         env:
           CFLAGS: ${{ matrix.baseline_isa == 1 && '-O2 -march=x86-64' || '' }}
           CXXFLAGS: ${{ matrix.baseline_isa == 1 && '-O2 -march=x86-64' || '' }}
         run: make -j"$(nproc)" buildLynxer LYNXER_BASELINE_ISA=${{ matrix.baseline_isa }}
-
       - name: Test Lynxer on Linux
-        if: matrix.runner == 'Linux'
         run: make testLynxer LYNXER_SKIP_DISPLAY=1
-
       - name: Test ARM64 syscalls
-        if: matrix.target == 'linux-arm64'
-        run: make testLynxerArm64Syscalls
-
+        run: |
+          if [ "$(uname -m)" = aarch64 ]; then
+            make testLynxerArm64Syscalls
+          else
+            echo "ARM64 syscall check applies to linux-arm64 only."
+          fi
       - name: Verify Linux Lynxer version
-        if: matrix.runner == 'Linux'
         run: |
           expected="Lynxer $(sed -n 's/^version *= *//p' lynxer/lynxer.config | head -n1)"
           actual="$(./lynxer/lynxer --version)"
           test "$actual" = "$expected"
           test "$actual" != "Lynxer 0.1.9b1"
-
       - name: Build Lynxer Arch package
-        if: matrix.runner == 'Linux'
         env:
           PACKAGE_ARCH: ${{ matrix.package_arch }}
         run: |
@@ -148,9 +92,7 @@ jobs:
           actual="$("$payload/lynxer" --version)"
           test "$actual" = "$expected"
           test "$actual" != "Lynxer 0.1.9b1"
-
       - name: Upload Linux Lynxer runtime
-        if: matrix.runner == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: lynxer-${{ matrix.target }}
@@ -162,17 +104,13 @@ jobs:
             lynxer/lynxer.h
             lynxer/ffi_abi.h
           if-no-files-found: error
-
       - name: Upload Linux Lynxer Arch package
-        if: matrix.runner == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: lynxer-arch-${{ matrix.package_arch }}
           path: dist/lynxer-*.zip
           if-no-files-found: error
-
       - name: Build and test Bobcat on Linux
-        if: matrix.runner == 'Linux'
         run: |
           make buildBobcatCli
           make testBobcatCli
@@ -180,9 +118,7 @@ jobs:
           make buildBobcatIde
           make checkBobcatIde
           make testBobcatIde
-
       - name: Upload Linux Bobcat binaries
-        if: matrix.runner == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: bobcat-${{ matrix.target }}
@@ -190,24 +126,65 @@ jobs:
             bobcat/cli/target/release/bobcat-cli
             bobcat/ide/target/release/bobcat-ide
           if-no-files-found: error
-
       - name: Build, test, and check Wynxer on Linux
-        if: matrix.runner == 'Linux'
         run: |
           make buildWynxer
           make testWynxer
           make checkWynxer
-
       - name: Upload Linux Wynxer binary
-        if: matrix.runner == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: wynxer-${{ matrix.target }}
           path: wynxer/target/release/wynxer
           if-no-files-found: error
 
+  build-windows:
+    name: Build all products on ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-amd64
+            runs_on: windows-latest
+            msystem: MINGW64
+            compiler: g++
+            msys2_packages: >-
+              mingw-w64-x86_64-gcc
+              mingw-w64-x86_64-libffi
+              mingw-w64-x86_64-pkgconf
+              mingw-w64-x86_64-python
+              mingw-w64-x86_64-rust
+              mingw-w64-x86_64-cmake
+              mingw-w64-x86_64-crt
+          - target: windows-arm64
+            runs_on: windows-11-arm
+            msystem: CLANGARM64
+            compiler: clang++
+            msys2_packages: >-
+              mingw-w64-clang-aarch64-clang
+              mingw-w64-clang-aarch64-libffi
+              mingw-w64-clang-aarch64-pkgconf
+              mingw-w64-clang-aarch64-python
+              mingw-w64-clang-aarch64-rust
+              mingw-w64-clang-aarch64-cmake
+              mingw-w64-clang-aarch64-crt
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      # Bobcat and Wynxer use the native Windows MSVC Rust toolchain. Build
+      # them before adding the separate MSYS2 GNU/Clang toolchain used by Lynxer.
+      - name: Set up native Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache native Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            bobcat/cli -> target
+            bobcat/ide -> target
+            wynxer -> target
       - name: Build and test Bobcat on Windows
-        if: matrix.runner == 'Windows'
         shell: pwsh
         run: |
           cargo build --release --manifest-path bobcat/cli/Cargo.toml
@@ -215,9 +192,7 @@ jobs:
           cargo check --manifest-path bobcat/cli/Cargo.toml
           cargo build --release --manifest-path bobcat/ide/Cargo.toml
           cargo check --manifest-path bobcat/ide/Cargo.toml
-
       - name: Build and test Wynxer on Windows
-        if: matrix.runner == 'Windows'
         shell: pwsh
         run: |
           cargo build --release --manifest-path wynxer/Cargo.toml
@@ -227,9 +202,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Wynxer version check failed' }
           $count = (& wynxer/target/release/wynxer.exe elements | Measure-Object -Line).Lines
           if ($count -ne 56) { throw "expected 56 element kinds, got $count" }
-
       - name: Set up MSYS2 for Lynxer
-        if: matrix.runner == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
           msystem: ${{ matrix.msystem }}
@@ -239,15 +212,11 @@ jobs:
             coreutils
             diffutils
             ${{ matrix.msys2_packages }}
-
       - name: Cache Lynxer Rust dependencies
-        if: matrix.runner == 'Windows'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: lynxer/rust -> ../build/rust
-
       - name: Show Windows toolchain
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           uname -a
@@ -255,9 +224,7 @@ jobs:
           make --version | head -1
           cargo --version
           pkg-config --modversion libffi || true
-
       - name: Prepare Rust synchronization import library
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           work="$(mktemp -d)"
@@ -280,9 +247,7 @@ jobs:
           fi
           test -s "$MINGW_PREFIX/lib/libsynchronization.a"
           ls -l "$MINGW_PREFIX/lib/libsynchronization.a"
-
       - name: Configure bindgen headers
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           if [[ "$MSYSTEM" == CLANGARM64 ]]; then
@@ -292,16 +257,12 @@ jobs:
           fi
           test -f "$bindgen_include/stdbool.h"
           printf 'BINDGEN_EXTRA_CLANG_ARGS=-I%s\n' "$bindgen_include" >> "$GITHUB_ENV"
-
       - name: Build and test Lynxer on Windows
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           make buildLynxer LYNXER_CXX=${{ matrix.compiler }}
           make testLynxer LYNXER_SKIP_DISPLAY=1 LYNXER_CXX=${{ matrix.compiler }}
-
       - name: Test Windows shared-library embedding
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           set -e
@@ -315,9 +276,7 @@ jobs:
           "$cxx" -std=c++17 -I"$work" lynxer/examples/export_test.cpp \
             "$work/libexport_basic.dll.a" -o "$work/export_test.exe"
           (cd "$work" && ./export_test.exe)
-
       - name: Collect Lynxer runtime DLLs
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           mkdir -p lynxer/runtime
@@ -326,65 +285,50 @@ jobs:
               /mingw64/*|/clangarm64/*) cp "$dll" lynxer/runtime/; cp "$dll" lynxer/ ;;
             esac
           done
-
       - name: Install Inno Setup
-        if: matrix.runner == 'Windows'
         shell: powershell
         run: choco install innosetup -y --no-progress
-
       - name: Build Lynxer installer
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           ./packaging/windows/stage-payload.sh
           MSYS2_ARG_CONV_EXCL="/D" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
             /DMyArch=${{ matrix.target == 'windows-amd64' && 'amd64' || 'arm64' }} \
             packaging/windows/lynxer.iss
-
       - name: Sign Lynxer binaries and installer
-        if: matrix.runner == 'Windows'
         shell: powershell
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
           WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
         run: ./packaging/windows/sign-release.ps1 -Arch ${{ matrix.target == 'windows-amd64' && 'amd64' || 'arm64' }}
-
       - name: Bundle Lynxer installer and portable program
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
         run: |
           python packaging/windows/make-release-zip.py \
             --arch ${{ matrix.target == 'windows-amd64' && 'amd64' || 'arm64' }} \
             --installer dist/lynxer-*-windows-${{ matrix.target == 'windows-amd64' && 'amd64' || 'arm64' }}-setup.exe \
             --output dist/lynxer-${{ matrix.target }}.zip
-
       - name: Windows fixture parity report
-        if: matrix.runner == 'Windows'
         shell: msys2 {0}
-        continue-on-error: true
         env:
           LYNXER_WINDOWS_RUNNER: direct
           LYNXER_WINDOWS_EXE: ./lynxer/lynxer.exe
-        run: bash scripts/windows-parity.sh | tee "dist/parity-${{ matrix.target }}.txt"
-
+        run: |
+          set -o pipefail
+          bash scripts/windows-parity.sh | tee "dist/parity-${{ matrix.target }}.txt"
       - name: Upload Windows Lynxer release bundle
-        if: matrix.runner == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: lynxer-${{ matrix.target }}
           path: dist/lynxer-${{ matrix.target }}.zip
           if-no-files-found: error
-
       - name: Upload Windows parity report
-        if: matrix.runner == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: lynxer-parity-${{ matrix.target }}
           path: dist/parity-${{ matrix.target }}.txt
           if-no-files-found: warn
-
       - name: Upload Windows Bobcat binaries
-        if: matrix.runner == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: bobcat-${{ matrix.target }}
@@ -392,9 +336,7 @@ jobs:
             bobcat/cli/target/release/bobcat-cli.exe
             bobcat/ide/target/release/bobcat-ide.exe
           if-no-files-found: error
-
       - name: Upload Windows Wynxer binary
-        if: matrix.runner == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: wynxer-${{ matrix.target }}
@@ -443,7 +385,7 @@ jobs:
   publish-release:
     name: Publish Lynxer, Bobcat and Wynxer
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ build-all, native-module-msvc ]
+    needs: [ build-linux, build-windows, native-module-msvc ]
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -475,7 +417,7 @@ jobs:
             previous_tag="$RELEASE_TAG"
           fi
           cat > dist/release-notes.md <<EOF
-          # Lynxer $RELEASE_TAG
+          # $version
 
           We basically got some stuff done:
           * Lynxer, Bobcat and Wynxer build together now, on Linux and Windows for amd64 and arm64
@@ -492,9 +434,13 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           release_flags=()
-          if [[ "$RELEASE_TAG" =~ (alpha|beta|rc|b[0-9]) ]]; then
-            release_flags+=(--prerelease)
+          if [[ "$RELEASE_TAG" == "v0.1.9b3" ]]; then
+            release_flags+=(--latest)
+          elif [[ "$RELEASE_TAG" =~ (alpha|beta|rc|b[0-9]) ]]; then
+            release_flags+=(--prerelease --latest=false)
+          else
+            release_flags+=(--latest)
           fi
           gh release create "$RELEASE_TAG" dist/release-assets/* \
-            --title "Lynxer $RELEASE_TAG" "${release_flags[@]}" \
+            --title "${RELEASE_TAG#v}" "${release_flags[@]}" \
             --notes-file dist/release-notes.md
