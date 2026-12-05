@@ -1,0 +1,175 @@
+//! Native module loading through the frozen `lynxer_module_init_v1` ABI.
+//!
+//! This is the Rust counterpart of the native branch of
+//! `ImportStatement::execute` in `lynxer/ast.cpp`. A shared library registers
+//! its functions, constants and types through three callbacks, and each call
+//! is marshalled by `lynxer_ffi` with the same `cdecl:<ret>(<args>)` signature
+//! the C++ interpreter uses.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ffi::{c_char, c_void, CStr};
+
+#[derive(Default)]
+struct Registration {
+    functions: HashMap<String, (usize, String)>,
+    constants: HashMap<String, i64>,
+    types: HashMap<String, String>,
+    error: String,
+}
+
+thread_local! {
+    static ACTIVE: RefCell<Option<*mut Registration>> = const { RefCell::new(None) };
+    /// The library whose initializer is running, used to resolve symbols.
+    static ACTIVE_LIBRARY: RefCell<*const libloading::Library> = const { RefCell::new(std::ptr::null()) };
+}
+
+fn valid_name(name: *const c_char) -> bool {
+    if name.is_null() {
+        return false;
+    }
+    let text = unsafe { CStr::from_ptr(name) }.to_string_lossy();
+    let mut characters = text.chars();
+    let Some(first) = characters.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return false;
+    }
+    characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
+}
+
+extern "C" fn register_function(
+    name: *const c_char,
+    symbol: *const c_char,
+    signature: *const c_char,
+) -> i32 {
+    let Some(pointer) = ACTIVE.with(|slot| *slot.borrow()) else {
+        return 0;
+    };
+    let registration = unsafe { &mut *pointer };
+    if !valid_name(name) || symbol.is_null() || signature.is_null() {
+        return 0;
+    }
+    let name = unsafe { CStr::from_ptr(name) }
+        .to_string_lossy()
+        .into_owned();
+    if registration.functions.contains_key(&name)
+        || registration.constants.contains_key(&name)
+        || registration.types.contains_key(&name)
+    {
+        registration.error = "duplicate native registration".to_string();
+        return 0;
+    }
+    let symbol_name = unsafe { CStr::from_ptr(symbol) }
+        .to_string_lossy()
+        .into_owned();
+    let signature = unsafe { CStr::from_ptr(signature) }
+        .to_string_lossy()
+        .into_owned();
+    let mut bytes = symbol_name.clone().into_bytes();
+    bytes.push(0);
+    let address = ACTIVE_LIBRARY.with(|slot| {
+        let pointer = *slot.borrow();
+        if pointer.is_null() {
+            return None;
+        }
+        let library = unsafe { &*pointer };
+        let found = unsafe { library.get::<*mut c_void>(&bytes) }.ok()?;
+        // `libloading` wraps the platform symbol differently on POSIX and
+        // Windows; both expose a raw `*mut c_void` we can pass through the
+        // Rust FFI engine.
+        let raw = unsafe { found.into_raw() };
+        #[cfg(unix)]
+        let address = raw.into_raw() as usize;
+        #[cfg(windows)]
+        let address = raw.as_raw_ptr() as usize;
+        Some(address)
+    });
+    let Some(address) = address else {
+        registration.error = "registered symbol not found".to_string();
+        return 0;
+    };
+    registration.functions.insert(name, (address, signature));
+    1
+}
+
+extern "C" fn register_constant(name: *const c_char, value: i64) -> i32 {
+    let Some(pointer) = ACTIVE.with(|slot| *slot.borrow()) else {
+        return 0;
+    };
+    let registration = unsafe { &mut *pointer };
+    if !valid_name(name) {
+        return 0;
+    }
+    let name = unsafe { CStr::from_ptr(name) }
+        .to_string_lossy()
+        .into_owned();
+    registration.constants.insert(name, value);
+    1
+}
+
+extern "C" fn register_type(name: *const c_char, layout: *const c_char) -> i32 {
+    let Some(pointer) = ACTIVE.with(|slot| *slot.borrow()) else {
+        return 0;
+    };
+    let registration = unsafe { &mut *pointer };
+    if !valid_name(name) || layout.is_null() {
+        return 0;
+    }
+    let name = unsafe { CStr::from_ptr(name) }
+        .to_string_lossy()
+        .into_owned();
+    let layout = unsafe { CStr::from_ptr(layout) }
+        .to_string_lossy()
+        .into_owned();
+    registration.types.insert(name, layout);
+    1
+}
+
+type RegisterFunction = extern "C" fn(*const c_char, *const c_char, *const c_char) -> i32;
+type RegisterConstant = extern "C" fn(*const c_char, i64) -> i32;
+type RegisterType = extern "C" fn(*const c_char, *const c_char) -> i32;
+type Initializer = unsafe extern "C" fn(RegisterFunction, RegisterConstant, RegisterType) -> i32;
+
+/// A loaded native module. The library is kept alive for as long as any of its
+/// function addresses can be called.
+pub struct NativeModule {
+    pub library: libloading::Library,
+    pub functions: HashMap<String, (usize, String)>,
+    pub constants: HashMap<String, i64>,
+    pub types: HashMap<String, String>,
+}
+
+pub fn load(path: &str) -> Result<NativeModule, String> {
+    unsafe {
+        let library = libloading::Library::new(path)
+            .map_err(|error| format!("could not load native module '{path}': {error}"))?;
+        let initializer: libloading::Symbol<Initializer> =
+            library.get(b"lynxer_module_init_v1\0").map_err(|_| {
+                "native module lifecycle failure: missing lynxer_module_init_v1 entry point"
+                    .to_string()
+            })?;
+
+        let mut registration = Registration::default();
+        ACTIVE_LIBRARY.with(|slot| *slot.borrow_mut() = &library as *const libloading::Library);
+        ACTIVE.with(|slot| *slot.borrow_mut() = Some(&mut registration as *mut Registration));
+        let status = initializer(register_function, register_constant, register_type);
+        ACTIVE.with(|slot| *slot.borrow_mut() = None);
+        ACTIVE_LIBRARY.with(|slot| *slot.borrow_mut() = std::ptr::null());
+        if status != 0 || !registration.error.is_empty() {
+            let detail = if registration.error.is_empty() {
+                "initializer returned non-zero".to_string()
+            } else {
+                registration.error
+            };
+            return Err(format!("native module lifecycle failure: {detail}"));
+        }
+        Ok(NativeModule {
+            library,
+            functions: registration.functions,
+            constants: registration.constants,
+            types: registration.types,
+        })
+    }
+}

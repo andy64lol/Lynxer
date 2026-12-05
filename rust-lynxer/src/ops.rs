@@ -39,10 +39,10 @@ fn require_integers(
 }
 
 fn floor_divide(left: i64, right: i64) -> i64 {
-    let quotient = left / right;
-    let remainder = left % right;
+    let quotient = left.wrapping_div(right);
+    let remainder = left.wrapping_rem(right);
     if remainder != 0 && ((right > 0) != (remainder > 0)) {
-        quotient - 1
+        quotient.wrapping_sub(1)
     } else {
         quotient
     }
@@ -259,6 +259,7 @@ pub fn apply_unary(
         },
         "-" => match value {
             Value::Int(integer) => Ok(Value::Int(integer.wrapping_neg())),
+            Value::UInt64(integer) => Ok(Value::Float(-(integer as f64))),
             Value::Float(number) => Ok(Value::Float(-number)),
             _ => Err(Diagnostic::new("unary '-' requires a number", line, column)),
         },
@@ -317,6 +318,42 @@ mod tests {
         assert!(matches!(
             apply_binary("**", Value::Int(2), Value::Int(10), 1, 1),
             Ok(Value::Int(1024))
+        ));
+    }
+
+    #[test]
+    fn signed_integer_overflow_uses_wrapping_results() {
+        assert!(matches!(
+            apply_binary("+", Value::Int(i64::MAX), Value::Int(1), 1, 1),
+            Ok(Value::Int(i64::MIN))
+        ));
+        assert!(matches!(
+            apply_binary("-", Value::Int(i64::MIN), Value::Int(1), 1, 1),
+            Ok(Value::Int(i64::MAX))
+        ));
+        assert!(matches!(
+            apply_binary("*", Value::Int(i64::MAX), Value::Int(2), 1, 1),
+            Ok(Value::Int(-2))
+        ));
+        assert!(matches!(
+            apply_binary("**", Value::Int(2), Value::Int(63), 1, 1),
+            Ok(Value::Int(i64::MIN))
+        ));
+        assert!(matches!(
+            apply_binary("<<", Value::Int(1), Value::Int(63), 1, 1),
+            Ok(Value::Int(i64::MIN))
+        ));
+        assert!(matches!(
+            apply_binary("%", Value::Int(i64::MIN), Value::Int(-1), 1, 1),
+            Ok(Value::Int(0))
+        ));
+        assert!(matches!(
+            apply_binary("/%", Value::Int(i64::MIN), Value::Int(-1), 1, 1),
+            Ok(Value::Int(i64::MIN))
+        ));
+        assert!(matches!(
+            apply_unary("-", Value::Int(i64::MIN), 1, 1),
+            Ok(Value::Int(i64::MIN))
         ));
     }
 }

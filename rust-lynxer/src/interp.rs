@@ -4,20 +4,27 @@
 //! C++ environment's observed behaviour (a callee can see its caller's locals;
 //! declarations still never escape their frame).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, Write};
+use std::path::PathBuf;
 
-use crate::ast::{CatchSelector, Expression, Function, Program, Statement, StatementKind};
-use crate::error::Diagnostic;
+use crate::ast::{
+    CatchSelector, CodeblockArgument, Expression, Function, Program, Statement, StatementKind,
+};
+use crate::error::{display_code, Diagnostic};
 use crate::ops::{apply_binary, apply_unary};
 use crate::types::convert;
-use crate::value::{value_to_string, Value};
+use crate::value::{value_to_string, CapturedVariable, FunctionValue, Value};
 
 #[derive(Clone)]
 struct Variable {
     type_name: String,
     value: Value,
     constant: bool,
+    alias_of: Option<String>,
+    borrow_mutable: bool,
+    borrowers: HashSet<String>,
+    moved: bool,
 }
 
 enum Flow {
@@ -27,13 +34,72 @@ enum Flow {
     Return(Value),
 }
 
+fn ownership_copy(value: &Value) -> Value {
+    match value {
+        Value::List(items) => Value::List(std::rc::Rc::new(items.as_ref().clone())),
+        Value::Tuple(items) => Value::Tuple(std::rc::Rc::new(items.as_ref().clone())),
+        Value::Enum(value) => Value::Enum(std::rc::Rc::new((**value).clone())),
+        _ => value.clone(),
+    }
+}
+
+fn add_template_field(
+    fields: &mut Vec<(String, crate::value::VargroupFieldValue)>,
+    name: &str,
+    type_name: &str,
+    value: Value,
+    constant: bool,
+) {
+    let field = crate::value::VargroupFieldValue {
+        type_name: type_name.to_string(),
+        value,
+        constant,
+    };
+    if let Some((_, existing)) = fields.iter_mut().find(|(field_name, _)| field_name == name) {
+        *existing = field;
+    } else {
+        fields.push((name.to_string(), field));
+    }
+}
+
+/// A loaded source module. `frames` is its persistent variable scope: it is
+/// swapped into the interpreter while one of the module's functions runs, then
+/// swapped back, matching the C++ module `Environment`.
+struct Module {
+    /// Resolved source path, kept for module-attributed diagnostics.
+    #[allow(dead_code)]
+    display: String,
+    frames: Vec<HashMap<String, Variable>>,
+    functions: HashMap<String, Function>,
+}
+
 pub struct Interpreter<'a> {
     program: &'a Program,
     frames: Vec<HashMap<String, Variable>>,
+    generic_type_scopes: Vec<HashMap<String, String>>,
     setup_in_progress: bool,
     main_override: Option<String>,
     active_exception_info: String,
     active_exception_code: String,
+    modules: HashMap<String, Module>,
+    /// Import key (module name or native path) to the namespace it was given.
+    imported: HashMap<String, String>,
+    /// Qualified call name to `(namespace, function name)`.
+    module_functions: HashMap<String, (String, String)>,
+    /// Functions brought in by `importAll()`.
+    wildcard_functions: HashMap<String, (String, String)>,
+    /// Native functions registered by imported shared libraries.
+    native_functions: HashMap<String, (usize, String)>,
+    native_constants: HashMap<String, i64>,
+    native_types: HashMap<String, String>,
+    libraries: Vec<libloading::Library>,
+    source_directory: PathBuf,
+    current_module: Option<String>,
+    current_function: Option<String>,
+    forever_warning_suppressed: bool,
+    deprecation_warning_suppressed: bool,
+    warned_forever: HashSet<(i32, i32)>,
+    warned_operators: HashSet<(i32, i32)>,
 }
 
 impl<'a> Interpreter<'a> {
@@ -41,11 +107,76 @@ impl<'a> Interpreter<'a> {
         Self {
             program,
             frames: vec![HashMap::new()],
+            generic_type_scopes: vec![HashMap::new()],
             setup_in_progress: false,
             main_override: None,
             active_exception_info: String::new(),
             active_exception_code: String::new(),
+            modules: HashMap::new(),
+            imported: HashMap::new(),
+            module_functions: HashMap::new(),
+            wildcard_functions: HashMap::new(),
+            native_functions: HashMap::new(),
+            native_constants: HashMap::new(),
+            native_types: HashMap::new(),
+            libraries: Vec::new(),
+            source_directory: PathBuf::from("."),
+            current_module: None,
+            current_function: None,
+            forever_warning_suppressed: false,
+            deprecation_warning_suppressed: false,
+            warned_forever: HashSet::new(),
+            warned_operators: HashSet::new(),
         }
+    }
+
+    /// Set the directory relative imports are resolved against.
+    pub fn with_source_directory(mut self, directory: &std::path::Path) -> Self {
+        self.source_directory = directory.to_path_buf();
+        self
+    }
+
+    fn resolve_type_name(&self, type_name: &str) -> String {
+        self.generic_type_scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(type_name))
+            .cloned()
+            .unwrap_or_else(|| type_name.to_string())
+    }
+
+    fn convert_with_type_bindings(
+        &self,
+        value: Value,
+        type_name: &str,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
+        let resolved = self.resolve_type_name(type_name);
+        if let Value::Struct(record) = &value {
+            let mut current = record.type_name.as_str();
+            while current != resolved.as_str() {
+                let parent = self
+                    .program
+                    .classes
+                    .get(current)
+                    .and_then(|definition| definition.parent.as_deref())
+                    .or_else(|| {
+                        self.program
+                            .templates
+                            .get(current)
+                            .and_then(|definition| definition.parent.as_deref())
+                    });
+                let Some(parent) = parent else {
+                    break;
+                };
+                current = parent;
+            }
+            if current == resolved.as_str() {
+                return Ok(value);
+            }
+        }
+        convert(value, &resolved, line, column)
     }
 
     pub fn run(&mut self) -> Result<(), Diagnostic> {
@@ -61,13 +192,17 @@ impl<'a> Interpreter<'a> {
                     ));
                 };
                 let value = self.evaluate(default)?;
-                let value = convert(value, &parameter.type_name, 0, 0)?;
+                let value = self.convert_with_type_bindings(value, &parameter.type_name, 0, 0)?;
                 self.frames[0].insert(
                     parameter.name.clone(),
                     Variable {
                         type_name: parameter.type_name.clone(),
                         value,
                         constant: false,
+                        alias_of: None,
+                        borrow_mutable: false,
+                        borrowers: HashSet::new(),
+                        moved: false,
                     },
                 );
             }
@@ -97,6 +232,17 @@ impl<'a> Interpreter<'a> {
         line: i32,
         column: i32,
     ) -> Result<Value, Diagnostic> {
+        self.invoke_with_codeblocks(function, arguments, Vec::new(), line, column)
+    }
+
+    fn invoke_with_codeblocks(
+        &mut self,
+        function: &Function,
+        arguments: Vec<Value>,
+        codeblocks: Vec<Value>,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
         if arguments.len() > function.parameters.len() {
             return Err(Diagnostic::new(
                 format!(
@@ -109,8 +255,22 @@ impl<'a> Interpreter<'a> {
                 column,
             ));
         }
+        if codeblocks.len() != function.codeblock_parameters.len() {
+            return Err(Diagnostic::new(
+                format!(
+                    "function '{}' expects exactly {} code block(s), but got {}",
+                    function.name,
+                    function.codeblock_parameters.len(),
+                    codeblocks.len()
+                ),
+                line,
+                column,
+            ));
+        }
 
         self.frames.push(HashMap::new());
+        self.generic_type_scopes.push(HashMap::new());
+        let saved_function = self.current_function.replace(function.name.clone());
         let result = (|| {
             for (index, parameter) in function.parameters.iter().enumerate() {
                 let value = if index < arguments.len() {
@@ -129,28 +289,70 @@ impl<'a> Interpreter<'a> {
                         column,
                     ));
                 };
-                let value = convert(value, &parameter.type_name, line, column)?;
+                let parameter_type = if parameter.infers_generic_type {
+                    let inferred = value.type_name_owned();
+                    let bindings = self.generic_type_scopes.last_mut().expect("generic scope");
+                    if let Some(previous) = bindings.get(&parameter.type_name) {
+                        if previous != &inferred {
+                            return Err(Diagnostic::new(
+                                format!(
+                                    "generic type '{}' was inferred as both '{}' and '{}'",
+                                    parameter.type_name, previous, inferred
+                                ),
+                                line,
+                                column,
+                            ));
+                        }
+                    } else {
+                        bindings.insert(parameter.type_name.clone(), inferred.clone());
+                    }
+                    inferred
+                } else {
+                    self.resolve_type_name(&parameter.type_name)
+                };
+                let value =
+                    self.convert_with_type_bindings(value, &parameter_type, line, column)?;
                 self.frames.last_mut().expect("pushed frame").insert(
                     parameter.name.clone(),
                     Variable {
-                        type_name: parameter.type_name.clone(),
+                        type_name: parameter_type,
                         value,
                         constant: false,
+                        alias_of: None,
+                        borrow_mutable: false,
+                        borrowers: HashSet::new(),
+                        moved: false,
+                    },
+                );
+            }
+            for (name, value) in function.codeblock_parameters.iter().zip(codeblocks) {
+                let value = self.convert_with_type_bindings(value, "codeblock", line, column)?;
+                self.frames.last_mut().expect("pushed frame").insert(
+                    name.clone(),
+                    Variable {
+                        type_name: "codeblock".to_string(),
+                        value,
+                        constant: false,
+                        alias_of: None,
+                        borrow_mutable: false,
+                        borrowers: HashSet::new(),
+                        moved: false,
                     },
                 );
             }
 
             let mut result = Value::None;
-            match self.execute_statements(&function.statements)? {
-                Flow::Return(value) => result = value,
-                _ => {}
+            if let Flow::Return(value) = self.execute_statements(&function.statements)? {
+                result = value;
             }
             if let Some(return_type) = &function.return_type {
-                result = convert(result, return_type, line, column)?;
+                result = self.convert_with_type_bindings(result, return_type, line, column)?;
             }
             Ok(result)
         })();
+        self.current_function = saved_function;
         self.frames.pop();
+        self.generic_type_scopes.pop();
         result
     }
 
@@ -174,15 +376,58 @@ impl<'a> Interpreter<'a> {
                 constant,
             } => {
                 let value = self.evaluate(value)?;
-                let value = convert(value, type_name, line, column)?;
+                let value = self.convert_with_type_bindings(value, type_name, line, column)?;
                 self.frames.last_mut().expect("frame").insert(
                     name.clone(),
                     Variable {
                         type_name: type_name.clone(),
                         value,
                         constant: *constant,
+                        alias_of: None,
+                        borrow_mutable: false,
+                        borrowers: HashSet::new(),
+                        moved: false,
                     },
                 );
+                Ok(Flow::Normal)
+            }
+            StatementKind::SharedDeclare {
+                type_name,
+                name,
+                source,
+            } => {
+                if name == source {
+                    return Err(Diagnostic::new(
+                        "a variable cannot be shared with itself",
+                        line,
+                        column,
+                    ));
+                }
+                let canonical = self.canonical_variable_name(source).ok_or_else(|| {
+                    Diagnostic::new(format!("unknown variable '{source}'"), line, column)
+                })?;
+                let value = self.convert_with_type_bindings(
+                    self.get(source, line, column)?,
+                    type_name,
+                    line,
+                    column,
+                )?;
+                self.frames.last_mut().expect("frame").insert(
+                    name.clone(),
+                    Variable {
+                        type_name: type_name.clone(),
+                        value,
+                        constant: false,
+                        alias_of: Some(canonical.clone()),
+                        borrow_mutable: true,
+                        borrowers: HashSet::new(),
+                        moved: false,
+                    },
+                );
+                self.find_variable_mut(&canonical)
+                    .expect("shared source remains in scope")
+                    .borrowers
+                    .insert(name.clone());
                 Ok(Flow::Normal)
             }
             StatementKind::Assign { name, value } => {
@@ -190,9 +435,88 @@ impl<'a> Interpreter<'a> {
                 self.assign(name, value, line, column)?;
                 Ok(Flow::Normal)
             }
+            StatementKind::FieldAssign {
+                type_name,
+                path,
+                operation,
+                value,
+            } => {
+                let Some(root) = path.first() else {
+                    return Err(Diagnostic::new("invalid field assignment", line, column));
+                };
+                let object = self.get(root, line, column)?;
+                let mut value = self.evaluate(value)?;
+                if operation != "=" {
+                    let current = get_vargroup_field(&object, &path[1..], line, column)?;
+                    let operator = compound_operator(operation).ok_or_else(|| {
+                        Diagnostic::new(
+                            format!("unsupported compound assignment operator '{operation}'"),
+                            line,
+                            column,
+                        )
+                    })?;
+                    value = apply_binary(operator, current, value, line, column)?;
+                }
+                set_vargroup_field(
+                    &object,
+                    &path[1..],
+                    type_name.as_deref(),
+                    value,
+                    line,
+                    column,
+                )?;
+                Ok(Flow::Normal)
+            }
             StatementKind::Expression(expression) => {
                 self.evaluate(expression)?;
                 Ok(Flow::Normal)
+            }
+            StatementKind::CallWithCodeblocks { call, codeblocks } => {
+                self.evaluate_call_with_codeblocks(call, codeblocks)?;
+                Ok(Flow::Normal)
+            }
+            StatementKind::CodeblockDeclare { name, body } => {
+                self.frames.last_mut().expect("frame").insert(
+                    name.clone(),
+                    Variable {
+                        type_name: "codeblock".to_string(),
+                        value: Value::Codeblock(std::rc::Rc::new(body.clone())),
+                        constant: false,
+                        alias_of: None,
+                        borrow_mutable: false,
+                        borrowers: HashSet::new(),
+                        moved: false,
+                    },
+                );
+                Ok(Flow::Normal)
+            }
+            StatementKind::Exec {
+                arguments,
+                block_name,
+                body,
+            } => {
+                if !arguments.is_empty() {
+                    return Err(Diagnostic::new(
+                        "exec() codeblock parameters are not implemented yet",
+                        line,
+                        column,
+                    ));
+                }
+                let code = if let Some(name) = block_name {
+                    match self.get(name, line, column)? {
+                        Value::Codeblock(body) => body,
+                        value => {
+                            return Err(Diagnostic::new(
+                                format!("'{name}' is not a codeblock (got {})", value.type_name()),
+                                line,
+                                column,
+                            ))
+                        }
+                    }
+                } else {
+                    std::rc::Rc::new(body.clone().unwrap_or_default())
+                };
+                self.execute_statements(&code)
             }
             StatementKind::If {
                 branches,
@@ -290,13 +614,22 @@ impl<'a> Interpreter<'a> {
                 } else {
                     type_name.as_str()
                 };
-                let start_value = convert(Value::Int(start_integer), resolved_type, line, column)?;
+                let start_value = self.convert_with_type_bindings(
+                    Value::Int(start_integer),
+                    resolved_type,
+                    line,
+                    column,
+                )?;
                 self.frames.last_mut().expect("frame").insert(
                     name.clone(),
                     Variable {
                         type_name: resolved_type.to_string(),
                         value: start_value,
                         constant: false,
+                        alias_of: None,
+                        borrow_mutable: false,
+                        borrowers: HashSet::new(),
+                        moved: false,
                     },
                 );
                 let ascending = step_integer > 0;
@@ -316,7 +649,12 @@ impl<'a> Interpreter<'a> {
                     if !in_range {
                         break;
                     }
-                    let converted = convert(Value::Int(value), resolved_type, line, column)?;
+                    let converted = self.convert_with_type_bindings(
+                        Value::Int(value),
+                        resolved_type,
+                        line,
+                        column,
+                    )?;
                     self.assign(name, converted, line, column)?;
                     match self.execute_statements(body)? {
                         Flow::Break => break,
@@ -348,6 +686,16 @@ impl<'a> Interpreter<'a> {
                 Ok(Flow::Normal)
             }
             StatementKind::Forever { body } => {
+                if !self.forever_warning_suppressed
+                    && !statements_contain_break(body)
+                    && self.warned_forever.insert((line, column))
+                {
+                    let message = "forever() has no break; it will run until the process is stopped. Add break; or call suppressForeverWarning() in fn setup(){}.";
+                    eprintln!(
+                        "Warning: line {line}, column {column} [{}]: {message}",
+                        display_code("foreverMissingBreak")
+                    );
+                }
                 loop {
                     match self.execute_statements(body)? {
                         Flow::Break => break,
@@ -388,6 +736,10 @@ impl<'a> Interpreter<'a> {
                                 type_name: "any".to_string(),
                                 value: binding,
                                 constant: false,
+                                alias_of: None,
+                                borrow_mutable: false,
+                                borrowers: HashSet::new(),
+                                moved: false,
                             },
                         );
                     }
@@ -486,6 +838,37 @@ impl<'a> Interpreter<'a> {
                 }
                 Ok(pending_flow.unwrap_or(Flow::Normal))
             }
+            StatementKind::NestedFunction(_) => Ok(Flow::Normal),
+            StatementKind::SuperConstructor { parent, arguments } => {
+                let receiver = self.get("this", line, column)?;
+                if !matches!(receiver, Value::Struct(_)) {
+                    return Err(Diagnostic::new(
+                        "super(...) requires a class instance in 'this'",
+                        line,
+                        column,
+                    ));
+                }
+                let mut values = Vec::with_capacity(arguments.len());
+                for argument in arguments {
+                    values.push(self.evaluate(argument)?);
+                }
+                if let Some(constructor) = self.find_class_method(parent, "init") {
+                    self.invoke_method(&constructor, receiver, values, Vec::new(), line, column)?;
+                } else if !values.is_empty() {
+                    return Err(Diagnostic::new(
+                        format!(
+                            "parent class '{parent}' has no init() constructor but arguments were given"
+                        ),
+                        line,
+                        column,
+                    ));
+                }
+                Ok(Flow::Normal)
+            }
+            StatementKind::Import { path, alias, all } => {
+                self.import_module(path, alias.as_deref(), *all, line, column)?;
+                Ok(Flow::Normal)
+            }
             StatementKind::Break => Ok(Flow::Break),
             StatementKind::Continue => Ok(Flow::Continue),
             StatementKind::Return(value) => {
@@ -501,8 +884,10 @@ impl<'a> Interpreter<'a> {
     fn evaluate(&mut self, expression: &Expression) -> Result<Value, Diagnostic> {
         match expression {
             Expression::None => Ok(Value::None),
+            Expression::Await { expression, .. } => self.evaluate(expression),
             Expression::Bool(value) => Ok(Value::Bool(*value)),
             Expression::Int(value) => Ok(Value::Int(*value)),
+            Expression::UInt64(value) => Ok(Value::UInt64(*value)),
             Expression::Float(value) => Ok(Value::Float(*value)),
             Expression::Str(value) => Ok(Value::Str(value.clone())),
             Expression::Char(value) => Ok(Value::Char(value.clone())),
@@ -519,6 +904,54 @@ impl<'a> Interpreter<'a> {
                     values.push(self.evaluate(element)?);
                 }
                 Ok(Value::Tuple(std::rc::Rc::new(values)))
+            }
+            Expression::Vargroup(fields) => {
+                let mut values = Vec::with_capacity(fields.len());
+                for field in fields {
+                    let value = self.evaluate(&field.value)?;
+                    let value = self.convert_with_type_bindings(
+                        value,
+                        &field.type_name,
+                        field.line,
+                        field.column,
+                    )?;
+                    values.push((
+                        field.name.clone(),
+                        crate::value::VargroupFieldValue {
+                            type_name: field.type_name.clone(),
+                            value,
+                            constant: field.constant,
+                        },
+                    ));
+                }
+                Ok(Value::Vargroup(std::rc::Rc::new(std::cell::RefCell::new(
+                    values,
+                ))))
+            }
+            Expression::EnumVariant {
+                enum_name,
+                variant_name,
+                arguments,
+                line,
+                column,
+            } => {
+                let mut values = Vec::with_capacity(arguments.len());
+                for argument in arguments {
+                    values.push(self.evaluate(argument)?);
+                }
+                self.construct_enum(enum_name, variant_name, values, *line, *column)
+            }
+            Expression::New {
+                type_name,
+                arguments,
+                line,
+                column,
+            } => {
+                let mut values = Vec::with_capacity(arguments.len());
+                for argument in arguments {
+                    values.push(self.evaluate(argument)?);
+                }
+                self.construct_struct(type_name, values, *line, *column)
             }
             Expression::Interp { parts, .. } => {
                 let mut output = String::new();
@@ -539,15 +972,25 @@ impl<'a> Interpreter<'a> {
                 column,
             } => {
                 let value = self.evaluate(expression)?;
-                convert(value, type_name, *line, *column)
+                self.convert_with_type_bindings(value, type_name, *line, *column)
             }
-            Expression::Variable { name, line, column } => self.get(name, *line, *column),
+            Expression::Variable { name, line, column } => match self.get(name, *line, *column) {
+                Ok(value) => Ok(value),
+                Err(error) => {
+                    if let Some(function) = self.resolve_function(name) {
+                        Ok(self.make_function_value(function))
+                    } else {
+                        Err(error)
+                    }
+                }
+            },
             Expression::Unary {
                 operation,
                 operand,
                 line,
                 column,
             } => {
+                self.warn_deprecated_operator(operation, *line, *column);
                 let value = self.evaluate(operand)?;
                 apply_unary(operation, value, *line, *column)
             }
@@ -572,6 +1015,7 @@ impl<'a> Interpreter<'a> {
                     return Ok(Value::Bool(self.evaluate(right)?.is_truthy()));
                 }
                 let right_value = self.evaluate(right)?;
+                self.warn_deprecated_operator(operation, *line, *column);
                 apply_binary(operation, left_value, right_value, *line, *column)
             }
             Expression::Call {
@@ -580,6 +1024,9 @@ impl<'a> Interpreter<'a> {
                 line,
                 column,
             } => {
+                if let Some(value) = self.call_ownership_builtin(name, arguments, *line, *column)? {
+                    return Ok(value);
+                }
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments {
                     values.push(self.evaluate(argument)?);
@@ -592,7 +1039,76 @@ impl<'a> Interpreter<'a> {
                 line,
                 column,
             } => {
+                if let Expression::Variable { name, .. } = object.as_ref() {
+                    if self.program.enums.contains_key(name)
+                        && !self
+                            .frames
+                            .iter()
+                            .rev()
+                            .any(|frame| frame.contains_key(name))
+                    {
+                        return self.construct_enum(name, field, Vec::new(), *line, *column);
+                    }
+                }
                 let value = self.evaluate(object)?;
+                if let Value::Module(namespace) = &value {
+                    if let Some(module) = self.modules.get(namespace.as_ref()) {
+                        for frame in module.frames.iter().rev() {
+                            if let Some(variable) = frame.get(field) {
+                                return Ok(variable.value.clone());
+                            }
+                        }
+                    }
+                    return Err(Diagnostic::new(
+                        format!("module '{namespace}' has no field '{field}'"),
+                        *line,
+                        *column,
+                    ));
+                }
+                if let Value::Vargroup(fields) = &value {
+                    let fields = fields.borrow();
+                    if let Some((_, field_value)) = fields.iter().find(|(name, _)| name == field) {
+                        return Ok(field_value.value.clone());
+                    }
+                    return Err(Diagnostic::new(
+                        format!("vargroup has no field '{field}'"),
+                        *line,
+                        *column,
+                    ));
+                }
+                if matches!(value, Value::None) {
+                    return Err(Diagnostic::new(
+                        "cannot access field of none",
+                        *line,
+                        *column,
+                    ));
+                }
+                if let Value::Struct(record) = &value {
+                    let fields = record.fields.borrow();
+                    if let Some((_, field)) = fields.iter().find(|(name, _)| name == field) {
+                        return Ok(field.value.clone());
+                    }
+                    return Err(Diagnostic::new(
+                        format!("Struct '{}' has no field '{field}'", record.type_name),
+                        *line,
+                        *column,
+                    ));
+                }
+                if let Value::Enum(enum_value) = &value {
+                    if let Some((_, field_value)) =
+                        enum_value.fields.iter().find(|(name, _)| name == field)
+                    {
+                        return Ok(field_value.clone());
+                    }
+                    return Err(Diagnostic::new(
+                        format!(
+                            "Enum variant '{}.{}' has no payload '{field}'",
+                            enum_value.enum_name, enum_value.variant_name
+                        ),
+                        *line,
+                        *column,
+                    ));
+                }
                 Err(Diagnostic::new(
                     format!(
                         "value of type '{}' has no field '{}'",
@@ -607,16 +1123,532 @@ impl<'a> Interpreter<'a> {
     }
 
     fn get(&self, name: &str, line: i32, column: i32) -> Result<Value, Diagnostic> {
-        for frame in self.frames.iter().rev() {
-            if let Some(variable) = frame.get(name) {
+        let mut current = name;
+        let mut seen = HashSet::new();
+        loop {
+            if !seen.insert(current) {
+                return Err(Diagnostic::new(
+                    format!("cyclic shared variable alias involving '{name}'"),
+                    line,
+                    column,
+                ));
+            }
+            let variable = self
+                .frames
+                .iter()
+                .rev()
+                .find_map(|frame| frame.get(current))
+                .ok_or_else(|| {
+                    Diagnostic::new(format!("unknown variable '{name}'"), line, column)
+                })?;
+            if let Some(source) = &variable.alias_of {
+                current = source;
+            } else {
+                if variable.moved {
+                    return Err(Diagnostic::new(
+                        format!(
+                            "Cannot read moved variable '{current}'; reinitialize it before using it again"
+                        ),
+                        line,
+                        column,
+                    ));
+                }
                 return Ok(variable.value.clone());
             }
         }
-        Err(Diagnostic::new(
-            format!("unknown variable '{name}'"),
+    }
+
+    fn find_variable(&self, name: &str) -> Option<&Variable> {
+        self.frames.iter().rev().find_map(|frame| frame.get(name))
+    }
+
+    fn find_variable_mut(&mut self, name: &str) -> Option<&mut Variable> {
+        self.frames
+            .iter_mut()
+            .rev()
+            .find_map(|frame| frame.get_mut(name))
+    }
+
+    fn canonical_variable_name(&self, name: &str) -> Option<String> {
+        let mut current = name.to_string();
+        let mut seen = HashSet::new();
+        loop {
+            if !seen.insert(current.clone()) {
+                return None;
+            }
+            let variable = self.find_variable(&current)?;
+            if let Some(source) = &variable.alias_of {
+                current = source.clone();
+            } else {
+                return Some(current);
+            }
+        }
+    }
+
+    fn ownership_error(&self, name: &str, operation: &str) -> Option<String> {
+        let variable = self.find_variable(name)?;
+        if variable.alias_of.is_some() {
+            if matches!(operation, "transfer into" | "borrow into") {
+                return Some(format!(
+                    "Cannot {operation} borrowed variable '{name}'; end its borrow first"
+                ));
+            }
+            if operation == "move" {
+                return Some(format!(
+                    "Cannot move '{name}' while it is being borrowed; end all active borrows first"
+                ));
+            }
+            if operation == "write to" && !variable.borrow_mutable {
+                return Some(format!(
+                    "Cannot write to borrowed variable '{name}'; the borrow is read-only"
+                ));
+            }
+            return None;
+        }
+        if variable.moved && operation != "write to" {
+            let action = if operation == "move" {
+                "move from"
+            } else {
+                operation
+            };
+            return Some(format!(
+                "Cannot {action} moved variable '{name}'; reinitialize it before using it again"
+            ));
+        }
+        if matches!(operation, "write to" | "move") && !variable.borrowers.is_empty() {
+            let blocked = operation == "move"
+                || variable.borrowers.iter().any(|borrower| {
+                    self.find_variable(borrower)
+                        .is_none_or(|entry| !entry.borrow_mutable)
+                });
+            if blocked {
+                return Some(format!(
+                    "Cannot {operation} '{name}' while it is being borrowed; end all active borrows first"
+                ));
+            }
+        }
+        None
+    }
+
+    fn call_ownership_builtin(
+        &mut self,
+        name: &str,
+        arguments: &[Expression],
+        line: i32,
+        column: i32,
+    ) -> Result<Option<Value>, Diagnostic> {
+        let name = name.strip_prefix("global.").unwrap_or(name);
+        let known = matches!(
+            name,
+            "varTransfer"
+                | "varTransferMutate"
+                | "varBorrow"
+                | "varBorrowMutate"
+                | "varSwapAll"
+                | "varSwapVal"
+                | "varEndBorrow"
+                | "unshare"
+                | "borrowing"
+                | "beingBorrowed"
+        );
+        if !known {
+            return Ok(None);
+        }
+        let unary = matches!(
+            name,
+            "varEndBorrow" | "unshare" | "borrowing" | "beingBorrowed"
+        );
+        let expected = if unary { 1 } else { 2 };
+        if arguments.len() != expected {
+            return Err(Diagnostic::new(
+                format!("{name}() expects exactly {expected} variable name(s)"),
+                line,
+                column,
+            ));
+        }
+        let names = arguments
+            .iter()
+            .enumerate()
+            .map(|(index, argument)| match argument {
+                Expression::Variable { name, .. } => Ok(name.as_str()),
+                _ => Err(Diagnostic::new(
+                    format!("{name}() argument {index} must be a variable name"),
+                    line,
+                    column,
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if name == "borrowing" {
+            return Ok(Some(Value::Bool(
+                self.find_variable(names[0])
+                    .is_some_and(|variable| variable.alias_of.is_some()),
+            )));
+        }
+        if name == "beingBorrowed" {
+            let canonical = self.canonical_variable_name(names[0]);
+            return Ok(Some(Value::Bool(
+                canonical
+                    .as_deref()
+                    .and_then(|canonical| self.find_variable(canonical))
+                    .is_some_and(|variable| !variable.borrowers.is_empty()),
+            )));
+        }
+        if matches!(name, "unshare" | "varEndBorrow") {
+            let borrower = names[0];
+            let Some(alias) = self.find_variable(borrower).cloned() else {
+                let message = if name == "unshare" {
+                    "unshare() expects a defined variable".to_string()
+                } else {
+                    "varEndBorrow() expects a defined variable".to_string()
+                };
+                return Err(Diagnostic::new(message, line, column));
+            };
+            let Some(source_name) = alias.alias_of.as_deref() else {
+                return Err(Diagnostic::new(
+                    format!("'{borrower}' is not an active borrow; {name}() expects a borrowing variable"),
+                    line,
+                    column,
+                ));
+            };
+            let Some(canonical) = self.canonical_variable_name(source_name) else {
+                return Err(Diagnostic::new(
+                    format!("borrowed source '{source_name}' is no longer available"),
+                    line,
+                    column,
+                ));
+            };
+            let copied = self.get(&canonical, line, column)?;
+            if let Some(source) = self.find_variable_mut(&canonical) {
+                source.borrowers.remove(borrower);
+            }
+            let destination = self
+                .find_variable_mut(borrower)
+                .expect("borrowed variable remains in scope");
+            destination.alias_of = None;
+            destination.borrow_mutable = false;
+            destination.value = copied;
+            destination.moved = false;
+            return Ok(Some(Value::None));
+        }
+
+        let source = names[0];
+        let destination = names[1];
+        let canonical = self.canonical_variable_name(source);
+        if canonical.is_none() {
+            let message = match name {
+                "varTransfer" | "varBorrow" => "source variable is not defined",
+                "varTransferMutate" => "Cannot transfer from an undefined source variable",
+                "varBorrowMutate" => "Cannot mutably borrow an undefined source variable",
+                _ => "first variable is not defined",
+            };
+            return Err(Diagnostic::new(message, line, column));
+        }
+        let canonical = canonical.expect("checked above");
+        let Some(mut target) = self.find_variable(destination).cloned() else {
+            let message = match name {
+                "varTransfer" | "varBorrow" => "destination variable is not defined",
+                "varTransferMutate" => "Cannot transfer into an undefined destination variable",
+                "varBorrowMutate" => "Cannot mutably borrow into an undefined destination variable",
+                _ => "second variable is not defined",
+            };
+            return Err(Diagnostic::new(message, line, column));
+        };
+        if matches!(name, "varTransfer" | "varTransferMutate") && canonical == destination {
+            return Err(Diagnostic::new(
+                "a variable cannot be transferred to itself",
+                line,
+                column,
+            ));
+        }
+        if matches!(name, "varBorrow" | "varBorrowMutate") && canonical == destination {
+            return Err(Diagnostic::new(
+                "a variable cannot borrow from itself",
+                line,
+                column,
+            ));
+        }
+        if matches!(name, "varSwapAll" | "varSwapVal") && source == destination {
+            return Err(Diagnostic::new(
+                "a variable cannot be swapped with itself",
+                line,
+                column,
+            ));
+        }
+        let origin_name = if matches!(name, "varSwapAll" | "varSwapVal") {
+            source
+        } else {
+            &canonical
+        };
+        let Some(mut origin) = self.find_variable(origin_name).cloned() else {
+            return Err(Diagnostic::new(
+                "source variable is not defined",
+                line,
+                column,
+            ));
+        };
+
+        match name {
+            "varTransfer" | "varTransferMutate" => {
+                if target.alias_of.is_some() && name == "varTransfer" {
+                    return Err(Diagnostic::new(
+                        format!("Cannot transfer into shared variable '{destination}'; use an independent destination"),
+                        line,
+                        column,
+                    ));
+                }
+                if let Some(error) = self.ownership_error(source, "move") {
+                    return Err(Diagnostic::new(error, line, column));
+                }
+                if origin.constant {
+                    return Err(Diagnostic::new(
+                        format!("Cannot transfer constant '{source}'"),
+                        line,
+                        column,
+                    ));
+                }
+                if target.constant {
+                    return Err(Diagnostic::new(
+                        format!("Cannot transfer into constant '{destination}'"),
+                        line,
+                        column,
+                    ));
+                }
+                if name == "varTransferMutate"
+                    && !matches!(target.type_name.as_str(), "any" | "num")
+                    && self
+                        .convert_with_type_bindings(
+                            origin.value.clone(),
+                            &target.type_name,
+                            line,
+                            column,
+                        )
+                        .is_err()
+                {
+                    return Err(Diagnostic::new(
+                        format!(
+                            "Type mismatch: '{destination}' is declared as '{}' and cannot mutate to '{}' ",
+                            target.type_name,
+                            origin.value.type_name()
+                        )
+                        .trim_end()
+                        .to_string(),
+                        line,
+                        column,
+                    ));
+                }
+                let value = ownership_copy(&origin.value);
+                target.value =
+                    self.convert_with_type_bindings(value, &target.type_name, line, column)?;
+                target.moved = false;
+                origin.moved = true;
+                self.find_variable_mut(destination)
+                    .expect("destination remains in scope")
+                    .value = target.value;
+                self.find_variable_mut(destination)
+                    .expect("destination remains in scope")
+                    .moved = false;
+                self.find_variable_mut(&canonical)
+                    .expect("source remains in scope")
+                    .moved = true;
+            }
+            "varBorrow" | "varBorrowMutate" => {
+                if let Some(error) = self.ownership_error(source, "borrow from") {
+                    return Err(Diagnostic::new(error, line, column));
+                }
+                if name == "varBorrow" && target.alias_of.is_some() {
+                    return Err(Diagnostic::new(
+                        format!("Cannot borrow into shared variable '{destination}'; end or detach that alias first"),
+                        line,
+                        column,
+                    ));
+                }
+                if name == "varBorrowMutate" && target.alias_of.is_some() {
+                    return Err(Diagnostic::new(
+                        format!("Variable '{destination}' is already borrowing"),
+                        line,
+                        column,
+                    ));
+                }
+                if name == "varBorrowMutate" && !origin.borrowers.is_empty() {
+                    return Err(Diagnostic::new(
+                        format!("Cannot mutably borrow '{source}' while it has active borrows; end all active borrows first"),
+                        line,
+                        column,
+                    ));
+                }
+                if target.constant {
+                    return Err(Diagnostic::new(
+                        format!("Cannot borrow into constant '{destination}'"),
+                        line,
+                        column,
+                    ));
+                }
+                if self
+                    .convert_with_type_bindings(
+                        origin.value.clone(),
+                        &target.type_name,
+                        line,
+                        column,
+                    )
+                    .is_err()
+                {
+                    return Err(Diagnostic::new(
+                        format!(
+                            "Type mismatch: '{destination}' is declared as '{}' but got a '{}' value",
+                            target.type_name,
+                            origin.value.type_name()
+                        ),
+                        line,
+                        column,
+                    ));
+                }
+                let target_variable = self
+                    .find_variable_mut(destination)
+                    .expect("destination remains in scope");
+                target_variable.alias_of = Some(canonical.clone());
+                target_variable.borrow_mutable = name == "varBorrowMutate";
+                target_variable.moved = false;
+                self.find_variable_mut(&canonical)
+                    .expect("source remains in scope")
+                    .borrowers
+                    .insert(destination.to_string());
+            }
+            "varSwapAll" | "varSwapVal" => {
+                for (variable_name, variable, label) in
+                    [(source, &origin, "first"), (destination, &target, "second")]
+                {
+                    if variable.alias_of.is_some() {
+                        return Err(Diagnostic::new(
+                            format!("Cannot swap {label} shared variable '{variable_name}'; use independent variables"),
+                            line,
+                            column,
+                        ));
+                    }
+                    if variable.constant {
+                        return Err(Diagnostic::new(
+                            format!("Cannot swap {label} constant '{variable_name}'"),
+                            line,
+                            column,
+                        ));
+                    }
+                    if variable.moved {
+                        return Err(Diagnostic::new(
+                            format!("Cannot swap {label} moved variable '{variable_name}'; reinitialize it before swapping"),
+                            line,
+                            column,
+                        ));
+                    }
+                    if !variable.borrowers.is_empty() {
+                        return Err(Diagnostic::new(
+                            format!("Cannot swap {label} variable '{variable_name}' while it is being borrowed; end all active borrows first"),
+                            line,
+                            column,
+                        ));
+                    }
+                }
+                if name == "varSwapVal" {
+                    let new_origin = self.convert_with_type_bindings(
+                        target.value.clone(),
+                        &origin.type_name,
+                        line,
+                        column,
+                    )?;
+                    let new_target = self.convert_with_type_bindings(
+                        origin.value.clone(),
+                        &target.type_name,
+                        line,
+                        column,
+                    )?;
+                    self.find_variable_mut(source)
+                        .expect("first variable remains in scope")
+                        .value = new_origin;
+                    self.find_variable_mut(destination)
+                        .expect("second variable remains in scope")
+                        .value = new_target;
+                } else {
+                    let first = self
+                        .find_variable_mut(source)
+                        .expect("first variable remains in scope");
+                    first.value = target.value.clone();
+                    first.type_name = target.type_name.clone();
+                    let second = self
+                        .find_variable_mut(destination)
+                        .expect("second variable remains in scope");
+                    second.value = origin.value;
+                    second.type_name = origin.type_name;
+                }
+            }
+            _ => {}
+        }
+        Ok(Some(Value::None))
+    }
+
+    fn evaluate_call_with_codeblocks(
+        &mut self,
+        call: &Expression,
+        codeblocks: &[CodeblockArgument],
+    ) -> Result<Value, Diagnostic> {
+        let Expression::Call {
+            name,
+            arguments,
             line,
             column,
-        ))
+        } = call
+        else {
+            return Err(Diagnostic::new("expected a function call", 0, 0));
+        };
+        let mut values = Vec::with_capacity(arguments.len());
+        for argument in arguments {
+            values.push(self.evaluate(argument)?);
+        }
+        let mut blocks = Vec::with_capacity(codeblocks.len());
+        for codeblock in codeblocks {
+            if let Some(name) = &codeblock.name {
+                match self.get(name, *line, *column)? {
+                    value @ Value::Codeblock(_) => blocks.push(value),
+                    value => {
+                        return Err(Diagnostic::new(
+                            format!("'{name}' is not a codeblock (got {})", value.type_name()),
+                            *line,
+                            *column,
+                        ))
+                    }
+                }
+            } else {
+                blocks.push(Value::Codeblock(std::rc::Rc::new(codeblock.body.clone())));
+            }
+        }
+        self.call_with_codeblocks(name, values, blocks, *line, *column)
+    }
+
+    fn warn_deprecated_operator(&mut self, operation: &str, line: i32, column: i32) {
+        if self.deprecation_warning_suppressed || !self.warned_operators.insert((line, column)) {
+            return;
+        }
+        let replacement = match operation {
+            "==" => "is",
+            "!=" | "not is" => "isnt",
+            "&&" => "and",
+            "||" => "or",
+            "!&&" => "nand",
+            "!||" => "nor",
+            "&" => "bitand",
+            "|" => "bitor",
+            "^" => "bitxor",
+            "!&" => "bitnand",
+            "!|" => "bitnor",
+            "!^" => "bitxnor",
+            "<<" => "bitleft",
+            ">>" => "bitright",
+            "!!" => "not",
+            "~" => "bitnot",
+            _ => return,
+        };
+        let message = format!("operator '{operation}' is deprecated; use '{replacement}' instead.");
+        eprintln!(
+            "Warning: line {line}, column {column} [{}]: {message}",
+            display_code("deprecatedOperator")
+        );
     }
 
     fn assign(
@@ -626,25 +1658,51 @@ impl<'a> Interpreter<'a> {
         line: i32,
         column: i32,
     ) -> Result<(), Diagnostic> {
-        for frame in self.frames.iter_mut().rev() {
-            if let Some(variable) = frame.get_mut(name) {
-                if variable.constant {
-                    return Err(Diagnostic::new(
-                        format!("variable '{name}' is constant and cannot be reassigned"),
-                        line,
-                        column,
-                    ));
-                }
-                let converted = convert(value, &variable.type_name, line, column)?;
-                variable.value = converted;
-                return Ok(());
+        let mut current = name.to_string();
+        let mut seen = HashSet::new();
+        loop {
+            if !seen.insert(current.clone()) {
+                return Err(Diagnostic::new(
+                    format!("cyclic shared variable alias involving '{name}'"),
+                    line,
+                    column,
+                ));
             }
+            if let Some(error) = self.ownership_error(&current, "write to") {
+                return Err(Diagnostic::new(error, line, column));
+            }
+            let Some((alias, type_name, constant)) = self.find_variable(&current).map(|variable| {
+                (
+                    variable.alias_of.clone(),
+                    variable.type_name.clone(),
+                    variable.constant,
+                )
+            }) else {
+                return Err(Diagnostic::new(
+                    format!("unknown variable '{name}'"),
+                    line,
+                    column,
+                ));
+            };
+            if let Some(source) = alias {
+                current = source;
+                continue;
+            }
+            if constant {
+                return Err(Diagnostic::new(
+                    format!("variable '{name}' is constant and cannot be reassigned"),
+                    line,
+                    column,
+                ));
+            }
+            let converted = self.convert_with_type_bindings(value, &type_name, line, column)?;
+            let variable = self
+                .find_variable_mut(&current)
+                .expect("located variable remains in scope");
+            variable.value = converted;
+            variable.moved = false;
+            return Ok(());
         }
-        Err(Diagnostic::new(
-            format!("unknown variable '{name}'"),
-            line,
-            column,
-        ))
     }
 
     fn call(
@@ -654,28 +1712,509 @@ impl<'a> Interpreter<'a> {
         line: i32,
         column: i32,
     ) -> Result<Value, Diagnostic> {
-        let mut function_name = name;
-        if let Some(stripped) = function_name.strip_prefix("global.") {
-            function_name = stripped;
+        self.call_with_codeblocks(name, arguments, Vec::new(), line, column)
+    }
+
+    fn call_with_codeblocks(
+        &mut self,
+        name: &str,
+        arguments: Vec<Value>,
+        codeblocks: Vec<Value>,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
+        if let Some((enum_name, variant_name)) = name.split_once('.') {
+            if !variant_name.contains('.') && self.program.enums.contains_key(enum_name) {
+                return self.construct_enum(enum_name, variant_name, arguments, line, column);
+            }
+            if !variant_name.contains('.') && !name.starts_with("global.") {
+                let receiver = self
+                    .frames
+                    .iter()
+                    .rev()
+                    .find_map(|frame| frame.get(enum_name))
+                    .map(|variable| variable.value.clone());
+                if let Some(Value::Struct(receiver)) = receiver {
+                    let method = self
+                        .find_template_method(&receiver.type_name, variant_name)
+                        .or_else(|| self.find_class_method(&receiver.type_name, variant_name));
+                    if let Some(method) = method {
+                        return self.invoke_method(
+                            &method,
+                            Value::Struct(receiver),
+                            arguments,
+                            codeblocks,
+                            line,
+                            column,
+                        );
+                    }
+                }
+            }
         }
-        if let Some(function) = self.program.functions.get(function_name) {
-            return self.invoke_function(function, arguments, line, column);
+        if !name.contains('.') {
+            if let Some(Value::Function(function)) = self
+                .frames
+                .iter()
+                .rev()
+                .find_map(|frame| frame.get(name))
+                .map(|variable| variable.value.clone())
+            {
+                return self.invoke_function_value(&function, arguments, codeblocks, line, column);
+            }
+            if let Some(Value::Codeblock(body)) = self
+                .frames
+                .iter()
+                .rev()
+                .find_map(|frame| frame.get(name))
+                .map(|variable| variable.value.clone())
+            {
+                if !arguments.is_empty() || !codeblocks.is_empty() {
+                    return Err(Diagnostic::new(
+                        format!("codeblock '{name}' does not accept arguments or codeblocks"),
+                        line,
+                        column,
+                    ));
+                }
+                return match self.execute_statements(&body)? {
+                    Flow::Return(value) => Ok(value),
+                    Flow::Normal | Flow::Break | Flow::Continue => Ok(Value::None),
+                };
+            }
+        }
+        let is_global = name.starts_with("global.");
+        let is_local = name.starts_with("local.");
+        let function_name = name
+            .strip_prefix("global.")
+            .or_else(|| name.strip_prefix("local."))
+            .unwrap_or(name);
+
+        // A module's own functions shadow both the entry program's functions
+        // and builtins, matching the module's user-function handler in C++.
+        if !is_global {
+            if let Some(namespace) = self.current_module.clone() {
+                if let Some(function) = self
+                    .modules
+                    .get(&namespace)
+                    .and_then(|module| module.functions.get(function_name))
+                    .cloned()
+                {
+                    return self
+                        .invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
+                }
+            }
+        }
+        if !is_global || is_local {
+            if let Some(parent) = self.current_function.clone() {
+                let qualified = format!("{parent}.{function_name}");
+                if let Some(function) = self.program.functions.get(&qualified).cloned() {
+                    return self
+                        .invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
+                }
+            }
+            if let Some(function) = self.program.functions.get(function_name).cloned() {
+                return self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
+            }
+        }
+        let target = self
+            .module_functions
+            .get(function_name)
+            .cloned()
+            .or_else(|| self.wildcard_functions.get(function_name).cloned());
+        if let Some((namespace, function)) = target {
+            return self.invoke_module_function(
+                &namespace, &function, arguments, codeblocks, line, column,
+            );
+        }
+        if let Some((address, signature)) = self.native_functions.get(function_name).cloned() {
+            return self.call_native_function(address, &signature, arguments, line, column);
+        }
+        if let Some((address, signature)) = self.native_functions.get(name).cloned() {
+            return self.call_native_function(address, &signature, arguments, line, column);
         }
         let last = function_name.rsplit('.').next().unwrap_or(function_name);
-        if let Some(function) = self.program.functions.get(last) {
-            return self.invoke_function(function, arguments, line, column);
+        if let Some(function) = self.program.functions.get(last).cloned() {
+            return self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
+        }
+        if !codeblocks.is_empty() {
+            return Err(Diagnostic::new(
+                format!("'{name}' does not accept codeblocks"),
+                line,
+                column,
+            ));
         }
         self.call_builtin(function_name, arguments, line, column)
     }
 
-    fn invoke_function(
-        &mut self,
-        function: &Function,
+    fn construct_enum(
+        &self,
+        enum_name: &str,
+        variant_name: &str,
         arguments: Vec<Value>,
         line: i32,
         column: i32,
     ) -> Result<Value, Diagnostic> {
-        self.invoke(function, arguments, line, column)
+        let definition =
+            self.program.enums.get(enum_name).ok_or_else(|| {
+                Diagnostic::new(format!("unknown enum '{enum_name}'"), line, column)
+            })?;
+        let variant = definition
+            .variants
+            .iter()
+            .find(|variant| variant.name == variant_name)
+            .ok_or_else(|| {
+                Diagnostic::new(
+                    format!("enum '{enum_name}' has no variant '{variant_name}'"),
+                    line,
+                    column,
+                )
+            })?;
+        if arguments.len() != variant.fields.len() {
+            return Err(Diagnostic::new(
+                format!(
+                    "enum variant '{}.{}' expects {} argument(s), received {}",
+                    enum_name,
+                    variant_name,
+                    variant.fields.len(),
+                    arguments.len()
+                ),
+                line,
+                column,
+            ));
+        }
+
+        let mut fields = Vec::with_capacity(arguments.len());
+        for (field, value) in variant.fields.iter().zip(arguments) {
+            fields.push((
+                field.name.clone(),
+                self.convert_with_type_bindings(value, &field.type_name, line, column)?,
+            ));
+        }
+        Ok(Value::Enum(std::rc::Rc::new(crate::value::EnumValue {
+            enum_name: enum_name.to_string(),
+            variant_name: variant_name.to_string(),
+            fields,
+        })))
+    }
+
+    fn construct_struct(
+        &mut self,
+        type_name: &str,
+        arguments: Vec<Value>,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
+        if self.program.templates.contains_key(type_name) {
+            let mut lineage = Vec::new();
+            let mut current = Some(type_name);
+            while let Some(template_name) = current {
+                let template = self.program.templates.get(template_name).ok_or_else(|| {
+                    Diagnostic::new(format!("unknown template '{template_name}'"), line, column)
+                })?;
+                lineage.push(template.clone());
+                current = template.parent.as_deref();
+            }
+            lineage.reverse();
+            let definition = lineage.last().expect("template lineage is nonempty");
+            if arguments.len() != definition.parameters.len() {
+                return Err(Diagnostic::new(
+                    format!(
+                        "template '{type_name}' expects {} arguments, received {}",
+                        definition.parameters.len(),
+                        arguments.len()
+                    ),
+                    line,
+                    column,
+                ));
+            }
+            let mut fields = Vec::new();
+            for template in &lineage {
+                for parameter in &template.parameters {
+                    add_template_field(
+                        &mut fields,
+                        &parameter.name,
+                        &parameter.type_name,
+                        Value::None,
+                        false,
+                    );
+                }
+                for field in &template.fields {
+                    let value = match &field.initializer {
+                        Some(initializer) => {
+                            let value = self.evaluate(initializer)?;
+                            self.convert_with_type_bindings(value, &field.type_name, line, column)?
+                        }
+                        None => Value::None,
+                    };
+                    add_template_field(
+                        &mut fields,
+                        &field.name,
+                        &field.type_name,
+                        value,
+                        field.constant,
+                    );
+                }
+            }
+            for (parameter, value) in definition.parameters.iter().zip(arguments) {
+                let field = fields
+                    .iter_mut()
+                    .rev()
+                    .find(|(name, _)| name == &parameter.name)
+                    .ok_or_else(|| {
+                        Diagnostic::new(
+                            format!(
+                                "template '{type_name}' has no field for parameter '{}'",
+                                parameter.name
+                            ),
+                            line,
+                            column,
+                        )
+                    })?;
+                field.1.value =
+                    self.convert_with_type_bindings(value, &parameter.type_name, line, column)?;
+            }
+            return Ok(Value::Struct(std::rc::Rc::new(crate::value::StructValue {
+                type_name: type_name.to_string(),
+                fields: std::rc::Rc::new(std::cell::RefCell::new(fields)),
+            })));
+        }
+        if self.program.classes.contains_key(type_name) {
+            let mut lineage = Vec::new();
+            let mut current = Some(type_name);
+            while let Some(class_name) = current {
+                let class = self.program.classes.get(class_name).ok_or_else(|| {
+                    Diagnostic::new(format!("unknown class '{class_name}'"), line, column)
+                })?;
+                lineage.push(class.clone());
+                current = class.parent.as_deref();
+            }
+            lineage.reverse();
+            let field_count = lineage.iter().map(|class| class.fields.len()).sum();
+            let mut fields = Vec::with_capacity(field_count);
+            for class in &lineage {
+                for field in &class.fields {
+                    let value = match &field.initializer {
+                        Some(initializer) => {
+                            let value = self.evaluate(initializer)?;
+                            self.convert_with_type_bindings(value, &field.type_name, line, column)?
+                        }
+                        None => Value::None,
+                    };
+                    add_template_field(
+                        &mut fields,
+                        &field.name,
+                        &field.type_name,
+                        value,
+                        field.constant,
+                    );
+                }
+            }
+            let receiver = Value::Struct(std::rc::Rc::new(crate::value::StructValue {
+                type_name: type_name.to_string(),
+                fields: std::rc::Rc::new(std::cell::RefCell::new(fields)),
+            }));
+            let constructor = self.find_class_method(type_name, "init");
+            if let Some(constructor) = constructor {
+                self.invoke_method(
+                    &constructor,
+                    receiver.clone(),
+                    arguments,
+                    Vec::new(),
+                    line,
+                    column,
+                )?;
+            } else if !arguments.is_empty() {
+                return Err(Diagnostic::new(
+                    format!(
+                        "class '{type_name}' has no init() constructor but arguments were given"
+                    ),
+                    line,
+                    column,
+                ));
+            }
+            return Ok(receiver);
+        }
+        let definition = self.program.structs.get(type_name).ok_or_else(|| {
+            Diagnostic::new(format!("unknown struct '{type_name}'"), line, column)
+        })?;
+        if arguments.len() != definition.fields.len() {
+            return Err(Diagnostic::new(
+                format!(
+                    "struct '{type_name}' expects {} arguments, received {}",
+                    definition.fields.len(),
+                    arguments.len()
+                ),
+                line,
+                column,
+            ));
+        }
+        let mut fields = Vec::with_capacity(arguments.len());
+        for (field, value) in definition.fields.iter().zip(arguments) {
+            fields.push((
+                field.name.clone(),
+                crate::value::VargroupFieldValue {
+                    type_name: field.type_name.clone(),
+                    value: self.convert_with_type_bindings(
+                        value,
+                        &field.type_name,
+                        line,
+                        column,
+                    )?,
+                    constant: false,
+                },
+            ));
+        }
+        Ok(Value::Struct(std::rc::Rc::new(crate::value::StructValue {
+            type_name: type_name.to_string(),
+            fields: std::rc::Rc::new(std::cell::RefCell::new(fields)),
+        })))
+    }
+
+    fn invoke_method(
+        &mut self,
+        method: &Function,
+        receiver: Value,
+        arguments: Vec<Value>,
+        codeblocks: Vec<Value>,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
+        let Value::Struct(record) = &receiver else {
+            return Err(Diagnostic::new(
+                "method receiver must be a struct",
+                line,
+                column,
+            ));
+        };
+        let type_name = record.type_name.clone();
+        let mut method = method.clone();
+        method.name = format!("{type_name}.{}", method.name);
+        method.parameters.insert(
+            0,
+            crate::ast::Parameter {
+                type_name,
+                name: "this".to_string(),
+                default: None,
+                infers_generic_type: false,
+            },
+        );
+        let mut method_arguments = vec![receiver];
+        method_arguments.extend(arguments);
+        self.invoke_with_codeblocks(&method, method_arguments, codeblocks, line, column)
+    }
+
+    fn find_class_method(&self, class_name: &str, method_name: &str) -> Option<Function> {
+        let mut current = Some(class_name);
+        while let Some(name) = current {
+            let definition = self.program.classes.get(name)?;
+            if let Some(method) = definition
+                .methods
+                .iter()
+                .find(|method| method.name == method_name)
+            {
+                return Some(method.clone());
+            }
+            current = definition.parent.as_deref();
+        }
+        None
+    }
+
+    fn find_template_method(&self, template_name: &str, method_name: &str) -> Option<Function> {
+        let mut current = Some(template_name);
+        while let Some(name) = current {
+            let definition = self.program.templates.get(name)?;
+            if let Some(method) = definition
+                .methods
+                .iter()
+                .find(|method| method.name == method_name)
+            {
+                return Some(method.clone());
+            }
+            current = definition.parent.as_deref();
+        }
+        None
+    }
+
+    fn resolve_function(&self, name: &str) -> Option<Function> {
+        self.program.functions.get(name).cloned().or_else(|| {
+            self.current_function
+                .as_ref()
+                .and_then(|parent| self.program.functions.get(&format!("{parent}.{name}")))
+                .cloned()
+        })
+    }
+
+    fn make_function_value(&self, function: Function) -> Value {
+        let mut captured = HashMap::new();
+        for frame in self.frames.iter().rev() {
+            for (name, variable) in frame {
+                captured
+                    .entry(name.clone())
+                    .or_insert_with(|| CapturedVariable {
+                        type_name: variable.type_name.clone(),
+                        value: variable.value.clone(),
+                        constant: variable.constant,
+                        alias_of: variable.alias_of.clone(),
+                        borrow_mutable: variable.borrow_mutable,
+                        borrowers: variable.borrowers.clone(),
+                        moved: variable.moved,
+                    });
+            }
+        }
+        Value::Function(std::rc::Rc::new(FunctionValue {
+            function,
+            captured: std::rc::Rc::new(std::cell::RefCell::new(captured)),
+        }))
+    }
+
+    fn invoke_function_value(
+        &mut self,
+        function: &FunctionValue,
+        arguments: Vec<Value>,
+        codeblocks: Vec<Value>,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
+        let capture_frame = function
+            .captured
+            .borrow()
+            .iter()
+            .map(|(name, variable)| {
+                (
+                    name.clone(),
+                    Variable {
+                        type_name: variable.type_name.clone(),
+                        value: variable.value.clone(),
+                        constant: variable.constant,
+                        alias_of: variable.alias_of.clone(),
+                        borrow_mutable: variable.borrow_mutable,
+                        borrowers: variable.borrowers.clone(),
+                        moved: variable.moved,
+                    },
+                )
+            })
+            .collect();
+        self.frames.push(capture_frame);
+        let result =
+            self.invoke_with_codeblocks(&function.function, arguments, codeblocks, line, column);
+        let updated = self.frames.pop().expect("closure capture frame");
+        *function.captured.borrow_mut() = updated
+            .into_iter()
+            .map(|(name, variable)| {
+                (
+                    name,
+                    CapturedVariable {
+                        type_name: variable.type_name,
+                        value: variable.value,
+                        constant: variable.constant,
+                        alias_of: variable.alias_of,
+                        borrow_mutable: variable.borrow_mutable,
+                        borrowers: variable.borrowers,
+                        moved: variable.moved,
+                    },
+                )
+            })
+            .collect();
+        result
     }
 
     fn call_builtin(
@@ -906,11 +2445,43 @@ impl<'a> Interpreter<'a> {
                 }
                 Ok(Value::None)
             }
-            _ => Err(Diagnostic::new(
-                format!("unknown function '{name}'"),
-                line,
-                column,
-            )),
+            "suppressForeverWarning" | "suppressDeprecationWarning" => {
+                let name = if name == "suppressForeverWarning" {
+                    "suppressForeverWarning"
+                } else {
+                    "suppressDeprecationWarning"
+                };
+                if !self.setup_in_progress {
+                    return Err(Diagnostic::new(
+                        format!("{name}() may only be called inside global setup(){{}}"),
+                        line,
+                        column,
+                    ));
+                }
+                if !arguments.is_empty() {
+                    return Err(Diagnostic::new(
+                        format!("{name}() takes no arguments"),
+                        line,
+                        column,
+                    ));
+                }
+                if name == "suppressForeverWarning" {
+                    self.forever_warning_suppressed = true;
+                } else {
+                    self.deprecation_warning_suppressed = true;
+                }
+                Ok(Value::None)
+            }
+            _ => {
+                if let Some(value) = crate::builtins::call(name, &arguments, line, column)? {
+                    return Ok(value);
+                }
+                Err(Diagnostic::new(
+                    format!("unknown function '{name}'"),
+                    line,
+                    column,
+                ))
+            }
         }
     }
 
@@ -967,6 +2538,57 @@ impl<'a> Interpreter<'a> {
                 }
                 Ok(true)
             }
+            Expression::Dot {
+                object: enum_name,
+                field: variant_name,
+                ..
+            } => {
+                if let Expression::Variable { name, .. } = enum_name.as_ref() {
+                    if self.program.enums.contains_key(name) {
+                        return Ok(matches!(value, Value::Enum(enum_value)
+                            if enum_value.enum_name == *name
+                                && enum_value.variant_name == *variant_name));
+                    }
+                }
+                let pattern_value = self.evaluate(pattern)?;
+                Ok(crate::value::values_equal(&pattern_value, value))
+            }
+            Expression::Call {
+                name,
+                arguments,
+                line,
+                column,
+            } => {
+                let Some((enum_name, variant_name)) = name.split_once('.') else {
+                    let pattern_value = self.evaluate(pattern)?;
+                    return Ok(crate::value::values_equal(&pattern_value, value));
+                };
+                let Value::Enum(enum_value) = value else {
+                    return Ok(false);
+                };
+                if enum_value.enum_name != enum_name || enum_value.variant_name != variant_name {
+                    return Ok(false);
+                }
+                if enum_value.fields.len() != arguments.len() {
+                    return Err(Diagnostic::new(
+                        format!(
+                            "enum pattern '{}.{}' expects {} field(s), received {}",
+                            enum_name,
+                            variant_name,
+                            enum_value.fields.len(),
+                            arguments.len()
+                        ),
+                        *line,
+                        *column,
+                    ));
+                }
+                for (argument, (_, field_value)) in arguments.iter().zip(&enum_value.fields) {
+                    if !self.match_pattern(argument, field_value, bindings)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
             _ => {
                 let pattern_value = self.evaluate(pattern)?;
                 Ok(crate::value::values_equal(&pattern_value, value))
@@ -1014,10 +2636,431 @@ impl<'a> Interpreter<'a> {
                     type_name: "str".to_string(),
                     value: Value::Str(message.to_string()),
                     constant: false,
+                    alias_of: None,
+                    borrow_mutable: false,
+                    borrowers: HashSet::new(),
+                    moved: false,
                 },
             );
             Ok(())
         }
+    }
+
+    fn invoke_module_function(
+        &mut self,
+        namespace: &str,
+        function_name: &str,
+        arguments: Vec<Value>,
+        codeblocks: Vec<Value>,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
+        let Some(mut module) = self.modules.remove(namespace) else {
+            return Err(Diagnostic::new(
+                format!("module '{namespace}' was not found"),
+                line,
+                column,
+            ));
+        };
+        let Some(function) = module.functions.get(function_name).cloned() else {
+            self.modules.insert(namespace.to_string(), module);
+            return Err(Diagnostic::new(
+                format!("module '{namespace}' has no function '{function_name}'"),
+                line,
+                column,
+            ));
+        };
+        let saved_frames = std::mem::replace(&mut self.frames, module.frames);
+        let saved_module = self.current_module.replace(namespace.to_string());
+        let result = self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
+        module.frames = std::mem::replace(&mut self.frames, saved_frames);
+        self.current_module = saved_module;
+        self.modules.insert(namespace.to_string(), module);
+        result
+    }
+
+    fn import_module(
+        &mut self,
+        path: &str,
+        alias: Option<&str>,
+        all: bool,
+        line: i32,
+        column: i32,
+    ) -> Result<(), Diagnostic> {
+        let name = crate::module::module_name(path);
+        if name.is_empty() {
+            return Err(Diagnostic::new("module path has no name", line, column));
+        }
+        let native = crate::module::is_native_library(path);
+        let key = if native {
+            path.to_string()
+        } else {
+            name.clone()
+        };
+        let namespace = alias.unwrap_or(&name).to_string();
+
+        if let Some(existing) = self.imported.get(&key).cloned() {
+            if existing != namespace {
+                let aliases: Vec<(String, (String, String))> = self
+                    .module_functions
+                    .iter()
+                    .filter(|(qualified, _)| qualified.starts_with(&format!("{existing}.")))
+                    .map(|(qualified, target)| {
+                        (
+                            format!("{namespace}{}", &qualified[existing.len()..]),
+                            target.clone(),
+                        )
+                    })
+                    .collect();
+                for (qualified, target) in aliases {
+                    self.module_functions.insert(qualified, target);
+                }
+                let fields: Vec<(String, Value)> = self
+                    .modules
+                    .get(&existing)
+                    .map(|module| {
+                        module
+                            .frames
+                            .iter()
+                            .rev()
+                            .flat_map(|frame| frame.iter())
+                            .map(|(name, variable)| (name.clone(), variable.value.clone()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if let Some(module) = self.modules.get_mut(&namespace) {
+                    for (field, value) in fields {
+                        module.frames[0].entry(field).or_insert(Variable {
+                            type_name: "any".to_string(),
+                            value,
+                            constant: true,
+                            alias_of: None,
+                            borrow_mutable: false,
+                            borrowers: HashSet::new(),
+                            moved: false,
+                        });
+                    }
+                }
+            }
+            if all {
+                self.import_all_module_functions(&namespace, line, column)?;
+            }
+            return Ok(());
+        }
+
+        if native {
+            self.load_native_module(path, &namespace, line, column)?;
+        } else {
+            let resolved = crate::module::resolve_module_path(&self.source_directory, path)
+                .ok_or_else(|| {
+                    Diagnostic::new(format!("module '{path}' was not found"), line, column)
+                })?;
+            let source = std::fs::read_to_string(&resolved).map_err(|error| {
+                Diagnostic::new(
+                    format!("could not read module '{path}': {error}"),
+                    line,
+                    column,
+                )
+            })?;
+            let report = crate::parse_library_from(&source, &resolved).map_err(|error| {
+                Diagnostic::new(
+                    format!(
+                        "{}:{}:{}: {}",
+                        resolved.display(),
+                        error.line,
+                        error.column,
+                        error.message
+                    ),
+                    line,
+                    column,
+                )
+            })?;
+            let mut module = Module {
+                display: resolved.display().to_string(),
+                frames: vec![HashMap::new()],
+                functions: report.program.functions.clone(),
+            };
+            if let Some(setup) = report.program.functions.get("setup").cloned() {
+                for parameter in &setup.parameters {
+                    let Some(default) = &parameter.default else {
+                        return Err(Diagnostic::new(
+                            "setup() parameters must have defaults",
+                            line,
+                            column,
+                        ));
+                    };
+                    let value = self.evaluate(default)?;
+                    let value =
+                        self.convert_with_type_bindings(value, &parameter.type_name, line, column)?;
+                    module.frames[0].insert(
+                        parameter.name.clone(),
+                        Variable {
+                            type_name: parameter.type_name.clone(),
+                            value,
+                            constant: false,
+                            alias_of: None,
+                            borrow_mutable: false,
+                            borrowers: HashSet::new(),
+                            moved: false,
+                        },
+                    );
+                }
+                self.modules.insert(namespace.clone(), module);
+                self.run_module_setup(&namespace, &setup, line, column)?;
+                module = self
+                    .modules
+                    .remove(&namespace)
+                    .expect("module still loaded");
+                self.modules.insert(namespace.clone(), module);
+            } else {
+                self.modules.insert(namespace.clone(), module);
+            }
+            for function_name in report.program.functions.keys() {
+                if function_name == "setup" || function_name == "main" {
+                    continue;
+                }
+                self.module_functions.insert(
+                    format!("{namespace}.{function_name}"),
+                    (namespace.clone(), function_name.clone()),
+                );
+            }
+        }
+        self.imported.insert(key, namespace.clone());
+        if all {
+            self.import_all_module_functions(&namespace, line, column)?;
+        }
+        Ok(())
+    }
+
+    fn run_module_setup(
+        &mut self,
+        namespace: &str,
+        setup: &Function,
+        line: i32,
+        column: i32,
+    ) -> Result<(), Diagnostic> {
+        let Some(mut module) = self.modules.remove(namespace) else {
+            return Ok(());
+        };
+        let saved_frames = std::mem::replace(&mut self.frames, module.frames);
+        let saved_module = self.current_module.replace(namespace.to_string());
+        let result = self.execute_statements(&setup.statements);
+        module.frames = std::mem::replace(&mut self.frames, saved_frames);
+        self.current_module = saved_module;
+        self.modules.insert(namespace.to_string(), module);
+        result.map(|_| ()).map_err(|error| {
+            Diagnostic::new(
+                format!(
+                    "{}:{}:{}: {}",
+                    "<module>", error.line, error.column, error.message
+                ),
+                line,
+                column,
+            )
+        })
+    }
+
+    fn import_all_module_functions(
+        &mut self,
+        namespace: &str,
+        line: i32,
+        column: i32,
+    ) -> Result<(), Diagnostic> {
+        let prefix = format!("{namespace}.");
+        let imports: Vec<(String, (String, String))> = self
+            .module_functions
+            .iter()
+            .filter(|(qualified, _)| qualified.starts_with(&prefix))
+            .filter_map(|(qualified, target)| {
+                let name = &qualified[prefix.len()..];
+                if name.is_empty() || name.contains('.') {
+                    None
+                } else {
+                    Some((name.to_string(), target.clone()))
+                }
+            })
+            .collect();
+        for (name, target) in imports {
+            if let Some(source) = self.wildcard_functions.get(&name) {
+                if source.0 != target.0 {
+                    return Err(Diagnostic::new(
+                        format!(
+                            "importAll() name conflict for '{name}' between modules '{}' and '{}'",
+                            source.0, target.0
+                        ),
+                        line,
+                        column,
+                    ));
+                }
+                continue;
+            }
+            if self.program.functions.contains_key(&name) {
+                return Err(Diagnostic::new(
+                    format!("importAll() name conflict for '{name}' with an existing function"),
+                    line,
+                    column,
+                ));
+            }
+            self.wildcard_functions.insert(name, target);
+        }
+        Ok(())
+    }
+
+    fn load_native_module(
+        &mut self,
+        path: &str,
+        namespace: &str,
+        line: i32,
+        column: i32,
+    ) -> Result<(), Diagnostic> {
+        let resolved = crate::module::resolve_native_path(&self.source_directory, path)
+            .unwrap_or_else(|| PathBuf::from(path));
+        let display = resolved.display().to_string();
+        let module =
+            crate::native::load(&display).map_err(|error| Diagnostic::new(error, line, column))?;
+        let mut module = module;
+
+        // Constants and registered types become namespace fields.
+        let mut module_frame = HashMap::new();
+        for (name, value) in &module.constants {
+            module_frame.insert(
+                name.clone(),
+                Variable {
+                    type_name: "int".to_string(),
+                    value: Value::Int(*value),
+                    constant: true,
+                    alias_of: None,
+                    borrow_mutable: false,
+                    borrowers: HashSet::new(),
+                    moved: false,
+                },
+            );
+        }
+        for (name, layout) in &module.types {
+            module_frame.insert(
+                name.clone(),
+                Variable {
+                    type_name: "str".to_string(),
+                    value: Value::Str(layout.clone()),
+                    constant: true,
+                    alias_of: None,
+                    borrow_mutable: false,
+                    borrowers: HashSet::new(),
+                    moved: false,
+                },
+            );
+        }
+        self.modules.insert(
+            namespace.to_string(),
+            Module {
+                display,
+                frames: vec![module_frame],
+                functions: HashMap::new(),
+            },
+        );
+        std::mem::swap(&mut self.native_constants, &mut module.constants);
+        std::mem::swap(&mut self.native_types, &mut module.types);
+        for (name, (address, signature)) in module.functions {
+            self.native_functions
+                .insert(format!("{namespace}.{name}"), (address, signature));
+        }
+        self.libraries.push(module.library);
+        Ok(())
+    }
+
+    fn call_native_function(
+        &mut self,
+        address: usize,
+        signature: &str,
+        arguments: Vec<Value>,
+        line: i32,
+        column: i32,
+    ) -> Result<Value, Diagnostic> {
+        use lynxer_ffi::{lynxer_ffi_call, lynxer_ffi_last_error, LynxerFfiArg, LynxerFfiResult};
+        use std::ffi::{c_void, CStr, CString};
+
+        let signature = CString::new(signature)
+            .map_err(|_| Diagnostic::new("invalid native function signature", line, column))?;
+        let text_storage: Vec<CString> = arguments
+            .iter()
+            .filter_map(|value| match value {
+                Value::Str(text) | Value::Char(text) => CString::new(text.as_str()).ok(),
+                _ => None,
+            })
+            .collect();
+        let mut text_index = 0usize;
+        let mut packed: Vec<LynxerFfiArg> = Vec::with_capacity(arguments.len());
+        for value in &arguments {
+            let mut argument = LynxerFfiArg {
+                tag: 5,
+                i: 0,
+                f: 0.0,
+                s: std::ptr::null(),
+                data: std::ptr::null(),
+                data_length: 0,
+                value: std::ptr::null(),
+            };
+            match value {
+                Value::Int(number) => {
+                    argument.tag = 0;
+                    argument.i = *number;
+                }
+                Value::Float(number) => {
+                    argument.tag = 1;
+                    argument.f = *number;
+                }
+                Value::Bool(flag) => {
+                    argument.tag = 2;
+                    argument.i = if *flag { 1 } else { 0 };
+                    argument.f = if *flag { 1.0 } else { 0.0 };
+                }
+                Value::Str(_) | Value::Char(_) => {
+                    argument.tag = 3;
+                    argument.s = text_storage[text_index].as_ptr();
+                    text_index += 1;
+                }
+                _ => {}
+            }
+            packed.push(argument);
+        }
+        let mut result = LynxerFfiResult {
+            tag: 0,
+            i: 0,
+            f: 0.0,
+            s: std::ptr::null(),
+            data: std::ptr::null(),
+            data_length: 0,
+            value: std::ptr::null(),
+        };
+        let status = unsafe {
+            lynxer_ffi_call(
+                address as *mut c_void,
+                signature.as_ptr(),
+                if packed.is_empty() {
+                    std::ptr::null()
+                } else {
+                    packed.as_ptr()
+                },
+                packed.len() as i64,
+                &mut result,
+            )
+        };
+        if status != 0 {
+            let message = unsafe { CStr::from_ptr(lynxer_ffi_last_error()) }
+                .to_string_lossy()
+                .into_owned();
+            return Err(Diagnostic::new(message, line, column));
+        }
+        Ok(match result.tag {
+            1 => Value::Int(result.i),
+            2 => Value::Float(result.f),
+            3 => Value::Str(
+                unsafe { CStr::from_ptr(result.s) }
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            _ => Value::None,
+        })
     }
 
     fn read_line(&self, line: i32, column: i32) -> Result<Value, Diagnostic> {
@@ -1043,6 +3086,168 @@ impl<'a> Interpreter<'a> {
                 column,
             )),
         }
+    }
+}
+
+fn statements_contain_break(statements: &[Statement]) -> bool {
+    statements.iter().any(|statement| match &statement.kind {
+        StatementKind::Break => true,
+        StatementKind::If {
+            branches,
+            else_body,
+        } => {
+            branches
+                .iter()
+                .any(|(_, body)| statements_contain_break(body))
+                || else_body
+                    .as_ref()
+                    .is_some_and(|body| statements_contain_break(body))
+        }
+        StatementKind::While { body, .. }
+        | StatementKind::DoWhile { body, .. }
+        | StatementKind::Iterate { body, .. }
+        | StatementKind::Forever { body }
+        | StatementKind::RangeFor { body, .. }
+        | StatementKind::For { body, .. } => statements_contain_break(body),
+        StatementKind::Switch { cases, .. } => cases
+            .iter()
+            .any(|case| statements_contain_break(&case.body)),
+        StatementKind::Try {
+            body,
+            catches,
+            finally,
+        } => {
+            statements_contain_break(body)
+                || catches
+                    .iter()
+                    .any(|catch| statements_contain_break(&catch.body))
+                || finally
+                    .as_ref()
+                    .is_some_and(|body| statements_contain_break(body))
+        }
+        _ => false,
+    })
+}
+
+fn get_vargroup_field(
+    object: &Value,
+    path: &[String],
+    line: i32,
+    column: i32,
+) -> Result<Value, Diagnostic> {
+    let Some((field_name, remaining)) = path.split_first() else {
+        return Ok(object.clone());
+    };
+    let fields = match object {
+        Value::Vargroup(fields) => fields.clone(),
+        Value::Struct(record) => record.fields.clone(),
+        _ => {
+            return Err(Diagnostic::new(
+                format!(
+                    "value of type '{}' has no field '{field_name}'",
+                    object.type_name()
+                ),
+                line,
+                column,
+            ));
+        }
+    };
+    let field = fields
+        .borrow()
+        .iter()
+        .find(|(name, _)| name == field_name)
+        .map(|(_, field)| field.value.clone())
+        .ok_or_else(|| {
+            Diagnostic::new(
+                format!("vargroup has no field '{field_name}'"),
+                line,
+                column,
+            )
+        })?;
+    get_vargroup_field(&field, remaining, line, column)
+}
+
+fn set_vargroup_field(
+    object: &Value,
+    path: &[String],
+    assigned_type: Option<&str>,
+    value: Value,
+    line: i32,
+    column: i32,
+) -> Result<(), Diagnostic> {
+    let Some((field_name, remaining)) = path.split_first() else {
+        return Err(Diagnostic::new("invalid field assignment", line, column));
+    };
+    let fields = match object {
+        Value::Vargroup(fields) => {
+            if assigned_type.is_none() {
+                return Err(Diagnostic::new(
+                    "Vargroup and legacy class-field assignment requires an explicit type",
+                    line,
+                    column,
+                ));
+            }
+            fields.clone()
+        }
+        Value::Struct(record) => record.fields.clone(),
+        _ => {
+            return Err(Diagnostic::new(
+                format!(
+                    "value of type '{}' has no field '{field_name}'",
+                    object.type_name()
+                ),
+                line,
+                column,
+            ));
+        }
+    };
+    if remaining.is_empty() {
+        let mut fields = fields.borrow_mut();
+        let (_, field) = fields
+            .iter_mut()
+            .find(|(name, _)| name == field_name)
+            .ok_or_else(|| {
+                Diagnostic::new(
+                    format!("vargroup has no field '{field_name}'"),
+                    line,
+                    column,
+                )
+            })?;
+        if field.constant {
+            return Err(Diagnostic::new(
+                format!("Field '{field_name}' of instance '' is const and cannot be changed"),
+                line,
+                column,
+            ));
+        }
+        if assigned_type.is_some_and(|assigned_type| field.type_name != assigned_type) {
+            return Err(Diagnostic::new(
+                format!(
+                    "Field '{field_name}' of instance '' is declared as '{}' but received a '{}' value",
+                    field.type_name,
+                    value.type_name()
+                ),
+                line,
+                column,
+            ));
+        }
+        field.value = convert(value, &field.type_name, line, column)?;
+        return Ok(());
+    }
+    let nested = get_vargroup_field(object, std::slice::from_ref(field_name), line, column)?;
+    set_vargroup_field(&nested, remaining, assigned_type, value, line, column)
+}
+
+fn compound_operator(operator: &str) -> Option<&'static str> {
+    match operator {
+        "+=" => Some("+"),
+        "-=" => Some("-"),
+        "*=" => Some("*"),
+        "/=" => Some("/"),
+        "%=" => Some("%"),
+        "**=" => Some("**"),
+        "/%=" => Some("/%"),
+        _ => None,
     }
 }
 

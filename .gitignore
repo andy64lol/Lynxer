@@ -30,3 +30,8 @@ editors/
 
 # private diary (not for the remote)
 diary/
+
+# Fixtures generate these scratch files when the example suite runs.
+lynxer/examples/.lynxer_scratch_*
+lynxer/examples/.lynxer_server_tls/
+lynxer/examples/lynxer_scratch_*

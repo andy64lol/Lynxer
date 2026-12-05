@@ -227,6 +227,10 @@ LYNXER_CARGO ?= cargo
 # --- Wynxer: the separate web language (Rust crate in wynxer/) --------------
 WYNXER_DIR := wynxer
 WYNXER_CARGO ?= $(LYNXER_CARGO)
+RUST_LYNXER_DIR := rust-lynxer
+RUST_LYNXER_MANIFEST := $(RUST_LYNXER_DIR)/Cargo.toml
+RUST_LYNXER_BIN := $(RUST_LYNXER_DIR)/target/release/lynxer-rust$(if $(LYNXER_ON_WINDOWS),.exe,)
+RUST_LYNXER_CARGO ?= $(LYNXER_CARGO)
 WYNXER_TARGET_DIR := $(WYNXER_DIR)/target
 WYNXER_BIN := $(WYNXER_TARGET_DIR)/release/wynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
 
@@ -430,7 +434,7 @@ SYSCALL_ARCH := $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/
 endif
 SYSCALL_OTHER_ARCH := $(if $(filter amd64,$(SYSCALL_ARCH)),arm64,amd64)
 
-.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll help
+.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer testRustLynxer checkRustLynxer lintRustLynxer cleanRustLynxer help
 .PHONY: buildStdlib dist sdk benchLynxer testLynxerEmit where checkAur srcinfo
 .PHONY: buildWynxer testWynxer checkWynxer cleanWynxer buildBobcat testBobcat checkBobcat cleanBobcat
 .PHONY: lint lintWynxer lintBobcat lintPython
@@ -580,6 +584,28 @@ rustToolchain:
 	echo "make: cargo is required to build Wynxer and Bobcat, but it was not found on PATH."; \
 	echo "make: install a Rust toolchain (e.g. rustup) and run make again."; \
 	exit 1; }
+
+# Rust Lynxer: the interpreter rewrite. It reuses the Rust lexer/ABI crates and
+# can load the same native stdlib modules as the C++ interpreter.
+buildRustLynxer: rustToolchain
+	$(RUST_LYNXER_CARGO) build --release --manifest-path $(RUST_LYNXER_MANIFEST)
+	@echo "✓ Rust Lynxer build complete: $(abspath $(RUST_LYNXER_BIN))"
+
+testRustLynxer: rustToolchain
+	$(RUST_LYNXER_CARGO) test --manifest-path $(RUST_LYNXER_MANIFEST)
+	@echo "✓ Rust Lynxer tests passed."
+
+checkRustLynxer: buildRustLynxer buildLynxer buildStdlib
+	@"$(RUST_LYNXER_BIN)" --version
+	@python3 $(RUST_LYNXER_DIR)/parity.py
+
+lintRustLynxer: rustToolchain
+	$(RUST_LYNXER_CARGO) clippy --manifest-path $(RUST_LYNXER_MANIFEST) --all-targets -- -D warnings
+	@echo "✓ Rust Lynxer lint clean."
+
+cleanRustLynxer:
+	@rm -rf $(RUST_LYNXER_DIR)/target
+	@echo "✓ Cleaned Rust Lynxer build artifacts."
 
 buildWynxer: rustToolchain
 	$(WYNXER_CARGO) build --release --manifest-path $(WYNXER_DIR)/Cargo.toml
@@ -1447,6 +1473,10 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [LE000 vargroupAn
 	@rm -f $(CLYX_TMP)_stdin $(CLYX_TMP)_tui_stdin
 	@echo "lynxer smoke test passed"
 
+ifeq ($(LYNXER_RUST),1)
+testLynxer: testRustLynxer checkRustLynxer
+endif
+
 # Run bounded, real-window graphics and game smoke tests. The caller must
 # provide an X11 display with an OpenGL implementation (CI uses Xvfb + Mesa).
 testLynxerGui: lynxerToolchain $(LYNXER_TARGET) $(LYNXER_NATIVE_BUILT)
@@ -1665,6 +1695,9 @@ help:
 	@echo "  make dist                              Bundle a relocatable runtime into dist/"
 	@echo "  make sdk                               Stage the embedding SDK headers/libs"
 	@echo "  make buildWynxer                       Build the Wynxer web language (release)"
+	@echo "  make buildRustLynxer                   Build the Rust interpreter port"
+	@echo "  make testRustLynxer                    Run the Rust port's tests"
+	@echo "  make checkRustLynxer                   Build both interpreters and run the parity harness"
 	@echo "  make buildBobcat                       Build the unified Bobcat IDE (terminal + GUI)"
 	@echo "  make buildAll                          Everything (same as build)"
 	@echo ""

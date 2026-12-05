@@ -4,12 +4,14 @@
 //! with different semantics.
 
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use lynxer_lexer::{Token, TokenKind};
 
 use crate::ast::{
-    CatchClause, CatchSelector, Expression, Function, InterpPart, Parameter, Program, Statement,
-    StatementKind, SwitchCase,
+    CatchClause, CatchSelector, ClassDefinition, ClassField, EnumDefinition, EnumField,
+    EnumVariant, Expression, Function, InterpPart, Parameter, Program, Statement, StatementKind,
+    StructDefinition, SwitchCase, TemplateDefinition, VargroupField,
 };
 use crate::error::{named_code_for, Diagnostic, Warning};
 
@@ -42,6 +44,7 @@ const SCALAR_TYPES: &[&str] = &[
     "function",
     "functionAddress",
     "bytes",
+    "vargroup",
 ];
 
 #[derive(Debug)]
@@ -55,6 +58,14 @@ pub struct Parser {
     index: usize,
     warnings: Vec<Warning>,
     loop_depth: i32,
+    enums: HashMap<String, EnumDefinition>,
+    structs: HashMap<String, StructDefinition>,
+    templates: HashMap<String, TemplateDefinition>,
+    classes: HashMap<String, ClassDefinition>,
+    named_types: HashSet<String>,
+    generic_type_names: HashSet<String>,
+    current_constructor_parent: Option<String>,
+    source_path: Option<PathBuf>,
 }
 
 impl Parser {
@@ -64,14 +75,78 @@ impl Parser {
             index: 0,
             warnings: Vec::new(),
             loop_depth: 0,
+            enums: HashMap::new(),
+            structs: HashMap::new(),
+            templates: HashMap::new(),
+            classes: HashMap::new(),
+            named_types: HashSet::new(),
+            generic_type_names: HashSet::new(),
+            current_constructor_parent: None,
+            source_path: None,
         }
     }
 
-    pub fn parse(mut self) -> Result<ParseOutput, Diagnostic> {
+    pub fn with_source_path(mut self, path: &Path) -> Self {
+        self.source_path = Some(path.to_path_buf());
+        self
+    }
+
+    /// Parse an entry-point program: `fn main()` is required.
+    pub fn parse(self) -> Result<ParseOutput, Diagnostic> {
+        self.parse_with(true)
+    }
+
+    /// Parse a source module. Modules have no entry point, so `fn main()` is
+    /// optional (and ignored if present), matching `Parser::parseProgram(false, ...)`.
+    pub fn parse_library(self) -> Result<ParseOutput, Diagnostic> {
+        self.parse_with(false)
+    }
+
+    fn parse_with(mut self, require_main: bool) -> Result<ParseOutput, Diagnostic> {
+        let source_path = self.source_path.clone();
+        self.tokens = expand_macros(self.tokens, source_path.as_deref())?;
         let mut functions: HashMap<String, Function> = HashMap::new();
         while self.current().kind != TokenKind::End {
             let start = self.current().clone();
             let keyword = start.text.clone();
+            if keyword == "enum" {
+                let definition = self.parse_enum_definition()?;
+                let name = definition.name.clone();
+                if self.enums.insert(name.clone(), definition).is_some() {
+                    return Err(self.fail_at(format!("duplicate enum '{name}'"), &start));
+                }
+                self.named_types.insert(name);
+                continue;
+            }
+            if keyword == "struct" {
+                let definition = self.parse_struct_definition()?;
+                let name = definition.name.clone();
+                if self.structs.insert(name.clone(), definition).is_some() {
+                    return Err(self.fail_at(format!("duplicate named type '{name}'"), &start));
+                }
+                self.named_types.insert(name);
+                continue;
+            }
+            if keyword == "template" {
+                let definition = self.parse_template_definition()?;
+                let name = definition.name.clone();
+                if self.named_types.contains(&name) {
+                    return Err(self.fail_at(format!("duplicate named type '{name}'"), &start));
+                }
+                self.named_types.insert(name.clone());
+                self.templates.insert(name, definition);
+                continue;
+            }
+            if keyword == "class" {
+                let definition = self.parse_class_definition()?;
+                let name = definition.name.clone();
+                if self.named_types.contains(&name) {
+                    return Err(self.fail_at(format!("duplicate named type '{name}'"), &start));
+                }
+                self.named_types.insert(name.clone());
+                self.classes.insert(name, definition);
+                continue;
+            }
             if matches!(keyword.as_str(), "fn" | "func" | "global")
                 && self.peek(1).kind == TokenKind::Identifier
                 && self.peek(2).text == "("
@@ -84,16 +159,22 @@ impl Parser {
                         function.column,
                     ));
                 }
-                functions.insert(function.name.clone(), function);
+                let name = function.name.clone();
+                collect_nested_functions(&function, &name, &mut functions);
+                functions.insert(name, function);
                 continue;
             }
-            if matches!(
-                keyword.as_str(),
-                "struct" | "template" | "class" | "enum" | "export"
-            ) {
-                return Err(self.fail(format!(
-                    "the Rust port does not implement top-level '{keyword}' declarations yet; see rust-lynxer/TODO.md"
-                )));
+            if keyword == "export" {
+                let function = self.parse_export()?;
+                if functions.contains_key(&function.name) {
+                    return Err(Diagnostic::new(
+                        format!("duplicate function '{}'", function.name),
+                        function.line,
+                        function.column,
+                    ));
+                }
+                functions.insert(function.name.clone(), function);
+                continue;
             }
             return Err(self.fail("expected top-level function declaration"));
         }
@@ -105,11 +186,17 @@ impl Parser {
                 self.current().column,
             ));
         }
-        if !functions.contains_key("main") {
+        if require_main && !functions.contains_key("main") {
             return Err(self.fail("program must define fn main()"));
         }
         Ok(ParseOutput {
-            program: Program { functions },
+            program: Program {
+                functions,
+                enums: self.enums,
+                structs: self.structs,
+                templates: self.templates,
+                classes: self.classes,
+            },
             warnings: self.warnings,
         })
     }
@@ -184,6 +271,20 @@ impl Parser {
         Ok(self.advance())
     }
 
+    fn expect_string(&mut self, message: &str) -> Result<Token, Diagnostic> {
+        if !matches!(
+            self.current().kind,
+            TokenKind::String | TokenKind::InterpString
+        ) {
+            return Err(Diagnostic::new(
+                message,
+                self.current().line,
+                self.current().column,
+            ));
+        }
+        Ok(self.advance())
+    }
+
     fn fail(&self, message: impl Into<String>) -> Diagnostic {
         Diagnostic::new(message, self.current().line, self.current().column)
     }
@@ -192,8 +293,367 @@ impl Parser {
         Diagnostic::new(message, token.line, token.column)
     }
 
+    fn warn(&mut self, message: impl Into<String>, token: &Token) {
+        self.warnings
+            .push(Warning::new(message, token.line, token.column));
+    }
+
     fn is_type_name(&self, token: &Token) -> bool {
-        token.kind == TokenKind::Identifier && SCALAR_TYPES.contains(&token.text.as_str())
+        token.kind == TokenKind::Identifier
+            && (SCALAR_TYPES.contains(&token.text.as_str())
+                || self.named_types.contains(&token.text)
+                || self.generic_type_names.contains(&token.text))
+    }
+
+    fn parse_enum_definition(&mut self) -> Result<EnumDefinition, Diagnostic> {
+        let keyword = self.advance();
+        let name = self.expect_identifier("expected enum name")?;
+        if self.named_types.contains(&name.text) {
+            return Err(self.fail_at(format!("duplicate named type '{}'", name.text), &name));
+        }
+
+        self.expect_symbol("=", "expected '=' after enum name")?;
+        self.expect_symbol("[", "expected '[' before enum variants")?;
+        let mut variants = Vec::new();
+        let mut variant_names = HashSet::new();
+        while !self.check_symbol("]") {
+            let variant_name = self.expect_identifier("expected enum variant name")?;
+            if !variant_names.insert(variant_name.text.clone()) {
+                return Err(self.fail_at(
+                    format!("duplicate enum variant '{}'", variant_name.text),
+                    &variant_name,
+                ));
+            }
+            let mut fields = Vec::new();
+            let mut field_names = HashSet::new();
+            if self.match_symbol("(") {
+                if !self.check_symbol(")") {
+                    loop {
+                        let type_name = self.parse_type_name("expected enum payload type")?;
+                        let field_name = self.expect_identifier("expected enum payload name")?;
+                        if !field_names.insert(field_name.text.clone()) {
+                            return Err(self.fail_at(
+                                format!("duplicate enum field '{}'", field_name.text),
+                                &field_name,
+                            ));
+                        }
+                        fields.push(EnumField {
+                            type_name,
+                            name: field_name.text,
+                        });
+                        if !self.match_symbol(",") {
+                            break;
+                        }
+                    }
+                }
+                self.expect_symbol(")", "expected ')' after enum payload")?;
+            }
+            variants.push(EnumVariant {
+                name: variant_name.text,
+                fields,
+            });
+            if !self.match_symbol(",") {
+                break;
+            }
+        }
+        self.expect_symbol("]", "expected ']' after enum variants")?;
+        self.expect_symbol("{", "expected '{' after enum variants")?;
+        let mut depth = 1usize;
+        while depth > 0 {
+            if self.current().kind == TokenKind::End {
+                return Err(self.fail_at("unterminated enum body", &keyword));
+            }
+            if self.match_symbol("{") {
+                depth += 1;
+            } else if self.match_symbol("}") {
+                depth -= 1;
+            } else {
+                self.advance();
+            }
+        }
+        Ok(EnumDefinition {
+            name: name.text,
+            variants,
+        })
+    }
+
+    fn parse_struct_definition(&mut self) -> Result<StructDefinition, Diagnostic> {
+        self.advance();
+        let name = self.expect_identifier("expected struct name")?;
+        if self.named_types.contains(&name.text) {
+            return Err(self.fail_at(format!("duplicate named type '{}'", name.text), &name));
+        }
+
+        self.expect_symbol("{", "expected '{' before struct fields")?;
+        let mut fields = Vec::new();
+        let mut field_names = HashSet::new();
+        while !self.check_symbol("}") {
+            if self.current().kind == TokenKind::End {
+                return Err(self.fail_at("unterminated struct definition", &name));
+            }
+            let type_name = self.parse_type_name("expected struct field type")?;
+            let field_name = self.expect_identifier("expected struct field name")?;
+            if !field_names.insert(field_name.text.clone()) {
+                return Err(self.fail_at(
+                    format!("duplicate struct field '{}'", field_name.text),
+                    &field_name,
+                ));
+            }
+            self.expect_symbol(";", "expected ';' after struct field")?;
+            fields.push(EnumField {
+                type_name,
+                name: field_name.text,
+            });
+        }
+        self.expect_symbol("}", "expected '}' after struct definition")?;
+        Ok(StructDefinition {
+            name: name.text,
+            fields,
+        })
+    }
+
+    fn parse_template_definition(&mut self) -> Result<TemplateDefinition, Diagnostic> {
+        self.advance();
+        let name = self.expect_identifier("expected template name")?;
+        if self.named_types.contains(&name.text) {
+            return Err(self.fail_at(format!("duplicate named type '{}'", name.text), &name));
+        }
+        self.expect_symbol("(", "expected '(' after template name")?;
+        let parameters = self.parse_parameters()?;
+        if matches!(name.text.as_str(), "setup" | "main")
+            && parameters
+                .iter()
+                .any(|parameter| parameter.infers_generic_type)
+        {
+            return Err(self.fail_at(
+                "entry-point functions cannot use generic type parameters",
+                &name,
+            ));
+        }
+        let mut names = HashSet::new();
+        let mut fields = Vec::with_capacity(parameters.len());
+        for parameter in parameters {
+            if !names.insert(parameter.name.clone()) {
+                return Err(self.fail_at(
+                    format!("duplicate template parameter '{}'", parameter.name),
+                    &name,
+                ));
+            }
+            if parameter.default.is_some() {
+                return Err(self.fail_at("template parameters cannot have default values", &name));
+            }
+            fields.push(crate::ast::EnumField {
+                type_name: parameter.type_name,
+                name: parameter.name,
+            });
+        }
+        let parent = if self.match_keyword("extending") {
+            let parent =
+                self.expect_identifier("expected parent template name after 'extending'")?;
+            if !self.templates.contains_key(&parent.text) {
+                return Err(self.fail_at(
+                    format!(
+                        "unknown parent template '{}' (declare it before '{}')",
+                        parent.text, name.text
+                    ),
+                    &parent,
+                ));
+            }
+            Some(parent.text)
+        } else {
+            None
+        };
+        self.expect_symbol("{", "expected '{' before template body")?;
+        let mut field_names = names;
+        let mut extra_fields = Vec::new();
+        let mut methods = Vec::new();
+        let mut method_names = HashSet::new();
+        while !self.check_symbol("}") {
+            if self.current().kind == TokenKind::End {
+                return Err(self.fail_at("unterminated template definition", &name));
+            }
+            if matches!(self.current().text.as_str(), "fn" | "local")
+                && self.peek(1).kind == TokenKind::Identifier
+                && self.peek(2).text == "("
+            {
+                let keyword = self.current().text.clone();
+                let method = self.parse_function(&keyword)?;
+                if method.name == "init" {
+                    return Err(self.fail_at(
+                        "a template declares constructor parameters in its header; 'init' methods are not allowed",
+                        &name,
+                    ));
+                }
+                if !method_names.insert(method.name.clone()) {
+                    return Err(self.fail_at(
+                        format!("duplicate template method '{}'", method.name),
+                        &name,
+                    ));
+                }
+                methods.push(method);
+                continue;
+            }
+            let constant = self.match_keyword("const");
+            let type_name = self.parse_type_name("expected template field type")?;
+            let field = self.expect_identifier("expected template field name")?;
+            if !field_names.insert(field.text.clone()) {
+                return Err(self.fail_at(
+                    format!(
+                        "template parameter or field '{}' is already declared",
+                        field.text
+                    ),
+                    &field,
+                ));
+            }
+            let initializer = if self.match_symbol("=") {
+                Some(self.parse_expression()?)
+            } else {
+                None
+            };
+            self.expect_symbol(";", "expected ';' after template field")?;
+            extra_fields.push(ClassField {
+                type_name,
+                name: field.text,
+                constant,
+                initializer,
+            });
+        }
+        self.advance();
+        Ok(TemplateDefinition {
+            name: name.text,
+            parent,
+            parameters: fields,
+            fields: extra_fields,
+            methods,
+        })
+    }
+
+    fn parse_class_definition(&mut self) -> Result<ClassDefinition, Diagnostic> {
+        let keyword = self.advance();
+        self.warn(
+            "'class' declarations are deprecated; use 'template'",
+            &keyword,
+        );
+        let name = self.expect_identifier("expected class name")?;
+        if self.named_types.contains(&name.text) {
+            return Err(self.fail_at(format!("duplicate named type '{}'", name.text), &name));
+        }
+        let parent = if self.match_keyword("extends") {
+            let parent = self.expect_identifier("expected parent class name after 'extends'")?;
+            if !self.classes.contains_key(&parent.text) {
+                return Err(self.fail_at(
+                    format!(
+                        "unknown parent class '{}' (declare it before '{}')",
+                        parent.text, name.text
+                    ),
+                    &parent,
+                ));
+            }
+            Some(parent.text)
+        } else {
+            None
+        };
+        self.expect_symbol("{", "expected '{' before class body")?;
+        let mut fields = Vec::new();
+        let mut field_names = HashSet::new();
+        let mut methods = Vec::new();
+        let mut method_names = HashSet::new();
+        while !self.check_symbol("}") {
+            if self.current().kind == TokenKind::End {
+                return Err(self.fail_at("unterminated class definition", &name));
+            }
+            if matches!(self.current().text.as_str(), "fn" | "local")
+                && self.peek(1).kind == TokenKind::Identifier
+                && self.peek(2).text == "("
+            {
+                let keyword = self.current().text.clone();
+                let is_constructor = self.peek(1).text == "init";
+                let previous_parent = std::mem::replace(
+                    &mut self.current_constructor_parent,
+                    is_constructor.then(|| parent.clone()).flatten(),
+                );
+                let parsed_method = self.parse_function(&keyword);
+                self.current_constructor_parent = previous_parent;
+                let method = parsed_method?;
+                if !method_names.insert(method.name.clone()) {
+                    return Err(
+                        self.fail_at(format!("duplicate class method '{}'", method.name), &name)
+                    );
+                }
+                methods.push(method);
+                continue;
+            }
+            let constant = self.match_keyword("const");
+            let type_name = self.parse_type_name("expected class field type")?;
+            let field = self.expect_identifier("expected class field name")?;
+            if !field_names.insert(field.text.clone()) {
+                return Err(self.fail_at(format!("duplicate class field '{}'", field.text), &field));
+            }
+            let initializer = if self.match_symbol("=") {
+                Some(self.parse_expression()?)
+            } else {
+                None
+            };
+            self.expect_symbol(";", "expected ';' after class field")?;
+            fields.push(ClassField {
+                type_name,
+                name: field.text,
+                constant,
+                initializer,
+            });
+        }
+        self.advance();
+        Ok(ClassDefinition {
+            name: name.text,
+            parent,
+            fields,
+            methods,
+        })
+    }
+
+    fn parse_export(&mut self) -> Result<Function, Diagnostic> {
+        self.advance();
+        let signature =
+            self.expect_string("expected a quoted C signature string after 'export'")?;
+        let name = self.expect_identifier("expected exported function name")?;
+        if name.text == "setup" || name.text == "main" {
+            return Err(self.fail_at(
+                format!("cannot export entry-point function '{}'", name.text),
+                &name,
+            ));
+        }
+        self.expect_symbol("(", "expected '(' after exported function name")?;
+        let parameters = self.parse_parameters()?;
+        let return_type = if self.match_symbol("-") {
+            self.expect_symbol(">", "expected '>' after '-' in return type")?;
+            Some(self.parse_type_name("expected return type after '->'")?)
+        } else if self.match_symbol(":") {
+            Some(self.parse_type_name("expected return type after ':'")?)
+        } else {
+            None
+        };
+        if self.looks_like_codeblock_signature() {
+            return Err(self.fail_at(
+                "exported functions cannot declare codeblock parameters",
+                &name,
+            ));
+        }
+        let function = Function {
+            name: name.text.clone(),
+            parameters,
+            codeblock_parameters: Vec::new(),
+            return_type,
+            statements: Vec::new(),
+            line: name.line,
+            column: name.column,
+        };
+        check_export_compatibility(&signature.text, &function)
+            .map_err(|message| self.fail_at(message, &name))?;
+        let statements = self.parse_block("function body")?;
+        Ok(Function {
+            statements,
+            ..function
+        })
     }
 
     fn is_declaration_start(&self) -> bool {
@@ -222,8 +682,9 @@ impl Parser {
     // --- declarations ---------------------------------------------------------
 
     fn parse_function(&mut self, keyword: &str) -> Result<Function, Diagnostic> {
+        let outer_generic_types = self.generic_type_names.clone();
         let keyword_token = self.advance();
-        if keyword != "fn" {
+        if keyword != "fn" && keyword != "lambda" && keyword != "async" {
             self.warnings.push(Warning::new(
                 format!("'{keyword}' function declarations are deprecated; use 'fn'"),
                 keyword_token.line,
@@ -241,15 +702,86 @@ impl Parser {
         } else {
             None
         };
+        let mut codeblock_parameters = Vec::new();
+        let mut codeblock_names = HashSet::new();
+        while self.looks_like_codeblock_signature() {
+            let names = self.parse_codeblock_signature()?;
+            for block_name in names {
+                if !codeblock_names.insert(block_name.clone()) {
+                    return Err(self.fail_at(
+                        format!("duplicate codeblock parameter '{block_name}'"),
+                        &name,
+                    ));
+                }
+                if parameters
+                    .iter()
+                    .any(|parameter| parameter.name == block_name)
+                {
+                    return Err(self.fail_at(
+                        format!("duplicate function parameter/codeblock name '{block_name}'"),
+                        &name,
+                    ));
+                }
+                codeblock_parameters.push(block_name);
+            }
+        }
+        if matches!(name.text.as_str(), "setup" | "main") && !codeblock_parameters.is_empty() {
+            return Err(self.fail_at(
+                "entry-point functions cannot declare codeblock parameters",
+                &name,
+            ));
+        }
         let statements = self.parse_block("function body")?;
+        self.generic_type_names = outer_generic_types;
         Ok(Function {
             name: name.text,
             parameters,
+            codeblock_parameters,
             return_type,
             statements,
             line: name.line,
             column: name.column,
         })
+    }
+
+    fn looks_like_codeblock_signature(&self) -> bool {
+        if !self.check_symbol("{") {
+            return false;
+        }
+        let mut depth = 0usize;
+        for index in self.index..self.tokens.len() {
+            if self.tokens[index].text == "{" {
+                depth += 1;
+            } else if self.tokens[index].text == "}" {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return self
+                        .tokens
+                        .get(index + 1)
+                        .is_some_and(|token| token.text == "{");
+                }
+            }
+        }
+        false
+    }
+
+    fn parse_codeblock_signature(&mut self) -> Result<Vec<String>, Diagnostic> {
+        self.expect_symbol("{", "expected '{' before codeblock parameters")?;
+        let mut names = Vec::new();
+        while !self.check_symbol("}") {
+            names.push(
+                self.expect_identifier("expected codeblock parameter name")?
+                    .text,
+            );
+            if !self.match_symbol(",") {
+                break;
+            }
+            if self.check_symbol("}") {
+                return Err(self.fail("expected codeblock parameter after ','"));
+            }
+        }
+        self.expect_symbol("}", "expected '}' after codeblock parameters")?;
+        Ok(names)
     }
 
     fn parse_parameters(&mut self) -> Result<Vec<Parameter>, Diagnostic> {
@@ -259,7 +791,29 @@ impl Parser {
         if !self.check_symbol(")") {
             loop {
                 let mut type_name = String::from("any");
-                if self.is_type_name(self.current()) && self.peek(1).kind == TokenKind::Identifier {
+                let mut infers_generic_type = false;
+                if self.match_keyword("type") {
+                    let generic_type = self.expect_identifier("expected generic type name")?;
+                    if self.named_types.contains(&generic_type.text)
+                        || SCALAR_TYPES.contains(&generic_type.text.as_str())
+                    {
+                        return Err(self.fail_at(
+                            format!(
+                                "generic type name '{}' conflicts with an existing type",
+                                generic_type.text
+                            ),
+                            &generic_type,
+                        ));
+                    }
+                    if !self.match_keyword("of") {
+                        return Err(self.fail("expected 'of' after generic type name"));
+                    }
+                    type_name = generic_type.text.clone();
+                    self.generic_type_names.insert(generic_type.text);
+                    infers_generic_type = true;
+                } else if self.is_type_name(self.current())
+                    && self.peek(1).kind == TokenKind::Identifier
+                {
                     type_name = self.advance().text;
                 }
                 let name = self.expect_identifier("expected parameter name")?;
@@ -269,6 +823,12 @@ impl Parser {
                     );
                 }
                 let default = if self.match_symbol("=") {
+                    if infers_generic_type {
+                        return Err(self.fail_at(
+                            "a generic type parameter cannot have a default value",
+                            &name,
+                        ));
+                    }
                     saw_default = true;
                     Some(self.parse_expression()?)
                 } else {
@@ -284,6 +844,7 @@ impl Parser {
                     type_name,
                     name: name.text,
                     default,
+                    infers_generic_type,
                 });
                 if !self.match_symbol(",") {
                     break;
@@ -327,6 +888,38 @@ impl Parser {
         let start = self.current().clone();
         let text = start.text.clone();
         match text.as_str() {
+            "build" => {
+                self.advance();
+                let template = self.expect_identifier("expected template name after 'build'")?;
+                if !self.templates.contains_key(&template.text) {
+                    return Err(self.fail_at(
+                        format!("unknown or unsupported template '{}'", template.text),
+                        &template,
+                    ));
+                }
+                self.expect_symbol("(", "expected '(' after template name")?;
+                let arguments = self.parse_arguments()?;
+                if !self.match_keyword("named") {
+                    return Err(self.fail("expected 'named' after build arguments"));
+                }
+                let variable = self.expect_identifier("expected variable name after 'named'")?;
+                self.expect_symbol(";", "expected ';' after build statement")?;
+                return Ok(Statement {
+                    kind: StatementKind::Declare {
+                        type_name: template.text.clone(),
+                        name: variable.text,
+                        value: Expression::New {
+                            type_name: template.text,
+                            arguments,
+                            line: template.line,
+                            column: template.column,
+                        },
+                        constant: false,
+                    },
+                    line: template.line,
+                    column: template.column,
+                });
+            }
             "const" => {
                 self.advance();
                 return self.parse_declaration(true);
@@ -372,8 +965,42 @@ impl Parser {
                     column: start.column,
                 });
             }
-            "exec" | "import" | "importAs" | "importAll" | "shared" | "codeblock" | "build"
-            | "super" | "fn" | "func" | "global" | "local" | "lambda" | "async" | "await" => {
+            "super" => {
+                self.advance();
+                let Some(parent) = self.current_constructor_parent.clone() else {
+                    return Err(self.fail_at(
+                        "super(...) is only valid inside an init() constructor of a class that extends another class",
+                        &start,
+                    ));
+                };
+                self.expect_symbol("(", "expected '(' after 'super'")?;
+                let arguments = self.parse_arguments()?;
+                self.expect_symbol(";", "expected ';' after super constructor call")?;
+                return Ok(Statement {
+                    kind: StatementKind::SuperConstructor { parent, arguments },
+                    line: start.line,
+                    column: start.column,
+                });
+            }
+            "import" | "importAs" | "importAll" => return self.parse_import(&text, &start),
+            "fn" | "func" | "lambda" | "local" | "async" => {
+                if self.peek(1).kind == TokenKind::Identifier && self.peek(2).text == "(" {
+                    let function = self.parse_function(&text)?;
+                    return Ok(Statement {
+                        kind: StatementKind::NestedFunction(function),
+                        line: start.line,
+                        column: start.column,
+                    });
+                }
+                return Err(self.fail_at(
+                    format!("the Rust port does not implement '{text}' statements yet; see rust-lynxer/TODO.md"),
+                    &start,
+                ));
+            }
+            "exec" => return self.parse_exec(),
+            "codeblock" => return self.parse_codeblock_declaration(),
+            "shared" => return self.parse_shared_declaration(&start),
+            "await" => {
                 return Err(self.fail_at(
                     format!("the Rust port does not implement '{text}' statements yet; see rust-lynxer/TODO.md"),
                     &start,
@@ -385,12 +1012,48 @@ impl Parser {
         if self.is_declaration_start() {
             return self.parse_declaration(false);
         }
+        if self.is_typed_field_assignment_start() {
+            return self.parse_field_assignment(&start);
+        }
         if self.looks_like_call() {
             let expression = self.parse_expression()?;
             if !matches!(expression, Expression::Call { .. }) {
                 return Err(self.fail("expected assignment or call"));
             }
-            self.expect_symbol(";", "expected ';' after call")?;
+            let mut codeblocks = Vec::new();
+            while self.check_symbol("{") {
+                if self.peek(1).text == "{" {
+                    self.advance();
+                    self.advance();
+                    let name = self
+                        .expect_identifier("expected codeblock name inside '{{...}}")?
+                        .text;
+                    self.expect_symbol("}", "expected '}' after codeblock name")?;
+                    self.expect_symbol("}", "expected '}' after codeblock reference")?;
+                    codeblocks.push(crate::ast::CodeblockArgument {
+                        name: Some(name),
+                        body: Vec::new(),
+                    });
+                } else {
+                    codeblocks.push(crate::ast::CodeblockArgument {
+                        name: None,
+                        body: self.parse_block("codeblock")?,
+                    });
+                }
+            }
+            if codeblocks.is_empty() {
+                self.expect_symbol(";", "expected ';' after call")?;
+            } else {
+                self.match_symbol(";");
+                return Ok(Statement {
+                    kind: StatementKind::CallWithCodeblocks {
+                        call: expression,
+                        codeblocks,
+                    },
+                    line: start.line,
+                    column: start.column,
+                });
+            }
             return Ok(Statement {
                 kind: StatementKind::Expression(expression),
                 line: start.line,
@@ -398,6 +1061,84 @@ impl Parser {
             });
         }
         self.parse_assignment(&start)
+    }
+
+    fn parse_exec(&mut self) -> Result<Statement, Diagnostic> {
+        let start = self.advance();
+        self.expect_symbol("(", "expected '(' after exec")?;
+        let mut arguments = Vec::new();
+        if !self.check_symbol(")") {
+            loop {
+                arguments.push(self.parse_expression()?);
+                if !self.match_symbol(",") {
+                    break;
+                }
+            }
+        }
+        self.expect_symbol(")", "expected ')' after exec arguments")?;
+        let (block_name, body) = if self.check_symbol("{") && self.peek(1).text == "{" {
+            self.advance();
+            self.advance();
+            let name = self
+                .expect_identifier("expected codeblock name inside '{{...}}")?
+                .text;
+            self.expect_symbol("}", "expected '}' after codeblock name")?;
+            self.expect_symbol("}", "expected '}' after codeblock reference")?;
+            (Some(name), None)
+        } else {
+            (None, Some(self.parse_block("codeblock")?))
+        };
+        self.match_symbol(";");
+        Ok(Statement {
+            kind: StatementKind::Exec {
+                arguments,
+                block_name,
+                body,
+            },
+            line: start.line,
+            column: start.column,
+        })
+    }
+
+    fn parse_codeblock_declaration(&mut self) -> Result<Statement, Diagnostic> {
+        let start = self.advance();
+        let name = self.expect_identifier("expected codeblock name")?;
+        self.expect_symbol("=", "expected '=' in codeblock declaration")?;
+        let body = self.parse_block("codeblock")?;
+        self.match_symbol(";");
+        Ok(Statement {
+            kind: StatementKind::CodeblockDeclare {
+                name: name.text,
+                body,
+            },
+            line: start.line,
+            column: start.column,
+        })
+    }
+
+    fn parse_shared_declaration(&mut self, start: &Token) -> Result<Statement, Diagnostic> {
+        self.advance();
+        if !self.is_type_name(self.current()) || self.peek(1).kind != TokenKind::Identifier {
+            return Err(self.fail_at(
+                "shared declarations look like 'shared <type> <name> = <variable>;'",
+                start,
+            ));
+        }
+        let type_name = self.advance().text;
+        let name = self.expect_identifier("expected shared variable name")?;
+        self.expect_symbol("=", "expected '=' in shared declaration")?;
+        let source =
+            self.expect_identifier("shared declarations must alias an existing variable name")?;
+        self.expect_symbol(";", "expected ';' after shared declaration")?;
+        Ok(Statement {
+            kind: StatementKind::SharedDeclare {
+                type_name,
+                name: name.text,
+                source: source.text,
+            },
+            line: start.line,
+            column: start.column,
+        })
     }
 
     fn parse_declaration(&mut self, constant: bool) -> Result<Statement, Diagnostic> {
@@ -421,9 +1162,30 @@ impl Parser {
     fn parse_assignment(&mut self, start: &Token) -> Result<Statement, Diagnostic> {
         let name = self.expect_identifier("expected a declaration, assignment, or print call")?;
         if self.check_symbol(".") {
-            return Err(self.fail(
-                "member assignment is not implemented in the Rust port yet; see rust-lynxer/TODO.md",
-            ));
+            let mut path = vec![name.text];
+            while self.match_symbol(".") {
+                path.push(
+                    self.expect_identifier("expected field name after '.'")?
+                        .text,
+                );
+            }
+            let assignment_operators = ["=", "+=", "-=", "*=", "/=", "%=", "**=", "/%="];
+            if !assignment_operators.contains(&self.current().text.as_str()) {
+                return Err(self.fail("expected field assignment"));
+            }
+            let operation = self.advance().text;
+            let value = self.parse_expression()?;
+            self.expect_symbol(";", "expected ';' after field assignment")?;
+            return Ok(Statement {
+                kind: StatementKind::FieldAssign {
+                    type_name: None,
+                    path,
+                    operation,
+                    value,
+                },
+                line: start.line,
+                column: start.column,
+            });
         }
         let assignment_operators = ["=", "+=", "-=", "*=", "/=", "%=", "**=", "/%="];
         if !assignment_operators.contains(&self.current().text.as_str()) {
@@ -459,6 +1221,41 @@ impl Parser {
             },
             line: name.line,
             column: name.column,
+        })
+    }
+
+    fn is_typed_field_assignment_start(&self) -> bool {
+        self.is_type_name(self.current())
+            && self.peek(1).kind == TokenKind::Identifier
+            && self.peek(2).text == "."
+    }
+
+    fn parse_field_assignment(&mut self, start: &Token) -> Result<Statement, Diagnostic> {
+        let type_name = self.advance().text;
+        let root = self.expect_identifier("expected variable name before field path")?;
+        let mut path = vec![root.text];
+        while self.match_symbol(".") {
+            path.push(
+                self.expect_identifier("expected field name after '.'")?
+                    .text,
+            );
+        }
+        let assignment_operators = ["=", "+=", "-=", "*=", "/=", "%=", "**=", "/%="];
+        if !assignment_operators.contains(&self.current().text.as_str()) {
+            return Err(self.fail("expected field assignment"));
+        }
+        let operation = self.advance().text;
+        let value = self.parse_expression()?;
+        self.expect_symbol(";", "expected ';' after field assignment")?;
+        Ok(Statement {
+            kind: StatementKind::FieldAssign {
+                type_name: Some(type_name),
+                path,
+                operation,
+                value,
+            },
+            line: start.line,
+            column: start.column,
         })
     }
 
@@ -667,6 +1464,31 @@ impl Parser {
             kind: StatementKind::Forever { body },
             line: keyword.line,
             column: keyword.column,
+        })
+    }
+
+    fn parse_import(&mut self, keyword: &str, start: &Token) -> Result<Statement, Diagnostic> {
+        self.advance();
+        self.expect_symbol("(", "expected '(' after import")?;
+        let path_token = self.expect_string("expected module path string")?;
+        let path = path_token.text.clone();
+        let alias = if keyword == "importAs" {
+            self.expect_symbol(",", "expected ',' after module path")?;
+            let name = self.expect_string("expected module alias string")?;
+            Some(name.text.clone())
+        } else {
+            None
+        };
+        self.expect_symbol(")", "expected ')' after import arguments")?;
+        self.expect_symbol(";", "expected ';' after import")?;
+        Ok(Statement {
+            kind: StatementKind::Import {
+                path,
+                alias,
+                all: keyword == "importAll",
+            },
+            line: start.line,
+            column: start.column,
         })
     }
 
@@ -1154,11 +1976,14 @@ impl Parser {
                 } else {
                     match token.text.parse::<i64>() {
                         Ok(value) => Ok(Expression::Int(value)),
-                        Err(_) => Err(Diagnostic::new(
-                            format!("integer literal '{}' is out of range", token.text),
-                            token.line,
-                            token.column,
-                        )),
+                        Err(_) => match token.text.parse::<u64>() {
+                            Ok(value) => Ok(Expression::UInt64(value)),
+                            Err(_) => Err(Diagnostic::new(
+                                format!("integer literal '{}' is out of range", token.text),
+                                token.line,
+                                token.column,
+                            )),
+                        },
                     }
                 }
             }
@@ -1169,17 +1994,35 @@ impl Parser {
                 "true" => Ok(Expression::Bool(true)),
                 "false" => Ok(Expression::Bool(false)),
                 "none" => Ok(Expression::None),
-                "new" => Err(Diagnostic::new(
-                    "the Rust port does not implement 'new' yet; see rust-lynxer/TODO.md",
-                    token.line,
-                    token.column,
-                )),
-                "await" => Err(Diagnostic::new(
-                    "the Rust port does not implement 'await' yet; see rust-lynxer/TODO.md",
-                    token.line,
-                    token.column,
-                )),
+                "new" => {
+                    let type_name = self.expect_identifier("expected type after 'new'")?;
+                    self.expect_symbol("(", "expected '(' after type name")?;
+                    let arguments = self.parse_arguments()?;
+                    Ok(Expression::New {
+                        type_name: type_name.text,
+                        arguments,
+                        line: token.line,
+                        column: token.column,
+                    })
+                }
+                "await" => Ok(Expression::Await {
+                    expression: Box::new(self.parse_primary()?),
+                    line: token.line,
+                    column: token.column,
+                }),
                 _ => {
+                    if token.text == "global"
+                        && self.peek(0).text == "."
+                        && self.peek(1).kind == TokenKind::Identifier
+                    {
+                        self.warn(
+                            format!(
+                                "the 'global.' prefix is deprecated; use '{}' instead",
+                                self.peek(1).text
+                            ),
+                            &token,
+                        );
+                    }
                     let expression = Expression::Variable {
                         name: token.text.clone(),
                         line: token.line,
@@ -1243,11 +2086,7 @@ impl Parser {
                     return Ok(Expression::List(elements));
                 }
                 if token.text == "{" {
-                    return Err(Diagnostic::new(
-                        "the Rust port does not implement vargroup literals yet; see rust-lynxer/TODO.md",
-                        token.line,
-                        token.column,
-                    ));
+                    return self.parse_vargroup_literal(&token);
                 }
                 Err(Diagnostic::new(
                     "expected an expression",
@@ -1256,6 +2095,48 @@ impl Parser {
                 ))
             }
         }
+    }
+
+    fn parse_vargroup_literal(&mut self, token: &Token) -> Result<Expression, Diagnostic> {
+        let mut fields = Vec::new();
+        let mut names = HashSet::new();
+        while !self.check_symbol("}") {
+            if self.current().kind == TokenKind::End {
+                return Err(self.fail_at("unterminated vargroup literal", token));
+            }
+            let constant = self.match_keyword("const");
+            let type_token = self.expect_identifier("expected field type in vargroup")?;
+            let name = self.expect_identifier("expected field name in vargroup")?;
+            if !names.insert(name.text.clone()) {
+                return Err(
+                    self.fail_at(format!("duplicate vargroup field '{}'", name.text), &name)
+                );
+            }
+            self.expect_symbol("=", "expected '=' after vargroup field name")?;
+            let value = self.parse_expression()?;
+            fields.push(VargroupField {
+                type_name: type_token.text,
+                name: name.text,
+                value,
+                constant,
+                line: type_token.line,
+                column: type_token.column,
+            });
+            if self.match_symbol(",") {
+                continue;
+            }
+            if self.match_symbol(";") {
+                if self.check_symbol("}") {
+                    break;
+                }
+                continue;
+            }
+            if !self.check_symbol("}") {
+                return Err(self.fail("expected ',' or ';' between vargroup fields"));
+            }
+        }
+        self.expect_symbol("}", "expected '}' after vargroup literal")?;
+        Ok(Expression::Vargroup(fields))
     }
 
     fn parse_interp(&mut self, token: &Token) -> Result<Expression, Diagnostic> {
@@ -1400,13 +2281,25 @@ impl Parser {
                 };
                 continue;
             }
+            if self.check_symbol(".")
+                && self.peek(1).kind == TokenKind::Identifier
+                && self.peek(2).text == "("
+            {
+                // A dotted call: build the qualified name first, then let the
+                // `(` branch above turn it into a Call. Module namespaces use
+                // this form (`text.reverse(...)`, `math.abs(...)`).
+                self.advance();
+                let field = self.advance();
+                expression = Expression::Dot {
+                    object: Box::new(expression),
+                    field: field.text,
+                    line: start.line,
+                    column: start.column,
+                };
+                continue;
+            }
             if self.match_symbol(".") {
                 let field = self.expect_identifier("expected name after '.'")?;
-                if self.check_symbol("(") {
-                    return Err(self.fail(
-                        "method calls are not implemented in the Rust port yet; see rust-lynxer/TODO.md",
-                    ));
-                }
                 expression = Expression::Dot {
                     object: Box::new(expression),
                     field: field.text,
@@ -1435,6 +2328,454 @@ impl Parser {
     }
 }
 
+#[derive(Clone)]
+struct MacroDefinition {
+    body: Vec<Token>,
+    codeblock_parameters: Vec<String>,
+}
+
+fn macro_symbol(token: &Token, text: &str) -> bool {
+    token.kind == TokenKind::Symbol && token.text == text
+}
+
+fn macro_identifier(token: &Token, text: &str) -> bool {
+    token.kind == TokenKind::Identifier && token.text == text
+}
+
+fn matching_macro_delimiter(
+    tokens: &[Token],
+    open: usize,
+    left: &str,
+    right: &str,
+) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, token) in tokens.iter().enumerate().skip(open) {
+        if macro_symbol(token, left) {
+            depth += 1;
+        } else if macro_symbol(token, right) {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return Some(index);
+            }
+        }
+    }
+    None
+}
+
+fn split_macro_arguments(tokens: &[Token], open: usize, close: usize) -> Vec<Vec<Token>> {
+    if close == open + 1 {
+        return Vec::new();
+    }
+    let mut arguments = Vec::new();
+    let mut start = open + 1;
+    let (mut parens, mut braces, mut brackets) = (0i32, 0i32, 0i32);
+    for index in (open + 1)..close {
+        match tokens[index].text.as_str() {
+            "(" => parens += 1,
+            ")" => parens -= 1,
+            "{" => braces += 1,
+            "}" => braces -= 1,
+            "[" => brackets += 1,
+            "]" => brackets -= 1,
+            "," if parens == 0 && braces == 0 && brackets == 0 => {
+                arguments.push(tokens[start..index].to_vec());
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    arguments.push(tokens[start..close].to_vec());
+    arguments
+}
+
+fn parse_macro_block_names(tokens: &[Token], open: usize) -> Option<(Vec<String>, usize)> {
+    let close = matching_macro_delimiter(tokens, open, "{", "}")?;
+    if close + 1 >= tokens.len() || !macro_symbol(&tokens[close + 1], "{") {
+        return None;
+    }
+    let mut names = Vec::new();
+    let mut cursor = open + 1;
+    while cursor < close {
+        if tokens[cursor].kind != TokenKind::Identifier {
+            return None;
+        }
+        names.push(tokens[cursor].text.clone());
+        cursor += 1;
+        if cursor == close {
+            break;
+        }
+        if !macro_symbol(&tokens[cursor], ",") {
+            return None;
+        }
+        cursor += 1;
+    }
+    Some((names, close))
+}
+
+fn public_macro_declarations(tokens: &[Token]) -> Result<Vec<Token>, Diagnostic> {
+    let mut declarations = Vec::new();
+    let mut brace_depth = 0i32;
+    let mut index = 0usize;
+    while index + 1 < tokens.len() && tokens[index].kind != TokenKind::End {
+        if brace_depth == 0
+            && macro_identifier(&tokens[index], "pub")
+            && macro_identifier(&tokens[index + 1], "macro")
+        {
+            let mut cursor = index + 2;
+            if cursor + 5 >= tokens.len()
+                || tokens[cursor].kind != TokenKind::Identifier
+                || !macro_symbol(&tokens[cursor + 1], "!")
+                || !macro_symbol(&tokens[cursor + 2], "(")
+                || !macro_symbol(&tokens[cursor + 3], "*")
+                || !macro_identifier(&tokens[cursor + 4], "args")
+            {
+                return Err(Diagnostic::new(
+                    "expected macro declaration 'macro name!(*args){...}'",
+                    tokens[index].line,
+                    tokens[index].column,
+                ));
+            }
+            let parameter_close = matching_macro_delimiter(tokens, cursor + 2, "(", ")")
+                .ok_or_else(|| {
+                    Diagnostic::new(
+                        "macro declarations must use the variadic parameter '*args'",
+                        tokens[cursor].line,
+                        tokens[cursor].column,
+                    )
+                })?;
+            if parameter_close != cursor + 5 {
+                return Err(Diagnostic::new(
+                    "macro declarations must use the variadic parameter '*args'",
+                    tokens[cursor].line,
+                    tokens[cursor].column,
+                ));
+            }
+            cursor = parameter_close + 1;
+            while cursor < tokens.len() && macro_symbol(&tokens[cursor], "{") {
+                let Some((_, close)) = parse_macro_block_names(tokens, cursor) else {
+                    break;
+                };
+                cursor = close + 1;
+            }
+            if !macro_symbol(&tokens[cursor], "{") {
+                return Err(Diagnostic::new(
+                    "expected macro body",
+                    tokens[index + 2].line,
+                    tokens[index + 2].column,
+                ));
+            }
+            let body_close =
+                matching_macro_delimiter(tokens, cursor, "{", "}").ok_or_else(|| {
+                    Diagnostic::new(
+                        "unterminated macro body",
+                        tokens[cursor].line,
+                        tokens[cursor].column,
+                    )
+                })?;
+            declarations.extend_from_slice(&tokens[index..=body_close]);
+            index = body_close + 1;
+            continue;
+        }
+        if macro_symbol(&tokens[index], "{") {
+            brace_depth += 1;
+        } else if macro_symbol(&tokens[index], "}") {
+            brace_depth -= 1;
+        }
+        index += 1;
+    }
+    Ok(declarations)
+}
+
+fn imported_public_macros(
+    tokens: &[Token],
+    source_path: Option<&Path>,
+) -> Result<Vec<Token>, Diagnostic> {
+    let Some(source_path) = source_path else {
+        return Ok(Vec::new());
+    };
+    let source_directory = source_path.parent().unwrap_or_else(|| Path::new("."));
+    let mut imports = Vec::new();
+    let mut seen = HashSet::new();
+    for index in 0..tokens.len().saturating_sub(3) {
+        if !matches!(tokens[index].text.as_str(), "import" | "importAs")
+            || !macro_symbol(&tokens[index + 1], "(")
+            || tokens[index + 2].kind != TokenKind::String
+        {
+            continue;
+        }
+        let requested = &tokens[index + 2].text;
+        if crate::module::is_native_library(requested) {
+            continue;
+        }
+        let Some(resolved) = crate::module::resolve_module_path(source_directory, requested) else {
+            continue;
+        };
+        if !seen.insert(resolved.clone()) {
+            continue;
+        }
+        let source = std::fs::read_to_string(&resolved).map_err(|error| {
+            Diagnostic::new(
+                format!("could not read module '{requested}': {error}"),
+                tokens[index + 2].line,
+                tokens[index + 2].column,
+            )
+        })?;
+        let imported_tokens = lynxer_lexer::Lexer::new(&source).scan().map_err(|error| {
+            Diagnostic::new(
+                error.message,
+                tokens[index + 2].line + error.line - 1,
+                error.column,
+            )
+        })?;
+        imports.extend(public_macro_declarations(&imported_tokens)?);
+    }
+    Ok(imports)
+}
+
+fn expand_macros(tokens: Vec<Token>, source_path: Option<&Path>) -> Result<Vec<Token>, Diagnostic> {
+    let mut imported = imported_public_macros(&tokens, source_path)?;
+    let mut original = tokens;
+    if let Some(end) = original.pop() {
+        imported.extend(original);
+        imported.push(end);
+    } else {
+        imported.extend(original);
+    }
+    let tokens = imported;
+    let mut removed = vec![false; tokens.len()];
+    let mut macros: HashMap<String, MacroDefinition> = HashMap::new();
+    let mut brace_depth = 0i32;
+    let mut index = 0usize;
+    while index + 1 < tokens.len() && tokens[index].kind != TokenKind::End {
+        let is_public = macro_identifier(&tokens[index], "pub")
+            && macro_identifier(&tokens[index + 1], "macro");
+        let is_macro = macro_identifier(&tokens[index], "macro");
+        if brace_depth == 0 && (is_public || is_macro) {
+            let start = index;
+            let mut cursor = index + usize::from(is_public) + 1;
+            if cursor + 5 >= tokens.len()
+                || tokens[cursor].kind != TokenKind::Identifier
+                || !macro_symbol(&tokens[cursor + 1], "!")
+                || !macro_symbol(&tokens[cursor + 2], "(")
+                || !macro_symbol(&tokens[cursor + 3], "*")
+                || !macro_identifier(&tokens[cursor + 4], "args")
+            {
+                return Err(Diagnostic::new(
+                    "expected macro declaration 'macro name!(*args){...}'",
+                    tokens[index].line,
+                    tokens[index].column,
+                ));
+            }
+            let parameter_close = matching_macro_delimiter(&tokens, cursor + 2, "(", ")")
+                .ok_or_else(|| {
+                    Diagnostic::new(
+                        "macro declarations must use the variadic parameter '*args'",
+                        tokens[cursor].line,
+                        tokens[cursor].column,
+                    )
+                })?;
+            if parameter_close != cursor + 5 {
+                return Err(Diagnostic::new(
+                    "macro declarations must use the variadic parameter '*args'",
+                    tokens[cursor].line,
+                    tokens[cursor].column,
+                ));
+            }
+            let name = tokens[cursor].text.clone();
+            let location = &tokens[cursor];
+            cursor = parameter_close + 1;
+            let mut codeblock_parameters = Vec::new();
+            while cursor < tokens.len() && macro_symbol(&tokens[cursor], "{") {
+                let Some((names, close)) = parse_macro_block_names(&tokens, cursor) else {
+                    break;
+                };
+                for block_name in names {
+                    if codeblock_parameters.contains(&block_name) {
+                        return Err(Diagnostic::new(
+                            format!("duplicate macro codeblock parameter '{block_name}'"),
+                            tokens[cursor].line,
+                            tokens[cursor].column,
+                        ));
+                    }
+                    codeblock_parameters.push(block_name);
+                }
+                cursor = close + 1;
+            }
+            if !macro_symbol(&tokens[cursor], "{") {
+                return Err(Diagnostic::new(
+                    "expected macro body",
+                    location.line,
+                    location.column,
+                ));
+            }
+            let body_open = cursor;
+            let body_close =
+                matching_macro_delimiter(&tokens, body_open, "{", "}").ok_or_else(|| {
+                    Diagnostic::new(
+                        "unterminated macro body",
+                        tokens[body_open].line,
+                        tokens[body_open].column,
+                    )
+                })?;
+            if macros
+                .insert(
+                    name,
+                    MacroDefinition {
+                        body: tokens[body_open + 1..body_close].to_vec(),
+                        codeblock_parameters,
+                    },
+                )
+                .is_some()
+            {
+                return Err(Diagnostic::new(
+                    format!(
+                        "duplicate macro '{}'",
+                        tokens[start + usize::from(is_public) + 1].text
+                    ),
+                    location.line,
+                    location.column,
+                ));
+            }
+            removed[start..=body_close].fill(true);
+            index = body_close + 1;
+            continue;
+        }
+        if macro_symbol(&tokens[index], "{") {
+            brace_depth += 1;
+        } else if macro_symbol(&tokens[index], "}") {
+            brace_depth -= 1;
+        }
+        index += 1;
+    }
+    let remaining = tokens
+        .into_iter()
+        .zip(removed)
+        .filter_map(|(token, remove)| (!remove).then_some(token))
+        .collect::<Vec<_>>();
+    expand_macro_invocations(&remaining, &macros, 0)
+}
+
+fn expand_macro_invocations(
+    tokens: &[Token],
+    macros: &HashMap<String, MacroDefinition>,
+    depth: usize,
+) -> Result<Vec<Token>, Diagnostic> {
+    if depth > 64 {
+        let token = tokens.first();
+        return Err(Diagnostic::new(
+            "macro expansion exceeded 64 nested expansions",
+            token.map_or(1, |token| token.line),
+            token.map_or(1, |token| token.column),
+        ));
+    }
+    let mut output = Vec::new();
+    let mut index = 0;
+    while index < tokens.len() && tokens[index].kind != TokenKind::End {
+        if tokens[index].kind != TokenKind::Identifier
+            || index + 2 >= tokens.len()
+            || !macro_symbol(&tokens[index + 1], "!")
+            || !macro_symbol(&tokens[index + 2], "(")
+        {
+            output.push(tokens[index].clone());
+            index += 1;
+            continue;
+        }
+        let location = &tokens[index];
+        let definition = macros.get(&location.text).ok_or_else(|| {
+            Diagnostic::new(
+                format!("unknown macro '{}'", location.text),
+                location.line,
+                location.column,
+            )
+        })?;
+        let close = matching_macro_delimiter(tokens, index + 2, "(", ")").ok_or_else(|| {
+            Diagnostic::new(
+                "unterminated macro invocation",
+                location.line,
+                location.column,
+            )
+        })?;
+        let arguments = split_macro_arguments(tokens, index + 2, close);
+        let mut cursor = close + 1;
+        let mut blocks = Vec::new();
+        for _ in &definition.codeblock_parameters {
+            if cursor >= tokens.len() || !macro_symbol(&tokens[cursor], "{") {
+                return Err(Diagnostic::new(
+                    format!(
+                        "macro '{}' expects {} caller-supplied codeblock(s)",
+                        location.text,
+                        definition.codeblock_parameters.len()
+                    ),
+                    location.line,
+                    location.column,
+                ));
+            }
+            let block_close =
+                matching_macro_delimiter(tokens, cursor, "{", "}").ok_or_else(|| {
+                    Diagnostic::new(
+                        "unterminated caller-supplied macro codeblock",
+                        tokens[cursor].line,
+                        tokens[cursor].column,
+                    )
+                })?;
+            blocks.push(tokens[cursor..=block_close].to_vec());
+            cursor = block_close + 1;
+        }
+        let mut substituted = Vec::new();
+        let mut body_index = 0;
+        while body_index < definition.body.len() {
+            if macro_symbol(&definition.body[body_index], "*")
+                && body_index + 1 < definition.body.len()
+                && macro_identifier(&definition.body[body_index + 1], "args")
+            {
+                for (argument_index, argument) in arguments.iter().enumerate() {
+                    if argument_index != 0 {
+                        substituted.push(Token {
+                            kind: TokenKind::Symbol,
+                            text: ",".to_string(),
+                            line: location.line,
+                            column: location.column,
+                            start: location.start,
+                            end: location.end,
+                        });
+                    }
+                    substituted.extend(argument.iter().cloned());
+                }
+                body_index += 2;
+                continue;
+            }
+            if body_index + 4 < definition.body.len()
+                && macro_symbol(&definition.body[body_index], "{")
+                && macro_symbol(&definition.body[body_index + 1], "{")
+                && definition.body[body_index + 2].kind == TokenKind::Identifier
+                && macro_symbol(&definition.body[body_index + 3], "}")
+                && macro_symbol(&definition.body[body_index + 4], "}")
+            {
+                if let Some(block_index) = definition
+                    .codeblock_parameters
+                    .iter()
+                    .position(|parameter| parameter == &definition.body[body_index + 2].text)
+                {
+                    substituted.extend(blocks[block_index].iter().cloned());
+                    body_index += 5;
+                    continue;
+                }
+            }
+            let mut token = definition.body[body_index].clone();
+            token.line = location.line;
+            token.column = location.column;
+            substituted.push(token);
+            body_index += 1;
+        }
+        output.extend(expand_macro_invocations(&substituted, macros, depth + 1)?);
+        index = cursor;
+    }
+    if let Some(end) = tokens.iter().find(|token| token.kind == TokenKind::End) {
+        output.push(end.clone());
+    }
+    Ok(output)
+}
+
 /// Parse a single expression from a string. Used by interpolation, which the
 /// C++ parser feeds back through the lexer just like this.
 pub fn parse_expression_text(source: &str) -> Result<Expression, Diagnostic> {
@@ -1449,6 +2790,21 @@ pub fn parse_expression_text(source: &str) -> Result<Expression, Diagnostic> {
     Ok(expression)
 }
 
+/// Register nested functions under dotted qualified names, recursively.
+fn collect_nested_functions(
+    function: &Function,
+    prefix: &str,
+    functions: &mut HashMap<String, Function>,
+) {
+    for statement in &function.statements {
+        if let StatementKind::NestedFunction(nested) = &statement.kind {
+            let qualified = format!("{prefix}.{}", nested.name);
+            collect_nested_functions(nested, &qualified, functions);
+            functions.insert(qualified, nested.clone());
+        }
+    }
+}
+
 fn compound_operator(assignment: &str) -> Option<&'static str> {
     match assignment {
         "+=" => Some("+"),
@@ -1459,6 +2815,154 @@ fn compound_operator(assignment: &str) -> Option<&'static str> {
         "**=" => Some("**"),
         "/%=" => Some("/%"),
         _ => None,
+    }
+}
+
+fn check_export_compatibility(signature: &str, function: &Function) -> Result<(), String> {
+    let (version, normalized) = if let Some(signature) = signature.strip_prefix("cdecl:v2:") {
+        (true, signature)
+    } else if let Some(signature) = signature.strip_prefix("v2:") {
+        (true, signature)
+    } else if let Some(signature) = signature.strip_prefix("cdecl:") {
+        (false, signature)
+    } else {
+        (false, signature)
+    };
+    if version {
+        return Err("exported functions do not support the v2 signature prefix".to_string());
+    }
+    let open = normalized.find('(');
+    let close = normalized.rfind(')');
+    let (Some(open), Some(close)) = (open, close) else {
+        return Err(format!("invalid native function signature '{signature}'"));
+    };
+    if open >= close {
+        return Err(format!("invalid native function signature '{signature}'"));
+    }
+    let result = &normalized[..open];
+    let argument_text = &normalized[open + 1..close];
+    let mut arguments = Vec::new();
+    let mut start = 0;
+    while start < argument_text.len() {
+        if let Some(comma) = argument_text[start..].find(',') {
+            arguments.push(argument_text[start..start + comma].trim());
+            start += comma + 1;
+        } else {
+            arguments.push(argument_text[start..].trim());
+            break;
+        }
+    }
+    if arguments.len() != function.parameters.len() {
+        return Err(format!(
+            "exported function '{}' has {} parameter(s), but the C signature declares {}",
+            function.name,
+            function.parameters.len(),
+            arguments.len()
+        ));
+    }
+    for (parameter, c_type) in function.parameters.iter().zip(arguments) {
+        if parameter.default.is_some() {
+            return Err(format!(
+                "exported function '{}' parameter '{}' cannot have a default value",
+                function.name, parameter.name
+            ));
+        }
+        if c_type == "void" {
+            return Err(format!(
+                "unsupported C type 'void' as an argument in '{signature}'"
+            ));
+        }
+        let expected = export_type(c_type).ok_or_else(|| {
+            let reason = match c_type {
+                "value" => "exported functions do not support the 'value' type".to_string(),
+                "..." => "exported functions do not support packed signatures".to_string(),
+                _ => format!("unsupported C type '{c_type}'"),
+            };
+            format!("{reason} as an argument in '{signature}'")
+        })?;
+        if !export_type_matches(expected, &parameter.type_name) {
+            return Err(format!(
+                "exported function '{}' parameter '{}' has Lynxer type '{}', which does not match C type '{}'",
+                function.name,
+                parameter.name,
+                parameter.type_name,
+                export_c_type(expected)
+            ));
+        }
+    }
+    let return_type = export_type(result).ok_or_else(|| {
+        let reason = match result {
+            "value" => "exported functions do not support the 'value' type".to_string(),
+            "..." => "exported functions do not support packed signatures".to_string(),
+            _ => format!("unsupported C type '{result}'"),
+        };
+        format!("{reason} as a return type in '{signature}'")
+    })?;
+    let lynxer_return = function.return_type.as_deref().unwrap_or("any");
+    if !export_type_matches(return_type, lynxer_return) {
+        return Err(format!(
+            "exported function '{}' returns Lynxer type '{}', which does not match C return type '{}'",
+            function.name,
+            lynxer_return,
+            export_c_type(return_type)
+        ));
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum ExportType {
+    Int64,
+    Float64,
+    CString,
+    Bytes,
+    Void,
+}
+
+fn export_type(token: &str) -> Option<ExportType> {
+    match token {
+        "int64" | "uintptr" | "uint64" | "int32" | "uint32" | "int16" | "uint16" | "int8"
+        | "uint8" => Some(ExportType::Int64),
+        "float64" | "double" => Some(ExportType::Float64),
+        "cstring" => Some(ExportType::CString),
+        "bytes" => Some(ExportType::Bytes),
+        "void" => Some(ExportType::Void),
+        _ => None,
+    }
+}
+
+fn export_type_matches(c_type: ExportType, lynxer_type: &str) -> bool {
+    match c_type {
+        ExportType::Int64 => matches!(
+            lynxer_type,
+            "int"
+                | "int8"
+                | "int16"
+                | "int32"
+                | "int64"
+                | "uint8"
+                | "uint16"
+                | "uint32"
+                | "uint64"
+                | "byte"
+                | "bit"
+                | "bool"
+                | "numBool"
+        ),
+        ExportType::Float64 => matches!(lynxer_type, "float" | "float32" | "float64" | "num"),
+        ExportType::CString => lynxer_type == "str",
+        ExportType::Bytes => lynxer_type == "bytes",
+        ExportType::Void => matches!(lynxer_type, "any" | "none" | "void"),
+    }
+}
+
+fn export_c_type(c_type: ExportType) -> &'static str {
+    match c_type {
+        ExportType::Int64 => "int64_t",
+        ExportType::Float64 => "double",
+        ExportType::CString => "const char*",
+        ExportType::Bytes => "const uint8_t*",
+        ExportType::Void => "void",
     }
 }
 
@@ -1477,11 +2981,16 @@ fn expression_location(expression: &Expression) -> (i32, i32) {
         Expression::None
         | Expression::Bool(_)
         | Expression::Int(_)
+        | Expression::UInt64(_)
         | Expression::Float(_)
         | Expression::Str(_)
         | Expression::Char(_)
         | Expression::List(_)
-        | Expression::Tuple(_) => (0, 0),
+        | Expression::Tuple(_)
+        | Expression::Vargroup(_) => (0, 0),
+        Expression::Await { line, column, .. }
+        | Expression::EnumVariant { line, column, .. }
+        | Expression::New { line, column, .. } => (*line, *column),
         Expression::Interp { line, column, .. }
         | Expression::Coerce { line, column, .. }
         | Expression::Variable { line, column, .. }
@@ -1525,11 +3034,32 @@ mod tests {
     }
 
     #[test]
+    fn expands_variadic_macro_tokens_before_parsing() {
+        let tokens = lynxer_lexer::Lexer::new(
+            "macro emit!(*args){ println(*args); }\nfn setup(){}\nfn main(){ emit!(\"expanded\", 42) }",
+        )
+        .scan()
+        .expect("lex");
+        let expanded = expand_macros(tokens, None).expect("expand");
+        let texts = expanded
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        Parser::new(expanded.clone())
+            .parse()
+            .expect("parse expanded macro");
+        assert!(!texts.contains(&"emit"));
+        assert!(texts.contains(&"println"));
+        assert_eq!(texts.iter().filter(|text| **text == "42").count(), 1);
+        assert_eq!(texts.iter().filter(|text| **text == "expanded").count(), 1);
+    }
+
+    #[test]
     fn rejects_unsupported_syntax_explicitly() {
-        let tokens = lynxer_lexer::Lexer::new("fn setup(){}\nfn main(){ import(\"x\"); }")
+        let tokens = lynxer_lexer::Lexer::new("fn setup(){}\nfn main(){ lambda(); }")
             .scan()
             .expect("lex");
         let error = Parser::new(tokens).parse().expect_err("must reject");
-        assert!(error.message.contains("does not implement 'import'"));
+        assert!(error.message.contains("does not implement 'lambda'"));
     }
 }

@@ -5,43 +5,118 @@
 //! lets the port use `Rc<Vec<Value>>` without interior mutability while
 //! keeping the documented value semantics.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::ast::{Function, Statement};
 use crate::error::Diagnostic;
+
+#[derive(Clone, Debug)]
+pub struct VargroupFieldValue {
+    pub type_name: String,
+    pub value: Value,
+    pub constant: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct EnumValue {
+    pub enum_name: String,
+    pub variant_name: String,
+    pub fields: Vec<(String, Value)>,
+}
+
+#[derive(Clone, Debug)]
+pub struct SentinelValue {
+    pub name: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct StructValue {
+    pub type_name: String,
+    pub fields: Rc<RefCell<Vec<(String, VargroupFieldValue)>>>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CapturedVariable {
+    pub type_name: String,
+    pub value: Value,
+    pub constant: bool,
+    pub alias_of: Option<String>,
+    pub borrow_mutable: bool,
+    pub borrowers: std::collections::HashSet<String>,
+    pub moved: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct FunctionValue {
+    pub function: Function,
+    pub captured: Rc<RefCell<std::collections::HashMap<String, CapturedVariable>>>,
+}
 
 #[derive(Clone, Debug)]
 pub enum Value {
     None,
     Int(i64),
+    UInt64(u64),
     Float(f64),
     Bool(bool),
     Str(String),
     Char(String),
+    Bytes(Rc<Vec<u8>>),
+    Sentinel(Rc<SentinelValue>),
+    Object(Rc<()>),
     List(Rc<Vec<Value>>),
     Tuple(Rc<Vec<Value>>),
+    Vargroup(Rc<RefCell<Vec<(String, VargroupFieldValue)>>>),
+    Enum(Rc<EnumValue>),
+    Struct(Rc<StructValue>),
+    Function(Rc<FunctionValue>),
+    Codeblock(Rc<Vec<Statement>>),
+    /// A module namespace. The payload is the registered namespace name; the
+    /// interpreter looks up its fields and functions by that name.
+    Module(Rc<str>),
 }
 
 impl Value {
+    pub fn type_name_owned(&self) -> String {
+        match self {
+            Value::Enum(value) => value.enum_name.clone(),
+            Value::Struct(value) => value.type_name.clone(),
+            _ => self.type_name().to_string(),
+        }
+    }
+
     pub fn type_name(&self) -> &'static str {
         match self {
             Value::None => "none",
             Value::Int(_) => "int",
+            Value::UInt64(_) => "int",
             Value::Float(_) => "float",
             Value::Bool(_) => "bool",
             Value::Str(_) => "str",
             Value::Char(_) => "char",
+            Value::Bytes(_) => "bytes",
+            Value::Sentinel(_) => "sentinel",
+            Value::Object(_) => "object",
             Value::List(_) => "list",
             Value::Tuple(_) => "tuple",
+            Value::Vargroup(_) => "vargroup",
+            Value::Enum(_) => "enum",
+            Value::Struct(_) => "struct",
+            Value::Function(_) => "function",
+            Value::Codeblock(_) => "codeblock",
+            Value::Module(_) => "module",
         }
     }
 
     pub fn is_number(&self) -> bool {
-        matches!(self, Value::Int(_) | Value::Float(_))
+        matches!(self, Value::Int(_) | Value::UInt64(_) | Value::Float(_))
     }
 
     pub fn as_number(&self, line: i32, column: i32) -> Result<f64, Diagnostic> {
         match self {
             Value::Int(value) => Ok(*value as f64),
+            Value::UInt64(value) => Ok(*value as f64),
             Value::Float(value) => Ok(*value),
             _ => Err(Diagnostic::new("numeric value required", line, column)),
         }
@@ -53,12 +128,21 @@ impl Value {
         match self {
             Value::None => false,
             Value::Int(value) => *value != 0,
+            Value::UInt64(value) => *value != 0,
             Value::Float(value) => *value != 0.0,
             Value::Bool(value) => *value,
             Value::Str(text) => !text.is_empty(),
             Value::Char(_) => true,
+            Value::Bytes(bytes) => !bytes.is_empty(),
+            Value::Sentinel(_) | Value::Object(_) => true,
             Value::List(items) => !items.is_empty(),
             Value::Tuple(items) => !items.is_empty(),
+            Value::Vargroup(_) => true,
+            Value::Enum(_) => true,
+            Value::Struct(_) => true,
+            Value::Function(_) => true,
+            Value::Codeblock(_) => true,
+            Value::Module(_) => true,
         }
     }
 }
@@ -69,13 +153,15 @@ pub fn values_equal(left: &Value, right: &Value) -> bool {
     if left.is_number() && right.is_number() {
         let a = match left {
             Value::Int(value) => *value as f64,
+            Value::UInt64(value) => *value as f64,
             Value::Float(value) => *value,
-            _ => unreachable!(),
+            _ => unreachable!("is_number guards both numeric matches"),
         };
         let b = match right {
             Value::Int(value) => *value as f64,
+            Value::UInt64(value) => *value as f64,
             Value::Float(value) => *value,
-            _ => unreachable!(),
+            _ => unreachable!("is_number guards both numeric matches"),
         };
         return a == b;
     }
@@ -87,6 +173,9 @@ pub fn values_equal(left: &Value, right: &Value) -> bool {
         (Value::Bool(a), Value::Bool(b)) => a == b,
         (Value::Str(a), Value::Str(b)) => a == b,
         (Value::Char(a), Value::Char(b)) => a == b,
+        (Value::Bytes(a), Value::Bytes(b)) => a == b,
+        (Value::Sentinel(a), Value::Sentinel(b)) => Rc::ptr_eq(a, b),
+        (Value::Object(a), Value::Object(b)) => Rc::ptr_eq(a, b),
         (Value::List(a), Value::List(b)) => {
             a.len() == b.len()
                 && a.iter()
@@ -99,6 +188,12 @@ pub fn values_equal(left: &Value, right: &Value) -> bool {
                     .zip(b.iter())
                     .all(|(left, right)| values_equal(left, right))
         }
+        (Value::Vargroup(a), Value::Vargroup(b)) => Rc::ptr_eq(a, b),
+        (Value::Enum(a), Value::Enum(b)) => Rc::ptr_eq(a, b),
+        (Value::Struct(a), Value::Struct(b)) => Rc::ptr_eq(a, b),
+        (Value::Function(a), Value::Function(b)) => Rc::ptr_eq(a, b),
+        (Value::Codeblock(a), Value::Codeblock(b)) => Rc::ptr_eq(a, b),
+        (Value::Module(a), Value::Module(b)) => a == b,
         _ => false,
     }
 }
@@ -108,10 +203,23 @@ pub fn value_to_string(value: &Value) -> String {
     match value {
         Value::None => "none".to_string(),
         Value::Int(value) => value.to_string(),
+        Value::UInt64(value) => value.to_string(),
         Value::Float(value) => format_float(*value),
         Value::Bool(value) => if *value { "true" } else { "false" }.to_string(),
         Value::Str(text) => text.clone(),
         Value::Char(text) => text.clone(),
+        Value::Bytes(bytes) => format!("<bytes {}>", bytes.len()),
+        Value::Sentinel(value) => {
+            if value.name.is_empty() {
+                "<sentinel>".to_string()
+            } else {
+                value.name.clone()
+            }
+        }
+        Value::Object(_) => "<object>".to_string(),
+        Value::Module(name) => format!("<module {}>", name),
+        Value::Function(_) => "<function>".to_string(),
+        Value::Codeblock(_) => "<codeblock>".to_string(),
         Value::List(items) => {
             let mut output = String::from("[");
             for (index, element) in items.iter().enumerate() {
@@ -140,6 +248,22 @@ pub fn value_to_string(value: &Value) -> String {
             output.push(')');
             output
         }
+        Value::Vargroup(fields) => {
+            let fields = fields.borrow();
+            let mut output = String::from("{");
+            for (index, (name, field)) in fields.iter().enumerate() {
+                if index != 0 {
+                    output.push_str(", ");
+                }
+                output.push_str(name);
+                output.push_str(" = ");
+                output.push_str(&value_to_string(&field.value));
+            }
+            output.push('}');
+            output
+        }
+        Value::Enum(value) => format!("{}.{}", value.enum_name, value.variant_name),
+        Value::Struct(value) => format!("<{}>", value.type_name),
     }
 }
 
@@ -236,7 +360,7 @@ mod tests {
         assert_eq!(format_float(0.00001), "1e-05");
         assert_eq!(format_float(0.001), "0.001");
         assert_eq!(format_float(1234567890123456.0), "1234567890123456");
-        assert_eq!(format_float(3.141592653589793), "3.141592653589793");
+        assert_eq!(format_float(std::f64::consts::PI), "3.141592653589793");
         assert_eq!(format_float(f64::INFINITY), "inf");
         assert_eq!(format_float(f64::NEG_INFINITY), "-inf");
         assert_eq!(format_float(f64::NAN), "nan");

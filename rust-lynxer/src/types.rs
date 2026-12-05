@@ -25,6 +25,11 @@ pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<
         }
         "int" => match value {
             Value::Int(_) => Ok(value),
+            Value::UInt64(number) => Err(Diagnostic::new(
+                format!("value {number} is out of range for type 'int'"),
+                line,
+                column,
+            )),
             Value::Float(number) if number.is_finite() && number.fract() == 0.0 => {
                 let integer = number as i64;
                 if integer as f64 == number {
@@ -44,6 +49,7 @@ pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<
         },
         "float" => match value {
             Value::Int(integer) => Ok(Value::Float(integer as f64)),
+            Value::UInt64(integer) => Ok(Value::Float(integer as f64)),
             Value::Float(_) => Ok(value),
             _ => Err(mismatch()),
         },
@@ -71,11 +77,18 @@ pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<
                     ))
                 }
             }
+            Value::UInt64(_) if type_name == "uint64" => Ok(value),
+            Value::UInt64(integer) => Err(Diagnostic::new(
+                format!("value {integer} is out of range for type '{type_name}'"),
+                line,
+                column,
+            )),
             Value::Float(_) => Err(mismatch()),
             _ => Err(mismatch()),
         },
         "float32" | "float64" => match &value {
             Value::Int(_) => Ok(value),
+            Value::UInt64(number) => Ok(Value::Float(*number as f64)),
             Value::Float(number) => {
                 let limit = if type_name == "float32" {
                     3.4028234663852886e38
@@ -99,7 +112,21 @@ pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<
             _ => Err(mismatch()),
         },
         "functionAddress" => {
-            if matches!(value, Value::Int(_)) {
+            if matches!(value, Value::Int(_) | Value::UInt64(_)) {
+                Ok(value)
+            } else {
+                Err(mismatch())
+            }
+        }
+        "function" => {
+            if matches!(value, Value::Function(_)) {
+                Ok(value)
+            } else {
+                Err(mismatch())
+            }
+        }
+        "codeblock" => {
+            if matches!(value, Value::Codeblock(_)) {
                 Ok(value)
             } else {
                 Err(mismatch())
@@ -148,8 +175,40 @@ pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<
             Value::List(items) => Ok(Value::Tuple(items)),
             _ => Err(mismatch()),
         },
-        // sentinel, object, bytes, codeblock, function, vargroup, records and
-        // named types are not represented by the port yet.
+        "vargroup" => {
+            if matches!(value, Value::Vargroup(_)) {
+                Ok(value)
+            } else {
+                Err(mismatch())
+            }
+        }
+        "bytes" => {
+            if matches!(value, Value::Bytes(_)) {
+                Ok(value)
+            } else {
+                Err(mismatch())
+            }
+        }
+        "sentinel" => {
+            if matches!(value, Value::Sentinel(_)) {
+                Ok(value)
+            } else {
+                Err(mismatch())
+            }
+        }
+        "object" => {
+            if matches!(value, Value::Object(_)) {
+                Ok(value)
+            } else {
+                Err(mismatch())
+            }
+        }
+        name if matches!(&value, Value::Enum(enum_value) if enum_value.enum_name == name) => {
+            Ok(value)
+        }
+        name if matches!(&value, Value::Struct(record) if record.type_name == name) => Ok(value),
+        // sentinel, object, bytes, function, records and named
+        // types are not represented by the port yet.
         _ => Err(mismatch()),
     }
 }

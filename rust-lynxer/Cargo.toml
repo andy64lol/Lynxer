@@ -12,6 +12,8 @@ publish = false
 [dependencies]
 lynxer_lexer = { path = "../lynxer/rust/lexer" }
 lynxer_config = { path = "../lynxer/rust/config" }
+lynxer_ffi = { path = "../lynxer/rust/ffi" }
+libloading = "0.8"
 
 [[bin]]
 name = "lynxer-rust"

@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use lynxer_config::Config;
 use lynxer_lexer::{Lexer, TokenKind};
-use lynxer_rust::{execute_program, parse_source, render_error, render_warning};
+use lynxer_rust::{execute_program_from, parse_source_from, render_error, render_warning};
 
 fn usage() {
     println!(
@@ -83,7 +83,7 @@ fn main() -> ExitCode {
             eprintln!("lynxer: unrecognized option '{flag}'");
             return ExitCode::FAILURE;
         }
-        _ => ("run", arguments.get(0)),
+        _ => ("run", arguments.first()),
     };
     let Some(display) = display else {
         eprintln!(
@@ -127,7 +127,7 @@ fn main() -> ExitCode {
     }
 
     if mode == "ast" {
-        return match parse_source(&source) {
+        return match parse_source_from(&source, std::path::Path::new(display)) {
             Ok(report) => {
                 println!("{:#?}", report.program);
                 ExitCode::SUCCESS
@@ -139,12 +139,16 @@ fn main() -> ExitCode {
         };
     }
 
-    match parse_source(&source) {
+    match parse_source_from(&source, std::path::Path::new(display)) {
         Ok(report) => {
             for warning in &report.warnings {
                 eprintln!("{}", render_warning(display, warning));
             }
-            match execute_program(&report.program) {
+            let source_directory = std::path::Path::new(display)
+                .parent()
+                .filter(|directory| !directory.as_os_str().is_empty())
+                .unwrap_or_else(|| std::path::Path::new("."));
+            match execute_program_from(&report.program, source_directory) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("{}", render_error(display, &source, &error));

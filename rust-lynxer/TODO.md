@@ -20,16 +20,20 @@ cargo run -- --ast <file>      # port tooling: syntax tree
 | --- | --- | --- |
 | Lexer | `lynxer/rust/lexer` (path dependency) | Already a fixture-parity port of `lexer.cpp`; reused unchanged |
 | Messages/config | `lynxer/rust/config` (path dependency) | Same `lynxer.config` source as the C++ shell |
+| Native calls | `lynxer/rust/ffi` (path dependency) | `libffi`-backed `lynxer_ffi_call`; also built as an `rlib` so the port can call it directly |
+| Modules | `src/module.rs`, `src/native.rs` | Source path resolution and `lynxer_module_init_v1` loading of the same `stdlib/*.so` files |
+| Builtins | `src/builtins.rs` | String/list/tuple/numeric builtins with C++ error text |
 | AST + parser | `src/ast.rs`, `src/parser.rs` | Recursive descent mirroring `parser.cpp` precedence |
 | Values + operators | `src/value.rs`, `src/ops.rs`, `src/types.rs` | `applyBinary`, `applyUnary`, `convertForType`, `to_chars` float formatting |
 | Interpreter | `src/interp.rs` | Frame stack with the C++ environment's dynamic lookup |
 | Diagnostics | `src/error.rs` | Same message → code mapping, `LE###` table read from `lynxer/errorcodes.txt`, `help:` tips |
 | CLI | `src/main.rs` | Subset of the C++ shell |
 
-Parity already checked by hand against `lynxer/lynxer` (stdout, stderr and exit
-status identical): `examples/hello.lynx`, `examples/conditions.lynx`,
-`examples/comments.lynx`, plus the arithmetic/loop/function/type-error programs
-covered in `tests/cli.rs`.
+Parity is enforced by `parity.py`: 51 of the 104 `.expected` fixtures are
+byte-identical (stdout, stderr and exit status) against `lynxer/lynxer`; the
+remaining 53 are listed in `allowlist.json`. A fixture that starts passing is
+reported so its entry can be removed, and an unlisted failure fails the
+harness. Run `make checkRustLynxer` to build both interpreters and run it.
 
 ## What runs today
 
@@ -50,9 +54,40 @@ covered in `tests/cli.rs`.
   or tuple destructuring.
 - `try`/`catch`/`finally` with `catch (str e)`, named/`LE###` code selectors,
   catch-all clauses, `raise()`, `exceptionInfo()` and `exceptionCode()`.
-- Builtins: `print`, `println`, `printf`/`printlnf`, `input`, `inputln`,
-  `strOf`, `intOf`, `floatOf`, `returnLength`, `assert`, `overrideMain`,
-  `raise`, `exceptionInfo`, `exceptionCode`.
+- Builtins: print/input/conversion family, `assert`, `overrideMain`,
+  `raise`/`exceptionInfo`/`exceptionCode`, plus string (`charAt`, `charCode`,
+  `charOf`, `substring`, `trim`, `upper`, `lower`, `replace`, `splitStr`),
+  list/tuple (`listPush`, `listGet`, `listSet`, `listSlice`, `listJoin`,
+  `sortList`, `range`, `seqFromTo`, `tuple*`, ...), byte-buffer conversions,
+  numeric and type builtins (`returnType`, `typeNameOf`, `sizeOf`, `sumOf`,
+  `listAvg`, `sleep`, ...).
+- Source modules: `import`, `importAs`, `importAll`, module namespaces,
+  `module.value` field access, `global.` calls, persistent module state,
+  project modules (`modules/<name>/module.toml`) and the stdlib search order.
+- Vargroup declarations and nested typed fields, including compound assignment.
+- Native modules: loads the same `lynxer/stdlib/*.so` files as the C++
+  interpreter via `lynxer_module_init_v1`, registers their functions,
+  constants and types, and calls them through `lynxer_ffi_call`.
+- Nested functions registered under dotted names (`parent.child.grandchild`),
+  with the caller's frames visible for captures.
+- Named nested `lambda` declarations and deprecated `local` declarations.
+- First-class functions and closures, including independent mutable captures.
+- Nested `async` declarations, `await` passthrough expressions, and function
+  codeblock parameters with inline or named blocks (`exec` and codeblock values).
+- Ownership and borrowing builtins (`varTransfer`, `varBorrow`,
+  `varBorrowMutate`, `varSwapAll`, `varSwapVal`, `varEndBorrow`, `unshare`,
+  `borrowing`, and `beingBorrowed`), including moved/borrowed access checks.
+- Templates with typed constructor parameters, initialized fields,
+  `build ... named` construction, and typed receiver methods using `this`.
+- Typed vargroups with nested field reads/writes and compound assignment.
+- Enums with typed payloads, variant field access, and `switch` destructuring.
+- Struct declarations, positional construction, typed fields, and assignment.
+- Basic deprecated classes with fields, `init()` constructors, and receiver
+  methods.
+- Local variadic token macros, caller-supplied codeblocks, and recursive
+  expansion, including `pub macro` definitions imported from source modules.
+- Export declarations with parse-time C ABI signature and type compatibility
+  checks; emitting an embedding library remains unfinished.
 - Diagnostics: `LE###` codes, source snippet with caret, `help:` tips, parser
   warnings, the exact C++ error text for the implemented checks.
 
@@ -63,42 +98,53 @@ covered in `tests/cli.rs`.
 - [x] Statement parser: declarations, assignment, conditionals, all loop forms
 - [x] Function declarations, defaults, return annotations, duplicate checks
 - [x] String interpolation: `inter"..."` and `printf`/`printlnf` format strings
-- [ ] Nested `fn` declarations, `lambda`, `async`, function values/closures,
-      codeblock parameters and inline codeblock arguments
+- [x] Nested `fn` declarations (qualified names and capture via caller frames)
+- [x] Function values and closures (including named nested `lambda`)
+- [x] Nested `async` declarations, `await` syntax, function codeblock
+      parameters, and inline/named codeblock arguments (`asyncRun` task handles
+      remain in the async builtins work)
 - [x] `switch`/`case`/`default` (literal matching, bindings, list/tuple
       destructuring; enum destructuring still depends on enums)
 - [x] `try`/`catch`/`finally`, `raise`, `exceptionInfo()`, `exceptionCode()`
-- [ ] Templates (`template`/`build ... named`/`extending`), deprecated
-      `class`/`init`/`new`/`extends`/`super`
-- [ ] Structs, vargroups (declarations and `{...}` literals), enums
-- [ ] `export` declarations and the C ABI signature checker
-- [ ] Macros (`macro`, `pub`, token/codeblock parameters, imports)
-- [ ] `shared` variables and the ownership/borrowing family
-      (`varTransfer`, `varBorrow`, `unborrow`, ...)
-- [ ] `import`, `importAs`, `importAll` (see phase 8)
-- [ ] `global.` / `local.` prefixes and their deprecation warnings
-- [ ] Deprecated-syntax warnings (`==`, `!=`, `&&`, `||`, bitwise symbols,
-      `not is`); today they parse silently
-- [ ] `forever()`-without-`break` warning and `suppressForeverWarning()`
-- [ ] Typed receiver/method syntax (`value.method(...)`, field reads/writes)
+- [x] Templates (`template`/`build`/`extending`) and deprecated classes
+      (`class`/`init`/`new`/`extends`/`super`)
+- [x] Template and class inheritance (`extending`/`extends`/`super`)
+- [x] Structs (declarations, positional construction, field reads/writes)
+- [x] Enums (typed variants, payload access, and switch patterns)
+- [x] Vargroups (typed declarations/literals, nested fields, typed assignment)
+- [x] `export` declarations and the C ABI signature checker
+- [x] Importing `pub macro` definitions from source modules (local variadic
+      token macros and codeblock parameters are supported)
+- [x] `shared` variable declarations with mutable aliases
+- [x] Ownership/borrowing builtins (`varTransfer`, `varBorrow`,
+      `varBorrowMutate`, `varSwapAll`, `varSwapVal`, `varEndBorrow`, `unshare`,
+      `borrowing`, and `beingBorrowed`)
+- [x] `import`, `importAs`, `importAll` (source modules, aliases, wildcard
+      imports with conflict checks)
+- [x] `global.` / `local.` function prefixes (`global.` deprecation warning)
+- [x] Deprecated-operator warnings (`==`, `!=`, `&&`, `||`, bitwise symbols,
+      `not is`, `!!`, `~`) and setup-time suppression
+- [x] `forever()`-without-`break` warning and `suppressForeverWarning()`
+- [x] Typed field reads/writes for structs and vargroups
+- [x] Typed receiver methods (`value.method(...)`) on templates and classes
 
 ## 2. Values and runtime
 
-- [ ] `UInt64` values above `i64::MAX` (the C++ build carries them exactly;
-      the port rejects such literals as out of range)
-- [ ] `bytes`, `sentinel`, `object`, records, enums, codeblocks as `Value`
-      variants; `fieldAccessOnNone` / `fieldUnknown` paths
-- [ ] Integer overflow parity: C++ relies on wrapping here, so the port uses
-      wrapping arithmetic; confirm each operation against `ops.cpp`
-- [ ] Deep-copy/value semantics for the remaining container operations
-- [ ] `typeNameOf`, generic type parameters (`type T of value`), named-type
-      conversion rules
-- [ ] Exception mapping: `catch (LE001)` / `catch (name)` support
+- [x] `UInt64` values above `i64::MAX`, preserving the full unsigned range
+- [x] `bytes`, `sentinel`, and `object` values and their scalar/value semantics;
+      `fieldAccessOnNone` / `fieldUnknown` diagnostic codes
+- [x] Integer overflow parity for wrapping arithmetic, remainder, shifts,
+      exponentiation, and the `i64::MIN / -1` floor-division edge
+- [x] Deep-copy/value semantics for list, tuple, enum, byte-buffer, sentinel,
+      and object values
+- [x] `typeNameOf`, generic type parameters (`type T of value`), and named-type
+      conversions
+- [x] Exception mapping: `catch (LE###)` and `catch (name)` selectors
 
 ## 3. Builtins (port the rest of `builtins.cpp`, ~7000 lines)
 
 Already done: print family, console input, conversions, `returnLength`,
-`assert`, `overrideMain`.
+`assert`, `overrideMain`, and the ownership/borrowing family.
 
 - [ ] String/text: `charAt`, `charCodeAt`, `substring`, `contains`, `find`,
       `split`, `replace`, `join`, `trim`, case conversion, formatting
@@ -111,7 +157,6 @@ Already done: print family, console input, conversions, `returnLength`,
 - [ ] Type predicates: `isInt`, `isFloat`, `isStr`, `isList`, ... and
       `typeOf`/`typeNameOf`
 - [ ] Object/vargroup/record builtins (`object`, `objectSet`, `objectGet`, ...)
-- [ ] Ownership builtins (names-first argument dispatch)
 - [ ] Native memory: `memoryAllocate`, `memoryRead*`, `memoryWrite*`,
       typed blocks/arrays/views, bounds/freed-address errors
 - [ ] File handles: `filesystemOpen/Read/Write/Seek/Close`, directory helpers
@@ -126,10 +171,12 @@ Already done: print family, console input, conversions, `returnLength`,
 - [ ] Source module loading: search order, `lynxer.config` `entry`, module
       namespaces, `pub` visibility, relative imports, import cycles/collisions
 - [ ] `--list-stdlibs` including the `////` docstring blocks
-- [ ] Native module loading through the frozen `lynxer_module_init_v1` ABI:
-      the Rust interpreter can `dlopen`/`LoadLibrary` the same
-      `lynxer/stdlib/*.so` files as the C++ build, which would cover all 43
-      native backends without porting them
+- [x] Native module loading through the frozen `lynxer_module_init_v1` ABI:
+      the Rust interpreter loads the same `lynxer/stdlib/*.so` files as the C++
+      build and calls them through `lynxer_ffi_call`
+- [ ] Host callback API (`lynxer_module_attach_v1`/`v2`): some stdlib functions
+      (e.g. `numutils.cleanFloat`) call back into Lynxer, which needs `invoke`,
+      `program_args`, `blocking`, `interrupted` and `request_exit` callbacks
 - [ ] Signature marshalling (`cdecl:<ret>(<args>)`), handle lifetimes,
       native callbacks into Lynxer, deferred errors across native frames
 - [ ] Pure-Lynxer modules (`colorlib`, `shell`, `typing`, ...)
@@ -175,18 +222,18 @@ Already done: print family, console input, conversions, `returnLength`,
 - [ ] Cross-build support and baseline ISA flags
 - [ ] Package the binary with the C++ release pipeline (Arch, Inno Setup,
       Homebrew/Scoop manifests) or replace the C++ binary entirely
-- [ ] Root `Makefile` targets: `buildRustLynxer`, `testRustLynxer`, and a
-      parity target
-- [ ] CI job building/testing `rust-lynxer` on Linux and Windows (currently
-      only the C++ build is wired into `.github/workflows/lynxer-ci.yml`)
+- [x] Root `Makefile` targets: `buildRustLynxer`, `testRustLynxer`,
+      `checkRustLynxer`, `lintRustLynxer`, `cleanRustLynxer`
+- [x] CI steps building/testing `rust-lynxer` and running the parity harness on
+      Linux, and building/testing it on Windows
 
 ## 9. Parity harness
 
-- [ ] Run every `lynxer/examples/*.lynx` through both interpreters and diff
-      stdout/stderr/exit status; keep a checked-in allowlist of fixtures that
-      are expected to differ while features land
-- [ ] Add the port to `make testLynxer` as an optional stage
-      (`LYNXER_RUST=1`) so both implementations are exercised by default
+- [x] Run every `lynxer/examples/*.lynx` through both interpreters and diff
+      stdout/stderr/exit status via `rust-lynxer/parity.py`, with a checked-in
+      `allowlist.json` for known divergences
+- [x] Add the port to `make testLynxer` as an optional stage
+      (`LYNXER_RUST=1`) so both implementations can be exercised together
 - [ ] Fuzz the parser with truncated/garbage input; both must reject with
       a source-located error, never panic
 - [ ] Benchmark interpreter startup and loops against the C++ build
@@ -195,17 +242,19 @@ Already done: print family, console input, conversions, `returnLength`,
 ## Known divergences
 
 These are deliberate until the corresponding item lands; none of them silently
-change the meaning of a program the port accepts.
+change the meaning of a program the port accepts. The current fixture-level
+list is `allowlist.json` (53 entries). The broad categories are:
 
+- Native host callbacks are not wired, so stdlib functions that call back into
+  Lynxer (e.g. `numutils.cleanFloat`) report `unknown function`.
+- Builtins backed by C++ runtime state are missing: `memory*`, `ffi*`,
+  `nativeThread*`, `nativeMutex*`, `processSpawn`,
+  `networkingOpen`, `filesystemOpen`, `soundLoad`, `routeGet`, ...
+- Async runtime builtins such as `asyncRun` and task handles are not yet
+  implemented; async declarations and `await` syntax are supported.
 - `exceptionInfo()` always names the program `<program>`; module-attributed
-  errors will carry their source once module imports land.
-- Integer literals above `i64::MAX` are rejected (no `UInt64` value yet).
-- Dotted calls parse as direct calls (no module namespace values yet), so an
-  unimported `math.abs(...)` reports `unknown function 'math.abs'` rather than
-  a missing-module error.
-- Deprecated operator spellings do not yet print their runtime warning.
-- `forever()` without `break` does not yet print its warning.
-- Native modules, ownership, records, enums, async and the embedding API are
-  not implemented and say so explicitly.
+  errors will carry their source once diagnostics are attributed.
+- `program_args` differs: the port sees argv including the interpreter path,
+  while the C++ build strips it.
 - The library API (`execute_source`) always uses process stdin/stdout; an
   output sink for embedding/tests is part of the embedding work.

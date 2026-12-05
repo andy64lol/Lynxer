@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Parity harness for the Rust interpreter against the C++ interpreter.
+
+Runs every `lynxer/examples/*.lynx` fixture that has a `.expected` file through
+both binaries and compares stdout, stderr and exit status. Fixtures listed in
+`allowlist.json` are known to diverge while features land; a fixture that
+starts passing is reported so its entry can be removed, and an unlisted failure
+fails the harness.
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CPP = ROOT / "lynxer" / ("lynxer.exe" if os.name == "nt" else "lynxer")
+RUST = ROOT / "rust-lynxer" / "target" / "release" / (
+    "lynxer-rust.exe" if os.name == "nt" else "lynxer-rust"
+)
+ALLOWLIST = pathlib.Path(__file__).with_name("allowlist.json")
+
+ENV = dict(
+    os.environ,
+    LYNXER_GAME_HEADLESS="1",
+    LYNXER_GRAPHICS_HEADLESS="1",
+    LYNXER_SOUND_NULL="1",
+    LYNXER_SKIP_DISPLAY="1",
+)
+ENV.pop("DISPLAY", None)
+ENV.pop("WAYLAND_DISPLAY", None)
+
+
+def run(binary: pathlib.Path, fixture: pathlib.Path) -> tuple[bytes, bytes, int]:
+    try:
+        result = subprocess.run(
+            [str(binary), str(fixture.resolve())],
+            capture_output=True,
+            env=ENV,
+            timeout=30,
+            cwd=fixture.parent,
+        )
+    except subprocess.TimeoutExpired:
+        return b"", b"<timeout>", -1
+    return result.stdout, result.stderr, result.returncode
+
+
+def main() -> int:
+    for binary in (CPP, RUST):
+        if not binary.is_file():
+            print(f"parity: missing binary {binary}", file=sys.stderr)
+            return 2
+    allow = set(json.loads(ALLOWLIST.read_text()))
+
+    passed = 0
+    differing = 0
+    unexpected: list[str] = []
+    stale: list[str] = []
+    for fixture in sorted((ROOT / "lynxer" / "examples").glob("*.lynx")):
+        if not fixture.with_suffix(".expected").is_file():
+            continue
+        left = run(CPP, fixture)
+        right = run(RUST, fixture)
+        if left == right:
+            passed += 1
+            if fixture.name in allow:
+                stale.append(fixture.name)
+            continue
+        differing += 1
+        if fixture.name not in allow:
+            unexpected.append(fixture.name)
+            message = right[1].decode("utf-8", "replace").strip().splitlines()
+            print(f"UNEXPECTED {fixture.name}: {message[0] if message else 'output differs'}")
+
+    print(f"parity: {passed} identical, {differing} known-different, "
+          f"{len(unexpected)} unexpected, {len(stale)} stale allowlist entries")
+    if stale:
+        print("Now passing (remove from allowlist.json): " + ", ".join(stale))
+    return 1 if unexpected else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

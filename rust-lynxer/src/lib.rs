@@ -7,8 +7,11 @@
 //! this directory for the migration plan and the current coverage.
 
 pub mod ast;
+pub mod builtins;
 pub mod error;
 pub mod interp;
+pub mod module;
+pub mod native;
 pub mod ops;
 pub mod parser;
 pub mod types;
@@ -36,9 +39,68 @@ pub fn parse_source(source: &str) -> Result<ParseReport, Diagnostic> {
     })
 }
 
+/// Lex and parse a program with its source path, enabling relative compile-time
+/// features such as imported public macros.
+pub fn parse_source_from(
+    source: &str,
+    source_path: &std::path::Path,
+) -> Result<ParseReport, Diagnostic> {
+    let tokens = Lexer::new(source)
+        .scan()
+        .map_err(|error| Diagnostic::new(error.message, error.line, error.column))?;
+    let output = parser::Parser::new(tokens)
+        .with_source_path(source_path)
+        .parse()?;
+    Ok(ParseReport {
+        program: output.program,
+        warnings: output.warnings,
+    })
+}
+
+/// Parse a source module. `fn main()` is optional; the module's `setup()` is
+/// run by the interpreter when the module is imported.
+pub fn parse_library(source: &str) -> Result<ParseReport, Diagnostic> {
+    let tokens = Lexer::new(source)
+        .scan()
+        .map_err(|error| Diagnostic::new(error.message, error.line, error.column))?;
+    let output = parser::Parser::new(tokens).parse_library()?;
+    Ok(ParseReport {
+        program: output.program,
+        warnings: output.warnings,
+    })
+}
+
+/// Parse a module with its source path, enabling relative macro imports.
+pub fn parse_library_from(
+    source: &str,
+    source_path: &std::path::Path,
+) -> Result<ParseReport, Diagnostic> {
+    let tokens = Lexer::new(source)
+        .scan()
+        .map_err(|error| Diagnostic::new(error.message, error.line, error.column))?;
+    let output = parser::Parser::new(tokens)
+        .with_source_path(source_path)
+        .parse_library()?;
+    Ok(ParseReport {
+        program: output.program,
+        warnings: output.warnings,
+    })
+}
+
 /// Run an already-parsed program, using stdin/stdout like the C++ interpreter.
 pub fn execute_program(program: &ast::Program) -> Result<(), Diagnostic> {
     interp::Interpreter::new(program).run()
+}
+
+/// Run a program with the directory its source came from, used to resolve
+/// relative imports.
+pub fn execute_program_from(
+    program: &ast::Program,
+    source_directory: &std::path::Path,
+) -> Result<(), Diagnostic> {
+    interp::Interpreter::new(program)
+        .with_source_directory(source_directory)
+        .run()
 }
 
 /// Lex, parse and run a program. Warnings collected by the parser are returned

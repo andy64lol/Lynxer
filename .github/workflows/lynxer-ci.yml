@@ -35,6 +35,7 @@ jobs:
         with:
           workspaces: |
             lynxer/rust -> ../build/rust
+            rust-lynxer -> target
             bobcat -> target
             wynxer -> target
       - name: Set up Python
@@ -56,6 +57,11 @@ jobs:
         run: make -j"$(nproc)" buildLynxer LYNXER_BASELINE_ISA=${{ matrix.baseline_isa }}
       - name: Test Lynxer on Linux
         run: make testLynxer
+      - name: Build and test the Rust Lynxer port on Linux
+        run: |
+          cargo build --release --manifest-path rust-lynxer/Cargo.toml
+          cargo test --manifest-path rust-lynxer/Cargo.toml
+          python3 rust-lynxer/parity.py
       - name: Test ARM64 syscalls
         run: |
           if [ "$(uname -m)" = aarch64 ]; then
@@ -187,6 +193,8 @@ jobs:
           cargo build --release --workspace --manifest-path bobcat/Cargo.toml
           cargo test --workspace --manifest-path bobcat/Cargo.toml
           cargo check --workspace --manifest-path bobcat/Cargo.toml
+          cargo build --release --manifest-path rust-lynxer/Cargo.toml
+          cargo test --manifest-path rust-lynxer/Cargo.toml
       - name: Build and test Wynxer on Windows
         shell: pwsh
         run: |

@@ -1,18 +1,72 @@
 //! Syntax tree for the Rust port. The shapes mirror `lynxer/ast.hpp` closely
-//! enough that the remaining C++ statements (switch, try/catch, templates,
-//! enums, codeblocks) can be added without restructuring this module.
+//! enough that the remaining C++ statements (templates, enums, codeblocks)
+//! can be added without restructuring this module.
 
 use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub struct Program {
     pub functions: HashMap<String, Function>,
+    pub enums: HashMap<String, EnumDefinition>,
+    pub structs: HashMap<String, StructDefinition>,
+    pub templates: HashMap<String, TemplateDefinition>,
+    pub classes: HashMap<String, ClassDefinition>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ClassDefinition {
+    pub name: String,
+    pub parent: Option<String>,
+    pub fields: Vec<ClassField>,
+    pub methods: Vec<Function>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ClassField {
+    pub type_name: String,
+    pub name: String,
+    pub constant: bool,
+    pub initializer: Option<Expression>,
+}
+
+#[derive(Debug, Clone)]
+pub struct TemplateDefinition {
+    pub name: String,
+    pub parent: Option<String>,
+    pub parameters: Vec<EnumField>,
+    pub fields: Vec<ClassField>,
+    pub methods: Vec<Function>,
+}
+
+#[derive(Debug, Clone)]
+pub struct StructDefinition {
+    pub name: String,
+    pub fields: Vec<EnumField>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EnumDefinition {
+    pub name: String,
+    pub variants: Vec<EnumVariant>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EnumVariant {
+    pub name: String,
+    pub fields: Vec<EnumField>,
+}
+
+#[derive(Debug, Clone)]
+pub struct EnumField {
+    pub type_name: String,
+    pub name: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
     pub parameters: Vec<Parameter>,
+    pub codeblock_parameters: Vec<String>,
     pub return_type: Option<String>,
     pub statements: Vec<Statement>,
     pub line: i32,
@@ -24,6 +78,17 @@ pub struct Parameter {
     pub type_name: String,
     pub name: String,
     pub default: Option<Expression>,
+    pub infers_generic_type: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct VargroupField {
+    pub type_name: String,
+    pub name: String,
+    pub value: Expression,
+    pub constant: bool,
+    pub line: i32,
+    pub column: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -41,11 +106,35 @@ pub enum StatementKind {
         value: Expression,
         constant: bool,
     },
+    SharedDeclare {
+        type_name: String,
+        name: String,
+        source: String,
+    },
     Assign {
         name: String,
         value: Expression,
     },
+    FieldAssign {
+        type_name: Option<String>,
+        path: Vec<String>,
+        operation: String,
+        value: Expression,
+    },
     Expression(Expression),
+    CallWithCodeblocks {
+        call: Expression,
+        codeblocks: Vec<CodeblockArgument>,
+    },
+    CodeblockDeclare {
+        name: String,
+        body: Vec<Statement>,
+    },
+    Exec {
+        arguments: Vec<Expression>,
+        block_name: Option<String>,
+        body: Option<Vec<Statement>>,
+    },
     If {
         branches: Vec<(Expression, Vec<Statement>)>,
         else_body: Option<Vec<Statement>>,
@@ -89,9 +178,27 @@ pub enum StatementKind {
         catches: Vec<CatchClause>,
         finally: Option<Vec<Statement>>,
     },
+    Import {
+        path: String,
+        alias: Option<String>,
+        all: bool,
+    },
+    /// A function declared inside another function. It is registered under a
+    /// dotted qualified name (`parent.child`) and shares the caller's frames.
+    NestedFunction(Function),
+    SuperConstructor {
+        parent: String,
+        arguments: Vec<Expression>,
+    },
     Break,
     Continue,
     Return(Option<Expression>),
+}
+
+#[derive(Debug, Clone)]
+pub struct CodeblockArgument {
+    pub name: Option<String>,
+    pub body: Vec<Statement>,
 }
 
 #[derive(Debug, Clone)]
@@ -122,13 +229,33 @@ pub enum CatchSelector {
 #[derive(Debug, Clone)]
 pub enum Expression {
     None,
+    Await {
+        expression: Box<Expression>,
+        line: i32,
+        column: i32,
+    },
     Bool(bool),
     Int(i64),
+    UInt64(u64),
     Float(f64),
     Str(String),
     Char(String),
     List(Vec<Expression>),
     Tuple(Vec<Expression>),
+    Vargroup(Vec<VargroupField>),
+    EnumVariant {
+        enum_name: String,
+        variant_name: String,
+        arguments: Vec<Expression>,
+        line: i32,
+        column: i32,
+    },
+    New {
+        type_name: String,
+        arguments: Vec<Expression>,
+        line: i32,
+        column: i32,
+    },
     Interp {
         parts: Vec<InterpPart>,
         line: i32,

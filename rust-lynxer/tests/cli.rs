@@ -249,6 +249,8 @@ fn main(){
         println("hasTraceback=", returnLength(exceptionInfo()) > 0);
     }
     try { raise("boom"); } catch (userRaised) { println("raised"); }
+    try { int y = 1 % 0; } catch (LE015) { println("caught by LE code"); }
+    try { int z = 1 % 0; } catch (divisionByZero) { println("caught by name"); }
     try { } catch (LE015) { println("wrong"); } finally { println("finally1"); }
     int x = 0;
     try { x = 1; } finally { println("finally2"); }
@@ -263,12 +265,168 @@ fn main(){
     assert!(!output.status.success());
     assert_eq!(
         stdout(&output),
-        "caught: division by zero\ncode=divisionByZero\nhasTraceback=true\nraised\nfinally1\nfinally2\n1\nfin-return\n1\n"
+        "caught: division by zero\ncode=divisionByZero\nhasTraceback=true\nraised\ncaught by LE code\ncaught by name\nfinally1\nfinally2\n1\nfin-return\n1\n"
     );
     assert!(
         stderr(&output).contains("[LE000 userRaised] unhandled"),
         "stderr: {}",
         stderr(&output)
+    );
+}
+
+#[test]
+fn imports_source_modules_with_aliases_and_namespaces() {
+    let directory =
+        std::env::temp_dir().join(format!("lynxer-rust-imports-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create fixture directory");
+    let module = directory.join("helper.lynx");
+    std::fs::write(
+        &module,
+        r#"fn setup(){ str label = "module"; }
+fn double(int value) -> int { return value * 2; }
+"#,
+    )
+    .expect("write module");
+    let program = directory.join("main.lynx");
+    std::fs::write(
+        &program,
+        r#"fn setup(){ importAs("helper.lynx", "lib"); }
+fn main(){
+    println(lib.double(4));
+}
+"#,
+    )
+    .expect("write program");
+    let output = run_file(&program, "");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "8\n");
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn imports_public_macros_from_source_modules_only() {
+    let directory =
+        std::env::temp_dir().join(format!("lynxer-rust-macro-imports-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create fixture directory");
+    let module = directory.join("macros.lynx");
+    std::fs::write(
+        &module,
+        r#"pub macro emit!(*args){ println(*args); }
+macro private!(*args){ println("private"); }
+fn setup(){}
+"#,
+    )
+    .expect("write module");
+    let program = directory.join("main.lynx");
+    std::fs::write(
+        &program,
+        r#"fn setup(){ import("macros.lynx"); }
+fn main(){ emit!("public", 42) }
+"#,
+    )
+    .expect("write program");
+    let output = run_file(&program, "");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "public42\n");
+
+    std::fs::write(
+        &program,
+        r#"fn setup(){ import("macros.lynx"); }
+fn main(){ private!() }
+"#,
+    )
+    .expect("write private macro program");
+    let output = run_file(&program, "");
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("unknown macro 'private'"));
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn nested_functions_are_reachable_by_qualified_name() {
+    let output = run_source(
+        r#"fn setup(){}
+fn parent(){
+    fn child(int value) -> int { return value + 1; }
+}
+fn captured(int value) -> int {
+    fn inner() -> int { return value; }
+    return inner();
+}
+fn main(){
+    println(parent.child(41));
+    println(captured(42));
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "42\n42\n");
+}
+
+#[test]
+fn named_lambdas_capture_the_calling_scope() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){
+    int captured = 10;
+    lambda addCaptured(int value) -> int { return captured + value; }
+    println(addCaptured(5));
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "15\n");
+}
+
+#[test]
+fn local_function_declarations_warn_and_remain_callable() {
+    let output = run_source(
+        "fn setup(){}\nfn main(){ local helper(){ println(\"ok\"); } helper(); }\n",
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "ok\n");
+    assert!(
+        stderr(&output).contains("'local' function declarations are deprecated"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn ports_string_list_and_numeric_builtins() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){
+    println(charAt("héllo", 1));
+    println(charCode("A"));
+    println(charOf(9731));
+    println(substring("hello", 1, 3));
+    println(trim("  hi  "));
+    println(upper("café"));
+    println(replace("aaa", "a", "b"));
+    println(splitStr("a,b,c", ","));
+    println(listPush([1, 2], 3));
+    println(listGet([10, 20], -1));
+    println(listSlice([1, 2, 3, 4], 1, 3));
+    println(listJoin(["a", "b"], "-"));
+    println(sortList([3, 1, 2]));
+    println(reverseList([1, 2, 3]));
+    println(listRepeat("x", 3));
+    println(range(3));
+    println(seqFromTo(1, 6, 2));
+    println(returnType(1));
+    println(returnType("x"));
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "é\n65\n☃\nel\nhi\nCAFÉ\nbbb\n[a, b, c]\n[1, 2, 3]\n20\n[2, 3]\na-b\n[1, 2, 3]\n[3, 2, 1]\n[x, x, x]\n[0, 1, 2]\n[1, 3, 5]\nint\nstr\n"
     );
 }
 
@@ -283,4 +441,511 @@ fn version_matches_the_cpp_config() {
         String::from_utf8_lossy(&output.stdout).trim(),
         "Lynxer 0.1.9b3"
     );
+}
+
+#[test]
+fn supports_global_and_local_function_prefixes() {
+    let output = run_source(
+        r#"fn setup(){}
+fn answer() -> int { return 42; }
+fn outer() -> int {
+    fn answer() -> int { return 7; }
+    return local.answer();
+}
+fn main(){
+    println(global.answer());
+    println(outer());
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "42\n7\n");
+    assert!(
+        stderr(&output).contains("the 'global.' prefix is deprecated"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn warns_for_deprecated_operators_and_allows_setup_suppression() {
+    let output = run_source(
+        "fn setup(){}\nfn main(){ println(1 == 1); println(1 not is 2); }\n",
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "true\ntrue\n");
+    let message = stderr(&output);
+    assert!(
+        message.contains("operator '==' is deprecated"),
+        "stderr: {message}"
+    );
+    assert!(
+        message.contains("operator 'not is' is deprecated"),
+        "stderr: {message}"
+    );
+
+    let suppressed = run_source(
+        "fn setup(){ suppressDeprecationWarning(); }\nfn main(){ println(1 == 1); }\n",
+        "",
+    );
+    assert!(
+        suppressed.status.success(),
+        "stderr: {}",
+        stderr(&suppressed)
+    );
+    assert!(
+        stderr(&suppressed).is_empty(),
+        "stderr: {}",
+        stderr(&suppressed)
+    );
+}
+
+#[test]
+fn warns_for_forever_without_break_and_allows_setup_suppression() {
+    let output = run_source("fn setup(){}\nfn main(){ forever(){ return; } }\n", "");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stderr(&output).contains("forever() has no break"),
+        "stderr: {}",
+        stderr(&output)
+    );
+
+    let suppressed = run_source(
+        "fn setup(){ suppressForeverWarning(); }\nfn main(){ forever(){ return; } }\n",
+        "",
+    );
+    assert!(
+        suppressed.status.success(),
+        "stderr: {}",
+        stderr(&suppressed)
+    );
+    assert!(
+        stderr(&suppressed).is_empty(),
+        "stderr: {}",
+        stderr(&suppressed)
+    );
+}
+
+#[test]
+fn supports_typed_vargroup_literals_fields_and_nested_assignment() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){
+    vargroup profile = {
+        str title = "Engineer",
+        int years = 5,
+        vargroup details = { str city = "Paris" }
+    };
+    println(profile.title);
+    int profile.years += 1;
+    println(profile.years);
+    str profile.details.city = "Lyon";
+    println(profile.details.city);
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "Engineer\n6\nLyon\n");
+}
+
+#[test]
+fn supports_enum_variants_payload_fields_and_switch_patterns() {
+    let output = run_source(
+        r#"enum status = [Ready, Failed(str reason)]{}
+fn setup(){}
+fn describe(status value) -> str {
+    switch (value) {
+        case(status.Ready){ return "ready"; }
+        case(status.Failed(reason)){ return "failed: " + reason; }
+    }
+    return "unknown";
+}
+fn main(){
+    any ready = status.Ready;
+    any failed = status.Failed("disk");
+    println(ready);
+    println(failed.reason);
+    println(describe(ready));
+    println(describe(failed));
+    println(status.Ready is status.Ready);
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "status.Ready\ndisk\nready\nfailed: disk\nfalse\n"
+    );
+}
+
+#[test]
+fn supports_struct_construction_and_typed_field_access() {
+    let output = run_source(
+        r#"struct Player {
+    int health;
+    str name;
+}
+fn setup(){}
+fn main(){
+    Player first = new Player(100, "Ada");
+    println(first.name);
+    first.health -= 10;
+    println(first.health);
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "Ada\n90\n");
+}
+
+#[test]
+fn builds_templates_from_header_parameters() {
+    let output = run_source(
+        r#"template Point(int x, int y){
+    int z = 2;
+    fn total(){ return this.x + this.y + this.z; }
+}
+fn setup(){}
+fn main(){
+    build Point(3, 4) named point;
+    println(point.total());
+    point.x = 8;
+    println(point.x);
+    println(point.total());
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "9\n8\n14\n");
+}
+
+#[test]
+fn templates_inherit_initialized_fields_and_methods() {
+    let output = run_source(
+        r#"template Base(){
+    int base = 4;
+    fn inherited(){ return this.base; }
+}
+template Child(int value) extending Base {
+    int extra = 3;
+    fn total(){ return this.base + this.value + this.extra; }
+}
+fn setup(){}
+fn main(){
+    build Child(5) named child;
+    println(child.inherited());
+    println(child.total());
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "4\n12\n");
+}
+
+#[test]
+fn constructs_classes_and_calls_typed_receiver_methods() {
+    let output = run_source(
+        r#"class Counter {
+    int value;
+    fn init(int initial){ this.value = initial; }
+    fn increment(){ this.value += 1; }
+    fn current(){ return this.value; }
+}
+        class Defaults {
+            int value = 9;
+            fn current(){ return this.value; }
+        }
+fn setup(){}
+fn main(){
+    Counter counter = new Counter(4);
+    counter.increment();
+    println(counter.current());
+            Defaults defaults = new Defaults();
+            println(defaults.current());
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "5\n9\n");
+    assert!(
+        stderr(&output).contains("'class' declarations are deprecated"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn constructs_inherited_classes_and_runs_super_constructor() {
+    let output = run_source(
+        r#"class Base {
+    int value;
+    fn init(int initial){ this.value = initial; }
+    fn current(){ return this.value; }
+}
+class Child extends Base {
+    int extra = 3;
+    fn init(int initial){ super(initial); }
+    fn total(){ return this.value + this.extra; }
+}
+fn baseValue(Base value) -> Base { return value; }
+fn setup(){}
+fn main(){
+    Child child = new Child(5);
+    println(child.current());
+    println(child.total());
+    println(typeNameOf(baseValue(child)));
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "5\n8\nChild\n");
+}
+
+#[test]
+fn parses_and_calls_async_function_declarations() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){
+    async increment(int value) -> int { return value + 1; }
+    println(increment(41));
+    println(await 1 + 1);
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "42\n2\n");
+    assert!(stderr(&output).is_empty());
+}
+
+#[test]
+fn shared_declarations_alias_mutable_variables() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){
+    int source = 1;
+    shared int alias = source;
+    alias = 2;
+    println(source);
+    println(borrowing(alias));
+    println(beingBorrowed(source));
+    unshare(alias);
+    println(borrowing(alias));
+    source = 3;
+    println(alias);
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "2\ntrue\ntrue\nfalse\n2\n");
+}
+
+#[test]
+fn transfers_and_mutable_borrows_track_variable_ownership() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){
+    int source = 7;
+    int destination = 0;
+    varTransfer(source, destination);
+    println(destination);
+    source = 9;
+    println(source);
+    int borrow = 0;
+    varBorrowMutate(destination, borrow);
+    borrow = 11;
+    println(destination);
+    varEndBorrow(borrow);
+    println(borrow);
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "7\n9\n11\n11\n");
+}
+
+#[test]
+fn passes_inline_and_named_codeblocks_to_functions() {
+    let output = run_source(
+        r#"fn setup(){}
+fn twice(){first}{second}{
+    exec(){{first}}
+    exec(){{second}}
+}
+fn main(){
+    codeblock saved = { println("saved"); };
+    twice(){ println("one"); }{ println("two"); }
+    twice(){{saved}}{ println("after"); }
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "one\ntwo\nsaved\nafter\n");
+}
+
+#[test]
+fn expands_local_variadic_macros() {
+    let output = run_source(
+        r#"        macro emit!(*args){ println(*args); }
+fn setup(){}
+        fn main(){ emit!("expanded", 42) }
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "expanded42\n");
+}
+
+#[test]
+fn substitutes_caller_codeblocks_in_macros() {
+    let output = run_source(
+        r#"macro loop!(*args){body}{while(*args){{body}}}
+fn setup(){}
+fn main(){ loop!(true){ println("from block"); break; } }
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "from block\n");
+}
+
+#[test]
+fn validates_exported_function_c_signatures() {
+    let output = run_source(
+        r#"fn setup(){}
+export "cdecl:int64(int64)" increment(int value) -> int {
+    return value + 1;
+}
+fn main(){ println(increment(4)); }
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "5\n");
+
+    let invalid = run_source(
+        "fn setup(){}\nexport \"cdecl:int64(cstring)\" wrong(int value) -> str { return \"x\"; }\nfn main(){}\n",
+        "",
+    );
+    assert!(!invalid.status.success());
+    assert!(
+        stderr(&invalid).contains("does not match C type 'const char*'"),
+        "stderr: {}",
+        stderr(&invalid)
+    );
+
+    let void_argument = run_source(
+        "fn setup(){}\nexport \"cdecl:int64(void)\" invalid(int value) -> int { return value; }\nfn main(){}\n",
+        "",
+    );
+    assert!(!void_argument.status.success());
+    assert!(
+        stderr(&void_argument).contains("unsupported C type 'void' as an argument"),
+        "stderr: {}",
+        stderr(&void_argument)
+    );
+}
+
+#[test]
+fn supports_unsigned_values_bytes_sentinels_objects_and_type_names() {
+    let output = run_source(
+        r#"struct Person { str name; }
+fn setup(){}
+fn main(){
+    println(9223372036854775808);
+    println(18446744073709551615);
+    uint64 biggest = 18446744073709551615;
+    println(typeNameOf(biggest));
+    println(typeNameOf(new Person("Ada")));
+    println(bytesToHex(bytesOf("Lynx")));
+    println(bytesLength(bytesFromHex("00ff")));
+    println(bytesToList(listToBytes([1, 2.5])));
+    sentinel saved = sentinel("same");
+    println(saved is saved);
+    println(saved is sentinel("same"));
+    println(object() is object());
+    println(sentinel("missing"));
+    println(object());
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "9223372036854775808\n18446744073709551615\nint\nPerson\n4c796e78\n2\n[1, 2.5]\ntrue\nfalse\nfalse\nmissing\n<object>\n"
+    );
+}
+
+#[test]
+fn infers_generic_function_parameter_types() {
+    let output = run_source(
+        r#"        fn identity(type T of value) -> T {
+    T copy = value;
+    return copy;
+}
+        fn second(type T of first, T value) -> T { return value; }
+fn setup(){}
+fn main(){
+    println(identity(42));
+    println(identity("generic"));
+            println(second(1, 2));
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "42\ngeneric\n2\n");
+}
+
+#[test]
+fn rejects_integer_literals_above_u64_max() {
+    let output = run_source(
+        "fn setup(){}\nfn main(){ println(18446744073709551616); }\n",
+        "",
+    );
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("integer literal '18446744073709551616' is out of range"));
+}
+
+#[test]
+fn maps_field_access_diagnostics_and_wraps_signed_division_edge() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){ println(-9223372036854775808 /% -1); }
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "-9223372036854775808\n");
+
+    let none = run_source(
+        "fn setup(){}\nfn main(){ any nothing = none; print(nothing.value); }\n",
+        "",
+    );
+    assert!(!none.status.success());
+    assert!(
+        stderr(&none).contains("LE016 fieldAccessOnNone"),
+        "stderr: {}",
+        stderr(&none)
+    );
+
+    let unknown = run_source(
+        "struct Item { int value; }\nfn setup(){}\nfn main(){ Item item = new Item(1); print(item.missing); }\n",
+        "",
+    );
+    assert!(!unknown.status.success());
+    assert!(stderr(&unknown).contains("LE017 fieldUnknown"));
 }

@@ -9,7 +9,7 @@ name = "lynxer_ffi"
 # A staticlib: the interpreter links it and calls the C ABI in
 # `lynxer/ffi_abi.h`. It is deliberately NOT a `lynxer_module_init_v1` cdylib
 # and is never installed into `lynxer/stdlib/`.
-crate-type = ["staticlib"]
+crate-type = ["staticlib", "rlib"]
 
 [target.'cfg(not(windows))'.dependencies]
 # `system` links the host libffi (needs libffi headers + pkg-config) instead of

@@ -193,6 +193,9 @@ pub fn code_name(message: &str) -> String {
     if starts("setup() is optional") {
         return "setupFunctionMissing".to_string();
     }
+    if starts("'class' declarations are deprecated") {
+        return "deprecatedClassDeclaration".to_string();
+    }
     if has("function declarations are deprecated") {
         return "deprecatedFunctionDeclaration".to_string();
     }
@@ -202,7 +205,7 @@ pub fn code_name(message: &str) -> String {
     if starts("cannot access field of none") {
         return "fieldAccessOnNone".to_string();
     }
-    if starts("value of type") && has(" has no field ") {
+    if has(" has no field ") || has(" has no field or method ") {
         return "fieldUnknown".to_string();
     }
     if starts("unknown ") {
@@ -367,6 +370,10 @@ mod tests {
         assert_eq!(code_name("unknown variable 'x'"), "variableUnknown");
         assert_eq!(code_name("expected ')' after expression"), "parserExpected");
         assert_eq!(code_name("division by zero"), "divisionByZero");
+        assert_eq!(
+            code_name("'class' declarations are deprecated; use 'template'"),
+            "deprecatedClassDeclaration"
+        );
         assert_eq!(
             code_name("value 200 is out of range for type 'int8'"),
             "valueIsOutOfRangeForType"
