@@ -1,0 +1,22 @@
+[package]
+name = "lynxer-rust"
+version = "0.1.9"
+edition = "2021"
+description = "Rust port of the Lynxer interpreter (work in progress)"
+publish = false
+
+# The port reuses the Rust pieces that already exist under lynxer/rust: the
+# lexer (a fixture-parity port of lexer.cpp) and the config/message catalog.
+# Keeping those as path dependencies means the token stream and CLI messages
+# cannot drift between the two implementations.
+[dependencies]
+lynxer_lexer = { path = "../lynxer/rust/lexer" }
+lynxer_config = { path = "../lynxer/rust/config" }
+
+[[bin]]
+name = "lynxer-rust"
+path = "src/main.rs"
+
+[lib]
+name = "lynxer_rust"
+path = "src/lib.rs"
