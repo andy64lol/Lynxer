@@ -12,10 +12,12 @@ const ADDRESS_STRIDE: i64 = 0x1_000;
 
 struct MemoryState {
     next_address: i64,
+    next_handle: i64,
     live: HashMap<i64, Vec<u8>>,
     freed: HashSet<i64>,
     blocks: HashMap<i64, BlockInfo>,
     structs: HashMap<i64, MemoryStructLayout>,
+    handles: HashMap<i64, NativeHandle>,
 }
 
 #[derive(Clone)]
@@ -24,14 +26,21 @@ struct BlockInfo {
     count: usize,
 }
 
+struct NativeHandle {
+    address: i64,
+    alive: bool,
+}
+
 impl Default for MemoryState {
     fn default() -> Self {
         Self {
             next_address: FIRST_ADDRESS,
+            next_handle: 1,
             live: HashMap::new(),
             freed: HashSet::new(),
             blocks: HashMap::new(),
             structs: HashMap::new(),
+            handles: HashMap::new(),
         }
     }
 }
@@ -519,6 +528,426 @@ fn struct_set(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
     )
 }
 
+fn native_handle_allocate(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 1 || integer(&args[0]).is_none() {
+        return Err(fail(
+            "nativeHandleAllocate(size) expects a size",
+            line,
+            column,
+        ));
+    }
+    let size = integer(&args[0]).expect("argument type checked above");
+    if size < 0 {
+        return Err(fail(
+            "nativeHandleAllocate() size cannot be negative",
+            line,
+            column,
+        ));
+    }
+    let mut memory = state().lock().expect("memory registry mutex poisoned");
+    let address = new_allocation(
+        &mut memory,
+        size as usize,
+        "nativeHandleAllocate()",
+        line,
+        column,
+    )?;
+    let handle = memory.next_handle;
+    memory.next_handle = memory.next_handle.checked_add(1).ok_or_else(|| {
+        fail(
+            "nativeHandleAllocate() failed: out of handles",
+            line,
+            column,
+        )
+    })?;
+    memory.handles.insert(
+        handle,
+        NativeHandle {
+            address,
+            alive: true,
+        },
+    );
+    Ok(Value::Int(handle))
+}
+
+fn native_handle(args: &[Value], line: i32, column: i32) -> Result<NativeHandle, Diagnostic> {
+    if args.len() != 1 || integer(&args[0]).is_none() {
+        return Err(fail(
+            "nativeHandle*(handle) expects an integer handle",
+            line,
+            column,
+        ));
+    }
+    let handle = integer(&args[0]).expect("argument type checked above");
+    state()
+        .lock()
+        .expect("memory registry mutex poisoned")
+        .handles
+        .get(&handle)
+        .map(|handle| NativeHandle {
+            address: handle.address,
+            alive: handle.alive,
+        })
+        .ok_or_else(|| fail("unknown native handle", line, column))
+}
+
+fn native_handle_address(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    let handle = native_handle(args, line, column)?;
+    if !handle.alive {
+        return Err(fail("native handle has been freed", line, column));
+    }
+    Ok(Value::Int(handle.address))
+}
+
+fn native_handle_is_alive(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    Ok(Value::Bool(native_handle(args, line, column)?.alive))
+}
+
+fn native_handle_free(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 1 || integer(&args[0]).is_none() {
+        return Err(fail(
+            "nativeHandle*(handle) expects an integer handle",
+            line,
+            column,
+        ));
+    }
+    let handle_id = integer(&args[0]).expect("argument type checked above");
+    let mut memory = state().lock().expect("memory registry mutex poisoned");
+    let handle = memory
+        .handles
+        .get(&handle_id)
+        .ok_or_else(|| fail("unknown native handle", line, column))?;
+    if handle.alive {
+        let address = handle.address;
+        if !memory.live.contains_key(&address) {
+            return Err(if memory.freed.contains(&address) {
+                fail("address refers to freed memory", line, column)
+            } else {
+                fail("invalid native memory address", line, column)
+            });
+        }
+        memory.live.remove(&address);
+        memory.freed.insert(address);
+        memory.blocks.remove(&address);
+        memory.structs.remove(&address);
+        memory
+            .handles
+            .get_mut(&handle_id)
+            .expect("validated handle must remain registered")
+            .alive = false;
+    }
+    Ok(Value::None)
+}
+
+fn get_address(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 1 || integer(&args[0]).is_none() {
+        return Err(fail(
+            "getAddress(value) expects a native address",
+            line,
+            column,
+        ));
+    }
+    let address = integer(&args[0]).expect("argument type checked above");
+    if address <= 0 {
+        return Err(fail(
+            "getAddress() expects a non-zero native address",
+            line,
+            column,
+        ));
+    }
+    if !state()
+        .lock()
+        .expect("memory registry mutex poisoned")
+        .live
+        .contains_key(&address)
+    {
+        return Err(fail(
+            "getAddress() value is not a live native allocation",
+            line,
+            column,
+        ));
+    }
+    Ok(Value::Int(address))
+}
+
+fn get_address_value(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 1 || integer(&args[0]).is_none() {
+        return Err(fail(
+            "getAddressValue(address) expects a native address",
+            line,
+            column,
+        ));
+    }
+    typed_read(&[args[0].clone(), Value::Int(0)], "int64", line, column)
+}
+
+fn modify_address_value(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 2 || integer(&args[0]).is_none() || number(&args[1]).is_none() {
+        return Err(fail(
+            "modifyAddressValue(address, value) expects an address and an integer",
+            line,
+            column,
+        ));
+    }
+    typed_write(
+        &[args[0].clone(), Value::Int(0), args[1].clone()],
+        "int64",
+        line,
+        column,
+    )
+}
+
+fn atomic_type(type_name: &str, line: i32, column: i32) -> Result<TypedKind, Diagnostic> {
+    if matches!(type_name, "int32" | "uint32" | "int64" | "uint64") {
+        return Ok(kind(type_name).expect("atomic types are memory types"));
+    }
+    Err(fail(
+        "atomic type must be int32, uint32, int64 or uint64",
+        line,
+        column,
+    ))
+}
+
+fn atomic_load(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 3 || integer(&args[0]).is_none() || integer(&args[1]).is_none() {
+        return Err(fail(
+            "atomicLoad(address, offset, type) expects an address, an offset and a type string",
+            line,
+            column,
+        ));
+    }
+    let Value::Str(type_name) = &args[2] else {
+        return Err(fail(
+            "atomicLoad(address, offset, type) expects an address, an offset and a type string",
+            line,
+            column,
+        ));
+    };
+    atomic_type(type_name, line, column)?;
+    typed_read(&[args[0].clone(), args[1].clone()], type_name, line, column)
+}
+
+fn atomic_store(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 4
+        || integer(&args[0]).is_none()
+        || integer(&args[1]).is_none()
+        || number(&args[3]).is_none()
+    {
+        return Err(fail(
+            "atomicStore(address, offset, type, value) expects an address, an offset, a type string and a value",
+            line,
+            column,
+        ));
+    }
+    let Value::Str(type_name) = &args[2] else {
+        return Err(fail(
+            "atomicStore(address, offset, type, value) expects an address, an offset, a type string and a value",
+            line,
+            column,
+        ));
+    };
+    atomic_type(type_name, line, column)?;
+    typed_write(
+        &[args[0].clone(), args[1].clone(), args[3].clone()],
+        type_name,
+        line,
+        column,
+    )
+}
+
+fn signed_payload(value: &Value) -> i64 {
+    match value {
+        Value::Int(value) => *value,
+        Value::UInt64(value) => *value as i64,
+        Value::Float(value) => *value as i64,
+        _ => unreachable!("atomic operations validate numeric values"),
+    }
+}
+
+fn unsigned_payload(value: &Value) -> u64 {
+    match value {
+        Value::UInt64(value) => *value,
+        Value::Int(value) => *value as u64,
+        Value::Float(value) => *value as u64,
+        _ => unreachable!("atomic operations validate numeric values"),
+    }
+}
+
+fn atomic_add(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 4
+        || integer(&args[0]).is_none()
+        || integer(&args[1]).is_none()
+        || number(&args[3]).is_none()
+    {
+        return Err(fail(
+            "atomicAdd(address, offset, type, value) expects an address, an offset, a type string and a value",
+            line,
+            column,
+        ));
+    }
+    let Value::Str(type_name) = &args[2] else {
+        return Err(fail(
+            "atomicAdd(address, offset, type, value) expects an address, an offset, a type string and a value",
+            line,
+            column,
+        ));
+    };
+    let typed_kind = atomic_type(type_name, line, column)?;
+    let address = integer(&args[0]).expect("address validated");
+    let offset = integer(&args[1]).expect("offset validated");
+    let mut memory = state().lock().expect("memory registry mutex poisoned");
+    let (start, end) = allocation_range(
+        &memory,
+        address,
+        offset,
+        typed_kind.size,
+        "atomicAdd",
+        line,
+        column,
+    )?;
+    let current = read_value(
+        &memory
+            .live
+            .get(&address)
+            .expect("validated allocation must remain registered")[start..end],
+        typed_kind,
+    );
+    let next = match type_name.as_str() {
+        "int32" => Value::Int(
+            (signed_payload(&current) as i32).wrapping_add(signed_payload(&args[3]) as i32) as i64,
+        ),
+        "uint32" => Value::Int(
+            (unsigned_payload(&current) as u32).wrapping_add(unsigned_payload(&args[3]) as u32)
+                as i64,
+        ),
+        "int64" => Value::Int(signed_payload(&current).wrapping_add(signed_payload(&args[3]))),
+        "uint64" => {
+            Value::UInt64(unsigned_payload(&current).wrapping_add(unsigned_payload(&args[3])))
+        }
+        _ => unreachable!("atomic_type validated the type"),
+    };
+    let bytes = integer_bytes(&next, typed_kind.size, typed_kind.is_signed);
+    memory
+        .live
+        .get_mut(&address)
+        .expect("validated allocation must remain registered")[start..end]
+        .copy_from_slice(&bytes);
+    Ok(current)
+}
+
+fn volatile_read(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 3 || integer(&args[0]).is_none() || integer(&args[1]).is_none() {
+        return Err(fail(
+            "volatileRead(address, offset, type) expects an address, an offset and a type string",
+            line,
+            column,
+        ));
+    }
+    let Value::Str(type_name) = &args[2] else {
+        return Err(fail(
+            "volatileRead(address, offset, type) expects an address, an offset and a type string",
+            line,
+            column,
+        ));
+    };
+    if kind(type_name).is_none() {
+        return Err(fail(
+            format!("unknown memory type '{type_name}'"),
+            line,
+            column,
+        ));
+    }
+    typed_read(&[args[0].clone(), args[1].clone()], type_name, line, column)
+}
+
+fn volatile_write(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 4
+        || integer(&args[0]).is_none()
+        || integer(&args[1]).is_none()
+        || number(&args[3]).is_none()
+    {
+        return Err(fail(
+            "volatileWrite(address, offset, type, value) expects an address, an offset, a type string and a value",
+            line,
+            column,
+        ));
+    }
+    let Value::Str(type_name) = &args[2] else {
+        return Err(fail(
+            "volatileWrite(address, offset, type, value) expects an address, an offset, a type string and a value",
+            line,
+            column,
+        ));
+    };
+    if kind(type_name).is_none() {
+        return Err(fail(
+            format!("unknown memory type '{type_name}'"),
+            line,
+            column,
+        ));
+    }
+    typed_write(
+        &[args[0].clone(), args[1].clone(), args[3].clone()],
+        type_name,
+        line,
+        column,
+    )
+}
+
+fn memory_protect(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
+    if args.len() != 3 || integer(&args[0]).is_none() || integer(&args[1]).is_none() {
+        return Err(fail(
+            "memoryProtect(address, size, mode) expects an address, a size and a mode string",
+            line,
+            column,
+        ));
+    }
+    let Value::Str(mode) = &args[2] else {
+        return Err(fail(
+            "memoryProtect(address, size, mode) expects an address, a size and a mode string",
+            line,
+            column,
+        ));
+    };
+    let address = integer(&args[0]).expect("address validated");
+    let size = integer(&args[1]).expect("size validated");
+    if address < 0 || size <= 0 {
+        return Err(fail(
+            "memoryProtect() expects a non-negative address and a positive size",
+            line,
+            column,
+        ));
+    }
+    match mode.as_str() {
+        "readwrite" => {}
+        "read" | "execute" | "none" => {
+            return Err(fail(
+                "memoryProtect() modes other than 'readwrite' are unsupported for managed memory",
+                line,
+                column,
+            ));
+        }
+        _ => {
+            return Err(fail(
+                "memoryProtect() mode must be 'read', 'readwrite', 'execute' or 'none'",
+                line,
+                column,
+            ));
+        }
+    }
+    let memory = state().lock().expect("memory registry mutex poisoned");
+    allocation_range(
+        &memory,
+        address,
+        0,
+        size as usize,
+        "memoryProtect()",
+        line,
+        column,
+    )?;
+    Ok(Value::None)
+}
+
 fn set(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if args.len() != 3 {
         return Err(fail(
@@ -919,6 +1348,19 @@ pub fn call(
         "memoryStructAllocate" | "nativeStructAllocate" => struct_allocate(args, line, column)?,
         "memoryStructGet" | "nativeStructGet" => struct_get(args, line, column)?,
         "memoryStructSet" | "nativeStructSet" => struct_set(args, line, column)?,
+        "nativeHandleAllocate" => native_handle_allocate(args, line, column)?,
+        "nativeHandleAddress" => native_handle_address(args, line, column)?,
+        "nativeHandleIsAlive" => native_handle_is_alive(args, line, column)?,
+        "nativeHandleFree" => native_handle_free(args, line, column)?,
+        "getAddress" => get_address(args, line, column)?,
+        "getAddressValue" => get_address_value(args, line, column)?,
+        "modifyAddressValue" => modify_address_value(args, line, column)?,
+        "atomicLoad" => atomic_load(args, line, column)?,
+        "atomicStore" => atomic_store(args, line, column)?,
+        "atomicAdd" => atomic_add(args, line, column)?,
+        "volatileRead" => volatile_read(args, line, column)?,
+        "volatileWrite" => volatile_write(args, line, column)?,
+        "memoryProtect" => memory_protect(args, line, column)?,
         "memoryReadEndian" => endian_read(args, line, column)?,
         "memoryWriteEndian" => endian_write(args, line, column)?,
         _ => {

@@ -29,9 +29,9 @@ cargo run -- --ast <file>      # port tooling: syntax tree
 | Diagnostics | `src/error.rs` | Same message → code mapping, `LE###` table read from `lynxer/errorcodes.txt`, `help:` tips |
 | CLI | `src/main.rs` | Subset of the C++ shell |
 
-Parity is enforced by `parity.py`: 53 of the 104 `.expected` fixtures are
+Parity is enforced by `parity.py`: 58 of the 104 `.expected` fixtures are
 byte-identical (stdout, stderr and exit status) against `lynxer/lynxer`; the
-remaining 51 are listed in `allowlist.json`. A fixture that starts passing is
+remaining 46 are listed in `allowlist.json`. A fixture that starts passing is
 reported so its entry can be removed, and an unlisted failure fails the
 harness. Run `make checkRustLynxer` to build both interpreters and run it.
 
@@ -154,7 +154,13 @@ Native-memory type size/alignment queries (`memoryTypeSize`,
 sizes, and types) are also implemented. Managed allocation/free/reallocation,
 set/copy, typed reads/writes, and explicit-endian access are implemented and
 pass the low-level memory fixture. Typed memory blocks, arrays, and views also
-support allocation, viewing, indexed get/set, and length queries.
+support allocation, viewing, indexed get/set, and length queries. Managed
+filesystem open/read/write/close, metadata/listing, directory creation/removal,
+rename/link, readlink, and chmod now pass the filesystem fixture. Serialized
+atomic load/store/add and typed volatile access are supported; only
+read/write-protection validation is simulated for managed allocations. `bytes`
+values support concatenation in addition to the conversion and indexing
+builtins. Native mutex, condition, and semaphore handles are also implemented.
 
 - [x] String/text: `charAt`, `charCode`, `charOf`, `substring`, `trim`,
       `upper`/`lower`, `replace`, `splitStr`, and interpolation/formatting
@@ -175,8 +181,18 @@ support allocation, viewing, indexed get/set, and length queries.
 - [x] Typed memory blocks/arrays/views: allocation, views, indexed get/set,
       length queries, and bounds validation
 - [x] Native structs: allocation and typed field get/set
-- [ ] Raw-address interop and memory protection
-- [ ] File handles: `filesystemOpen/Read/Write/Seek/Close`, directory helpers
+- [x] Native allocation handles: `nativeHandleAllocate`, `nativeHandleAddress`,
+      `nativeHandleIsAlive`, `nativeHandleFree`, and validated address-value
+      access
+- [x] Atomic and volatile memory builtins: supported integer atomic widths,
+      wrapping fetch-add, typed volatile reads/writes, and `readwrite`
+      protection validation
+- [x] Native mutex, condition, and semaphore builtins: ownership checks,
+      non-blocking paths, close validation, and waiting/wakeup support
+- [ ] Host-pointer/native-call interop and page-protection modes other than
+      `readwrite`
+- [x] Managed filesystem: open/read/write/close, stat/list, mkdir/remove,
+      rename/link/readlink, and chmod (no seek builtin exists in C++)
 - [ ] Process: `processStart/Read/Write/Wait/Kill`, pipes, environment
 - [ ] Networking: managed sockets, TLS, DNS
 - [ ] Async: `asyncRun`, `await`, `asyncGather`, cooperative thread yield

@@ -3,6 +3,7 @@
 
 use crate::error::Diagnostic;
 use crate::value::{value_to_string, values_equal, Value};
+use std::rc::Rc;
 
 fn require_numbers(
     left: &Value,
@@ -83,6 +84,11 @@ pub fn apply_binary(
     let canonical = canonical_binary(operation);
     match canonical {
         "+" => {
+            if let (Value::Bytes(left_bytes), Value::Bytes(right_bytes)) = (&left, &right) {
+                let mut joined = (**left_bytes).clone();
+                joined.extend(right_bytes.iter().copied());
+                return Ok(Value::Bytes(Rc::new(joined)));
+            }
             if matches!(left, Value::Str(_) | Value::Char(_))
                 || matches!(right, Value::Str(_) | Value::Char(_))
             {

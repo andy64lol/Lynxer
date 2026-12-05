@@ -286,6 +286,12 @@ pub fn call(
     line: i32,
     column: i32,
 ) -> Result<Option<Value>, Diagnostic> {
+    if let Some(value) = crate::sync::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
+    if let Some(value) = crate::filesystem::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
     if let Some(value) = crate::memory::call(name, args, line, column)? {
         return Ok(Some(value));
     }
