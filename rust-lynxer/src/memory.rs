@@ -18,6 +18,7 @@ struct MemoryState {
     blocks: HashMap<i64, BlockInfo>,
     structs: HashMap<i64, MemoryStructLayout>,
     handles: HashMap<i64, NativeHandle>,
+    protections: HashMap<i64, Vec<ProtectedRange>>,
 }
 
 #[derive(Clone)]
@@ -31,6 +32,28 @@ struct NativeHandle {
     alive: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MemoryProtection {
+    Read,
+    ReadWrite,
+    Execute,
+    None,
+}
+
+#[derive(Clone, Copy)]
+enum MemoryAccess {
+    Read,
+    Write,
+    ReadWrite,
+}
+
+#[derive(Clone, Copy)]
+struct ProtectedRange {
+    start: usize,
+    end: usize,
+    protection: MemoryProtection,
+}
+
 impl Default for MemoryState {
     fn default() -> Self {
         Self {
@@ -41,6 +64,7 @@ impl Default for MemoryState {
             blocks: HashMap::new(),
             structs: HashMap::new(),
             handles: HashMap::new(),
+            protections: HashMap::new(),
         }
     }
 }
@@ -150,6 +174,92 @@ fn allocation_range(
     Ok((start, start + size))
 }
 
+fn check_access(
+    state: &MemoryState,
+    address: i64,
+    start: usize,
+    end: usize,
+    access: MemoryAccess,
+    line: i32,
+    column: i32,
+) -> Result<(), Diagnostic> {
+    let Some(ranges) = state.protections.get(&address) else {
+        return Ok(());
+    };
+    let (read, write) = match access {
+        MemoryAccess::Read => (true, false),
+        MemoryAccess::Write => (false, true),
+        MemoryAccess::ReadWrite => (true, true),
+    };
+    for range in ranges
+        .iter()
+        .filter(|range| start < range.end && range.start < end)
+    {
+        let readable = matches!(
+            range.protection,
+            MemoryProtection::Read | MemoryProtection::ReadWrite | MemoryProtection::Execute
+        );
+        let writable = range.protection == MemoryProtection::ReadWrite;
+        if (read && !readable) || (write && !writable) {
+            return Err(fail(
+                "memory access denied by memoryProtect()",
+                line,
+                column,
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn update_protection(
+    state: &mut MemoryState,
+    address: i64,
+    start: usize,
+    end: usize,
+    protection: MemoryProtection,
+) {
+    let mut ranges = Vec::new();
+    for range in state.protections.remove(&address).unwrap_or_default() {
+        if range.end <= start || range.start >= end {
+            ranges.push(range);
+        } else {
+            if range.start < start {
+                ranges.push(ProtectedRange {
+                    end: start,
+                    ..range
+                });
+            }
+            if range.end > end {
+                ranges.push(ProtectedRange {
+                    start: end,
+                    ..range
+                });
+            }
+        }
+    }
+    if protection != MemoryProtection::ReadWrite {
+        ranges.push(ProtectedRange {
+            start,
+            end,
+            protection,
+        });
+    }
+    ranges.sort_by_key(|range| range.start);
+    let mut merged: Vec<ProtectedRange> = Vec::with_capacity(ranges.len());
+    for range in ranges {
+        if let Some(previous) = merged.last_mut() {
+            if previous.end == range.start && previous.protection == range.protection {
+                previous.end = range.end;
+                continue;
+            }
+        }
+        merged.push(range);
+    }
+    if !merged.is_empty() {
+        state.protections.insert(address, merged);
+    }
+}
+
 fn allocate(args: &[Value], zeroed: bool, line: i32, column: i32) -> Result<Value, Diagnostic> {
     let (size, who) = if zeroed {
         let count = allocation_arg(args, 0, "memoryAllocateZeroed(count, size)", line, column)?;
@@ -213,6 +323,7 @@ fn reallocate(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
         if address != 0 {
             memory.live.remove(&address);
             memory.freed.insert(address);
+            memory.protections.remove(&address);
         }
         return Ok(Value::Int(0));
     }
@@ -233,6 +344,7 @@ fn reallocate(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
         memory.freed.insert(address);
         memory.blocks.remove(&address);
         memory.structs.remove(&address);
+        memory.protections.remove(&address);
     }
     Ok(Value::Int(new_address))
 }
@@ -257,6 +369,7 @@ fn free(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     memory.freed.insert(address);
     memory.blocks.remove(&address);
     memory.structs.remove(&address);
+    memory.protections.remove(&address);
     Ok(Value::None)
 }
 
@@ -805,6 +918,15 @@ fn atomic_add(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
         line,
         column,
     )?;
+    check_access(
+        &memory,
+        address,
+        start,
+        end,
+        MemoryAccess::ReadWrite,
+        line,
+        column,
+    )?;
     let current = read_value(
         &memory
             .live
@@ -918,15 +1040,11 @@ fn memory_protect(args: &[Value], line: i32, column: i32) -> Result<Value, Diagn
             column,
         ));
     }
-    match mode.as_str() {
-        "readwrite" => {}
-        "read" | "execute" | "none" => {
-            return Err(fail(
-                "memoryProtect() modes other than 'readwrite' are unsupported for managed memory",
-                line,
-                column,
-            ));
-        }
+    let protection = match mode.as_str() {
+        "read" => MemoryProtection::Read,
+        "readwrite" => MemoryProtection::ReadWrite,
+        "execute" => MemoryProtection::Execute,
+        "none" => MemoryProtection::None,
         _ => {
             return Err(fail(
                 "memoryProtect() mode must be 'read', 'readwrite', 'execute' or 'none'",
@@ -934,9 +1052,9 @@ fn memory_protect(args: &[Value], line: i32, column: i32) -> Result<Value, Diagn
                 column,
             ));
         }
-    }
-    let memory = state().lock().expect("memory registry mutex poisoned");
-    allocation_range(
+    };
+    let mut memory = state().lock().expect("memory registry mutex poisoned");
+    let (start, end) = allocation_range(
         &memory,
         address,
         0,
@@ -945,6 +1063,7 @@ fn memory_protect(args: &[Value], line: i32, column: i32) -> Result<Value, Diagn
         line,
         column,
     )?;
+    update_protection(&mut memory, address, start, end, protection);
     Ok(Value::None)
 }
 
@@ -970,6 +1089,15 @@ fn set(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
         0,
         size as usize,
         "memorySet()",
+        line,
+        column,
+    )?;
+    check_access(
+        &memory,
+        address,
+        start,
+        end,
+        MemoryAccess::Write,
         line,
         column,
     )?;
@@ -1013,12 +1141,30 @@ fn copy(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
         line,
         column,
     )?;
+    check_access(
+        &memory,
+        destination,
+        destination_start,
+        destination_end,
+        MemoryAccess::Write,
+        line,
+        column,
+    )?;
     let (source_start, source_end) = allocation_range(
         &memory,
         source,
         0,
         size as usize,
         "memoryCopy()",
+        line,
+        column,
+    )?;
+    check_access(
+        &memory,
+        source,
+        source_start,
+        source_end,
+        MemoryAccess::Read,
         line,
         column,
     )?;
@@ -1141,6 +1287,15 @@ fn typed_read(
         line,
         column,
     )?;
+    check_access(
+        &memory,
+        address,
+        start,
+        end,
+        MemoryAccess::Read,
+        line,
+        column,
+    )?;
     Ok(read_value(
         &memory
             .live
@@ -1194,6 +1349,15 @@ fn typed_write(
         line,
         column,
     )?;
+    check_access(
+        &memory,
+        address,
+        start,
+        end,
+        MemoryAccess::Write,
+        line,
+        column,
+    )?;
     memory
         .live
         .get_mut(&address)
@@ -1232,6 +1396,15 @@ fn endian_read(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
         offset,
         typed_kind.size,
         "memoryReadEndian()",
+        line,
+        column,
+    )?;
+    check_access(
+        &memory,
+        address,
+        start,
+        end,
+        MemoryAccess::Read,
         line,
         column,
     )?;
@@ -1302,6 +1475,15 @@ fn endian_write(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
         offset,
         typed_kind.size,
         "memoryWriteEndian()",
+        line,
+        column,
+    )?;
+    check_access(
+        &memory,
+        address,
+        start,
+        end,
+        MemoryAccess::Write,
         line,
         column,
     )?;

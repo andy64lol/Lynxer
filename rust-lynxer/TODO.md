@@ -157,10 +157,11 @@ pass the low-level memory fixture. Typed memory blocks, arrays, and views also
 support allocation, viewing, indexed get/set, and length queries. Managed
 filesystem open/read/write/close, metadata/listing, directory creation/removal,
 rename/link, readlink, and chmod now pass the filesystem fixture. Serialized
-atomic load/store/add and typed volatile access are supported; only
-read/write-protection validation is simulated for managed allocations. `bytes`
-values support concatenation in addition to the conversion and indexing
-builtins. Native mutex, condition, and semaphore handles are also implemented.
+atomic load/store/add and typed volatile access are supported. All four
+`memoryProtect` modes are enforced at managed-access ranges without changing
+host page permissions. `bytes` values support concatenation in addition to the
+conversion and indexing builtins. Native mutex, condition, and semaphore
+handles are also implemented.
 
 - [x] String/text: `charAt`, `charCode`, `charOf`, `substring`, `trim`,
       `upper`/`lower`, `replace`, `splitStr`, and interpolation/formatting
@@ -185,12 +186,12 @@ builtins. Native mutex, condition, and semaphore handles are also implemented.
       `nativeHandleIsAlive`, `nativeHandleFree`, and validated address-value
       access
 - [x] Atomic and volatile memory builtins: supported integer atomic widths,
-      wrapping fetch-add, typed volatile reads/writes, and `readwrite`
-      protection validation
+      wrapping fetch-add, typed volatile reads/writes, and range-based
+      `read`/`readwrite`/`execute`/`none` protection enforcement (`execute`
+      cannot make managed memory executable)
 - [x] Native mutex, condition, and semaphore builtins: ownership checks,
       non-blocking paths, close validation, and waiting/wakeup support
-- [ ] Host-pointer/native-call interop and page-protection modes other than
-      `readwrite`
+- [ ] Host-pointer/native-call interop and real OS page protection
 - [x] Managed filesystem: open/read/write/close, stat/list, mkdir/remove,
       rename/link/readlink, and chmod (no seek builtin exists in C++)
 - [ ] Process: `processStart/Read/Write/Wait/Kill`, pipes, environment
@@ -198,7 +199,8 @@ builtins. Native mutex, condition, and semaphore handles are also implemented.
 - [ ] Async: `asyncSleep` and `nativeThreadYield` (blocking fallbacks);
       `asyncRun`, `await`, `asyncGather`, and cooperative thread yield
 - [ ] `exit`/`sysExit`, interrupts, signal handling
-- [ ] Native FFI: `nativeModule*`, `ffi*`, `nativeThread*` (see phase 9)
+- [ ] Native FFI and thread management: `nativeModule*`, `ffi*`,
+      `nativeThreadStart`/join/status/detach (see phase 9)
 
 ## 4. Modules and the standard library
 

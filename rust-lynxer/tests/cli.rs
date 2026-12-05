@@ -533,6 +533,39 @@ fn main(){ println(memoryTypeSize("unknown")); }
 }
 
 #[test]
+fn managed_memory_protection_modes_enforce_access_per_range() {
+    let output = run_source(
+        r#"fn setup(){}
+fn main(){
+    int buffer = memoryAllocate(16);
+    memoryWriteInt64(buffer, 0, 42);
+    memoryWriteInt64(buffer, 8, 7);
+    memoryProtect(buffer, 8, "read");
+    println(memoryReadInt64(buffer, 0));
+    try { memoryWriteInt64(buffer, 0, 99); } catch (str error) { println("read: ", error); }
+    memoryWriteInt64(buffer, 8, 8);
+    println(memoryReadInt64(buffer, 8));
+    memoryProtect(buffer, 8, "execute");
+    println(memoryReadInt64(buffer, 0));
+    try { memoryWriteInt64(buffer, 0, 99); } catch (str error) { println("execute: ", error); }
+    memoryProtect(buffer, 8, "none");
+    try { println(memoryReadInt64(buffer, 0)); } catch (str error) { println("none: ", error); }
+    memoryProtect(buffer, 16, "readwrite");
+    memoryWriteInt64(buffer, 0, 99);
+    println(memoryReadInt64(buffer, 0));
+    memoryFree(buffer);
+}
+"#,
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "42\nread: memory access denied by memoryProtect()\n8\n42\nexecute: memory access denied by memoryProtect()\nnone: memory access denied by memoryProtect()\n99\n"
+    );
+}
+
+#[test]
 fn version_matches_the_cpp_config() {
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg("--version")
