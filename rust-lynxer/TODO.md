@@ -195,8 +195,8 @@ builtins. Native mutex, condition, and semaphore handles are also implemented.
       rename/link/readlink, and chmod (no seek builtin exists in C++)
 - [ ] Process: `processStart/Read/Write/Wait/Kill`, pipes, environment
 - [ ] Networking: managed sockets, TLS, DNS
-- [ ] Async: `asyncSleep` (blocking fallback); `asyncRun`, `await`,
-      `asyncGather`, and cooperative thread yield
+- [ ] Async: `asyncSleep` and `nativeThreadYield` (blocking fallbacks);
+      `asyncRun`, `await`, `asyncGather`, and cooperative thread yield
 - [ ] `exit`/`sysExit`, interrupts, signal handling
 - [ ] Native FFI: `nativeModule*`, `ffi*`, `nativeThread*` (see phase 9)
 

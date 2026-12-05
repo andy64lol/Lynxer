@@ -864,6 +864,31 @@ pub fn call(
             std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
             Value::None
         }
+        "nativeThreadYield" => {
+            if args.len() > 1 || args.first().is_some_and(|value| numeric(value).is_none()) {
+                return Err(fail(
+                    "nativeThreadYield(seconds?) expects an optional number",
+                    line,
+                    column,
+                ));
+            }
+            let seconds = args.first().map_or(0.0, |value| {
+                numeric(value).expect("nativeThreadYield argument validated")
+            });
+            if seconds < 0.0 {
+                return Err(fail(
+                    "nativeThreadYield(seconds?) expects a non-negative duration",
+                    line,
+                    column,
+                ));
+            }
+            if seconds > 0.0 {
+                std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
+            } else {
+                std::thread::yield_now();
+            }
+            Value::None
+        }
         "sleep" | "foreverDelay" => {
             arity(
                 args,

@@ -68,6 +68,34 @@ fn async_sleep_accepts_zero_and_rejects_negative_duration() {
 }
 
 #[test]
+fn native_thread_yield_accepts_optional_duration_and_rejects_invalid_values() {
+    let output = run_source(
+        "fn setup(){}\nfn main(){ nativeThreadYield(); nativeThreadYield(0); }\n",
+        "",
+    );
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+
+    let output = run_source("fn setup(){}\nfn main(){ nativeThreadYield(-1); }\n", "");
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("nativeThreadYield(seconds?) expects a non-negative duration"),
+        "stderr: {}",
+        stderr(&output)
+    );
+
+    let output = run_source(
+        "fn setup(){}\nfn main(){ nativeThreadYield(\"soon\"); }\n",
+        "",
+    );
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("nativeThreadYield(seconds?) expects an optional number"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
 fn prints_with_cpp_formatting_and_operators() {
     let output = run_source(
         r#"fn setup(){}
