@@ -29,9 +29,9 @@ cargo run -- --ast <file>      # port tooling: syntax tree
 | Diagnostics | `src/error.rs` | Same message → code mapping, `LE###` table read from `lynxer/errorcodes.txt`, `help:` tips |
 | CLI | `src/main.rs` | Subset of the C++ shell |
 
-Parity is enforced by `parity.py`: 51 of the 104 `.expected` fixtures are
+Parity is enforced by `parity.py`: 53 of the 104 `.expected` fixtures are
 byte-identical (stdout, stderr and exit status) against `lynxer/lynxer`; the
-remaining 53 are listed in `allowlist.json`. A fixture that starts passing is
+remaining 51 are listed in `allowlist.json`. A fixture that starts passing is
 reported so its entry can be removed, and an unlisted failure fails the
 harness. Run `make checkRustLynxer` to build both interpreters and run it.
 
@@ -143,22 +143,39 @@ harness. Run `make checkRustLynxer` to build both interpreters and run it.
 
 ## 3. Builtins (port the rest of `builtins.cpp`, ~7000 lines)
 
-Already done: print family, console input, conversions, `returnLength`,
-`assert`, `overrideMain`, and the ownership/borrowing family.
+Already done: print family, console input, conversions (including `strtod`-
+style decimal/hex prefix parsing), `returnLength`, `assert`, `overrideMain`,
+and the ownership/borrowing family. Core JSON/list/tuple work now includes
+`listJsonArray`, `listJsonObject`, `listZip`, tuple sorting/mean/flatten/JSON
+and slicing, tuple zip, and string-based list/tuple membership semantics.
+Native-memory type size/alignment queries (`memoryTypeSize`,
+`memoryTypeAlignment`, and `nativeTypeAlignment`) and struct layout queries
+(`memoryStructSize`/`nativeStructSize`, alignments, field counts, offsets,
+sizes, and types) are also implemented. Managed allocation/free/reallocation,
+set/copy, typed reads/writes, and explicit-endian access are implemented and
+pass the low-level memory fixture. Typed memory blocks, arrays, and views also
+support allocation, viewing, indexed get/set, and length queries.
 
-- [ ] String/text: `charAt`, `charCodeAt`, `substring`, `contains`, `find`,
-      `split`, `replace`, `join`, `trim`, case conversion, formatting
-- [ ] Lists/tuples: `listPush`, `listPop`, `listGet`, `listSet`, `listSlice`,
-      `listJoin`, `listFind`, `listRemove`, `sortList`, `reverseList`,
-      `listExtend`, `listInsert`, `listClear`, `range`, `seqFromTo`,
-      `listRepeat`, `tupleCreate`, `tupleToList`, `listToTuple`
-- [ ] Numeric: `intOf`/`floatOf` edge cases (`strtod` prefixes, hex, overflow),
-      `abs`, `min`/`max`, `round`/`floor`/`ceil`, random helpers
+- [x] String/text: `charAt`, `charCode`, `charOf`, `substring`, `trim`,
+      `upper`/`lower`, `replace`, `splitStr`, and interpolation/formatting
+- [x] Lists/tuples: `listPush`/`listPop`, `listGet`/`listSet`/`listSlice`,
+      `listJoin`/`listIndex`/`listRemove`, `sortList`, `reverseList`,
+      `listExtend`/`listInsert`/`listClear`, `range`, `seqFromTo`,
+      `listRepeat`, `listZip`, tuple creation/conversions and collection
+      operations, JSON conversion, sorting, flattening, and zip
+- [ ] Numeric: `abs`, `min`/`max`, `round`/`floor`/`ceil`, random helpers
 - [ ] Type predicates: `isInt`, `isFloat`, `isStr`, `isList`, ... and
       `typeOf`/`typeNameOf`
 - [ ] Object/vargroup/record builtins (`object`, `objectSet`, `objectGet`, ...)
-- [ ] Native memory: `memoryAllocate`, `memoryRead*`, `memoryWrite*`,
-      typed blocks/arrays/views, bounds/freed-address errors
+- [x] Managed native memory: `memoryAllocate`, `memoryAllocateZeroed`,
+      `memoryReallocate`, `memoryFree`, `memorySet`, `memoryCopy`, typed
+      `memoryRead*`/`memoryWrite*`, and explicit-endian access with bounds and
+      freed-address diagnostics (each Vec-backed allocation is capped at
+      256 MiB and uses an opaque handle rather than a host pointer)
+- [x] Typed memory blocks/arrays/views: allocation, views, indexed get/set,
+      length queries, and bounds validation
+- [x] Native structs: allocation and typed field get/set
+- [ ] Raw-address interop and memory protection
 - [ ] File handles: `filesystemOpen/Read/Write/Seek/Close`, directory helpers
 - [ ] Process: `processStart/Read/Write/Wait/Kill`, pipes, environment
 - [ ] Networking: managed sockets, TLS, DNS

@@ -417,6 +417,29 @@ fn main(){
     println(listRepeat("x", 3));
     println(range(3));
     println(seqFromTo(1, 6, 2));
+    println(listJsonArray([1, "two", true, none]));
+    println(listJsonObject(["name", "Ada", "age", 36]));
+    println(listZip([1, 2], ["a", "b"]));
+    println(contains((1, 2), 2), " ", contains((1, 2), "2"));
+    println(tupleSlice((1, 2, 3), 1, 3));
+    println(tupleJsonArray((1, "two")));
+    println(tupleSort((3, 1, 2)), " ", tupleSortDesc((3, 1, 2)));
+    println(tupleMean((2.0, 4.0)));
+    println(tupleFlatten((1, (2, 3))));
+    println(tupleZip((1, 2), ("a", "b")));
+    println(intOf("42tail"), " ", intOf("0x10"), " ", floatOf("0x1.8p+1tail"));
+    println(memoryTypeSize("int64"), " ", memoryTypeAlignment("float32"), " ", nativeTypeAlignment("uint64"));
+    println(memoryStructSize("int8 flag, int32 value, float64 time"), " ", nativeStructAlignment("int8 flag, int32 value, float64 time"), " ", memoryStructFieldCount("int8 flag, int32 value, float64 time"));
+    println(memoryStructFieldOffset("int8 flag, int32 value, float64 time", "value"), " ", nativeStructFieldSize("int8 flag, int32 value, float64 time", "value"), " ", memoryStructFieldType("int8 flag, int32 value, float64 time", "value"));
+    int block = memoryBlockAllocate("int16", 3);
+    memoryBlockSet(block, 1, 7);
+    println(memoryBlockLength(block), " ", memoryArrayGet(block, 1));
+    memoryBlockView(block, "int16", 3);
+    println(memoryViewLength(block));
+    int record = memoryStructAllocate("int32 code, float64 value");
+    memoryStructSet(record, "code", 12);
+    nativeStructSet(record, "value", 3.5);
+    println(memoryStructGet(record, "code"), " ", nativeStructGet(record, "value"));
     println(returnType(1));
     println(returnType("x"));
 }
@@ -426,7 +449,36 @@ fn main(){
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        "é\n65\n☃\nel\nhi\nCAFÉ\nbbb\n[a, b, c]\n[1, 2, 3]\n20\n[2, 3]\na-b\n[1, 2, 3]\n[3, 2, 1]\n[x, x, x]\n[0, 1, 2]\n[1, 3, 5]\nint\nstr\n"
+        "é\n65\n☃\nel\nhi\nCAFÉ\nbbb\n[a, b, c]\n[1, 2, 3]\n20\n[2, 3]\na-b\n[1, 2, 3]\n[3, 2, 1]\n[x, x, x]\n[0, 1, 2]\n[1, 3, 5]\n[1, \"two\", true, null]\n{\"name\": \"Ada\", \"age\": 36}\n[{\"a\": 1, \"b\": \"a\"}, {\"a\": 2, \"b\": \"b\"}]\ntrue true\n(2, 3)\n[1, \"two\"]\n(1, 2, 3) (3, 2, 1)\n3\n(1, 2, 3)\n({\"a\": 1, \"b\": \"a\"}, {\"a\": 2, \"b\": \"b\"})\n42 16 3\n8 4 8\n16 8 3\n4 4 int32\n3 7\n3\n12 3.5\nint\nstr\n"
+    );
+}
+
+#[test]
+fn validates_memory_type_and_struct_layout_builtins() {
+    let duplicate = run_source(
+        r#"fn setup(){}
+fn main(){ println(memoryStructSize("int32 value, int16 value")); }
+"#,
+        "",
+    );
+    assert!(!duplicate.status.success());
+    assert!(
+        stderr(&duplicate).contains("duplicate struct field 'value'"),
+        "stderr: {}",
+        stderr(&duplicate)
+    );
+
+    let unknown_type = run_source(
+        r#"fn setup(){}
+fn main(){ println(memoryTypeSize("unknown")); }
+"#,
+        "",
+    );
+    assert!(!unknown_type.status.success());
+    assert!(
+        stderr(&unknown_type).contains("unknown memory type 'unknown'"),
+        "stderr: {}",
+        stderr(&unknown_type)
     );
 }
 

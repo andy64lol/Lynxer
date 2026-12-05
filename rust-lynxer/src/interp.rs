@@ -3264,22 +3264,120 @@ fn require_arity(
     Ok(())
 }
 
-/// `strtod`-style lenient prefix parse used by `intOf`/`floatOf`.
+/// `strtod`-style prefix parsing used by `intOf`/`floatOf`.
 fn parse_loose_double(text: &str) -> Option<f64> {
     let trimmed = text.trim_start();
-    if trimmed.is_empty() {
+    let bytes = trimmed.as_bytes();
+    if bytes.is_empty() {
         return None;
     }
-    let mut end = trimmed.len();
-    while end > 0 {
-        if !trimmed.is_char_boundary(end) {
-            end -= 1;
-            continue;
-        }
-        if let Ok(value) = trimmed[..end].parse::<f64>() {
-            return Some(value);
-        }
-        end -= 1;
+
+    let mut index = usize::from(matches!(bytes[0], b'+' | b'-'));
+    let negative = bytes.first() == Some(&b'-');
+    let rest = &trimmed[index..];
+    let lowercase = rest.to_ascii_lowercase();
+    if lowercase.starts_with("infinity") || lowercase.starts_with("inf") {
+        return Some(if negative {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        });
     }
-    None
+    if lowercase.starts_with("nan") {
+        return Some(f64::NAN);
+    }
+
+    if bytes
+        .get(index..index + 2)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"0x"))
+    {
+        index += 2;
+        let mut value = 0.0_f64;
+        let mut digits = 0;
+        while let Some(digit) = bytes.get(index).and_then(|byte| hex_value(*byte)) {
+            value = value * 16.0 + f64::from(digit);
+            digits += 1;
+            index += 1;
+        }
+        if bytes.get(index) == Some(&b'.') {
+            index += 1;
+            let mut place = 1.0 / 16.0;
+            while let Some(digit) = bytes.get(index).and_then(|byte| hex_value(*byte)) {
+                value += f64::from(digit) * place;
+                place /= 16.0;
+                digits += 1;
+                index += 1;
+            }
+        }
+        if digits == 0 {
+            return None;
+        }
+        let mut exponent = 0_i32;
+        if matches!(bytes.get(index), Some(b'p' | b'P')) {
+            index += 1;
+            let exponent_negative = bytes.get(index) == Some(&b'-');
+            if matches!(bytes.get(index), Some(b'+' | b'-')) {
+                index += 1;
+            }
+            let exponent_start = index;
+            while bytes.get(index).is_some_and(u8::is_ascii_digit) {
+                index += 1;
+            }
+            if exponent_start != index {
+                let parsed = trimmed[exponent_start..index]
+                    .parse::<i32>()
+                    .unwrap_or(i32::MAX);
+                exponent = if exponent_negative {
+                    parsed.saturating_neg()
+                } else {
+                    parsed
+                };
+            }
+        }
+        let exponent = exponent.clamp(-16_384, 16_384);
+        let result = value * 2.0_f64.powi(exponent);
+        return Some(if negative { -result } else { result });
+    }
+
+    let mut cursor = index;
+    let integer_start = cursor;
+    while bytes.get(cursor).is_some_and(u8::is_ascii_digit) {
+        cursor += 1;
+    }
+    let mut has_digits = cursor != integer_start;
+    if bytes.get(cursor) == Some(&b'.') {
+        cursor += 1;
+        let fraction_start = cursor;
+        while bytes.get(cursor).is_some_and(u8::is_ascii_digit) {
+            cursor += 1;
+        }
+        has_digits |= cursor != fraction_start;
+    }
+    if !has_digits {
+        return None;
+    }
+    if matches!(bytes.get(cursor), Some(b'e' | b'E')) {
+        let exponent_marker = cursor;
+        cursor += 1;
+        if matches!(bytes.get(cursor), Some(b'+' | b'-')) {
+            cursor += 1;
+        }
+        let exponent_start = cursor;
+        while bytes.get(cursor).is_some_and(u8::is_ascii_digit) {
+            cursor += 1;
+        }
+        if exponent_start == cursor {
+            cursor = exponent_marker;
+        }
+    }
+    trimmed[..cursor].parse::<f64>().ok()
+}
+
+fn hex_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
 }

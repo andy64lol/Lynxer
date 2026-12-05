@@ -10,6 +10,7 @@ pub mod ast;
 pub mod builtins;
 pub mod error;
 pub mod interp;
+pub mod memory;
 pub mod module;
 pub mod native;
 pub mod ops;
