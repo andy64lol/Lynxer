@@ -5,7 +5,6 @@ import os
 import shutil
 import sys
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,30 +39,23 @@ def copy_artifact_file(artifact_name: str, source_name: str, asset_name: str) ->
     shutil.copy2(source, OUTPUT / asset_name)
 
 
-def add_linux_runtime(target: str) -> None:
+def copy_linux_binary(target: str) -> None:
+    """Publish the Linux interpreter itself as a standalone ELF asset.
+
+    The Linux job also builds and tests the Arch package, but Arch packages are
+    distributed through the package manager, not the GitHub release.
+    """
     source = artifact(f"lynxer-{target}")
-    files = sorted(path for path in source.rglob("*") if path.is_file())
-    if not files or len([path for path in files if path.name == "lynxer"]) != 1:
-        raise FileNotFoundError(f"incomplete Lynxer runtime artifact for {target}")
-
-    archive_path = OUTPUT / f"lynxer-{target}-runtime.zip"
-    with ZipFile(archive_path, "w", compression=ZIP_DEFLATED) as archive:
-        for path in files:
-            relative = Path("lynxer") / path.relative_to(source)
-            info = ZipInfo.from_file(path, relative.as_posix())
-            if path.name == "lynxer":
-                info.external_attr = 0o100755 << 16
-            archive.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED)
-
-
-def copy_arch_package(arch: str) -> None:
-    source = artifact(f"lynxer-arch-{arch}")
-    zips = sorted(path for path in source.rglob("*.zip") if path.is_file())
-    if len(zips) != 1:
+    binaries = [
+        path for path in source.rglob("lynxer") if path.is_file() and path.name == "lynxer"
+    ]
+    if len(binaries) != 1:
         raise FileNotFoundError(
-            f"expected one Lynxer Arch package in {source.name}, found {len(zips)}"
+            f"expected one lynxer binary in {source.name}, found {len(binaries)}"
         )
-    shutil.copy2(zips[0], OUTPUT / zips[0].name)
+    destination = OUTPUT / f"lynxer-{target}"
+    shutil.copy2(binaries[0], destination)
+    destination.chmod(0o755)
 
 
 def main() -> int:
@@ -74,10 +66,8 @@ def main() -> int:
     shutil.rmtree(OUTPUT, ignore_errors=True)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     try:
-        add_linux_runtime("linux-amd64")
-        add_linux_runtime("linux-arm64")
-        copy_arch_package("x86_64")
-        copy_arch_package("aarch64")
+        copy_linux_binary("linux-amd64")
+        copy_linux_binary("linux-arm64")
 
         for target in TARGETS:
             if target.startswith("windows-"):
@@ -103,8 +93,8 @@ def main() -> int:
         return fail(str(exc))
 
     assets = sorted(OUTPUT.iterdir())
-    if len(assets) != 18:
-        return fail(f"expected 18 product assets, staged {len(assets)}")
+    if len(assets) != 16:
+        return fail(f"expected 16 product assets, staged {len(assets)}")
 
     print(f"Prepared {len(assets)} release assets:")
     for path in assets:
