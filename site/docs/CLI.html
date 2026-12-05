@@ -214,7 +214,7 @@ lynxer --run     # compile, then execute build/&lt;name&gt; and pass through its
 <tr><td><code>lynxer --gui-ide</code></td><td>Launch the Bobcat native GUI IDE, passing this interpreter via <code>--lynxer</code></td></tr>
 <tr><td><code>lynxer --cli-ide [file.lynx]</code></td><td>Launch the Bobcat terminal IDE, optionally opening a file</td></tr>
 </table>
-<p>Both resolve a Bobcat binary from <code>BOBCAT_IDE</code> (or the legacy <code>LYNXER_IDE</code>), beside the interpreter, under <code>&lt;prefix&gt;/lib/lynxer</code>, or from <code>bobcat/*/target/{release,debug}</code>. See <a href="ide.html">ide</a>.</p>
+<p>Both resolve the unified <code>bobcat</code> binary from <code>BOBCAT_IDE</code> (or the legacy <code>LYNXER_IDE</code>), beside the interpreter, under <code>&lt;prefix&gt;/lib/lynxer</code>, or from <code>bobcat/target/{release,debug}</code>, and pass <code>--gui</code> or <code>--cli</code> respectively. See <a href="ide.html">ide</a>.</p>
 <h2 id="the-ast-optimizer">The AST optimizer</h2>
 <p>Before execution Lynxer rewrites the parsed program: constant folding, short-circuit simplification of constant <code>and</code>/<code>or</code>, and dead-branch elimination for a constant <code>if</code>, <code>while (false)</code>, and <code>iterate (0)</code>. The pass is semantics-preserving, so output and exit codes are identical with and without it. <code>--no-opt</code> (or <code>-no-opt</code>) disables it for the run; a <strong>compiled</strong> executable ignores its command line and always optimizes.</p>
 <p><code>LYNXER_OPT_REPORT=1</code> prints one line of transformation counts to stderr after the program runs, for example <code>optimizer: constant folds=10, short-circuits=2, dead branches=3</code>.</p>

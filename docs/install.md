@@ -158,7 +158,7 @@ Three packages are maintained in [`packaging/aur/`](https://github.com/andy64lol
 |---------|----------|
 | `lynxer` | The interpreter, stdlib and embedding SDK |
 | `wynxer` | `/usr/bin/wynxer` plus docs and the example project |
-| `bobcat` | `/usr/bin/bobcat-cli` and `/usr/bin/bobcat-ide` |
+| `bobcat` | `/usr/bin/bobcat` (GUI with `--gui`, terminal IDE with `--cli`) |
 
 Bobcat **depends on `lynxer` and `wynxer`** because it is only a frontend and
 shells out to both. Install with an AUR helper, e.g. `yay -S lynxer wynxer bobcat`.

@@ -56,15 +56,16 @@ codebases are independent.
 
 ## Bobcat
 
-[Bobcat](bobcat/README.md) is a separate IDE project extracted from Lynxer's
-editors. It provides two independent frontends — a **standalone terminal IDE**
-(`bobcat/cli`, built with ratatui) for `.lynx`/`.wynx`/`.wpf` files, and a
-**native GUI IDE** (`bobcat/ide`, a rebranded iced frontend). Both shell out to
-`lynxer`/`wynxer` for Run, Lint and Format; neither embeds a compiler.
+[Bobcat](bobcat/README.md) is the IDE for Lynxer and Wynxer. One binary hosts
+both the **native GUI** (`bobcat --gui`) and the **terminal IDE** (`bobcat
+--cli`); plain `bobcat` opens the GUI and falls back to the terminal IDE when
+no display is available. Both modes shell out to `lynxer`/`wynxer` for Run,
+Lint and Format; neither embeds a compiler.
 
 ```bash
-cd bobcat/cli && cargo build --release   # ./target/release/bobcat-cli [file]
-cd ../ide && cargo build --release        # ./target/release/bobcat-ide
+make buildBobcat                          # bobcat/target/release/bobcat
+bobcat                                    # GUI, or terminal IDE without a display
+bobcat --cli file.lynx                    # terminal IDE
 ```
 
 See [bobcat/README.md](bobcat/README.md) for keys and details.
@@ -102,7 +103,7 @@ Planned gaps are tracked in [docs/limitations.md](docs/limitations.md).
 ## Quick start
 
 ```bash
-make build                                       # build Lynxer + Wynxer + Bobcat CLI
+make build                                       # build Lynxer + Wynxer + Bobcat
 ./lynxer/lynxer syntax.lynx                      # run a source file
 ./lynxer/lynxer --compile syntax.lynx -o syntax  # compile to a standalone executable
 ./lynxer/lynxer --init                           # scaffold a Lynxer project here
@@ -114,8 +115,7 @@ make build                                       # build Lynxer + Wynxer + Bobca
 ./wynxer/target/release/wynxer --cli-ide          # launch Bobcat with Wynxer support
 ./lynxer/lynxer --help                           # list every command
 
-make test                                        # fast suite: Lynxer + Wynxer + Bobcat CLI
-make testAll                                     # all suites, including the Bobcat GUI IDE
+make test                                        # Lynxer + Wynxer + Bobcat suites
 ```
 
 To install the interpreter system-wide (default prefix `/usr`, override with
@@ -213,9 +213,10 @@ wynxer/        Sibling web language (separate Rust binary, v0.1.0)
   src/           Lexer, parser, AST, WPF parser, build pipeline
   docs/          CLI, language, WPF, and element references
   examples/      .wpf page, .wynx script, and stylesheet
-bobcat/        Standalone IDEs extracted from Lynxer's editors
-  cli/           Terminal IDE (ratatui) — bobcat-cli
-  ide/           Native GUI IDE (iced) — bobcat-ide
+bobcat/        IDE for Lynxer and Wynxer (one binary: GUI + terminal)
+  src/           unified entry point (--gui / --cli, display detection)
+  cli/           terminal IDE library (ratatui)
+  ide/           native GUI IDE library (iced)
 docs/          Documentation (Markdown source)
 editors/       Editor and shell integrations (VS Code, Zed, PowerShell, Clink)
 site/          Static website: home page plus docs/ rendered to HTML

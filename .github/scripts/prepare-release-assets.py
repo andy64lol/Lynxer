@@ -78,12 +78,11 @@ def main() -> int:
                 )
 
             suffix = ".exe" if target.startswith("windows-") else ""
-            for product in ("bobcat-cli", "bobcat-ide"):
-                copy_artifact_file(
-                    f"bobcat-{target}",
-                    f"{product}{suffix}",
-                    f"{product}-{target}{suffix}",
-                )
+            copy_artifact_file(
+                f"bobcat-{target}",
+                f"bobcat{suffix}",
+                f"bobcat-{target}{suffix}",
+            )
             copy_artifact_file(
                 f"wynxer-{target}",
                 f"wynxer{suffix}",
@@ -93,8 +92,8 @@ def main() -> int:
         return fail(str(exc))
 
     assets = sorted(OUTPUT.iterdir())
-    if len(assets) != 16:
-        return fail(f"expected 16 product assets, staged {len(assets)}")
+    if len(assets) != 12:
+        return fail(f"expected 12 product assets, staged {len(assets)}")
 
     print(f"Prepared {len(assets)} release assets:")
     for path in assets:

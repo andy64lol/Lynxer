@@ -8,13 +8,14 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Bobcat binary name for the current platform.
+/// Bobcat binary name for the current platform. The terminal and GUI modes are
+/// one binary, selected with `--cli` / `--gui`.
 fn binary_name(terminal: bool) -> String {
-    let base = if terminal { "bobcat-cli" } else { "bobcat-ide" };
+    let _ = terminal;
     if cfg!(windows) {
-        format!("{base}.exe")
+        "bobcat.exe".to_string()
     } else {
-        base.to_string()
+        "bobcat".to_string()
     }
 }
 
@@ -47,21 +48,10 @@ fn find_bobcat(terminal: bool) -> Option<PathBuf> {
     let dir = exe.parent()?;
     let mut candidates = vec![dir.join(&name), dir.join("../lib/lynxer").join(&name)];
     // Repo checkout: <repo>/wynxer/target/release/wynxer ->
-    // <repo>/bobcat/{cli,ide}/target/release/bobcat-*
+    // <repo>/bobcat/target/{release,debug}/bobcat
     let repo = dir.join("../../..");
-    let crate_dir = if terminal { "cli" } else { "ide" };
-    candidates.push(
-        repo.join("bobcat")
-            .join(crate_dir)
-            .join("target/release")
-            .join(&name),
-    );
-    candidates.push(
-        repo.join("bobcat")
-            .join(crate_dir)
-            .join("target/debug")
-            .join(&name),
-    );
+    candidates.push(repo.join("bobcat").join("target/release").join(&name));
+    candidates.push(repo.join("bobcat").join("target/debug").join(&name));
     candidates.into_iter().find(|p| is_file(p))
 }
 
@@ -74,19 +64,22 @@ pub fn launch(terminal: bool, file: Option<&str>) -> Result<i32, String> {
     let binary = find_bobcat(terminal).unwrap_or_else(|| PathBuf::from(&name));
     if binary.is_absolute() && !is_file(&binary) {
         return Err(format!(
-            "Bobcat IDE ('{name}') was not found; build it with 'make buildBobcat' \
+            "Bobcat ('{name}') was not found; build it with 'make buildBobcat' \
              from the repo root, or set BOBCAT_IDE to its path"
         ));
     }
     let wynxer = env::current_exe()
         .map_err(|e| format!("could not locate the running executable: {e}"))?;
     let mut command = Command::new(binary);
+    command.arg(if terminal { "--cli" } else { "--gui" });
+    // Engine flags must come before the file: the terminal IDE stops parsing
+    // arguments at the first positional one.
+    command.arg("--wynxer").arg(wynxer);
     if terminal {
         if let Some(file) = file.filter(|s| !s.is_empty()) {
             command.arg(file);
         }
     }
-    command.arg("--wynxer").arg(wynxer);
     let status = command
         .status()
         .map_err(|e| format!("could not start the Bobcat IDE: {e}"))?;

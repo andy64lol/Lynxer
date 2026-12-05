@@ -1,37 +1,42 @@
 # Bobcat
 
-Bobcat is a standalone IDE project extracted from [Lynxer](../README.md)'s
-former built-in editors. Lynxer's `--cli-ide`/`--gui-ide` and `lynxer/ide/`
-have been removed, so Bobcat is now the only IDE for the toolchain.
+Bobcat is the IDE for Lynxer and Wynxer. One binary hosts both frontends:
 
-| Component | Directory | What it is |
-| --- | --- | --- |
-| **Bobcat CLI** | [`cli/`](cli/) | A standalone full-screen terminal IDE (ratatui) for `.lynx`, `.wynx`, `.wpf` |
-| **Bobcat IDE** | [`ide/`](ide/) | A native GUI IDE (iced), rebranded copy of `lynxer/ide` |
+- the **native GUI** (iced), opened by default when a display is available;
+- the **terminal IDE** (ratatui), used automatically in headless environments.
 
-Both IDEs enter a **specialised Wynxer mode** when launched in a project
-with `.wynxcfg` and a `.wpf` page: the entry page opens automatically and the
+Both modes drive the language engines: they detect the file type and shell out
+to `lynxer` for `.lynx` and `wynxer` for `.wynx`/`.wpf` for Run, Lint and
+Format. Bobcat embeds no compiler.
+
+| Path | What it is |
+| --- | --- |
+| `src/main.rs` | the unified entry point and mode selection |
+| `cli/` | terminal IDE library (`bobcat-cli`) |
+| `ide/` | GUI library (`bobcat-ide`, iced) |
+
+Both IDEs enter a **specialised Wynxer mode** when launched in a project with
+`.wynxcfg` and a `.wpf` page: the entry page opens automatically and the
 toolbar becomes Build & Serve / Check / Format for the whole project.
 
-Both IDEs are clients of the language engines: they detect the file type and
-drive `lynxer` for `.lynx` and `wynxer` for `.wynx`/`.wpf` (highlighting,
-completions, build/lint/format). Neither embeds a compiler.
-
-## Quick start
+## Build and run
 
 ```bash
-# CLI IDE — no display needed
-cd cli
-cargo build --release
-./target/release/bobcat-cli path/to/file.lynx      # or .wynx / .wpf
+make buildBobcat                      # release build: bobcat/target/release/bobcat
 
-# GUI IDE — needs X11/Wayland + a GPU (or software renderer)
-cd ../ide
-cargo build --release
-./target/release/bobcat-ide
+bobcat                                # GUI when a display exists, else the terminal IDE
+bobcat --gui                          # force the GUI
+bobcat --cli                          # force the terminal IDE
+bobcat --cli path/to/file.lynx        # terminal IDE opening a file
+bobcat --gui --lynxer /path/to/lynxer # GUI with an explicit interpreter
 ```
 
-## Keys (CLI IDE)
+`--lynxer <path>` and `--wynxer <path>` select the engines explicitly. In a
+headless session (no `DISPLAY`/`WAYLAND_DISPLAY` on Linux) `bobcat` starts the
+terminal IDE; an explicit `--gui` reports the missing display instead of
+falling back.
+
+## Keys (terminal IDE)
 
 | Key | Action |
 | --- | --- |
@@ -45,14 +50,5 @@ cargo build --release
 Editing uses standard arrows, Home/End, PageUp/PageDown, Backspace, Delete,
 Enter, and `Tab` (four spaces).
 
-## Relationship to Lynxer
-
-Bobcat is a separate frontend. Lynxer's built-in IDEs were removed after the
-extraction:
-
-- `bobcat/cli/` reimplements the former terminal IDE as a standalone binary.
-- `bobcat/ide/` is a rebranded copy of the former native IDE (package
-  `bobcat-ide`). It is now the only GUI IDE for the toolchain.
-
 See [`cli/README.md`](cli/README.md) and [`ide/README.md`](ide/README.md) for
-each component's details.
+the per-frontend details.

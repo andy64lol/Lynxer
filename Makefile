@@ -230,12 +230,10 @@ WYNXER_CARGO ?= $(LYNXER_CARGO)
 WYNXER_TARGET_DIR := $(WYNXER_DIR)/target
 WYNXER_BIN := $(WYNXER_TARGET_DIR)/release/wynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
 
-# --- Bobcat: standalone IDEs extracted from Lynxer (bobcat/) ----------------
+# --- Bobcat: the unified terminal + GUI IDE (bobcat/) -----------------------
 BOBCAT_DIR := bobcat
-BOBCAT_CLI_DIR := $(BOBCAT_DIR)/cli
-BOBCAT_IDE_DIR := $(BOBCAT_DIR)/ide
-BOBCAT_CLI_BIN := $(BOBCAT_CLI_DIR)/target/release/bobcat-cli$(if $(LYNXER_ON_WINDOWS),.exe,)
-BOBCAT_IDE_BIN := $(BOBCAT_IDE_DIR)/target/release/bobcat-ide$(if $(LYNXER_ON_WINDOWS),.exe,)
+BOBCAT_MANIFEST := $(BOBCAT_DIR)/Cargo.toml
+BOBCAT_BIN := $(BOBCAT_DIR)/target/release/bobcat$(if $(LYNXER_ON_WINDOWS),.exe,)
 
 # Every stdlib backend, C++ and Rust. Nothing here is conditional.
 LYNXER_NATIVE_BUILT := $(LYNXER_NATIVE_MODULES) $(LYNXER_RUST_MODULES)
@@ -434,14 +432,13 @@ SYSCALL_OTHER_ARCH := $(if $(filter amd64,$(SYSCALL_ARCH)),arm64,amd64)
 
 .PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll help
 .PHONY: buildStdlib dist sdk benchLynxer testLynxerEmit where checkAur srcinfo
-.PHONY: buildWynxer testWynxer checkWynxer cleanWynxer buildBobcat buildBobcatCli buildBobcatIde testBobcat testBobcatCli testBobcatIde checkBobcat checkBobcatCli checkBobcatIde cleanBobcat
+.PHONY: buildWynxer testWynxer checkWynxer cleanWynxer buildBobcat testBobcat checkBobcat cleanBobcat
 .PHONY: lint lintWynxer lintBobcat lintPython
 
-# Fast default suite: Lynxer, Wynxer and the Bobcat terminal IDE. The iced
-# GUI IDE tests (a separate dev-profile compile) live in `testAll`.
-test: testLynxer testWynxer testBobcatCli
+# Default suite: Lynxer, Wynxer and the unified Bobcat IDE (both modes).
+test: testLynxer testWynxer testBobcat
 
-testAll: test testBobcatIde
+testAll: test
 	@echo "✓ All test suites passed."
 
 testPackageManifests:
@@ -478,18 +475,17 @@ srcinfo:
 # Conventional alias for a full build.
 all: build
 
-# The default build covers the three fast products: Lynxer, Wynxer and the
-# Bobcat terminal IDE. The iced GUI IDE has a long release link (LTO), so it
-# is part of `buildAll` rather than `build`.
-build: buildLynxer buildWynxer buildBobcatCli
+# The default build covers Lynxer, Wynxer and Bobcat. Bobcat is one binary
+# containing both IDEs, so its iced GUI link is part of the normal build.
+build: buildLynxer buildWynxer buildBobcat
 	@echo "✓ Full build complete."
-	@echo "  Lynxer    : $(abspath $(LYNXER_TARGET))"
-	@echo "  Wynxer    : $(abspath $(WYNXER_BIN))"
-	@echo "  Bobcat CLI: $(abspath $(BOBCAT_CLI_BIN))"
-	@echo "  Run with  : ./$(LYNXER_TARGET) <file.lynx>"
+	@echo "  Lynxer : $(abspath $(LYNXER_TARGET))"
+	@echo "  Wynxer : $(abspath $(WYNXER_BIN))"
+	@echo "  Bobcat : $(abspath $(BOBCAT_BIN))"
+	@echo "  Run with: ./$(LYNXER_TARGET) <file.lynx>"
 
-buildAll: build buildBobcatIde
-	@echo "✓ All products built (including the Bobcat GUI IDE)."
+buildAll: build
+	@echo "✓ All products built."
 
 
 # ---------------------------------------------------------------------------
@@ -605,38 +601,21 @@ cleanWynxer:
 	@rm -rf $(WYNXER_TARGET_DIR) $(WYNXER_DIR)/examples/build
 	@echo "✓ Cleaned Wynxer build artifacts."
 
-# Bobcat: the terminal IDE is quick; the iced GUI IDE has a long LTO link.
-buildBobcat: buildBobcatCli buildBobcatIde
-	@echo "✓ Bobcat build complete (CLI + GUI IDE)."
+# Bobcat: one binary, one workspace, both IDEs.
+buildBobcat: rustToolchain
+	$(WYNXER_CARGO) build --release --workspace --manifest-path $(BOBCAT_MANIFEST)
+	@echo "✓ Bobcat build complete: $(abspath $(BOBCAT_BIN))"
 
-buildBobcatCli: rustToolchain
-	$(WYNXER_CARGO) build --release --manifest-path $(BOBCAT_CLI_DIR)/Cargo.toml
-	@echo "✓ Bobcat CLI build complete: $(abspath $(BOBCAT_CLI_BIN))"
-
-buildBobcatIde: rustToolchain
-	$(WYNXER_CARGO) build --release --manifest-path $(BOBCAT_IDE_DIR)/Cargo.toml
-	@echo "✓ Bobcat IDE build complete: $(abspath $(BOBCAT_IDE_BIN))"
-
-testBobcat: testBobcatCli testBobcatIde
+testBobcat: rustToolchain
+	$(WYNXER_CARGO) test --workspace --manifest-path $(BOBCAT_MANIFEST)
 	@echo "✓ Bobcat tests passed."
 
-testBobcatCli: rustToolchain
-	$(WYNXER_CARGO) test --manifest-path $(BOBCAT_CLI_DIR)/Cargo.toml
-
-testBobcatIde: rustToolchain
-	$(WYNXER_CARGO) test --manifest-path $(BOBCAT_IDE_DIR)/Cargo.toml
-
-checkBobcat: checkBobcatCli checkBobcatIde
+checkBobcat: rustToolchain
+	$(WYNXER_CARGO) check --workspace --manifest-path $(BOBCAT_MANIFEST)
 	@echo "✓ Bobcat checks passed."
 
-checkBobcatCli: rustToolchain
-	$(WYNXER_CARGO) check --manifest-path $(BOBCAT_CLI_DIR)/Cargo.toml
-
-checkBobcatIde: rustToolchain
-	$(WYNXER_CARGO) check --manifest-path $(BOBCAT_IDE_DIR)/Cargo.toml
-
 cleanBobcat:
-	@rm -rf $(BOBCAT_CLI_DIR)/target $(BOBCAT_IDE_DIR)/target
+	@rm -rf $(BOBCAT_DIR)/target $(BOBCAT_DIR)/cli/target $(BOBCAT_DIR)/ide/target
 	@echo "✓ Cleaned Bobcat build artifacts."
 
 # Lint every component with warnings-as-errors. C++ is already built with
@@ -651,8 +630,7 @@ lintWynxer: rustToolchain
 	@echo "✓ Wynxer lint clean."
 
 lintBobcat: rustToolchain
-	$(WYNXER_CARGO) clippy --manifest-path $(BOBCAT_CLI_DIR)/Cargo.toml --all-targets -- -D warnings
-	$(WYNXER_CARGO) clippy --manifest-path $(BOBCAT_IDE_DIR)/Cargo.toml --all-targets -- -D warnings
+	$(WYNXER_CARGO) clippy --workspace --manifest-path $(BOBCAT_MANIFEST) --all-targets -- -D warnings
 	@echo "✓ Bobcat lint clean."
 
 lintPython:
@@ -1678,7 +1656,7 @@ help:
 	@echo "Lynxer - make targets"
 	@echo ""
 	@echo "Build:"
-	@echo "  make build / make all                  Build Lynxer + Wynxer + Bobcat CLI"
+	@echo "  make build / make all                  Build Lynxer + Wynxer + Bobcat"
 	@echo "  make buildLynxer                       Same as build (C++ + Rust backends)"
 	@echo "  make buildStdlib                       Build only the stdlib modules (C++ + Rust)"
 	@echo "  make buildLynxerArm64                  Cross-build the aarch64 interpreter"
@@ -1687,16 +1665,14 @@ help:
 	@echo "  make dist                              Bundle a relocatable runtime into dist/"
 	@echo "  make sdk                               Stage the embedding SDK headers/libs"
 	@echo "  make buildWynxer                       Build the Wynxer web language (release)"
-	@echo "  make buildBobcat                       Build both Bobcat IDEs (CLI + GUI)"
-	@echo "  make buildBobcatCli                    Build only the Bobcat terminal IDE"
-	@echo "  make buildBobcatIde                    Build only the Bobcat GUI IDE (slow LTO)"
-	@echo "  make buildAll                          Everything, including the Bobcat GUI IDE"
+	@echo "  make buildBobcat                       Build the unified Bobcat IDE (terminal + GUI)"
+	@echo "  make buildAll                          Everything (same as build)"
 	@echo ""
 	@echo "Test / check:"
-	@echo "  make test / make testLynxer            Fast suite: Lynxer + Wynxer + Bobcat CLI"
-	@echo "  make testAll                          All suites, including the Bobcat GUI IDE tests"
+	@echo "  make test / make testLynxer            Suite: Lynxer + Wynxer + Bobcat"
+	@echo "  make testAll                          All suites (same as test)"
 	@echo "  make testWynxer                       Wynxer unit tests"
-	@echo "  make testBobcat                       Both Bobcat IDE test suites"
+	@echo "  make testBobcat                       Bobcat workspace tests"
 	@echo "  make check                             Lint syntax.lynx, then run the suite"
 	@echo "  make checkAll                          All checks (Lynxer + Wynxer + Bobcat)"
 	@echo "  make lint                              Clippy (-D warnings) + Python lint"

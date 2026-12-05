@@ -7,8 +7,8 @@ and Wynxer keep convenience launchers so the old commands still work.
 
 | Command | Launches |
 |---------|----------|
-| `lynxer --gui-ide` | `bobcat-ide --lynxer <absolute path to this interpreter>` |
-| `lynxer --cli-ide [file.lynx]` | `bobcat-cli [file.lynx]` |
+| `lynxer --gui-ide` | `bobcat --gui --lynxer <absolute path to this interpreter>` |
+| `lynxer --cli-ide [file.lynx]` | `bobcat --cli [file.lynx]` |
 
 `--gui-ide` takes no arguments; `--cli-ide` takes at most one file. Both refuse
 to guess: if no Bobcat binary is found they print where they looked.
@@ -17,8 +17,8 @@ to guess: if no Bobcat binary is found they print where they looked.
 
 | Command | Launches |
 |---------|----------|
-| `wynxer --gui-ide` | `bobcat-ide --wynxer <absolute path to this compiler>` |
-| `wynxer --cli-ide [file]` | `bobcat-cli [file] --wynxer <absolute path>` |
+| `wynxer --gui-ide` | `bobcat --gui --wynxer <absolute path to this compiler>` |
+| `wynxer --cli-ide [file]` | `bobcat --cli --wynxer <absolute path> [file]` |
 
 Running the terminal IDE from a Wynxer project directory (`.wynxcfg` plus a
 `.wpf` page) automatically enters Bobcat's specialised Wynxer mode.

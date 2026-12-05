@@ -1,8 +1,9 @@
-//! Bobcat CLI IDE — a standalone full-screen terminal IDE.
+//! Bobcat terminal IDE.
 //!
-//! Extracted from Lynxer's built-in `--cli-ide` (kept intact in `lynxer/`)
-//! into an independent binary. It edits `.lynx`, `.wynx` and `.wpf` files and
-//! drives the matching engine (`lynxer` or `wynxer`) for Run / Lint / Format.
+//! Extracted from Lynxer's built-in `--cli-ide` (kept intact in `lynxer/`) and
+//! exposed as a library behind the unified `bobcat` binary. It edits `.lynx`,
+//! `.wynx` and `.wpf` files and drives the matching engine (`lynxer` or
+//! `wynxer`) for Run / Lint / Format.
 
 mod config;
 mod project;
@@ -772,7 +773,9 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut App)
     Ok(())
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// Run the terminal IDE with the arguments after the `bobcat` binary's own
+/// `--cli` selector. The first positional argument is a file to open.
+pub fn run(arguments: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     enable_raw_mode()?;
     let mut stdout = stdout();
     execute!(stdout, EnterAlternateScreen)?;
@@ -782,17 +785,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut app = App::new();
     // Launcher arguments: --wynxer <path> / --lynxer <path> select explicit
     // engine binaries; the first positional argument is a file to open.
-    let mut args = std::env::args().skip(1);
+    let mut args = arguments.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--wynxer" => {
                 if let Some(path) = args.next() {
-                    app.wynxer_bin = path;
+                    app.wynxer_bin = path.clone();
                 }
             }
             "--lynxer" => {
                 if let Some(path) = args.next() {
-                    app.lynxer_bin = path;
+                    app.lynxer_bin = path.clone();
                 }
             }
             other if !other.starts_with('-') => {

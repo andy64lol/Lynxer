@@ -16,6 +16,8 @@ lynxer/rust/*/target/
 wynxer/target/
 wynxer/examples/build/
 editors/zed/target/
+rust-lynxer/target/
+bobcat/target/
 lynxer/runtime/
 
 # enviromental variables

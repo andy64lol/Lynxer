@@ -1,40 +1,39 @@
-# Bobcat — standalone IDEs extracted from Lynxer.
+# Bobcat - the Lynxer and Wynxer IDE.
 #
-# Lynxer's built-in IDEs were removed; Bobcat is now the only IDE.
+# One binary hosts both the native GUI and the terminal IDE:
+#   bobcat          GUI when a display is available, otherwise the terminal IDE
+#   bobcat --gui    force the GUI
+#   bobcat --cli    force the terminal IDE
 
 .PHONY: all help build release check test clean where
 
 all: help
 
 help:
-	@echo "Bobcat IDEs"
-	@echo "  make build      debug build of both IDEs"
-	@echo "  make release    optimized build of both IDEs"
-	@echo "  make check      cargo check for both"
-	@echo "  make test       run tests for both"
-	@echo "  make clean      cargo clean for both"
+	@echo "Bobcat IDE (terminal + GUI in one binary)"
+	@echo "  make build      debug build of the bobcat binary"
+	@echo "  make release    optimized build of the bobcat binary"
+	@echo "  make check      cargo check for the whole workspace"
+	@echo "  make test       run the workspace tests"
+	@echo "  make clean      remove workspace build artifacts"
 	@echo "  make where      print executable paths"
 
 build:
-	$(MAKE) -C cli build
-	$(MAKE) -C ide build
+	cargo build --workspace
 
 release:
-	$(MAKE) -C cli release
-	$(MAKE) -C ide release
+	cargo build --release --workspace
 
 check:
-	$(MAKE) -C cli check
-	$(MAKE) -C ide check
+	cargo check --workspace
 
 test:
-	$(MAKE) -C cli test
-	$(MAKE) -C ide test
+	cargo test --workspace
 
 clean:
-	$(MAKE) -C cli clean
-	$(MAKE) -C ide clean
+	cargo clean
+	@rm -rf cli/target ide/target
 
 where:
-	@echo "CLI: $(abspath cli/target/debug/bobcat-cli)"
-	@echo "GUI: $(abspath ide/target/debug/bobcat-ide)"
+	@echo "Debug  : $(abspath target/debug/bobcat)"
+	@echo "Release: $(abspath target/release/bobcat)"

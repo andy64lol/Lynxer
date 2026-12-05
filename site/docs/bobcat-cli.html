@@ -177,10 +177,9 @@
 <li>No compiler embedded: <code>lynxer</code> and/or <code>wynxer</code> must be on <code>PATH</code>.</li>
 </ul>
 <h2 id="build-and-run">Build and run</h2>
-<pre><code>cd bobcat/cli
-cargo build --release
-./target/release/bobcat-cli            # start empty
-./target/release/bobcat-cli app.lynx   # open a file on startup</code></pre>
+<pre><code>make buildBobcat
+./bobcat/target/release/bobcat --cli            # start empty
+./bobcat/target/release/bobcat --cli app.lynx   # open a file on startup</code></pre>
 <h2 id="keys">Keys</h2>
 <table>
 <tr><th>Key</th><th>Action</th></tr>

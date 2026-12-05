@@ -19,20 +19,19 @@ _srcdir="Lynxer"
 
 build() {
   cd "$_srcdir"
-  # The GUI IDE has a long LTO link; build both binaries.
+  # One binary contains both the terminal and GUI IDEs.
   make buildBobcat
 }
 
 check() {
   cd "$_srcdir"
-  make testBobcatCli
+  make testBobcat
 }
 
 package() {
   cd "$_srcdir"
 
-  install -Dm755 bobcat/cli/target/release/bobcat-cli "$pkgdir/usr/bin/bobcat-cli"
-  install -Dm755 bobcat/ide/target/release/bobcat-ide "$pkgdir/usr/bin/bobcat-ide"
+  install -Dm755 bobcat/target/release/bobcat "$pkgdir/usr/bin/bobcat"
 
   install -d "$pkgdir/usr/share/doc/$pkgname"
   for page in bobcat bobcat-cli bobcat-ide; do

@@ -1974,7 +1974,10 @@ int runCompiledPayload(const std::vector<uint8_t>& payload) {    ProgramArchive 
 // ---------------------------------------------------------------------------
 
 std::string bobcatIdeName(bool terminal) {
-    const std::string base = terminal ? "bobcat-cli" : "bobcat-ide";
+    // Both IDEs live in one binary; `terminal` only selects the `--cli` flag
+    // passed when it is launched.
+    (void)terminal;
+    const std::string base = "bobcat";
     const std::string extension = platform::executableExtension();
     return extension.empty() ? base : base + extension;
 }
@@ -2002,10 +2005,8 @@ std::string findBobcatIde(bool terminal) {
     candidates = {
         beside / name,
         beside / ".." / "lib" / "lynxer" / name,
-        beside / ".." / "bobcat" / "cli" / "target" / "release" / name,
-        beside / ".." / "bobcat" / "ide" / "target" / "release" / name,
-        beside / ".." / "bobcat" / "cli" / "target" / "debug" / name,
-        beside / ".." / "bobcat" / "ide" / "target" / "debug" / name,
+        beside / ".." / "bobcat" / "target" / "release" / name,
+        beside / ".." / "bobcat" / "target" / "debug" / name,
     };
     for (const auto& candidate : candidates) {
         std::error_code error;
@@ -2033,9 +2034,9 @@ int launchBobcatIde(const char* argv0,
 
     const std::string ide = findBobcatIde(terminal);
     if (ide.empty()) {
-        std::cerr << "lynxer: Bobcat IDE ('" << bobcatIdeName(terminal)
+        std::cerr << "lynxer: Bobcat ('" << bobcatIdeName(terminal)
                   << "') was not found beside the interpreter, in "
-                     "<prefix>/lib/lynxer, or in bobcat/*/target/{release,debug}\n";
+                     "<prefix>/lib/lynxer, or in bobcat/target/{release,debug}\n";
         std::cerr << "lynxer: build it with 'make buildBobcat' from the repo "
                      "root, or set BOBCAT_IDE to its path\n";
         return 1;
@@ -2055,10 +2056,12 @@ int launchBobcatIde(const char* argv0,
 
     std::vector<std::string> command = {ide};
     if (terminal) {
+        command.push_back("--cli");
         if (!arguments.empty()) {
             command.push_back(arguments.front());
         }
     } else {
+        command.push_back("--gui");
         command.push_back("--lynxer");
         command.push_back(interpreter);
     }

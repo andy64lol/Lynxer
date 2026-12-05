@@ -103,9 +103,10 @@ interpreter keeps the old flags as launchers:
 | `lynxer --gui-ide` | Launch the Bobcat native GUI IDE, passing this interpreter via `--lynxer` |
 | `lynxer --cli-ide [file.lynx]` | Launch the Bobcat terminal IDE, optionally opening a file |
 
-Both resolve a Bobcat binary from `BOBCAT_IDE` (or the legacy `LYNXER_IDE`),
-beside the interpreter, under `<prefix>/lib/lynxer`, or from
-`bobcat/*/target/{release,debug}`. See [ide.md](ide.md).
+Both resolve the unified `bobcat` binary from `BOBCAT_IDE` (or the legacy
+`LYNXER_IDE`), beside the interpreter, under `<prefix>/lib/lynxer`, or from
+`bobcat/target/{release,debug}`, and pass `--gui` or `--cli` respectively.
+See [ide.md](ide.md).
 
 ## The AST optimizer
 

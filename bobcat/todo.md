@@ -13,7 +13,8 @@ for the toolchain. Neither frontend embeds a compiler — both shell out to
 - [x] Add Makefile targets (`buildBobcat`, `buildBobcatCli`, `buildBobcatIde`, `test*`, `check*`, `clean*`).
 - [x] Add CI workflows for Linux/Windows on amd64/arm64 (`build-bobcat-*.yml`).
 - [x] Clippy clean with `-D warnings`; 6 CLI + 34 IDE tests passing.
-- [x] Add an AUR package (`bobcat`, installs both `bobcat-cli` and `bobcat-ide`; built and verified).
+- [x] Add an AUR package (`bobcat`, installs the unified `bobcat` binary; built and verified).
+- [x] Merge the terminal and GUI frontends into one `bobcat` binary (`--cli` / `--gui`; GUI by default, terminal IDE without a display).
 - [x] Add Windows installer / release zip.
 
 ## 1. Terminal IDE (`bobcat-cli`)

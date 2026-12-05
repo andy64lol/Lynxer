@@ -27,8 +27,11 @@ use backend::RunResult;
 use diagnostics::{Diagnostic, Severity};
 use highlighter::{LynxerHighlighter, WynxerHighlighter};
 
-pub fn main() -> iced::Result {
-    iced::application(Ide::new, Ide::update, Ide::view)
+/// Run the GUI with the arguments after the `bobcat` binary's own `--gui`
+/// selector (`--lynxer <path>` / `--wynxer <path>` are still understood).
+pub fn run(arguments: &[String]) -> iced::Result {
+    let arguments: Vec<String> = arguments.to_vec();
+    iced::application(move || Ide::new(&arguments), Ide::update, Ide::view)
         .title("Bobcat IDE")
         .theme(Theme::Dark)
         .window(iced::window::Settings {
@@ -99,13 +102,6 @@ fn engine_path_from_args(
     default.into()
 }
 
-fn cli_lynxer_path() -> String {
-    engine_path_from_args(std::env::args().skip(1), "--lynxer", "lynxer")
-}
-
-fn cli_wynxer_path() -> String {
-    engine_path_from_args(std::env::args().skip(1), "--wynxer", "wynxer")
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PanelTab {
@@ -223,7 +219,7 @@ struct Ide {
 }
 
 impl Ide {
-    fn new() -> (Self, Task<Message>) {
+    fn new(arguments: &[String]) -> (Self, Task<Message>) {
         let project = project::detect(std::path::Path::new("."));
         let root = project.as_ref().map(|p| p.root.clone());
         let status = project
@@ -238,9 +234,17 @@ impl Ide {
             active: None,
             output: String::new(),
             status,
-            lynxer_path: cli_lynxer_path(),
+            lynxer_path: engine_path_from_args(
+                arguments.iter().cloned(),
+                "--lynxer",
+                "lynxer",
+            ),
             lynxer_version: String::new(),
-            wynxer_path: cli_wynxer_path(),
+            wynxer_path: engine_path_from_args(
+                arguments.iter().cloned(),
+                "--wynxer",
+                "wynxer",
+            ),
             wynxer_version: String::new(),
             running: false,
             show_sidebar: true,

@@ -165,43 +165,36 @@
             <div class="search-results" aria-live="polite"></div>
         </div>
 <h1 id="bobcat">Bobcat</h1>
-<p>Bobcat is a separate IDE project extracted from Lynxer's former editors. It contains two independent frontends; Lynxer's <code>--cli-ide</code>/<code>--gui-ide</code> and <code>lynxer/ide/</code> have been removed, so Bobcat is now the only IDE.</p>
+<p>Bobcat is the IDE for Lynxer and Wynxer. A single <code>bobcat</code> binary hosts both frontends; <code>--cli</code> and <code>--gui</code> select one explicitly, and a headless session starts the terminal IDE by default.</p>
 <table>
 <tr><th>Component</th><th>Directory</th><th>What it is</th></tr>
-<tr><td><strong>Bobcat CLI</strong></td><td><code>bobcat/cli/</code></td><td>Standalone full-screen terminal IDE (ratatui) for <code>.lynx</code>, <code>.wynx</code>, <code>.wpf</code></td></tr>
-<tr><td><strong>Bobcat IDE</strong></td><td><code>bobcat/ide/</code></td><td>Native GUI IDE (iced) — rebranded copy of <code>lynxer/ide</code></td></tr>
+<tr><td><strong>Entry point</strong></td><td><code>bobcat/src/main.rs</code></td><td>mode selection and display detection</td></tr>
+<tr><td><strong>Terminal IDE</strong></td><td><code>bobcat/cli/</code></td><td>full-screen terminal IDE (ratatui) for <code>.lynx</code>, <code>.wynx</code>, <code>.wpf</code></td></tr>
+<tr><td><strong>GUI IDE</strong></td><td><code>bobcat/ide/</code></td><td>native GUI IDE (iced)</td></tr>
 </table>
 <p>Both IDEs enter a <strong>specialised Wynxer mode</strong> when launched in a project with <code>.wynxcfg</code> and a <code>.wpf</code> page: the entry page opens automatically and the toolbar becomes Build &amp; Serve / Check / Format for the whole project.</p>
 <p>Both IDEs are clients of the language engines: they detect the file type and drive <code>lynxer</code> for <code>.lynx</code> and <code>wynxer</code> for <code>.wynx</code>/<code>.wpf</code> (highlighting, completions, build/lint/format). Neither embeds a compiler.</p>
 <h2 id="quick-start">Quick start</h2>
 <p>From the repository root:</p>
-<pre><code>make buildBobcatCli   # release binary at bobcat/cli/target/release/bobcat-cli
-make buildBobcatIde   # release binary at bobcat/ide/target/release/bobcat-ide (slow LTO)
-make buildBobcat      # both IDEs
-make testBobcat       # both test suites</code></pre>
-<p>Or build directly:</p>
-<pre><code># CLI IDE — no display needed
-cd bobcat/cli
-cargo build --release
-./target/release/bobcat-cli path/to/file.lynx
-
-# GUI IDE — needs X11/Wayland + a GPU (or software renderer)
-cd ../ide
-cargo build --release
-./target/release/bobcat-ide</code></pre>
+<pre><code>make buildBobcat   # release binary at bobcat/target/release/bobcat
+make testBobcat    # workspace tests for both frontends</code></pre>
+<p>Then:</p>
+<pre><code>./bobcat/target/release/bobcat                    # GUI, or terminal IDE without a display
+./bobcat/target/release/bobcat --cli file.lynx    # terminal IDE
+./bobcat/target/release/bobcat --gui              # force the GUI</code></pre>
+<p>The GUI needs X11/Wayland and a GPU or software renderer; without them the default mode falls back to the terminal IDE.</p>
 <h2 id="where-to-go-next">Where to go next</h2>
 <table>
 <tr><th>Page</th><th>Contents</th></tr>
 <tr><td><a href="bobcat-cli.html">bobcat-cli</a></td><td>Keys, engine detection, build and run</td></tr>
 <tr><td><a href="bobcat-ide.html">bobcat-ide</a></td><td>Native GUI features and runtime dependency</td></tr>
 </table>
-<h2 id="ci">CI</h2>
-<p>Four workflows under <code>.github/workflows/</code> build and check both IDEs on Linux AMD64/ARM64 and Windows AMD64/ARM64 (<code>build-bobcat-&lt;platform&gt;-&lt;arch&gt;.yml</code>). They upload both binaries (<code>bobcat-cli</code> and <code>bobcat-ide</code>) as artifacts. The GUI IDE's LTO link and test-profile compile give those jobs a 120-minute timeout.</p>
 <h2 id="relationship-to-lynxer">Relationship to Lynxer</h2>
 <p>Lynxer's built-in IDEs (<code>--cli-ide</code>, <code>--gui-ide</code>, and the <code>lynxer/ide/</code> crate) were removed after Bobcat was extracted:</p>
 <ul>
-<li><code>bobcat/cli/</code> reimplements the former terminal IDE as a standalone binary, and keeps a verbatim reference copy of the C++ code under <code>extracted/</code>.</li>
-<li><code>bobcat/ide/</code> is a rebranded copy of the former native IDE (package <code>bobcat-ide</code>). It is now the only GUI IDE for the toolchain.</li>
+<li><code>bobcat/cli/</code> reimplements the former terminal IDE as a library, and keeps a verbatim reference copy of the C++ code under <code>extracted/</code>.</li>
+<li><code>bobcat/ide/</code> is a rebranded copy of the former native IDE (package <code>bobcat-ide</code>), also exposed as a library.</li>
+<li><code>bobcat/src/main.rs</code> dispatches to either library.</li>
 </ul>
     </main>
 </div>

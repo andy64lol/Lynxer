@@ -96,12 +96,12 @@ runtime dependency, needed only for `wynxer --add` / `--remove`.
 
 ## `bobcat` (source)
 
-[`bobcat/PKGBUILD`](bobcat/PKGBUILD) builds both Bobcat IDEs with
-`make buildBobcat` and installs `/usr/bin/bobcat-cli` and
-`/usr/bin/bobcat-ide`. Because Bobcat is only a frontend, it **depends on
-`lynxer` and `wynxer`** (plus the X11/Wayland libraries the iced GUI needs).
-The GUI IDE's LTO link makes this a slow build; `check()` runs only the fast
-CLI test suite.
+[`bobcat/PKGBUILD`](bobcat/PKGBUILD) builds the unified IDE with
+`make buildBobcat` and installs `/usr/bin/bobcat` (`--gui` for the GUI,
+`--cli` for the terminal IDE). Because Bobcat is only a frontend, it **depends
+on `lynxer` and `wynxer`** (plus the X11/Wayland libraries the iced GUI needs).
+The GUI IDE's LTO link makes this a slow build; `check()` runs the workspace
+test suite.
 
 Both packages pin the same commit as `lynxer` so all three are built from one
 consistent tree. Check them locally with:

@@ -39,9 +39,8 @@ script and output directory. The terminal IDE has the same mode with F5/F6/F7.
 ## Build and run
 
 ```bash
-cd bobcat/ide
-cargo build --release
-./target/release/bobcat-ide
+make buildBobcat
+./bobcat/target/release/bobcat --gui
 ```
 
 Requires a Rust toolchain and the system libraries iced needs to open a

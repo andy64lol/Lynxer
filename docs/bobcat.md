@@ -1,13 +1,14 @@
 # Bobcat
 
-Bobcat is a separate IDE project extracted from Lynxer's former editors. It
-contains two independent frontends; Lynxer's `--cli-ide`/`--gui-ide` and
-`lynxer/ide/` have been removed, so Bobcat is now the only IDE.
+Bobcat is the IDE for Lynxer and Wynxer. A single `bobcat` binary hosts both
+frontends; `--cli` and `--gui` select one explicitly, and a headless session
+starts the terminal IDE by default.
 
 | Component | Directory | What it is |
 | --- | --- | --- |
-| **Bobcat CLI** | `bobcat/cli/` | Standalone full-screen terminal IDE (ratatui) for `.lynx`, `.wynx`, `.wpf` |
-| **Bobcat IDE** | `bobcat/ide/` | Native GUI IDE (iced) — rebranded copy of `lynxer/ide` |
+| **Entry point** | `bobcat/src/main.rs` | mode selection and display detection |
+| **Terminal IDE** | `bobcat/cli/` | full-screen terminal IDE (ratatui) for `.lynx`, `.wynx`, `.wpf` |
+| **GUI IDE** | `bobcat/ide/` | native GUI IDE (iced) |
 
 Both IDEs enter a **specialised Wynxer mode** when launched in a project
 with `.wynxcfg` and a `.wpf` page: the entry page opens automatically and the
@@ -22,25 +23,20 @@ completions, build/lint/format). Neither embeds a compiler.
 From the repository root:
 
 ```bash
-make buildBobcatCli   # release binary at bobcat/cli/target/release/bobcat-cli
-make buildBobcatIde   # release binary at bobcat/ide/target/release/bobcat-ide (slow LTO)
-make buildBobcat      # both IDEs
-make testBobcat       # both test suites
+make buildBobcat   # release binary at bobcat/target/release/bobcat
+make testBobcat    # workspace tests for both frontends
 ```
 
-Or build directly:
+Then:
 
 ```bash
-# CLI IDE — no display needed
-cd bobcat/cli
-cargo build --release
-./target/release/bobcat-cli path/to/file.lynx
-
-# GUI IDE — needs X11/Wayland + a GPU (or software renderer)
-cd ../ide
-cargo build --release
-./target/release/bobcat-ide
+./bobcat/target/release/bobcat                    # GUI, or terminal IDE without a display
+./bobcat/target/release/bobcat --cli file.lynx    # terminal IDE
+./bobcat/target/release/bobcat --gui              # force the GUI
 ```
+
+The GUI needs X11/Wayland and a GPU or software renderer; without them the
+default mode falls back to the terminal IDE.
 
 ## Where to go next
 
@@ -49,19 +45,13 @@ cargo build --release
 | [bobcat-cli.md](bobcat-cli.md) | Keys, engine detection, build and run |
 | [bobcat-ide.md](bobcat-ide.md) | Native GUI features and runtime dependency |
 
-## CI
-
-Four workflows under `.github/workflows/` build and check both IDEs on Linux
-AMD64/ARM64 and Windows AMD64/ARM64 (`build-bobcat-<platform>-<arch>.yml`).
-They upload both binaries (`bobcat-cli` and `bobcat-ide`) as artifacts. The GUI
-IDE's LTO link and test-profile compile give those jobs a 120-minute timeout.
-
 ## Relationship to Lynxer
 
 Lynxer's built-in IDEs (`--cli-ide`, `--gui-ide`, and the `lynxer/ide/` crate)
 were removed after Bobcat was extracted:
 
-- `bobcat/cli/` reimplements the former terminal IDE as a standalone binary,
-  and keeps a verbatim reference copy of the C++ code under `extracted/`.
+- `bobcat/cli/` reimplements the former terminal IDE as a library, and keeps a
+  verbatim reference copy of the C++ code under `extracted/`.
 - `bobcat/ide/` is a rebranded copy of the former native IDE (package
-  `bobcat-ide`). It is now the only GUI IDE for the toolchain.
+  `bobcat-ide`), also exposed as a library.
+- `bobcat/src/main.rs` dispatches to either library.

@@ -35,8 +35,7 @@ jobs:
         with:
           workspaces: |
             lynxer/rust -> ../build/rust
-            bobcat/cli -> target
-            bobcat/ide -> target
+            bobcat -> target
             wynxer -> target
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -112,19 +111,14 @@ jobs:
           if-no-files-found: error
       - name: Build and test Bobcat on Linux
         run: |
-          make buildBobcatCli
-          make testBobcatCli
-          make checkBobcatCli
-          make buildBobcatIde
-          make checkBobcatIde
-          make testBobcatIde
-      - name: Upload Linux Bobcat binaries
+          make buildBobcat
+          make testBobcat
+          make checkBobcat
+      - name: Upload Linux Bobcat binary
         uses: actions/upload-artifact@v7
         with:
           name: bobcat-${{ matrix.target }}
-          path: |
-            bobcat/cli/target/release/bobcat-cli
-            bobcat/ide/target/release/bobcat-ide
+          path: bobcat/target/release/bobcat
           if-no-files-found: error
       - name: Build, test, and check Wynxer on Linux
         run: |
@@ -185,17 +179,14 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            bobcat/cli -> target
-            bobcat/ide -> target
+            bobcat -> target
             wynxer -> target
       - name: Build and test Bobcat on Windows
         shell: pwsh
         run: |
-          cargo build --release --manifest-path bobcat/cli/Cargo.toml
-          cargo test --manifest-path bobcat/cli/Cargo.toml
-          cargo check --manifest-path bobcat/cli/Cargo.toml
-          cargo build --release --manifest-path bobcat/ide/Cargo.toml
-          cargo check --manifest-path bobcat/ide/Cargo.toml
+          cargo build --release --workspace --manifest-path bobcat/Cargo.toml
+          cargo test --workspace --manifest-path bobcat/Cargo.toml
+          cargo check --workspace --manifest-path bobcat/Cargo.toml
       - name: Build and test Wynxer on Windows
         shell: pwsh
         run: |
@@ -345,13 +336,11 @@ jobs:
           name: lynxer-parity-${{ matrix.target }}
           path: dist/parity-${{ matrix.target }}.txt
           if-no-files-found: warn
-      - name: Upload Windows Bobcat binaries
+      - name: Upload Windows Bobcat binary
         uses: actions/upload-artifact@v7
         with:
           name: bobcat-${{ matrix.target }}
-          path: |
-            bobcat/cli/target/release/bobcat-cli.exe
-            bobcat/ide/target/release/bobcat-ide.exe
+          path: bobcat/target/release/bobcat.exe
           if-no-files-found: error
       - name: Upload Windows Wynxer binary
         uses: actions/upload-artifact@v7

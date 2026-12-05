@@ -1,0 +1,26 @@
+[package]
+name = "bobcat"
+version = "0.1.0"
+edition = "2021"
+description = "Bobcat - the Lynxer and Wynxer IDE, GUI and terminal in one binary"
+publish = false
+
+[dependencies]
+bobcat-cli = { path = "cli" }
+bobcat-ide = { path = "ide" }
+
+[[bin]]
+name = "bobcat"
+path = "src/main.rs"
+
+[workspace]
+members = ["cli", "ide"]
+resolver = "2"
+
+# One profile for the unified binary: the GUI link dominates, and LTO keeps the
+# terminal-only build from shipping the GUI's code size benefits away.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

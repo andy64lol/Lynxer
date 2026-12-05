@@ -108,8 +108,8 @@ are crates.io packages resolved by Cargo.
 
 ## Where the executable is
 
-- Debug: `target/debug/bobcat-ide`
-- Release: `target/release/bobcat-ide`
+- Debug: `../target/debug/bobcat --gui`
+- Release: `../target/release/bobcat --gui`
 
 `make build` / `make release` print the absolute path when they finish;
 `make where` prints both.

@@ -2,7 +2,12 @@
 name = "bobcat-ide"
 version = "0.1.0"
 edition = "2021"
-description = "Bobcat IDE - a native Rust GUI (iced), no webview"
+description = "Bobcat GUI library (iced, no webview; used by the unified bobcat binary)"
+publish = false
+
+[lib]
+name = "bobcat_ide"
+path = "src/lib.rs"
 
 # iced draws with wgpu/tiny-skia in a native window. rfd provides native file
 # dialogs. No Tauri, no React, no Monaco, no webview.
@@ -16,9 +21,3 @@ rfd = "=0.17.2"
 # Only the PNG codec is needed to decode the embedded logo; enabling iced's
 # full `image` feature would pull in every codec (including the AVIF encoder).
 image = { version = "0.25", default-features = false, features = ["png"] }
-
-[profile.release]
-opt-level = 3
-lto = true
-codegen-units = 1
-strip = true

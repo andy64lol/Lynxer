@@ -169,15 +169,15 @@
 <h2 id="from-lynxer">From Lynxer</h2>
 <table>
 <tr><th>Command</th><th>Launches</th></tr>
-<tr><td><code>lynxer --gui-ide</code></td><td><code>bobcat-ide --lynxer &lt;absolute path to this interpreter&gt;</code></td></tr>
-<tr><td><code>lynxer --cli-ide [file.lynx]</code></td><td><code>bobcat-cli [file.lynx]</code></td></tr>
+<tr><td><code>lynxer --gui-ide</code></td><td><code>bobcat --gui --lynxer &lt;absolute path to this interpreter&gt;</code></td></tr>
+<tr><td><code>lynxer --cli-ide [file.lynx]</code></td><td><code>bobcat --cli [file.lynx]</code></td></tr>
 </table>
 <p><code>--gui-ide</code> takes no arguments; <code>--cli-ide</code> takes at most one file. Both refuse to guess: if no Bobcat binary is found they print where they looked.</p>
 <h2 id="from-wynxer">From Wynxer</h2>
 <table>
 <tr><th>Command</th><th>Launches</th></tr>
-<tr><td><code>wynxer --gui-ide</code></td><td><code>bobcat-ide --wynxer &lt;absolute path to this compiler&gt;</code></td></tr>
-<tr><td><code>wynxer --cli-ide [file]</code></td><td><code>bobcat-cli [file] --wynxer &lt;absolute path&gt;</code></td></tr>
+<tr><td><code>wynxer --gui-ide</code></td><td><code>bobcat --gui --wynxer &lt;absolute path to this compiler&gt;</code></td></tr>
+<tr><td><code>wynxer --cli-ide [file]</code></td><td><code>bobcat --cli --wynxer &lt;absolute path&gt; [file]</code></td></tr>
 </table>
 <p>Running the terminal IDE from a Wynxer project directory (<code>.wynxcfg</code> plus a <code>.wpf</code> page) automatically enters Bobcat's specialised Wynxer mode.</p>
 <h2 id="binary-resolution">Binary resolution</h2>

@@ -19,10 +19,9 @@ A standalone full-screen terminal IDE, extracted from Lynxer's former
 ## Build and run
 
 ```bash
-cd bobcat/cli
-cargo build --release
-./target/release/bobcat-cli            # start empty
-./target/release/bobcat-cli app.lynx   # open a file on startup
+make buildBobcat
+./bobcat/target/release/bobcat --cli            # start empty
+./bobcat/target/release/bobcat --cli app.lynx   # open a file on startup
 ```
 
 ## Keys

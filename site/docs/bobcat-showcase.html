@@ -180,7 +180,7 @@
 |             | Problems (0) | Output                                          |
 |             | Lynxer 0.1.9b3          Ln 3, Col 12   UTF-8   Lynxer           |
 +------------------------------------------------------------------------------+</code></pre>
-<p>The GUI IDE (<code>bobcat-ide</code>) is an iced application with:</p>
+<p>The GUI mode (<code>bobcat --gui</code>) is an iced application with:</p>
 <ul>
 <li>a compact top command bar with <strong>Open Folder</strong>, <strong>Open File</strong>, <strong>New</strong>, <strong>Save</strong>, <strong>Run</strong>, <strong>Lint/Check</strong>, <strong>Format</strong> and the two engine pickers (<strong>Set Lynxer</strong>, <strong>Set Wynxer</strong>);</li>
 <li>a left activity rail and collapsible directory tree;</li>
@@ -190,13 +190,13 @@
 </ul>
 <h3 id="typical-flow">Typical flow</h3>
 <ol>
-<li><code>bobcat-ide</code> (or <code>lynxer --gui-ide</code> / <code>wynxer --gui-ide</code>).</li>
+<li><code>bobcat --gui</code> (or <code>lynxer --gui-ide</code> / <code>wynxer --gui-ide</code>).</li>
 <li>Open a Lynxer or Wynxer project folder.</li>
 <li>Edit a <code>.lynx</code>, <code>.wynx</code> or <code>.wpf</code> file — highlighting and completions follow the file type.</li>
 <li><code>F5</code> to run (Lynxer programs) or build-and-serve (Wynxer projects), <code>F6</code> to lint/check, <code>Ctrl+S</code> to save.</li>
 </ol>
 <h2 id="terminal-ide">Terminal IDE</h2>
-<p><code>bobcat-cli</code> (or <code>lynxer --cli-ide [file]</code> / <code>wynxer --cli-ide [file]</code>) is a full-screen ratatui editor. It works over SSH and in a plain terminal.</p>
+<p><code>bobcat --cli</code> (or <code>lynxer --cli-ide [file]</code> / <code>wynxer --cli-ide [file]</code>) is a full-screen ratatui editor. It works over SSH and in a plain terminal.</p>
 <table>
 <tr><th>Keys</th><th>Action</th></tr>
 <tr><td><code>Ctrl+O</code> / <code>Ctrl+S</code> / <code>Ctrl+Q</code></td><td>Open / save / quit</td></tr>

@@ -20,7 +20,7 @@ A tour of the two standalone IDEs, with the key flows you'll actually use.
 +------------------------------------------------------------------------------+
 ```
 
-The GUI IDE (`bobcat-ide`) is an iced application with:
+The GUI mode (`bobcat --gui`) is an iced application with:
 
 - a compact top command bar with **Open Folder**, **Open File**, **New**,
   **Save**, **Run**, **Lint/Check**, **Format** and the two engine pickers
@@ -34,7 +34,7 @@ The GUI IDE (`bobcat-ide`) is an iced application with:
 
 ### Typical flow
 
-1. `bobcat-ide` (or `lynxer --gui-ide` / `wynxer --gui-ide`).
+1. `bobcat --gui` (or `lynxer --gui-ide` / `wynxer --gui-ide`).
 2. Open a Lynxer or Wynxer project folder.
 3. Edit a `.lynx`, `.wynx` or `.wpf` file — highlighting and completions follow
    the file type.
@@ -43,7 +43,7 @@ The GUI IDE (`bobcat-ide`) is an iced application with:
 
 ## Terminal IDE
 
-`bobcat-cli` (or `lynxer --cli-ide [file]` / `wynxer --cli-ide [file]`) is a
+`bobcat --cli` (or `lynxer --cli-ide [file]` / `wynxer --cli-ide [file]`) is a
 full-screen ratatui editor. It works over SSH and in a plain terminal.
 
 | Keys | Action |

@@ -33,12 +33,11 @@ ArchitecturesAllowed=x64compatible
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "bobcat\cli\target\release\bobcat-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "bobcat\ide\target\release\bobcat-ide.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bobcat\target\release\bobcat.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bobcat\README.md"; DestDir: "{app}\doc"; Flags: ignoreversion
 Source: "bobcat\cli\README.md"; DestDir: "{app}\doc"; Flags: ignoreversion
 Source: "bobcat\ide\README.md"; DestDir: "{app}\doc"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Bobcat GUI IDE"; Filename: "{app}\bobcat-ide.exe"
-Name: "{group}\Bobcat Terminal IDE"; Filename: "{app}\bobcat-cli.exe"
+Name: "{group}\Bobcat"; Filename: "{app}\bobcat.exe"
+Name: "{group}\Bobcat (terminal)"; Filename: "{app}\bobcat.exe"; Parameters: "--cli"
