@@ -54,6 +54,20 @@ fn runs_the_hello_example() {
 }
 
 #[test]
+fn async_sleep_accepts_zero_and_rejects_negative_duration() {
+    let output = run_source("fn setup(){}\nfn main(){ asyncSleep(0); }\n", "");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+
+    let output = run_source("fn setup(){}\nfn main(){ asyncSleep(-1); }\n", "");
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("asyncSleep(seconds) expects a non-negative duration"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
 fn prints_with_cpp_formatting_and_operators() {
     let output = run_source(
         r#"fn setup(){}

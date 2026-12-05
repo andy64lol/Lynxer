@@ -839,6 +839,31 @@ pub fn call(
         | "tupleSort" | "tupleSortDesc" | "tupleMean" | "tupleFlatten" => {
             call_tuple(name, args, line, column)?
         }
+        "asyncSleep" => {
+            arity(
+                args,
+                1,
+                "asyncSleep(seconds) expects a single numeric argument",
+                line,
+                column,
+            )?;
+            let Some(seconds) = numeric(&args[0]) else {
+                return Err(fail(
+                    "asyncSleep(seconds) expects a single numeric argument",
+                    line,
+                    column,
+                ));
+            };
+            if seconds < 0.0 {
+                return Err(fail(
+                    "asyncSleep(seconds) expects a non-negative duration",
+                    line,
+                    column,
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
+            Value::None
+        }
         "sleep" | "foreverDelay" => {
             arity(
                 args,
