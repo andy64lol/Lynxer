@@ -35,12 +35,14 @@ ENV.pop("WAYLAND_DISPLAY", None)
 
 def run(binary: pathlib.Path, fixture: pathlib.Path) -> tuple[bytes, bytes, int]:
     try:
+        # Match `make testLynxer`: fixtures that load assets or shared objects
+        # with `lynxer/examples/...` paths expect the repository root as cwd.
         result = subprocess.run(
             [str(binary), str(fixture.resolve())],
             capture_output=True,
             env=ENV,
             timeout=30,
-            cwd=fixture.parent,
+            cwd=ROOT,
         )
     except subprocess.TimeoutExpired:
         return b"", b"<timeout>", -1

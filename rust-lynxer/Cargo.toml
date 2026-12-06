@@ -14,6 +14,7 @@ lynxer_lexer = { path = "../lynxer/rust/lexer" }
 lynxer_config = { path = "../lynxer/rust/config" }
 lynxer_ffi = { path = "../lynxer/rust/ffi" }
 libloading = "0.8"
+libc = "0.2"
 
 [[bin]]
 name = "lynxer-rust"

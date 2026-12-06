@@ -984,6 +984,15 @@ impl Parser {
             }
             "import" | "importAs" | "importAll" => return self.parse_import(&text, &start),
             "fn" | "func" | "lambda" | "local" | "async" => {
+                if text == "async" && self.peek(1).text == "." {
+                    let expression = self.parse_expression()?;
+                    self.expect_symbol(";", "expected ';' after call")?;
+                    return Ok(Statement {
+                        kind: StatementKind::Expression(expression),
+                        line: start.line,
+                        column: start.column,
+                    });
+                }
                 if self.peek(1).kind == TokenKind::Identifier && self.peek(2).text == "(" {
                     let function = self.parse_function(&text)?;
                     return Ok(Statement {
@@ -1001,10 +1010,13 @@ impl Parser {
             "codeblock" => return self.parse_codeblock_declaration(),
             "shared" => return self.parse_shared_declaration(&start),
             "await" => {
-                return Err(self.fail_at(
-                    format!("the Rust port does not implement '{text}' statements yet; see rust-lynxer/TODO.md"),
-                    &start,
-                ));
+                let expression = self.parse_expression()?;
+                self.expect_symbol(";", "expected ';' after await statement")?;
+                return Ok(Statement {
+                    kind: StatementKind::Expression(expression),
+                    line: start.line,
+                    column: start.column,
+                });
             }
             _ => {}
         }

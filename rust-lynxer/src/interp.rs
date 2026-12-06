@@ -884,7 +884,16 @@ impl<'a> Interpreter<'a> {
     fn evaluate(&mut self, expression: &Expression) -> Result<Value, Diagnostic> {
         match expression {
             Expression::None => Ok(Value::None),
-            Expression::Await { expression, .. } => self.evaluate(expression),
+            Expression::Await { expression, .. } => {
+                let value = self.evaluate(expression)?;
+                if let Value::Int(handle) = value {
+                    if crate::tasks::is_task(handle, crate::tasks::TaskKind::Async) {
+                        let (_, result) = self.execute_task(handle);
+                        return Ok(result.unwrap_or(Value::None));
+                    }
+                }
+                Ok(value)
+            }
             Expression::Bool(value) => Ok(Value::Bool(*value)),
             Expression::Int(value) => Ok(Value::Int(*value)),
             Expression::UInt64(value) => Ok(Value::UInt64(*value)),
@@ -1783,9 +1792,12 @@ impl<'a> Interpreter<'a> {
         }
         let is_global = name.starts_with("global.");
         let is_local = name.starts_with("local.");
+        // `async.run()` invokes a nested `async run(){}` declaration.
+        let is_async_qualified = name.starts_with("async.");
         let function_name = name
             .strip_prefix("global.")
             .or_else(|| name.strip_prefix("local."))
+            .or_else(|| name.strip_prefix("async."))
             .unwrap_or(name);
 
         // A module's own functions shadow both the entry program's functions
@@ -1803,7 +1815,7 @@ impl<'a> Interpreter<'a> {
                 }
             }
         }
-        if !is_global || is_local {
+        if !is_global || is_local || is_async_qualified {
             if let Some(parent) = self.current_function.clone() {
                 let qualified = format!("{parent}.{function_name}");
                 if let Some(function) = self.program.functions.get(&qualified).cloned() {
@@ -2217,6 +2229,32 @@ impl<'a> Interpreter<'a> {
         result
     }
 
+    /// Run a deferred task on the interpreter's single logical thread, matching
+    /// the C++ interpreter lock: a callback runs only at a join or `await`.
+    fn execute_task(&mut self, handle: i64) -> (String, Option<Value>) {
+        if let Some(outcome) = crate::tasks::task_outcome(handle) {
+            return outcome;
+        }
+        let Some((function, arguments, _)) = crate::tasks::task_parts(handle) else {
+            return ("unknown or already released native thread".to_string(), None);
+        };
+        let Value::Function(callable) = function else {
+            return ("native thread callback failed".to_string(), None);
+        };
+        match self.invoke_function_value(&callable, arguments, Vec::new(), 0, 0) {
+            Ok(value) => {
+                let status = "completed".to_string();
+                crate::tasks::finish_task(handle, Some(value.clone()), None);
+                (status, Some(value))
+            }
+            Err(error) => {
+                let status = error.message.clone();
+                crate::tasks::finish_task(handle, None, Some(status.clone()));
+                (status, None)
+            }
+        }
+    }
+
     fn call_builtin(
         &mut self,
         name: &str,
@@ -2471,6 +2509,223 @@ impl<'a> Interpreter<'a> {
                     self.deprecation_warning_suppressed = true;
                 }
                 Ok(Value::None)
+            }
+            "nativeSemaphoreWait" => {
+                // A worker runs while the starter is blocked; run deferred
+                // tasks first so the semaphore is already signalled.
+                for handle in crate::tasks::native_handles() {
+                    if !crate::tasks::is_detached(handle) {
+                        self.execute_task(handle);
+                    }
+                }
+                Ok(crate::builtins::call(name, &arguments, line, column)?
+                    .ok_or_else(|| Diagnostic::new(format!("unknown function '{name}'"), line, column))?)
+            }
+            "nativeConditionWait" => {
+                let pending = crate::tasks::native_handles();
+                if arguments.len() == 2 && !pending.is_empty() {
+                    crate::sync::release_mutex_for_task(&arguments[1], line, column)?;
+                    for handle in pending {
+                        if !crate::tasks::is_detached(handle) {
+                            self.execute_task(handle);
+                        }
+                    }
+                    crate::sync::acquire_mutex_for_task(&arguments[1], line, column)?;
+                    Ok(Value::Int(0))
+                } else {
+                    Ok(crate::builtins::call(name, &arguments, line, column)?
+                        .ok_or_else(|| Diagnostic::new(format!("unknown function '{name}'"), line, column))?)
+                }
+            }
+            "nativeThreadStart" => {
+                if arguments.len() != 2
+                    || !matches!(arguments[0], Value::Function(_))
+                    || !matches!(arguments[1], Value::List(_))
+                {
+                    return Err(Diagnostic::new(
+                        "nativeThreadStart(function, arguments) expects a function and list",
+                        line,
+                        column,
+                    ));
+                }
+                let Value::List(list) = &arguments[1] else {
+                    unreachable!("validated thread arguments")
+                };
+                let handle = crate::tasks::start(
+                    crate::tasks::TaskKind::Native,
+                    arguments[0].clone(),
+                    (**list).clone(),
+                    false,
+                );
+                Ok(Value::Int(handle))
+            }
+            "nativeThreadJoin" => {
+                if arguments.len() != 1 {
+                    return Err(Diagnostic::new(
+                        "nativeThreadJoin(handle) expects a thread handle",
+                        line,
+                        column,
+                    ));
+                }
+                let handle =
+                    crate::tasks::require_native_handle(&arguments[0], line, column)?;
+                if crate::tasks::is_detached(handle) {
+                    return Err(Diagnostic::new(
+                        "cannot join a detached native thread",
+                        line,
+                        column,
+                    ));
+                }
+                let (status, _) = self.execute_task(handle);
+                crate::tasks::remove_task(handle);
+                Ok(Value::Str(status))
+            }
+            "nativeThreadJoinAll" => {
+                if !arguments.is_empty() {
+                    return Err(Diagnostic::new(
+                        "nativeThreadJoinAll() expects no arguments",
+                        line,
+                        column,
+                    ));
+                }
+                for handle in crate::tasks::native_handles() {
+                    if !crate::tasks::is_detached(handle) {
+                        self.execute_task(handle);
+                        crate::tasks::remove_task(handle);
+                    }
+                }
+                Ok(Value::Int(0))
+            }
+            "asyncRun" => {
+                if arguments.is_empty() {
+                    return Err(Diagnostic::new(
+                        "asyncRun(function, arguments?) expects a function",
+                        line,
+                        column,
+                    ));
+                }
+                if !matches!(arguments[0], Value::Function(_)) {
+                    return Err(Diagnostic::new(
+                        "asyncRun() expects a function",
+                        line,
+                        column,
+                    ));
+                }
+                let task_arguments = if arguments.len() == 1 {
+                    Vec::new()
+                } else if arguments.len() == 2 {
+                    let Value::List(list) = &arguments[1] else {
+                        return Err(Diagnostic::new(
+                            "asyncRun() arguments must be a list",
+                            line,
+                            column,
+                        ));
+                    };
+                    (**list).clone()
+                } else {
+                    return Err(Diagnostic::new(
+                        "asyncRun(function, arguments?) expects one or two arguments",
+                        line,
+                        column,
+                    ));
+                };
+                let handle = crate::tasks::start(
+                    crate::tasks::TaskKind::Async,
+                    arguments[0].clone(),
+                    task_arguments,
+                    false,
+                );
+                Ok(Value::Int(handle))
+            }
+            "asyncGather" => {
+                let mut results = Vec::with_capacity(arguments.len());
+                for argument in &arguments {
+                    if let Value::Int(handle) = argument {
+                        if crate::tasks::is_task(*handle, crate::tasks::TaskKind::Async) {
+                            let (_, result) = self.execute_task(*handle);
+                            results.push(result.unwrap_or(Value::None));
+                            continue;
+                        }
+                    }
+                    results.push(argument.clone());
+                }
+                Ok(Value::List(std::rc::Rc::new(results)))
+            }
+            "asyncPollDispatch" => {
+                if !(2..=4).contains(&arguments.len())
+                    || !matches!(arguments[1], Value::Function(_))
+                {
+                    return Err(Diagnostic::new(
+                        "asyncPollDispatch(poll, callback, timeout_ms?, max_events?) expects two to four arguments",
+                        line,
+                        column,
+                    ));
+                }
+                let Some(poll) = as_task_int(&arguments[0]) else {
+                    return Err(Diagnostic::new(
+                        "asyncPollDispatch() expects a poll handle",
+                        line,
+                        column,
+                    ));
+                };
+                let timeout = arguments.get(2).and_then(as_task_int).unwrap_or(-1);
+                let maximum = arguments
+                    .get(3)
+                    .and_then(as_task_int)
+                    .unwrap_or(64);
+                let Value::List(events) = crate::tasks::wait_values(poll, timeout, maximum, line, column)? else {
+                    return Err(Diagnostic::new(
+                        "asyncPollDispatch() failed to collect events",
+                        line,
+                        column,
+                    ));
+                };
+                let Value::Function(callback) = &arguments[1] else {
+                    unreachable!("validated callback")
+                };
+                for event in events.iter() {
+                    self.invoke_function_value(
+                        callback,
+                        vec![event.clone()],
+                        Vec::new(),
+                        line,
+                        column,
+                    )?;
+                }
+                Ok(Value::Int(events.len() as i64))
+            }
+            "ffiCall" => {
+                // An ffiCallback handle is a Lynxer function value rather than
+                // a native address; calling it dispatches to that function.
+                if arguments.len() == 3 {
+                if let Some(Value::Int(handle)) = arguments.first() {
+                    if let Some(Value::Function(function)) = crate::ffi::callback(*handle) {
+                        let Value::List(values) = &arguments[2] else {
+                            return Err(Diagnostic::new(
+                                "ffiCall() callback expects two arguments",
+                                line,
+                                column,
+                            ));
+                        };
+                        if values.len() != 2 {
+                            return Err(Diagnostic::new(
+                                "ffiCall() callback expects two arguments",
+                                line,
+                                column,
+                            ));
+                        }
+                        return self.invoke_function_value(
+                            &function,
+                            (**values).clone(),
+                            Vec::new(),
+                            line,
+                            column,
+                        );
+                    }
+                }
+                }
+                crate::ffi::call(name, &arguments, line, column)?
+                    .ok_or_else(|| Diagnostic::new(format!("unknown function '{name}'"), line, column))
             }
             _ => {
                 if let Some(value) = crate::builtins::call(name, &arguments, line, column)? {
@@ -3247,6 +3502,14 @@ fn compound_operator(operator: &str) -> Option<&'static str> {
         "%=" => Some("%"),
         "**=" => Some("**"),
         "/%=" => Some("/%"),
+        _ => None,
+    }
+}
+
+fn as_task_int(value: &Value) -> Option<i64> {
+    match value {
+        Value::Int(number) => Some(*number),
+        Value::UInt64(number) => Some(*number as i64),
         _ => None,
     }
 }

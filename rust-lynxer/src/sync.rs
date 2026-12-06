@@ -249,6 +249,39 @@ fn mutex_close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
     Ok(Value::Int(0))
 }
 
+/// Release a managed mutex while the interpreter runs a deferred task that
+/// needs it (the C++ interpreter releases its lock during a blocking wait).
+pub fn release_mutex_for_task(
+    handle: &Value,
+    line: i32,
+    column: i32,
+) -> Result<(), Diagnostic> {
+    let handle = handle_arg(std::slice::from_ref(handle), 0, "nativeConditionWait", "mutex", line, column)?;
+    let mutex = mutex(handle, line, column)?;
+    let mut status = mutex.status.lock().expect("native mutex state poisoned");
+    status.locked = false;
+    status.owner = None;
+    mutex.available.notify_one();
+    Ok(())
+}
+
+/// Reacquire a mutex after a deferred task has run.
+pub fn acquire_mutex_for_task(
+    handle: &Value,
+    line: i32,
+    column: i32,
+) -> Result<(), Diagnostic> {
+    let handle = handle_arg(std::slice::from_ref(handle), 0, "nativeConditionWait", "mutex", line, column)?;
+    let mutex = mutex(handle, line, column)?;
+    let mut status = mutex.status.lock().expect("native mutex state poisoned");
+    while status.locked {
+        status = mutex.available.wait(status).expect("native mutex state poisoned while waiting");
+    }
+    status.locked = true;
+    status.owner = Some(std::thread::current().id());
+    Ok(())
+}
+
 fn condition_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if !args.is_empty() {
         return Err(fail(

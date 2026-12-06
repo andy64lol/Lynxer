@@ -21,13 +21,20 @@ fn run_source(source: &str, stdin: &str) -> Output {
 }
 
 fn run_file(path: &PathBuf, stdin: &str) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    run_file_in(path, stdin, None)
+}
+
+fn run_file_in(path: &PathBuf, stdin: &str, cwd: Option<&PathBuf>) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"));
+    command
         .arg(path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn interpreter");
+        .stderr(Stdio::piped());
+    if let Some(directory) = cwd {
+        command.current_dir(directory);
+    }
+    let mut child = command.spawn().expect("spawn interpreter");
     child
         .stdin
         .take()
@@ -35,6 +42,13 @@ fn run_file(path: &PathBuf, stdin: &str) -> Output {
         .write_all(stdin.as_bytes())
         .expect("write stdin");
     child.wait_with_output().expect("wait for interpreter")
+}
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .canonicalize()
+        .expect("repository root")
 }
 
 fn stdout(output: &Output) -> String {
@@ -1083,4 +1097,93 @@ fn main(){ println(-9223372036854775808 /% -1); }
     );
     assert!(!unknown.status.success());
     assert!(stderr(&unknown).contains("LE017 fieldUnknown"));
+}
+
+#[test]
+fn managed_process_builtins_match_the_cpp_fixture() {
+    let root = repo_root();
+    let fixture = root.join("lynxer/examples/builtin_process.lynx");
+    let expected = root.join("lynxer/examples/builtin_process.expected");
+    let output = run_file_in(&fixture, "", Some(&root));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(stderr(&output).is_empty(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), std::fs::read_to_string(expected).unwrap());
+}
+
+#[test]
+fn managed_networking_builtins_match_the_cpp_fixture() {
+    let root = repo_root();
+    let fixture = root.join("lynxer/examples/builtin_networking.lynx");
+    let expected = root.join("lynxer/examples/builtin_networking.expected");
+    let output = run_file_in(&fixture, "", Some(&root));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(stderr(&output).is_empty(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), std::fs::read_to_string(expected).unwrap());
+}
+
+#[test]
+fn ffi_and_native_module_builtins_match_the_cpp_fixtures() {
+    let root = repo_root();
+    for fixture in [
+        "builtin_ffi.lynx",
+        "builtin_ffi_errors.lynx",
+        "native_module_api.lynx",
+        "raw_addresses.lynx",
+    ] {
+        let output = run_file_in(
+            &root.join("lynxer/examples").join(fixture),
+            "",
+            Some(&root),
+        );
+        assert!(output.status.success(), "{fixture} stderr: {}", stderr(&output));
+        assert!(stderr(&output).is_empty(), "{fixture} stderr: {}", stderr(&output));
+        let expected = std::fs::read_to_string(
+            root.join("lynxer/examples")
+                .join(fixture.replace(".lynx", ".expected")),
+        )
+        .unwrap();
+        // The checked-in builtin_ffi expectation omits its final newline; both
+        // interpreters emit one.
+        let expected = if fixture == "builtin_ffi.lynx" {
+            format!("{}\n", expected.trim_end())
+        } else {
+            expected
+        };
+        assert_eq!(stdout(&output), expected, "fixture: {fixture}");
+    }
+}
+
+#[test]
+fn async_and_thread_builtins_match_the_cpp_fixtures() {
+    let root = repo_root();
+    for fixture in [
+        "builtin_async.lynx",
+        "builtin_nativeThread.lynx",
+        "native_sync_threads.lynx",
+    ] {
+        let output = run_file_in(
+            &root.join("lynxer/examples").join(fixture),
+            "",
+            Some(&root),
+        );
+        assert!(output.status.success(), "{fixture} stderr: {}", stderr(&output));
+        assert!(stderr(&output).is_empty(), "{fixture} stderr: {}", stderr(&output));
+        let expected = std::fs::read_to_string(
+            root.join("lynxer/examples")
+                .join(fixture.replace(".lynx", ".expected")),
+        )
+        .unwrap();
+        assert_eq!(stdout(&output), expected, "fixture: {fixture}");
+    }
+}
+
+#[test]
+fn managed_sound_builtins_match_the_cpp_fixture() {
+    let root = repo_root();
+    let fixture = root.join("lynxer/examples/builtin_sound.lynx");
+    let expected = root.join("lynxer/examples/builtin_sound.expected");
+    let output = run_file_in(&fixture, "", Some(&root));
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(stderr(&output).is_empty(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), std::fs::read_to_string(expected).unwrap());
 }

@@ -9,14 +9,20 @@
 pub mod ast;
 pub mod builtins;
 pub mod error;
+pub mod ffi;
 pub mod filesystem;
 pub mod interp;
 pub mod memory;
 pub mod module;
+pub mod native_module;
+pub mod network;
 pub mod native;
 pub mod ops;
 pub mod parser;
+pub mod process;
+pub mod sound;
 pub mod sync;
+pub mod tasks;
 pub mod types;
 pub mod value;
 

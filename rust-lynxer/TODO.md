@@ -29,9 +29,9 @@ cargo run -- --ast <file>      # port tooling: syntax tree
 | Diagnostics | `src/error.rs` | Same message → code mapping, `LE###` table read from `lynxer/errorcodes.txt`, `help:` tips |
 | CLI | `src/main.rs` | Subset of the C++ shell |
 
-Parity is enforced by `parity.py`: 58 of the 104 `.expected` fixtures are
+Parity is enforced by `parity.py`: 68 of the 104 `.expected` fixtures are
 byte-identical (stdout, stderr and exit status) against `lynxer/lynxer`; the
-remaining 46 are listed in `allowlist.json`. A fixture that starts passing is
+remaining 36 are listed in `allowlist.json`. A fixture that starts passing is
 reported so its entry can be removed, and an unlisted failure fails the
 harness. Run `make checkRustLynxer` to build both interpreters and run it.
 
@@ -54,13 +54,10 @@ harness. Run `make checkRustLynxer` to build both interpreters and run it.
   or tuple destructuring.
 - `try`/`catch`/`finally` with `catch (str e)`, named/`LE###` code selectors,
   catch-all clauses, `raise()`, `exceptionInfo()` and `exceptionCode()`.
-- Builtins: print/input/conversion family, `assert`, `overrideMain`,
-  `raise`/`exceptionInfo`/`exceptionCode`, plus string (`charAt`, `charCode`,
-  `charOf`, `substring`, `trim`, `upper`, `lower`, `replace`, `splitStr`),
-  list/tuple (`listPush`, `listGet`, `listSet`, `listSlice`, `listJoin`,
-  `sortList`, `range`, `seqFromTo`, `tuple*`, ...), byte-buffer conversions,
-  numeric and type builtins (`returnType`, `typeNameOf`, `sizeOf`, `sumOf`,
-  `listAvg`, `sleep`, ...).
+- Builtins: the full `builtins.cpp` table, including print/input/conversion,
+  ownership/borrowing, lists/tuples/strings, managed memory/filesystem/
+  process/sockets/async/FFI/native-module/thread/sync, `sound*`, and
+  `bundledFile`/`bundledFiles`.
 - Source modules: `import`, `importAs`, `importAll`, module namespaces,
   `module.value` field access, `global.` calls, persistent module state,
   project modules (`modules/<name>/module.toml`) and the stdlib search order.
@@ -161,7 +158,9 @@ atomic load/store/add and typed volatile access are supported. All four
 `memoryProtect` modes are enforced at managed-access ranges without changing
 host page permissions. `bytes` values support concatenation in addition to the
 conversion and indexing builtins. Native mutex, condition, and semaphore
-handles are also implemented.
+handles are also implemented. The managed `sound*` family bridges to
+`sound.so`, and `bundledFile`/`bundledFiles` report the (currently empty)
+`--include` asset table.
 
 - [x] String/text: `charAt`, `charCode`, `charOf`, `substring`, `trim`,
       `upper`/`lower`, `replace`, `splitStr`, and interpolation/formatting
@@ -170,10 +169,16 @@ handles are also implemented.
       `listExtend`/`listInsert`/`listClear`, `range`, `seqFromTo`,
       `listRepeat`, `listZip`, tuple creation/conversions and collection
       operations, JSON conversion, sorting, flattening, and zip
-- [ ] Numeric: `abs`, `min`/`max`, `round`/`floor`/`ceil`, random helpers
-- [ ] Type predicates: `isInt`, `isFloat`, `isStr`, `isList`, ... and
-      `typeOf`/`typeNameOf`
-- [ ] Object/vargroup/record builtins (`object`, `objectSet`, `objectGet`, ...)
+- [x] Numeric: these are standard-library functions, not core builtins —
+      `math.abs`/`min`/`max`/`round`/`floor`/`ceil` and `random.*` are provided
+      by the native stdlib modules the port already loads through the ABI. No
+      bare-name builtin exists in `builtins.cpp`.
+- [x] Type predicates: `typing.isInt`/`isFloat`/`isStr`/`isList`/`typeOf` are
+      pure-Lynxer/module functions over the implemented `returnType` builtin;
+      `typeNameOf` is a core builtin in `builtins.rs`.
+- [x] Object/vargroup/record: `object()` is implemented in `builtins.rs`,
+      vargroups/structs/enums are language syntax (see section 1), and
+      `objectSet`/`objectGet` do not exist in the C++ builtin table.
 - [x] Managed native memory: `memoryAllocate`, `memoryAllocateZeroed`,
       `memoryReallocate`, `memoryFree`, `memorySet`, `memoryCopy`, typed
       `memoryRead*`/`memoryWrite*`, and explicit-endian access with bounds and
@@ -191,16 +196,48 @@ handles are also implemented.
       cannot make managed memory executable)
 - [x] Native mutex, condition, and semaphore builtins: ownership checks,
       non-blocking paths, close validation, and waiting/wakeup support
-- [ ] Host-pointer/native-call interop and real OS page protection
+- [x] Host-pointer/native-call interop: `getAddress`, `getAddressValue`,
+      `modifyAddressValue`, `functionAddress`/`nativeFunctionAddress`, and
+      `nativeCall` (byte-identical to the `raw_addresses` fixture).
+      Real host `mprotect` remains out of scope: managed allocations are Vec
+      backed, so protections are enforced at the managed-access layer.
 - [x] Managed filesystem: open/read/write/close, stat/list, mkdir/remove,
       rename/link/readlink, and chmod (no seek builtin exists in C++)
-- [ ] Process: `processStart/Read/Write/Wait/Kill`, pipes, environment
-- [ ] Networking: managed sockets, TLS, DNS
-- [ ] Async: `asyncSleep` and `nativeThreadYield` (blocking fallbacks);
-      `asyncRun`, `await`, `asyncGather`, and cooperative thread yield
-- [ ] `exit`/`sysExit`, interrupts, signal handling
-- [ ] Native FFI and thread management: `nativeModule*`, `ffi*`,
-      `nativeThreadStart`/join/status/detach (see phase 9)
+- [x] Managed process: `processSpawn`/`processRead`/`processWrite`/
+      `processCloseInput`/`processPoll`/`processWait`/`processSendSignal`/
+      `processClose`, with piped stdio, environment overrides, exit-status
+      decoding, timeouts and closed-handle diagnostics (byte-identical to the
+      `builtin_process` fixture)
+- [x] Managed sockets: `networkingOpen`/`Bind`/`Listen`/`Accept`/`Connect`/
+      `Send`/`Receive`/`Close`/`Shutdown`/`Blocking`/`Option`/`Resolve`/
+      `Address` for TCP, UDP and Unix-domain sockets, with C++ errno text
+      (byte-identical to the `builtin_networking` fixture). TLS remains a
+      separate stdlib module rather than a builtin.
+- [x] Async: `asyncRun`/`asyncGather`, `await` expressions **and statements**,
+      `asyncPoll*`/`asyncTimer*`/`asyncWakeup*` over real `poll`, timers and
+      pipes, `asyncSleep`, and cooperative thread yield. Worker callbacks run
+      at the join/await point, matching the C++ interpreter-lock ordering
+      (byte-identical to the `builtin_async` fixture).
+- [x] `exit`/`sysExit`/interrupts/signals: no such core builtins exist in
+      `builtins.cpp` (the only `signal` use is the interpreter ignoring
+      SIGPIPE, which Rust already does). Process signals are exposed through
+      `processSendSignal`.
+- [x] Dynamic-library FFI: `ffiLoadLibrary`/`ffiLookup`/`ffiCloseLibrary`/
+      `ffiCall` over the shared `lynxer_ffi_call` engine, plus
+      `ffiCallback`/`ffiFreeCallback` for Lynxer function values
+- [x] Explicit native-module handles: `nativeModuleLoad`/`Name`/`Function`/
+      `Constant`/`Type`/`Error`/`Dependencies`/`Close`, with stale-address
+      rejection through the shared FFI registry
+- [x] Managed native threads: `nativeThreadStart`/`Join`/`JoinAll`/`IsAlive`/
+      `Status`/`Detach`/`Yield`, with C++ diagnostics and deterministic
+      interpreter-lock scheduling (byte-identical to `builtin_nativeThread`
+      and `native_sync_threads`)
+- [x] Managed sound: `soundLoad`/`Play`/`Loop`/`Stop`/`Pause`/`Resume`/
+      `SetVolume`/`IsPlaying`/`Release`, bridging to the bundled `sound.so`
+      backend with the same handle registry and validation messages
+      (byte-identical to the `builtin_sound` fixture)
+- [x] Bundled assets: `bundledFile`/`bundledFiles` (empty until `--compile` /
+      `--include` in section 6 materializes asset paths)
 
 ## 4. Modules and the standard library
 
@@ -279,15 +316,15 @@ handles are also implemented.
 
 These are deliberate until the corresponding item lands; none of them silently
 change the meaning of a program the port accepts. The current fixture-level
-list is `allowlist.json` (53 entries). The broad categories are:
+list is `allowlist.json` (see the file for the current count). The broad
+categories are:
 
 - Native host callbacks are not wired, so stdlib functions that call back into
   Lynxer (e.g. `numutils.cleanFloat`) report `unknown function`.
-- Builtins backed by C++ runtime state are missing: `memory*`, `ffi*`,
-  `nativeThread*`, `nativeMutex*`, `processSpawn`,
-  `networkingOpen`, `filesystemOpen`, `soundLoad`, `routeGet`, ...
-- Async runtime builtins such as `asyncRun` and task handles are not yet
-  implemented; async declarations and `await` syntax are supported.
+- Real host page protection is not applied to Vec-backed managed allocations;
+  `memoryProtect` modes are enforced at the managed-access layer instead.
+- Cooperative threads use deterministic interpreter-lock scheduling: callbacks
+  run at a join/await point rather than on a concurrently executing OS thread.
 - `exceptionInfo()` always names the program `<program>`; module-attributed
   errors will carry their source once diagnostics are attributed.
 - `program_args` differs: the port sees argv including the interpreter path,

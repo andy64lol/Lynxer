@@ -23,6 +23,18 @@ fn next_file_handle() -> i64 {
     NEXT_HANDLE.fetch_add(1, Ordering::Relaxed)
 }
 
+/// Native descriptor behind a managed file handle, used by async poll.
+#[cfg(unix)]
+pub fn resource_fd(value: &Value) -> Option<libc::c_int> {
+    use std::os::unix::io::AsRawFd;
+    let handle = int(value)?;
+    file_handles()
+        .lock()
+        .ok()?
+        .get(&handle)
+        .map(|file| file.as_raw_fd())
+}
+
 fn errno_error(operation: &str, error: std::io::Error, line: i32, column: i32) -> Diagnostic {
     let code = error.raw_os_error().unwrap_or(0);
     let suffix = format!(" (os error {code})");

@@ -4,10 +4,48 @@
 //! interpreter can fall through to its own builtins and report `unknown
 //! function` exactly as the C++ interpreter does.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::rc::Rc;
 
 use crate::error::Diagnostic;
 use crate::value::{value_to_string, SentinelValue, Value};
+
+thread_local! {
+    /// Paths materialized for `--include` assets. Empty until `--compile` /
+    /// embedding wires `set_bundled_assets`.
+    static BUNDLED_ASSETS: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
+}
+
+/// Replace the bundled-asset table used by `bundledFile` / `bundledFiles`.
+pub fn set_bundled_assets(assets: BTreeMap<String, String>) {
+    BUNDLED_ASSETS.with(|slot| *slot.borrow_mut() = assets);
+}
+
+fn bundled_asset_path(name: &str) -> String {
+    BUNDLED_ASSETS.with(|slot| {
+        slot.borrow()
+            .get(name)
+            .cloned()
+            .unwrap_or_default()
+    })
+}
+
+fn bundled_asset_names() -> Vec<String> {
+    BUNDLED_ASSETS.with(|slot| {
+        slot.borrow()
+            .iter()
+            .filter(|(key, _)| {
+                Path::new(key.as_str())
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    == Some(key.as_str())
+            })
+            .map(|(key, _)| key.clone())
+            .collect()
+    })
+}
 
 fn fail(message: impl Into<String>, line: i32, column: i32) -> Diagnostic {
     Diagnostic::new(message, line, column)
@@ -295,7 +333,44 @@ pub fn call(
     if let Some(value) = crate::memory::call(name, args, line, column)? {
         return Ok(Some(value));
     }
+    if let Some(value) = crate::process::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
+    if let Some(value) = crate::network::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
+    if let Some(value) = crate::ffi::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
+    if let Some(value) = crate::native_module::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
+    if let Some(value) = crate::tasks::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
+    if let Some(value) = crate::sound::call(name, args, line, column)? {
+        return Ok(Some(value));
+    }
     let value = match name {
+        "bundledFile" => {
+            if args.len() != 1 || as_str(&args[0]).is_none() {
+                return Err(fail(
+                    "bundledFile(name) expects a string file name",
+                    line,
+                    column,
+                ));
+            }
+            Value::Str(bundled_asset_path(as_str(&args[0]).unwrap()))
+        }
+        "bundledFiles" => {
+            arity(args, 0, "bundledFiles() takes no arguments", line, column)?;
+            Value::List(Rc::new(
+                bundled_asset_names()
+                    .into_iter()
+                    .map(Value::Str)
+                    .collect(),
+            ))
+        }
         "returnType" => {
             arity(
                 args,
