@@ -1229,7 +1229,22 @@ fn managed_sound_builtins_match_the_cpp_fixture() {
     let root = repo_root();
     let fixture = root.join("lynxer/examples/builtin_sound.lynx");
     let expected = root.join("lynxer/examples/builtin_sound.expected");
-    let output = run_file_in(&fixture, "", Some(&root));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"));
+    command
+        .arg(&fixture)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env("LYNXER_SOUND_NULL", "1")
+        .current_dir(&root);
+    let mut child = command.spawn().expect("spawn interpreter");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(b"")
+        .expect("write stdin");
+    let output = child.wait_with_output().expect("wait for interpreter");
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert!(stderr(&output).is_empty(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output), std::fs::read_to_string(expected).unwrap());
