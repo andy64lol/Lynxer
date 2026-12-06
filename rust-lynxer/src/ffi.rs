@@ -7,12 +7,17 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{c_void, CStr, CString};
+use std::os::raw::c_char;
 use std::rc::Rc;
 
 use lynxer_ffi::{lynxer_ffi_call, lynxer_ffi_last_error, LynxerFfiArg, LynxerFfiResult};
 
 use crate::error::Diagnostic;
 use crate::value::Value;
+
+use dynlib::{
+    last_dynamic_library_error, load_dynamic_library, lookup_symbol, unload_dynamic_library,
+};
 
 struct Callback {
     #[allow(dead_code)]
@@ -88,16 +93,9 @@ fn load_library(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
     let path = CString::new(as_str(&args[0]).unwrap()).map_err(|_| {
         fail("ffiLoadLibrary(path) expects a library path", line, column)
     })?;
-    let handle = unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL) };
+    let handle = unsafe { load_dynamic_library(&path) };
     if handle.is_null() {
-        let reason = unsafe {
-            let error = libc::dlerror();
-            if error.is_null() {
-                String::new()
-            } else {
-                CStr::from_ptr(error).to_string_lossy().into_owned()
-            }
-        };
+        let reason = last_dynamic_library_error();
         return Err(fail(
             format!(
                 "ffiLoadLibrary() failed: {}",
@@ -140,16 +138,9 @@ fn lookup(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
             column,
         )
     })?;
-    let pointer = unsafe { libc::dlsym(library as *mut c_void, symbol.as_ptr()) };
+    let pointer = unsafe { lookup_symbol(library as *mut c_void, symbol.as_ptr()) };
     if pointer.is_null() {
-        let reason = unsafe {
-            let error = libc::dlerror();
-            if error.is_null() {
-                String::new()
-            } else {
-                CStr::from_ptr(error).to_string_lossy().into_owned()
-            }
-        };
+        let reason = last_dynamic_library_error();
         return Err(fail(
             format!(
                 "ffiLookup() failed: {}",
@@ -188,7 +179,7 @@ fn close_library(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
             column,
         ));
     };
-    unsafe { libc::dlclose(handle) };
+    unsafe { unload_dynamic_library(handle) };
     Ok(Value::Int(0))
 }
 
@@ -449,4 +440,68 @@ pub fn call(name: &str, args: &[Value], line: i32, column: i32) -> Result<Option
         _ => return Ok(None),
     };
     Ok(Some(value))
+}
+
+// --- Dynamic library loading (POSIX dlopen / Windows LoadLibrary) ----------
+
+#[cfg(unix)]
+mod dynlib {
+    use super::*;
+
+    pub(crate) unsafe fn load_dynamic_library(path: &CString) -> *mut c_void {
+        libc::dlopen(path.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL)
+    }
+
+    pub(crate) unsafe fn lookup_symbol(library: *mut c_void, symbol: *const c_char) -> *mut c_void {
+        libc::dlsym(library, symbol)
+    }
+
+    pub(crate) unsafe fn unload_dynamic_library(handle: *mut c_void) {
+        let _ = libc::dlclose(handle);
+    }
+
+    pub(crate) fn last_dynamic_library_error() -> String {
+        unsafe {
+            let error = libc::dlerror();
+            if error.is_null() {
+                String::new()
+            } else {
+                CStr::from_ptr(error).to_string_lossy().into_owned()
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+mod dynlib {
+    use super::*;
+    use libloading::Library;
+
+    pub(crate) unsafe fn load_dynamic_library(path: &CString) -> *mut c_void {
+        match Library::new(path.to_string_lossy().as_ref()) {
+            Ok(library) => {
+                Box::into_raw(Box::new(library)) as *mut c_void
+            }
+            Err(_) => std::ptr::null_mut(),
+        }
+    }
+
+    pub(crate) unsafe fn lookup_symbol(library: *mut c_void, symbol: *const c_char) -> *mut c_void {
+        let library = &*(library as *mut Library);
+        unsafe {
+            match library.get(symbol as *const u8) {
+                Ok(symbol_ptr) => symbol_ptr.as_ptr(),
+                Err(_) => std::ptr::null_mut(),
+            }
+        }
+    }
+
+    pub(crate) unsafe fn unload_dynamic_library(handle: *mut c_void) {
+        let library = Box::from_raw(handle as *mut Library);
+        drop(library);
+    }
+
+    pub(crate) fn last_dynamic_library_error() -> String {
+        String::new()
+    }
 }
