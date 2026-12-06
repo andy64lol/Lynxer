@@ -4,7 +4,9 @@
 //! C++ environment's observed behaviour (a callee can see its caller's locals;
 //! declarations still never escape their frame).
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
@@ -94,12 +96,82 @@ pub struct Interpreter<'a> {
     native_types: HashMap<String, String>,
     libraries: Vec<libloading::Library>,
     source_directory: PathBuf,
+    module_loading: std::collections::HashSet<PathBuf>,
+    exit_request: Option<i64>,
     current_module: Option<String>,
     current_function: Option<String>,
     forever_warning_suppressed: bool,
     deprecation_warning_suppressed: bool,
     warned_forever: HashSet<(i32, i32)>,
     warned_operators: HashSet<(i32, i32)>,
+}
+
+thread_local! {
+    static HOST_PROGRAM_ARGS: RefCell<CString> =
+        RefCell::new(CString::new("[]").expect("static JSON"));
+}
+
+extern "C" fn host_invoke(
+    context: *mut c_void,
+    name: *const c_char,
+    has_argument: c_int,
+    argument: f64,
+) -> c_int {
+    if context.is_null() || name.is_null() {
+        return 1;
+    }
+    let interpreter = unsafe { &mut *(context as *mut Interpreter<'static>) };
+    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy();
+    let arguments = if has_argument != 0 {
+        vec![Value::Float(argument)]
+    } else {
+        Vec::new()
+    };
+    match interpreter.call_with_codeblocks(&name, arguments, Vec::new(), 0, 0) {
+        Ok(_) => 0,
+        Err(_) => 1,
+    }
+}
+
+extern "C" fn host_interrupted(_context: *mut c_void) -> c_int {
+    0
+}
+
+extern "C" fn host_program_args(context: *mut c_void) -> *const c_char {
+    let _ = context;
+    let args: Vec<String> = std::env::args()
+        .map(|value| value.replace('"', "\\\""))
+        .collect();
+    let json = format!(
+        "[{}]",
+        args.iter()
+            .map(|value| format!("\"{value}\""))
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    HOST_PROGRAM_ARGS.with(|slot| {
+        *slot.borrow_mut() =
+            CString::new(json).unwrap_or_else(|_| CString::new("[]").expect("static JSON"));
+        slot.borrow().as_ptr()
+    })
+}
+
+extern "C" fn host_blocking(
+    _context: *mut c_void,
+    body: unsafe extern "C" fn(*mut c_void),
+    user: *mut c_void,
+) -> c_int {
+    unsafe { body(user) };
+    0
+}
+
+extern "C" fn host_request_exit(context: *mut c_void, code: i64) -> c_int {
+    if context.is_null() {
+        return 1;
+    }
+    let interpreter = unsafe { &mut *(context as *mut Interpreter<'static>) };
+    interpreter.exit_request = Some(code);
+    0
 }
 
 impl<'a> Interpreter<'a> {
@@ -121,6 +193,8 @@ impl<'a> Interpreter<'a> {
             native_types: HashMap::new(),
             libraries: Vec::new(),
             source_directory: PathBuf::from("."),
+            module_loading: std::collections::HashSet::new(),
+            exit_request: None,
             current_module: None,
             current_function: None,
             forever_warning_suppressed: false,
@@ -222,6 +296,15 @@ impl<'a> Interpreter<'a> {
             ));
         };
         self.invoke(entry, Vec::new(), 0, 0)?;
+        if let Some(code) = self.exit_request {
+            if code != 0 {
+                return Err(Diagnostic::new(
+                    format!("native module requested exit status {code}"),
+                    0,
+                    0,
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -2236,7 +2319,10 @@ impl<'a> Interpreter<'a> {
             return outcome;
         }
         let Some((function, arguments, _)) = crate::tasks::task_parts(handle) else {
-            return ("unknown or already released native thread".to_string(), None);
+            return (
+                "unknown or already released native thread".to_string(),
+                None,
+            );
         };
         let Value::Function(callable) = function else {
             return ("native thread callback failed".to_string(), None);
@@ -2518,8 +2604,11 @@ impl<'a> Interpreter<'a> {
                         self.execute_task(handle);
                     }
                 }
-                Ok(crate::builtins::call(name, &arguments, line, column)?
-                    .ok_or_else(|| Diagnostic::new(format!("unknown function '{name}'"), line, column))?)
+                Ok(
+                    crate::builtins::call(name, &arguments, line, column)?.ok_or_else(|| {
+                        Diagnostic::new(format!("unknown function '{name}'"), line, column)
+                    })?,
+                )
             }
             "nativeConditionWait" => {
                 let pending = crate::tasks::native_handles();
@@ -2533,8 +2622,11 @@ impl<'a> Interpreter<'a> {
                     crate::sync::acquire_mutex_for_task(&arguments[1], line, column)?;
                     Ok(Value::Int(0))
                 } else {
-                    Ok(crate::builtins::call(name, &arguments, line, column)?
-                        .ok_or_else(|| Diagnostic::new(format!("unknown function '{name}'"), line, column))?)
+                    Ok(
+                        crate::builtins::call(name, &arguments, line, column)?.ok_or_else(
+                            || Diagnostic::new(format!("unknown function '{name}'"), line, column),
+                        )?,
+                    )
                 }
             }
             "nativeThreadStart" => {
@@ -2567,8 +2659,7 @@ impl<'a> Interpreter<'a> {
                         column,
                     ));
                 }
-                let handle =
-                    crate::tasks::require_native_handle(&arguments[0], line, column)?;
+                let handle = crate::tasks::require_native_handle(&arguments[0], line, column)?;
                 if crate::tasks::is_detached(handle) {
                     return Err(Diagnostic::new(
                         "cannot join a detached native thread",
@@ -2669,11 +2760,10 @@ impl<'a> Interpreter<'a> {
                     ));
                 };
                 let timeout = arguments.get(2).and_then(as_task_int).unwrap_or(-1);
-                let maximum = arguments
-                    .get(3)
-                    .and_then(as_task_int)
-                    .unwrap_or(64);
-                let Value::List(events) = crate::tasks::wait_values(poll, timeout, maximum, line, column)? else {
+                let maximum = arguments.get(3).and_then(as_task_int).unwrap_or(64);
+                let Value::List(events) =
+                    crate::tasks::wait_values(poll, timeout, maximum, line, column)?
+                else {
                     return Err(Diagnostic::new(
                         "asyncPollDispatch() failed to collect events",
                         line,
@@ -2698,34 +2788,35 @@ impl<'a> Interpreter<'a> {
                 // An ffiCallback handle is a Lynxer function value rather than
                 // a native address; calling it dispatches to that function.
                 if arguments.len() == 3 {
-                if let Some(Value::Int(handle)) = arguments.first() {
-                    if let Some(Value::Function(function)) = crate::ffi::callback(*handle) {
-                        let Value::List(values) = &arguments[2] else {
-                            return Err(Diagnostic::new(
-                                "ffiCall() callback expects two arguments",
+                    if let Some(Value::Int(handle)) = arguments.first() {
+                        if let Some(Value::Function(function)) = crate::ffi::callback(*handle) {
+                            let Value::List(values) = &arguments[2] else {
+                                return Err(Diagnostic::new(
+                                    "ffiCall() callback expects two arguments",
+                                    line,
+                                    column,
+                                ));
+                            };
+                            if values.len() != 2 {
+                                return Err(Diagnostic::new(
+                                    "ffiCall() callback expects two arguments",
+                                    line,
+                                    column,
+                                ));
+                            }
+                            return self.invoke_function_value(
+                                &function,
+                                (**values).clone(),
+                                Vec::new(),
                                 line,
                                 column,
-                            ));
-                        };
-                        if values.len() != 2 {
-                            return Err(Diagnostic::new(
-                                "ffiCall() callback expects two arguments",
-                                line,
-                                column,
-                            ));
+                            );
                         }
-                        return self.invoke_function_value(
-                            &function,
-                            (**values).clone(),
-                            Vec::new(),
-                            line,
-                            column,
-                        );
                     }
                 }
-                }
-                crate::ffi::call(name, &arguments, line, column)?
-                    .ok_or_else(|| Diagnostic::new(format!("unknown function '{name}'"), line, column))
+                crate::ffi::call(name, &arguments, line, column)?.ok_or_else(|| {
+                    Diagnostic::new(format!("unknown function '{name}'"), line, column)
+                })
             }
             _ => {
                 if let Some(value) = crate::builtins::call(name, &arguments, line, column)? {
@@ -3010,7 +3101,25 @@ impl<'a> Interpreter<'a> {
                 .ok_or_else(|| {
                     Diagnostic::new(format!("module '{path}' was not found"), line, column)
                 })?;
+            let resolved = std::fs::canonicalize(&resolved).unwrap_or(resolved);
+            if self.module_loading.contains(&resolved) {
+                return Err(Diagnostic::new(
+                    format!("import cycle detected: '{}'", resolved.display()),
+                    line,
+                    column,
+                ));
+            }
+            self.module_loading.insert(resolved.clone());
+            let saved_source_directory = std::mem::replace(
+                &mut self.source_directory,
+                resolved
+                    .parent()
+                    .unwrap_or(std::path::Path::new("."))
+                    .to_path_buf(),
+            );
             let source = std::fs::read_to_string(&resolved).map_err(|error| {
+                self.module_loading.remove(&resolved);
+                self.source_directory = saved_source_directory.clone();
                 Diagnostic::new(
                     format!("could not read module '{path}': {error}"),
                     line,
@@ -3018,6 +3127,8 @@ impl<'a> Interpreter<'a> {
                 )
             })?;
             let report = crate::parse_library_from(&source, &resolved).map_err(|error| {
+                self.module_loading.remove(&resolved);
+                self.source_directory = saved_source_directory.clone();
                 Diagnostic::new(
                     format!(
                         "{}:{}:{}: {}",
@@ -3061,7 +3172,10 @@ impl<'a> Interpreter<'a> {
                     );
                 }
                 self.modules.insert(namespace.clone(), module);
-                self.run_module_setup(&namespace, &setup, line, column)?;
+                let setup_result = self.run_module_setup(&namespace, &setup, line, column);
+                self.source_directory = saved_source_directory.clone();
+                self.module_loading.remove(&resolved);
+                setup_result?;
                 module = self
                     .modules
                     .remove(&namespace)
@@ -3070,6 +3184,8 @@ impl<'a> Interpreter<'a> {
             } else {
                 self.modules.insert(namespace.clone(), module);
             }
+            self.source_directory = saved_source_directory;
+            self.module_loading.remove(&resolved);
             for function_name in report.program.functions.keys() {
                 if function_name == "setup" || function_name == "main" {
                     continue;
@@ -3171,8 +3287,17 @@ impl<'a> Interpreter<'a> {
         let resolved = crate::module::resolve_native_path(&self.source_directory, path)
             .unwrap_or_else(|| PathBuf::from(path));
         let display = resolved.display().to_string();
-        let module =
-            crate::native::load(&display).map_err(|error| Diagnostic::new(error, line, column))?;
+        let host = crate::native::LynxerHostApi {
+            version: 1,
+            context: self as *mut Self as *mut c_void,
+            invoke: Some(host_invoke),
+            interrupted: Some(host_interrupted),
+            program_args: Some(host_program_args),
+            blocking: Some(host_blocking),
+            request_exit: Some(host_request_exit),
+        };
+        let module = crate::native::load_with_host(&display, Some(&host))
+            .map_err(|error| Diagnostic::new(error, line, column))?;
         let mut module = module;
 
         // Constants and registered types become namespace fields.

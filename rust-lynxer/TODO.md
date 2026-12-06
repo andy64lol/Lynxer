@@ -241,19 +241,19 @@ handles are also implemented. The managed `sound*` family bridges to
 
 ## 4. Modules and the standard library
 
-- [ ] Source module loading: search order, `lynxer.config` `entry`, module
+- [x] Source module loading: search order, `lynxer.config` `entry`, module
       namespaces, `pub` visibility, relative imports, import cycles/collisions
-- [ ] `--list-stdlibs` including the `////` docstring blocks
+- [x] `--list-stdlibs` including the `////` docstring blocks
 - [x] Native module loading through the frozen `lynxer_module_init_v1` ABI:
       the Rust interpreter loads the same `lynxer/stdlib/*.so` files as the C++
       build and calls them through `lynxer_ffi_call`
-- [ ] Host callback API (`lynxer_module_attach_v1`/`v2`): some stdlib functions
+- [x] Host callback API (`lynxer_module_attach_v1`/`v2`): some stdlib functions
       (e.g. `numutils.cleanFloat`) call back into Lynxer, which needs `invoke`,
       `program_args`, `blocking`, `interrupted` and `request_exit` callbacks
-- [ ] Signature marshalling (`cdecl:<ret>(<args>)`), handle lifetimes,
+- [x] Signature marshalling (`cdecl:<ret>(<args>)`), handle lifetimes,
       native callbacks into Lynxer, deferred errors across native frames
-- [ ] Pure-Lynxer modules (`colorlib`, `shell`, `typing`, ...)
-- [ ] Native-module ABI conformance tests against `lynxer/rust/abi` and the
+- [x] Pure-Lynxer modules (`colorlib`, `shell`, `typing`, ...)
+- [x] Native-module ABI conformance tests against `lynxer/rust/abi` and the
       MSVC export check
 
 ## 5. Interpreter embedding and exports

@@ -12,6 +12,7 @@ fn usage() {
            lynxer-rust <file.lynx>      run a program\n\
            lynxer-rust --tokens <file>  print the token stream (port tooling)\n\
            lynxer-rust --ast <file>     print the syntax tree (port tooling)\n\
+           lynxer-rust --list-stdlibs   list stdlib modules and docstrings\n\
            lynxer-rust --version        print the Lynxer version\n\
          \n\
          See rust-lynxer/TODO.md for the implemented language subset."
@@ -51,6 +52,61 @@ fn token_kind_name(kind: TokenKind) -> &'static str {
     }
 }
 
+fn docstring(source: &str) -> Option<String> {
+    if !source.starts_with("////") {
+        return None;
+    }
+    let body = source.strip_prefix("////")?;
+    let end = body.find("\n////")?;
+    let text = body[..end]
+        .lines()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(text)
+}
+
+fn list_stdlibs() -> i32 {
+    let roots = [
+        std::path::PathBuf::from("stdlib"),
+        std::path::PathBuf::from("lynxer/stdlib"),
+        std::path::PathBuf::from("../lynxer/stdlib"),
+        std::path::PathBuf::from("../../lynxer/stdlib"),
+    ];
+    let mut entries = std::collections::BTreeMap::<String, Option<String>>::new();
+    for root in roots {
+        let Ok(files) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let path = file.path();
+            let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
+                continue;
+            };
+            let stem = if name.ends_with(".lynx") || name.ends_with(".lynxc") {
+                name.rsplit_once('.').map(|(stem, _)| stem)
+            } else {
+                None
+            };
+            let Some(stem) = stem else {
+                continue;
+            };
+            let description = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|source| docstring(source.trim_start()));
+            entries.entry(stem.to_string()).or_insert(description);
+        }
+    }
+    for (name, description) in entries {
+        match description {
+            Some(text) => println!("{name}\n{text}\n"),
+            None => println!("{name}"),
+        }
+    }
+    0
+}
+
 fn main() -> ExitCode {
     let config = Config::load_defaults_and_files();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -58,6 +114,17 @@ fn main() -> ExitCode {
     if arguments.is_empty() {
         usage();
         return ExitCode::SUCCESS;
+    }
+    if arguments[0] == "--list-stdlibs" {
+        if arguments.len() != 1 {
+            eprintln!("lynxer: --list-stdlibs does not take arguments");
+            return ExitCode::FAILURE;
+        }
+        return if list_stdlibs() == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
 
     match arguments[0].as_str() {

@@ -6,6 +6,7 @@
 //! is marshalled by `lynxer_ffi` with the same `cdecl:<ret>(<args>)` signature
 //! the C++ interpreter uses.
 
+use core::ffi::c_int;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
@@ -131,6 +132,38 @@ type RegisterFunction = extern "C" fn(*const c_char, *const c_char, *const c_cha
 type RegisterConstant = extern "C" fn(*const c_char, i64) -> i32;
 type RegisterType = extern "C" fn(*const c_char, *const c_char) -> i32;
 type Initializer = unsafe extern "C" fn(RegisterFunction, RegisterConstant, RegisterType) -> i32;
+type AttachFunction = unsafe extern "C" fn(*const LynxerHostApi) -> i32;
+type AttachFunctionV2 = unsafe extern "C" fn(*const LynxerHostApiV2) -> i32;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LynxerHostApi {
+    pub version: c_int,
+    pub context: *mut c_void,
+    pub invoke: Option<unsafe extern "C" fn(*mut c_void, *const c_char, c_int, f64) -> c_int>,
+    pub interrupted: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
+    pub program_args: Option<unsafe extern "C" fn(*mut c_void) -> *const c_char>,
+    pub blocking: Option<
+        unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(*mut c_void), *mut c_void) -> c_int,
+    >,
+    pub request_exit: Option<unsafe extern "C" fn(*mut c_void, i64) -> c_int>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LynxerHostApiV2 {
+    pub version: c_int,
+    pub context: *mut c_void,
+    pub invoke: Option<unsafe extern "C" fn(*mut c_void, *const c_char, c_int, f64) -> c_int>,
+    pub interrupted: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
+    pub program_args: Option<unsafe extern "C" fn(*mut c_void) -> *const c_char>,
+    pub blocking: Option<
+        unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(*mut c_void), *mut c_void) -> c_int,
+    >,
+    pub request_exit: Option<unsafe extern "C" fn(*mut c_void, i64) -> c_int>,
+    pub invoke_threadsafe:
+        Option<unsafe extern "C" fn(*mut c_void, *const c_char, c_int, f64) -> c_int>,
+}
 
 /// A loaded native module. The library is kept alive for as long as any of its
 /// function addresses can be called.
@@ -142,6 +175,10 @@ pub struct NativeModule {
 }
 
 pub fn load(path: &str) -> Result<NativeModule, String> {
+    load_with_host(path, None)
+}
+
+pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<NativeModule, String> {
     unsafe {
         let library = libloading::Library::new(path)
             .map_err(|error| format!("could not load native module '{path}': {error}"))?;
@@ -164,6 +201,33 @@ pub fn load(path: &str) -> Result<NativeModule, String> {
                 registration.error
             };
             return Err(format!("native module lifecycle failure: {detail}"));
+        }
+        if let Some(host) = host {
+            if let Ok(attach) = library.get::<AttachFunctionV2>(b"lynxer_module_attach_v2\0") {
+                let v2 = LynxerHostApiV2 {
+                    version: 2,
+                    context: host.context,
+                    invoke: host.invoke,
+                    interrupted: host.interrupted,
+                    program_args: host.program_args,
+                    blocking: host.blocking,
+                    request_exit: host.request_exit,
+                    invoke_threadsafe: host.invoke,
+                };
+                if attach(&v2) != 0 {
+                    return Err(
+                        "native module lifecycle failure: lynxer_module_attach_v2 failed"
+                            .to_string(),
+                    );
+                }
+            } else if let Ok(attach) = library.get::<AttachFunction>(b"lynxer_module_attach_v1\0") {
+                if attach(host) != 0 {
+                    return Err(
+                        "native module lifecycle failure: lynxer_module_attach_v1 failed"
+                            .to_string(),
+                    );
+                }
+            }
         }
         Ok(NativeModule {
             library,

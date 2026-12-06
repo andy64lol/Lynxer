@@ -331,6 +331,45 @@ fn main(){
 }
 
 #[test]
+fn list_stdlibs_lists_installed_modules() {
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--list-stdlibs")
+        .current_dir(repo_root())
+        .output()
+        .expect("run rust lynxer");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.lines().any(|line| line == "colorlib"));
+    assert!(stdout.lines().any(|line| line == "typing"));
+}
+
+#[test]
+fn source_modules_report_import_cycles() {
+    let directory = std::env::temp_dir().join(format!("lynxer-rust-cycle-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create fixture directory");
+    std::fs::write(
+        directory.join("a.lynx"),
+        "fn setup(){ import(\"b.lynx\"); }\n",
+    )
+    .expect("write a");
+    std::fs::write(
+        directory.join("b.lynx"),
+        "fn setup(){ import(\"a.lynx\"); }\n",
+    )
+    .expect("write b");
+    let program = directory.join("main.lynx");
+    std::fs::write(
+        &program,
+        "fn setup(){ import(\"a.lynx\"); }\nfn main(){ println(\"never\"); }\n",
+    )
+    .expect("write program");
+    let output = run_file(&program, "");
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("import cycle detected"));
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
 fn imports_source_modules_with_aliases_and_namespaces() {
     let directory =
         std::env::temp_dir().join(format!("lynxer-rust-imports-{}", std::process::id()));
@@ -1130,13 +1169,17 @@ fn ffi_and_native_module_builtins_match_the_cpp_fixtures() {
         "native_module_api.lynx",
         "raw_addresses.lynx",
     ] {
-        let output = run_file_in(
-            &root.join("lynxer/examples").join(fixture),
-            "",
-            Some(&root),
+        let output = run_file_in(&root.join("lynxer/examples").join(fixture), "", Some(&root));
+        assert!(
+            output.status.success(),
+            "{fixture} stderr: {}",
+            stderr(&output)
         );
-        assert!(output.status.success(), "{fixture} stderr: {}", stderr(&output));
-        assert!(stderr(&output).is_empty(), "{fixture} stderr: {}", stderr(&output));
+        assert!(
+            stderr(&output).is_empty(),
+            "{fixture} stderr: {}",
+            stderr(&output)
+        );
         let expected = std::fs::read_to_string(
             root.join("lynxer/examples")
                 .join(fixture.replace(".lynx", ".expected")),
@@ -1161,13 +1204,17 @@ fn async_and_thread_builtins_match_the_cpp_fixtures() {
         "builtin_nativeThread.lynx",
         "native_sync_threads.lynx",
     ] {
-        let output = run_file_in(
-            &root.join("lynxer/examples").join(fixture),
-            "",
-            Some(&root),
+        let output = run_file_in(&root.join("lynxer/examples").join(fixture), "", Some(&root));
+        assert!(
+            output.status.success(),
+            "{fixture} stderr: {}",
+            stderr(&output)
         );
-        assert!(output.status.success(), "{fixture} stderr: {}", stderr(&output));
-        assert!(stderr(&output).is_empty(), "{fixture} stderr: {}", stderr(&output));
+        assert!(
+            stderr(&output).is_empty(),
+            "{fixture} stderr: {}",
+            stderr(&output)
+        );
         let expected = std::fs::read_to_string(
             root.join("lynxer/examples")
                 .join(fixture.replace(".lynx", ".expected")),
