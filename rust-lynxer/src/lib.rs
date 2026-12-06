@@ -27,6 +27,8 @@ pub mod types;
 pub mod value;
 
 use lynxer_lexer::Lexer;
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
 
 pub use error::{render_error, render_warning, Diagnostic, Warning};
 
@@ -119,4 +121,397 @@ pub fn execute_source(source: &str) -> Result<Vec<Warning>, Diagnostic> {
     let report = parse_source(source)?;
     execute_program(&report.program)?;
     Ok(report.warnings)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct LynxerFfiArg {
+    pub tag: u32,
+    pub i: i64,
+    pub f: f64,
+    pub s: *const c_char,
+    pub data: *const u8,
+    pub data_length: i64,
+    pub value: *const c_void,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct LynxerFfiResult {
+    pub tag: u32,
+    pub i: i64,
+    pub f: f64,
+    pub s: *const c_char,
+    pub data: *const u8,
+    pub data_length: i64,
+    pub value: *const c_void,
+}
+
+const LYNXER_FFI_ARG_INT: u32 = 0;
+const LYNXER_FFI_ARG_FLOAT: u32 = 1;
+const LYNXER_FFI_ARG_BOOL: u32 = 2;
+const LYNXER_FFI_ARG_STRING: u32 = 3;
+const LYNXER_FFI_ARG_UINT64: u32 = 4;
+const LYNXER_FFI_ARG_BYTES: u32 = 6;
+const LYNXER_FFI_VOID: u32 = 0;
+const LYNXER_FFI_INT64: u32 = 1;
+const LYNXER_FFI_FLOAT64: u32 = 2;
+const LYNXER_FFI_CSTRING: u32 = 3;
+const LYNXER_FFI_BYTES: u32 = 4;
+
+static EMBED_ACTIVE: AtomicBool = AtomicBool::new(false);
+static EMBED_LOCK: Mutex<()> = Mutex::new(());
+
+thread_local! {
+    static EMBED_LAST_ERROR: std::cell::RefCell<CString> =
+        std::cell::RefCell::new(CString::new("").expect("static embed error"));
+    static EMBED_CSTRING: std::cell::RefCell<CString> =
+        std::cell::RefCell::new(CString::new("").expect("static embed cstring"));
+    static EMBED_BYTES: std::cell::RefCell<Vec<u8>> =
+        std::cell::RefCell::new(Vec::new());
+}
+
+fn set_embed_error(message: impl Into<String>) {
+    let text = message.into();
+    let text = CString::new(text).unwrap_or_else(|_| CString::new("invalid embedding error").unwrap());
+    EMBED_LAST_ERROR.with(|slot| *slot.borrow_mut() = text);
+}
+
+fn clear_embed_error() {
+    EMBED_LAST_ERROR.with(|slot| *slot.borrow_mut() = CString::new("").unwrap());
+}
+
+#[repr(C)]
+pub struct LynxerEmbedContext {
+    interpreter: *mut interp::Interpreter<'static>,
+    program: *mut ast::Program,
+}
+
+fn read_u64(data: &[u8], position: &mut usize) -> Option<u64> {
+    let end = position.checked_add(8)?;
+    let bytes = data.get(*position..end)?;
+    let mut value = 0u64;
+    for byte in bytes.iter().rev() {
+        value = (value << 8) | u64::from(*byte);
+    }
+    *position = end;
+    Some(value)
+}
+
+fn read_blob(data: &[u8], position: &mut usize) -> Option<String> {
+    let size = read_u64(data, position)? as usize;
+    let end = position.checked_add(size)?;
+    let bytes = data.get(*position..end)?;
+    *position = end;
+    String::from_utf8(bytes.to_vec()).ok()
+}
+
+fn read_archive(data: &[u8]) -> Option<(String, String)> {
+    let mut position = 0;
+    if read_u64(data, &mut position)? != 2 {
+        return None;
+    }
+    let main_path = read_blob(data, &mut position)?;
+    let main_source = read_blob(data, &mut position)?;
+    let count = read_u64(data, &mut position)? as usize;
+    for _ in 0..count {
+        let _name = read_blob(data, &mut position)?;
+        let _source = read_blob(data, &mut position)?;
+        let library_size = read_u64(data, &mut position)? as usize;
+        let end = position.checked_add(library_size)?;
+        position = end;
+        let asset_size = read_u64(data, &mut position)? as usize;
+        let end = position.checked_add(asset_size)?;
+        position = end;
+    }
+    (position == data.len()).then_some((main_path, main_source))
+}
+
+#[no_mangle]
+pub extern "C" fn lynxer_embed_init(
+    archive: *const u8,
+    length: i64,
+) -> *mut LynxerEmbedContext {
+    clear_embed_error();
+    let _guard = match EMBED_LOCK.lock() {
+        Ok(guard) => guard,
+        Err(_) => {
+            set_embed_error("lynxer_embed_init: interpreter lock poisoned");
+            return std::ptr::null_mut();
+        }
+    };
+    if archive.is_null() || length <= 0 {
+        set_embed_error("lynxer_embed_init: the program archive is empty");
+        return std::ptr::null_mut();
+    }
+    if EMBED_ACTIVE.swap(true, Ordering::SeqCst) {
+        set_embed_error("the Lynxer embedding runtime supports one program per process");
+        return std::ptr::null_mut();
+    }
+
+    let data = unsafe { std::slice::from_raw_parts(archive, length as usize) };
+    let Some((main_path, main_source)) = read_archive(data) else {
+        EMBED_ACTIVE.store(false, Ordering::SeqCst);
+        set_embed_error("lynxer_embed_init: invalid program archive");
+        return std::ptr::null_mut();
+    };
+    let source_path = std::path::Path::new(&main_path);
+    let report = match parse_library_from(&main_source, source_path) {
+        Ok(report) => report,
+        Err(error) => {
+            EMBED_ACTIVE.store(false, Ordering::SeqCst);
+            set_embed_error(format!("lynxer_embed_init: {}", error.message));
+            return std::ptr::null_mut();
+        }
+    };
+    if report.program.exports.is_empty() {
+        EMBED_ACTIVE.store(false, Ordering::SeqCst);
+        set_embed_error("lynxer_embed_init: the program declares no exports");
+        return std::ptr::null_mut();
+    }
+
+    let program = Box::new(report.program);
+    let source_directory = source_path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let program_ptr = Box::into_raw(program);
+    let program_ref = unsafe { &mut *program_ptr };
+    let interpreter = interp::Interpreter::new(program_ref)
+        .with_source_directory(source_directory);
+    let mut interpreter = unsafe {
+        Box::new(std::mem::transmute::<
+            interp::Interpreter<'_>,
+            interp::Interpreter<'static>,
+        >(interpreter))
+    };
+    if let Err(error) = interpreter.run_setup_only() {
+        EMBED_ACTIVE.store(false, Ordering::SeqCst);
+        set_embed_error(format!("lynxer_embed_init: {}", error.message));
+        return std::ptr::null_mut();
+    }
+    let interpreter = Box::into_raw(interpreter);
+    Box::into_raw(Box::new(LynxerEmbedContext {
+        interpreter: interpreter as *mut interp::Interpreter<'static>,
+        program: program_ptr,
+    }))
+}
+
+fn decode_embed_argument(
+    argument: &LynxerFfiArg,
+    expected: ast::ExportType,
+) -> Result<value::Value, String> {
+    match expected {
+        ast::ExportType::Int64 => match argument.tag {
+            LYNXER_FFI_ARG_INT | LYNXER_FFI_ARG_BOOL => Ok(value::Value::Int(argument.i)),
+            LYNXER_FFI_ARG_UINT64 => Ok(value::Value::UInt64(argument.i as u64)),
+            _ => Err("expected an integer argument".to_string()),
+        },
+        ast::ExportType::Float64 => match argument.tag {
+            LYNXER_FFI_ARG_FLOAT => Ok(value::Value::Float(argument.f)),
+            LYNXER_FFI_ARG_INT | LYNXER_FFI_ARG_UINT64 => {
+                Ok(value::Value::Float(argument.i as f64))
+            }
+            _ => Err("expected a numeric argument".to_string()),
+        },
+        ast::ExportType::CString => {
+            if argument.tag != LYNXER_FFI_ARG_STRING {
+                return Err("expected a string argument".to_string());
+            }
+            if argument.s.is_null() {
+                return Ok(value::Value::Str(String::new()));
+            }
+            let text = unsafe { CStr::from_ptr(argument.s) }.to_string_lossy().into_owned();
+            Ok(value::Value::Str(text))
+        }
+        ast::ExportType::Bytes => {
+            if argument.tag != LYNXER_FFI_ARG_BYTES {
+                return Err("expected a bytes argument".to_string());
+            }
+            if argument.data_length < 0
+                || (argument.data.is_null() && argument.data_length != 0)
+            {
+                return Err("invalid bytes argument".to_string());
+            }
+            let bytes = if argument.data_length == 0 {
+                Vec::new()
+            } else {
+                unsafe {
+                    std::slice::from_raw_parts(
+                        argument.data,
+                        argument.data_length as usize,
+                    )
+                }
+                .to_vec()
+            };
+            Ok(value::Value::Bytes(std::rc::Rc::new(bytes)))
+        }
+        ast::ExportType::Void => Err("void is not a valid argument type".to_string()),
+    }
+}
+
+fn encode_embed_result(
+    value: value::Value,
+    expected: ast::ExportType,
+) -> Result<LynxerFfiResult, String> {
+    let mut out = LynxerFfiResult::default();
+    match expected {
+        ast::ExportType::Int64 => {
+            out.tag = LYNXER_FFI_INT64;
+            out.i = match value {
+                value::Value::Int(value) => value,
+                value::Value::UInt64(value) => value as i64,
+                value::Value::Bool(value) => i64::from(value),
+                _ => return Err("exported function did not return an integer".to_string()),
+            };
+        }
+        ast::ExportType::Float64 => {
+            out.tag = LYNXER_FFI_FLOAT64;
+            out.f = match value {
+                value::Value::Float(value) => value,
+                value::Value::Int(value) => value as f64,
+                value::Value::UInt64(value) => value as f64,
+                _ => return Err("exported function did not return a number".to_string()),
+            };
+        }
+        ast::ExportType::CString => {
+            let text = match value {
+                value::Value::Str(text) => text,
+                value::Value::None => String::new(),
+                value => value_to_string(&value),
+            };
+            let text = CString::new(text)
+                .map_err(|_| "exported string result contains an interior NUL".to_string())?;
+            EMBED_CSTRING.with(|slot| *slot.borrow_mut() = text);
+            EMBED_CSTRING.with(|slot| out.s = slot.borrow().as_ptr());
+            out.tag = LYNXER_FFI_CSTRING;
+        }
+        ast::ExportType::Bytes => {
+            let value::Value::Bytes(bytes) = value else {
+                return Err("exported function did not return bytes".to_string());
+            };
+            EMBED_BYTES.with(|slot| *slot.borrow_mut() = bytes.as_ref().clone());
+            EMBED_BYTES.with(|slot| {
+                let bytes = slot.borrow();
+                out.data = if bytes.is_empty() { std::ptr::null() } else { bytes.as_ptr() };
+                out.data_length = bytes.len() as i64;
+            });
+            out.tag = LYNXER_FFI_BYTES;
+        }
+        ast::ExportType::Void => out.tag = LYNXER_FFI_VOID,
+    }
+    Ok(out)
+}
+
+fn value_to_string(value: &value::Value) -> String {
+    value::value_to_string(value)
+}
+
+#[no_mangle]
+pub extern "C" fn lynxer_embed_call(
+    context: *mut LynxerEmbedContext,
+    name: *const c_char,
+    args: *const LynxerFfiArg,
+    arg_count: i64,
+    out: *mut LynxerFfiResult,
+) -> c_int {
+    clear_embed_error();
+    if context.is_null() || name.is_null() || out.is_null() {
+        set_embed_error("lynxer_embed_call: null argument");
+        return 1;
+    }
+    if arg_count < 0 || (arg_count > 0 && args.is_null()) {
+        set_embed_error("lynxer_embed_call: invalid argument count");
+        return 1;
+    }
+    let _guard = match EMBED_LOCK.lock() {
+        Ok(guard) => guard,
+        Err(_) => {
+            set_embed_error("lynxer_embed_call: interpreter lock poisoned");
+            return 1;
+        }
+    };
+    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned();
+    let context = unsafe { &mut *context };
+    let program = unsafe { &*context.program };
+    let Some(signature) = program.exports.get(&name).cloned() else {
+        set_embed_error(format!("no exported function named '{name}'"));
+        return 1;
+    };
+    if arg_count as usize != signature.parameters.len() {
+        set_embed_error(format!(
+            "argument count does not match the exported signature of '{name}'"
+        ));
+        return 1;
+    }
+    let mut values = Vec::new();
+    for index in 0..arg_count as usize {
+        let argument = unsafe { &*args.add(index) };
+        match decode_embed_argument(argument, signature.parameters[index]) {
+            Ok(value) => values.push(value),
+            Err(error) => {
+                set_embed_error(format!("exported call '{name}': {error}"));
+                return 1;
+            }
+        }
+    }
+    let interpreter = unsafe { &mut *context.interpreter };
+    match interpreter.call_exported(&name, values) {
+        Ok(value) => match encode_embed_result(value, signature.return_type) {
+            Ok(result) => {
+                unsafe { *out = result };
+                0
+            }
+            Err(error) => {
+                set_embed_error(format!("exported call '{name}': {error}"));
+                1
+            }
+        },
+        Err(error) => {
+            set_embed_error(error.message);
+            1
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn lynxer_embed_last_error() -> *const c_char {
+    EMBED_LAST_ERROR.with(|slot| slot.borrow().as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn lynxer_embed_reset_error() {
+    clear_embed_error();
+}
+
+#[cfg(test)]
+mod embedding_tests {
+    use super::*;
+
+    #[test]
+    fn initializes_and_calls_an_exported_function() {
+        let source = "fn setup(){}\nexport \"cdecl:int64(int64)\" increment(int value) -> int { return value + 1; }\nfn main(){}\n";
+        let mut archive = Vec::new();
+        archive.extend_from_slice(&2u64.to_le_bytes());
+        archive.extend_from_slice(&(9u64.to_le_bytes()));
+        archive.extend_from_slice(b"test.lynx");
+        archive.extend_from_slice(&(source.len() as u64).to_le_bytes());
+        archive.extend_from_slice(source.as_bytes());
+        archive.extend_from_slice(&0u64.to_le_bytes());
+
+        let context = lynxer_embed_init(archive.as_ptr(), archive.len() as i64);
+        assert!(!context.is_null(), "error: {}", unsafe {
+            CStr::from_ptr(lynxer_embed_last_error()).to_string_lossy()
+        });
+        let name = CString::new("increment").unwrap();
+        let argument = LynxerFfiArg {
+            tag: LYNXER_FFI_ARG_INT,
+            i: 41,
+            ..LynxerFfiArg::default()
+        };
+        let mut result = LynxerFfiResult::default();
+        assert_eq!(
+            lynxer_embed_call(context, name.as_ptr(), &argument, 1, &mut result),
+            0
+        );
+        assert_eq!(result.tag, LYNXER_FFI_INT64);
+        assert_eq!(result.i, 42);
+    }
 }

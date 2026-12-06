@@ -308,6 +308,48 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
+    pub fn run_setup_only(&mut self) -> Result<(), Diagnostic> {
+        let Some(setup) = self.program.functions.get("setup").cloned() else {
+            return Ok(());
+        };
+        self.setup_in_progress = true;
+        for parameter in &setup.parameters {
+            let Some(default) = &parameter.default else {
+                self.setup_in_progress = false;
+                return Err(Diagnostic::new(
+                    "setup() parameters must have defaults",
+                    0,
+                    0,
+                ));
+            };
+            let value = self.evaluate(default)?;
+            let value = self.convert_with_type_bindings(value, &parameter.type_name, 0, 0)?;
+            self.frames[0].insert(
+                parameter.name.clone(),
+                Variable {
+                    type_name: parameter.type_name.clone(),
+                    value,
+                    constant: false,
+                    alias_of: None,
+                    borrow_mutable: false,
+                    borrowers: HashSet::new(),
+                    moved: false,
+                },
+            );
+        }
+        self.execute_statements(&setup.statements)?;
+        self.setup_in_progress = false;
+        Ok(())
+    }
+
+    pub fn call_exported(
+        &mut self,
+        name: &str,
+        arguments: Vec<Value>,
+    ) -> Result<Value, Diagnostic> {
+        self.call_with_codeblocks(name, arguments, Vec::new(), 0, 0)
+    }
+
     fn invoke(
         &mut self,
         function: &Function,

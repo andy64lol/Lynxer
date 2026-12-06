@@ -7,10 +7,26 @@ use std::collections::HashMap;
 #[derive(Debug, Clone)]
 pub struct Program {
     pub functions: HashMap<String, Function>,
+    pub exports: HashMap<String, ExportSignature>,
     pub enums: HashMap<String, EnumDefinition>,
     pub structs: HashMap<String, StructDefinition>,
     pub templates: HashMap<String, TemplateDefinition>,
     pub classes: HashMap<String, ClassDefinition>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportType {
+    Int64,
+    Float64,
+    CString,
+    Bytes,
+    Void,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExportSignature {
+    pub parameters: Vec<ExportType>,
+    pub return_type: ExportType,
 }
 
 #[derive(Debug, Clone)]
@@ -68,6 +84,7 @@ pub struct Function {
     pub parameters: Vec<Parameter>,
     pub codeblock_parameters: Vec<String>,
     pub return_type: Option<String>,
+    pub export_signature: Option<String>,
     pub statements: Vec<Statement>,
     pub line: i32,
     pub column: i32,

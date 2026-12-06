@@ -10,8 +10,8 @@ use lynxer_lexer::{Token, TokenKind};
 
 use crate::ast::{
     CatchClause, CatchSelector, ClassDefinition, ClassField, EnumDefinition, EnumField,
-    EnumVariant, Expression, Function, InterpPart, Parameter, Program, Statement, StatementKind,
-    StructDefinition, SwitchCase, TemplateDefinition, VargroupField,
+    EnumVariant, ExportSignature, ExportType, Expression, Function, InterpPart, Parameter, Program,
+    Statement, StatementKind, StructDefinition, SwitchCase, TemplateDefinition, VargroupField,
 };
 use crate::error::{named_code_for, Diagnostic, Warning};
 
@@ -189,9 +189,21 @@ impl Parser {
         if require_main && !functions.contains_key("main") {
             return Err(self.fail("program must define fn main()"));
         }
+        let exports = {
+            let mut exports = HashMap::new();
+            for (name, function) in &functions {
+                if let Some(signature) = &function.export_signature {
+                    if let Ok(parsed) = parse_export_signature(signature) {
+                        exports.insert(name.clone(), parsed);
+                    }
+                }
+            }
+            exports
+        };
         Ok(ParseOutput {
             program: Program {
                 functions,
+                exports,
                 enums: self.enums,
                 structs: self.structs,
                 templates: self.templates,
@@ -643,6 +655,7 @@ impl Parser {
             parameters,
             codeblock_parameters: Vec::new(),
             return_type,
+            export_signature: Some(signature.text.clone()),
             statements: Vec::new(),
             line: name.line,
             column: name.column,
@@ -738,6 +751,7 @@ impl Parser {
             parameters,
             codeblock_parameters,
             return_type,
+            export_signature: None,
             statements,
             line: name.line,
             column: name.column,
@@ -2922,13 +2936,42 @@ fn check_export_compatibility(signature: &str, function: &Function) -> Result<()
     Ok(())
 }
 
-#[derive(Clone, Copy)]
-enum ExportType {
-    Int64,
-    Float64,
-    CString,
-    Bytes,
-    Void,
+pub fn parse_export_signature(signature: &str) -> Result<ExportSignature, String> {
+    let normalized = if signature.strip_prefix("cdecl:v2:")
+        .or_else(|| signature.strip_prefix("v2:"))
+        .is_some()
+    {
+        return Err("exported functions do not support the v2 signature prefix".to_string());
+    } else if let Some(value) = signature.strip_prefix("cdecl:") {
+        value
+    } else {
+        signature
+    };
+    if normalized.starts_with("v2:") {
+        return Err("exported functions do not support the v2 signature prefix".to_string());
+    }
+    let open = normalized.find('(');
+    let close = normalized.rfind(')');
+    let (Some(open), Some(close)) = (open, close) else {
+        return Err(format!("invalid native function signature '{signature}'"));
+    };
+    let result = &normalized[..open];
+    let argument_text = &normalized[open + 1..close];
+    let return_type = export_type(result.trim())
+        .ok_or_else(|| format!("unsupported C type '{}' as a return type", result.trim()))?;
+    let mut parameters = Vec::new();
+    if !argument_text.trim().is_empty() {
+        for argument in argument_text.split(',') {
+            parameters.push(
+                export_type(argument.trim())
+                    .ok_or_else(|| format!("unsupported C type '{}' as an argument", argument.trim()))?,
+            );
+        }
+    }
+    Ok(ExportSignature {
+        parameters,
+        return_type,
+    })
 }
 
 fn export_type(token: &str) -> Option<ExportType> {
