@@ -88,6 +88,8 @@ impl Config {
             ("version.line", "Lynxer {0}"),
             ("error.file_not_found", "lynxer: file not found: '{0}'"),
             ("error.could_not_read", "lynxer: could not read '{0}': {1}"),
+            ("error.runtime_requires_path", "lynxer: --runtime requires a library path"),
+            ("error.cc_requires_command", "lynxer: --cc requires a compiler command"),
             ("error.requires_one_file", "lynxer: {0} requires exactly one file argument"),
             ("error.compile_failed", "lynxer: compile failed: {0}"),
             ("error.arch_managed_install",

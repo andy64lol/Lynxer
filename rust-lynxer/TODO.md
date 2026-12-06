@@ -258,10 +258,10 @@ handles are also implemented. The managed `sound*` family bridges to
 
 ## 5. Interpreter embedding and exports
 
-- [ ] `lynxer.h` embedding API: `lynxer_ffi_call`, value conversion, host
+- [x] `lynxer.h` embedding API: `lynxer_ffi_call`, value conversion, host
       callbacks, thread safety/interpreter lock
-- [ ] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
-- [ ] `export` declarations wired to the embedding ABI
+- [x] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
+- [x] `export` declarations wired to the embedding ABI
 
 ## 6. CLI parity (`src/main.rs` vs `shell.cpp`)
 
