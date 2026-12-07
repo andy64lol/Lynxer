@@ -260,8 +260,11 @@ handles are also implemented. The managed `sound*` family bridges to
 
 - [x] `lynxer.h` embedding API: `lynxer_ffi_call`, value conversion, host
       callbacks, thread safety/interpreter lock
-- [ ] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
-      (partial: basic implementation exists; full C++ parity/packaging validation pending)
+- [x] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
+      (Rust emits a C++ shim + `lynxer_export.h`, bundles the program archive,
+      links against `liblynxer_rust`, and the embedding runtime calls exports;
+      recursive import/module bundling still follows the C++ collector more
+      completely than the Rust collector)
 - [x] `export` declarations wired to the embedding ABI
 
 ## 6. CLI parity (`src/main.rs` vs `shell.cpp`)
