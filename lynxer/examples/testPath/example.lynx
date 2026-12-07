@@ -1,5 +1,5 @@
 pub macro pathPrint!(*args){println(*args)}
-pub macro pathBlock!(*args){body}{global.example.withPathBlock(*args){{body}}}
+pub macro pathBlock!(*args){body}{example.withPathBlock(*args){{body}}}
 macro privatePrint!(*args){println(*args)}
 
 fn setup(){

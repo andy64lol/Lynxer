@@ -354,7 +354,7 @@ def parse_wrapper(path: Path, module: str) -> Wrapper:
         return wrapper
 
     call_pattern = re.compile(
-        r"\bglobal\." + re.escape(wrapper.alias) + r"\.([A-Za-z_][A-Za-z0-9_]*)\s*\("
+        r"\b(?:global\.)?" + re.escape(wrapper.alias) + r"\.([A-Za-z_][A-Za-z0-9_]*)\s*\("
     )
 
     # Collect the declarations first so a call can infer its kind from a
