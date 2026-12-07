@@ -249,11 +249,18 @@ public:
     const Expression& receiver() const { return *object_; }
     const std::string& methodName() const { return method_; }
     const std::vector<ExpressionPtr>& arguments() const { return arguments_; }
+    void addInlineCodeblock(StatementList body);
+    void addNamedCodeblock(std::string name);
 
 private:
     ExpressionPtr object_;
     std::string method_;
     std::vector<ExpressionPtr> arguments_;
+    struct CodeblockArgument {
+        std::string name;
+        StatementList body;
+    };
+    std::vector<CodeblockArgument> codeblocks_;
     int line_;
     int column_;
 };

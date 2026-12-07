@@ -1207,8 +1207,9 @@ StatementPtr Parser::parseImportAll() {
 StatementPtr Parser::parseCallStatement() {
     ExpressionPtr call = parseExpression();
     auto* callExpression = dynamic_cast<CallExpression*>(call.get());
+    auto* methodCallExpression = dynamic_cast<MethodCallExpression*>(call.get());
     bool hadCodeblocks = false;
-    if (callExpression != nullptr) {
+    auto addCodeblocks = [&](auto* expression) {
         while (checkText("{")) {
             hadCodeblocks = true;
             if (peekAt(1).text == "{") {
@@ -1220,11 +1221,16 @@ StatementPtr Parser::parseCallStatement() {
                         .text;
                 expectText("}", "expected '}' after codeblock name");
                 expectText("}", "expected '}' after codeblock reference");
-                callExpression->addNamedCodeblock(name);
+                expression->addNamedCodeblock(name);
             } else {
-                callExpression->addInlineCodeblock(parseBlock("codeblock"));
+                expression->addInlineCodeblock(parseBlock("codeblock"));
             }
         }
+    };
+    if (callExpression != nullptr) {
+        addCodeblocks(callExpression);
+    } else if (methodCallExpression != nullptr) {
+        addCodeblocks(methodCallExpression);
     }
     if (checkText(";")) {
         advance();

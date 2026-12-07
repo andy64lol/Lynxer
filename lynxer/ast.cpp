@@ -1038,6 +1038,14 @@ MethodCallExpression::MethodCallExpression(
     : object_(std::move(object)), method_(std::move(method)),
       arguments_(std::move(arguments)), line_(line), column_(column) {}
 
+void MethodCallExpression::addInlineCodeblock(StatementList body) {
+    codeblocks_.push_back(CodeblockArgument{"", std::move(body)});
+}
+
+void MethodCallExpression::addNamedCodeblock(std::string name) {
+    codeblocks_.push_back(CodeblockArgument{std::move(name), {}});
+}
+
 NewExpression::NewExpression(std::string typeName,
                              std::vector<ExpressionPtr> arguments, int line,
                              int column)
@@ -1137,6 +1145,24 @@ Value DotAccessExpression::evaluate(Environment& environment) const {
 }
 
 Value MethodCallExpression::evaluate(Environment& environment) const {
+    std::vector<std::shared_ptr<CodeblockValue>> blocks;
+    blocks.reserve(codeblocks_.size());
+    for (const auto& codeblock : codeblocks_) {
+        if (!codeblock.name.empty()) {
+            Value value = environment.get(codeblock.name, line_, column_);
+            const auto* stored = std::get_if<std::shared_ptr<CodeblockValue>>(&value);
+            if (stored == nullptr || *stored == nullptr) {
+                throw SourceError("'" + codeblock.name + "' is not a codeblock", line_, column_);
+            }
+            blocks.push_back(*stored);
+            continue;
+        }
+        auto block = std::make_shared<CodeblockValue>();
+        for (const auto& statement : codeblock.body) {
+            block->body.push_back(statement.get());
+        }
+        blocks.push_back(std::move(block));
+    }
     std::function<bool(const Expression&, std::string&)> qualify =
         [&](const Expression& node, std::string& result) {
             if (const auto* root =
@@ -1167,7 +1193,7 @@ Value MethodCallExpression::evaluate(Environment& environment) const {
             for (const auto& argument : arguments_) {
                 arguments.push_back(argument->evaluate(environment));
             }
-            return environment.callUserFunction(qualified, arguments, {},
+            return environment.callUserFunction(qualified, arguments, blocks,
                                                 line_, column_);
         }
     }
