@@ -1501,54 +1501,34 @@ testLynxerGui: lynxerToolchain $(LYNXER_TARGET) $(LYNXER_NATIVE_BUILT)
 # from /tmp, where none of the repository's own stdlib paths exist.
 # `lynxer --init` scaffolds a project; --build compiles into build/ and --run
 # builds and executes it. Every artifact must stay inside build/.
-# `global.` is deprecated. Source runs and --lint warn with
-# `warning[deprecatedGlobalPrefix]`; tooling parses (--format, --ast,
-# --compile) and imported module sources stay quiet.
-# The stdlib-import check uses `typing`: it is pure Lynx (no native module),
-# declares its functions with `fn`, and still calls builtins through `global.`
-# prefixes, so importing it proves those calls stay warning-exempt. `sys` is
-# excluded from Windows builds (docs/windows.md), so it cannot be used here.
+# `global.` is no longer supported. Source runs and --lint must reject it with
+# `deprecatedGlobalPrefix`; plain builtin/module calls work without the prefix.
 testLynxerGlobalDeprecation: $(LYNXER_TARGET)
 	@src="$(CLYX_TMP)_global_prefix.lynx"; \
 	tooling="$(CLYX_TMP)_global_tooling.lynx"; \
-	binary="$(CLYX_TMP)_global_prefix_bin"; \
-	cleanup() { rm -f "$$src" "$$tooling" "$$binary" \
+	cleanup() { rm -f "$$src" "$$tooling" \
 	$(CLYX_TMP)_gp.out $(CLYX_TMP)_gp.err \
 	$(CLYX_TMP)_gp_lint.out $(CLYX_TMP)_gp_lint.err \
-	$(CLYX_TMP)_gp_tool.out $(CLYX_TMP)_gp_tool.err \
-	$(CLYX_TMP)_gp_comp.out $(CLYX_TMP)_gp_comp.err \
 	$(CLYX_TMP)_gp_mod.out $(CLYX_TMP)_gp_mod.err; }; \
 	printf 'fn setup(){ int total = 7; }\nfn main(){ println(global.total); global.println("ok"); }\n' > "$$src"; \
-	if ! $(CLYX) "$$src" > $(CLYX_TMP)_gp.out 2> $(CLYX_TMP)_gp.err; then \
-		echo "global-prefix program failed to run"; cat $(CLYX_TMP)_gp.err; cleanup; exit 1; fi; \
-	if [ "$$(grep -c 'warning\[.*deprecatedGlobalPrefix\]' $(CLYX_TMP)_gp.err)" -ne 2 ]; then \
-		echo "expected 2 global-prefix warnings on a source run"; cat $(CLYX_TMP)_gp.err; cleanup; exit 1; fi; \
-	if ! grep -Fq "use 'total' instead" $(CLYX_TMP)_gp.err || \
-	   ! grep -Fq "use 'println' instead" $(CLYX_TMP)_gp.err; then \
-		echo "global-prefix warning did not name a bare replacement"; cat $(CLYX_TMP)_gp.err; cleanup; exit 1; fi; \
-	if [ "$$(cat $(CLYX_TMP)_gp.out)" != "$$(printf '7\nok')" ]; then \
-		echo "deprecation warning changed program output"; cleanup; exit 1; fi; \
-	if ! $(CLYX) --lint "$$src" > $(CLYX_TMP)_gp_lint.out 2> $(CLYX_TMP)_gp_lint.err; then \
-		echo "--lint failed on a global-prefix program"; cleanup; exit 1; fi; \
-	if [ "$$(grep -c 'warning\[.*deprecatedGlobalPrefix\]' $(CLYX_TMP)_gp_lint.err)" -ne 2 ]; then \
-		echo "--lint did not report the global-prefix warnings"; cleanup; exit 1; fi; \
-	cp "$$src" "$$tooling"; \
-	$(CLYX) --format "$$tooling" > /dev/null 2> $(CLYX_TMP)_gp_tool.err; \
-	$(CLYX) --ast "$$tooling" > /dev/null 2>> $(CLYX_TMP)_gp_tool.err; \
-	if [ -s $(CLYX_TMP)_gp_tool.err ]; then \
-		echo "tooling parses (--format/--ast) emitted deprecation warnings"; cat $(CLYX_TMP)_gp_tool.err; cleanup; exit 1; fi; \
-	cp "$$src" "$$tooling"; \
-	if ! $(CLYX) --compile "$$tooling" -o "$$binary" > $(CLYX_TMP)_gp_comp.out 2> $(CLYX_TMP)_gp_comp.err; then \
-		echo "--compile failed on a global-prefix program"; cleanup; exit 1; fi; \
-	if [ -s $(CLYX_TMP)_gp_comp.err ]; then \
-		echo "--compile emitted deprecation warnings"; cat $(CLYX_TMP)_gp_comp.err; cleanup; exit 1; fi; \
+	if $(CLYX) "$$src" > $(CLYX_TMP)_gp.out 2> $(CLYX_TMP)_gp.err; then \
+		echo "global-prefix program should have failed"; cleanup; exit 1; fi; \
+	if ! grep -Fq "deprecatedGlobalPrefix" $(CLYX_TMP)_gp.err; then \
+		echo "expected deprecatedGlobalPrefix error on a source run"; cat $(CLYX_TMP)_gp.err; cleanup; exit 1; fi; \
+	if ! grep -Fq "no longer supported" $(CLYX_TMP)_gp.err; then \
+		echo "global-prefix error did not explain removal"; cat $(CLYX_TMP)_gp.err; cleanup; exit 1; fi; \
+	if $(CLYX) --lint "$$src" > $(CLYX_TMP)_gp_lint.out 2> $(CLYX_TMP)_gp_lint.err; then :; else :; fi; \
+	if ! grep -Fq "deprecatedGlobalPrefix" $(CLYX_TMP)_gp_lint.err; then \
+		echo "--lint did not report the global-prefix error"; cat $(CLYX_TMP)_gp_lint.err; cleanup; exit 1; fi; \
 	printf 'fn setup(){ import("typing"); }\nfn main(){ println("ok"); }\n' > "$$tooling"; \
 	if ! $(CLYX) "$$tooling" > $(CLYX_TMP)_gp_mod.out 2> $(CLYX_TMP)_gp_mod.err; then \
-		echo "stdlib-import program failed"; cat $(CLYX_TMP)_gp_mod.err; cleanup; exit 1; fi; \
-	if grep -q 'deprecatedGlobalPrefix' $(CLYX_TMP)_gp_mod.err; then \
-		echo "imported stdlib modules emitted global-prefix warnings"; cat $(CLYX_TMP)_gp_mod.err; cleanup; exit 1; fi; \
+		echo "stdlib import without global. prefix failed"; cat $(CLYX_TMP)_gp_mod.err; cleanup; exit 1; fi; \
+	if [ -s $(CLYX_TMP)_gp_mod.err ]; then \
+		echo "stdlib import emitted unexpected diagnostics"; cat $(CLYX_TMP)_gp_mod.err; cleanup; exit 1; fi; \
+	if [ "$$(cat $(CLYX_TMP)_gp_mod.out)" != "ok" ]; then \
+		echo "stdlib import produced unexpected output"; cleanup; exit 1; fi; \
 	cleanup; \
-	echo "OK: global. prefix deprecation warnings passed."
+	echo "global-prefix removal passed."
 
 testLynxerProject: $(LYNXER_TARGET)
 	@project="$(CLYX_TMP)_project"; \
@@ -1717,7 +1697,7 @@ help:
 	@echo "  make testLynxerGui                     Graphics fixtures (needs a display)"
 	@echo "  make testLynxerInstall                 --install into a throwaway prefix"
 	@echo "  make testLynxerProject                --init / --build / --run project workflow"
-	@echo "  make testLynxerGlobalDeprecation      global. prefix deprecation warnings"
+	@echo "  make testLynxerGlobalDeprecation      global. prefix removal/rejection"
 	@echo "  make testLynxerAmd64Syscalls           amd64 syscall fixtures (x86_64 host)"
 	@echo "  make testLynxerArm64Syscalls           arm64 syscall fixtures (aarch64 host)"
 	@echo "  make testPackageManifests              Windows package manifest renderer"
