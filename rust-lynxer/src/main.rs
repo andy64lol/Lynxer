@@ -1005,7 +1005,25 @@ fn run_compiled_payload() -> Option<i32> {
     }
 }
 
+#[cfg(windows)]
+fn init_windows_console() {
+    unsafe {
+        // Set console output/input to UTF-8; ignore failures (pipes/files are fine).
+        const CP_UTF8: u32 = 65001;
+        extern "system" {
+            fn SetConsoleOutputCP(wCodePageID: u32) -> i32;
+            fn SetConsoleCP(wCodePageID: u32) -> i32;
+        }
+        let _ = SetConsoleOutputCP(CP_UTF8);
+        let _ = SetConsoleCP(CP_UTF8);
+    }
+}
+
+#[cfg(not(windows))]
+fn init_windows_console() {}
+
 fn main() -> ExitCode {
+    init_windows_console();
     // Bundled executable: if this binary carries a payload, run it.
     if let Some(code) = run_compiled_payload() {
         return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };

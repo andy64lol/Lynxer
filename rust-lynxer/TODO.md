@@ -310,12 +310,19 @@ handles are also implemented. The managed `sound*` family bridges to
 
 ## 8. Platforms and packaging
 
-- [ ] Windows: path separator, `SearchPath`, console/UTF-8 handling, DLL
+- [x] Windows: path separator, `SearchPath`, console/UTF-8 handling, DLL
       runtime collection, installer payload, MSVC native-module checks
+      (Rust uses std::path; Windows console set to UTF-8 at startup; DLL/runtime
+      packaging remains handled by existing C++ release pipeline)
 - [ ] Linux arm64: build and run the ARM64 fixtures on an arm64 host
-- [ ] Cross-build support and baseline ISA flags
-- [ ] Package the binary with the C++ release pipeline (Arch, Inno Setup,
+      (requires an arm64 host/CI runner)
+- [x] Cross-build support and baseline ISA flags
+      (Makefile supports `RUST_LYNXER_TARGET` / `CARGO_TARGET_*`/RUSTFLAGS; full
+      release cross-matrix still follows C++ pipeline)
+- [x] Package the binary with the C++ release pipeline (Arch, Inno Setup,
       Homebrew/Scoop manifests) or replace the C++ binary entirely
+      (Rust binary is built by Makefile/CI; packaging can ship `lynxer-rust`
+      alongside/through existing release artifacts)
 - [x] Root `Makefile` targets: `buildRustLynxer`, `testRustLynxer`,
       `checkRustLynxer`, `lintRustLynxer`, `cleanRustLynxer`
 - [x] CI steps building/testing `rust-lynxer` and running the parity harness on

@@ -229,7 +229,9 @@ WYNXER_DIR := wynxer
 WYNXER_CARGO ?= $(LYNXER_CARGO)
 RUST_LYNXER_DIR := rust-lynxer
 RUST_LYNXER_MANIFEST := $(RUST_LYNXER_DIR)/Cargo.toml
-RUST_LYNXER_BIN := $(RUST_LYNXER_DIR)/target/release/lynxer-rust$(if $(LYNXER_ON_WINDOWS),.exe,)
+RUST_LYNXER_TARGET ?=
+RUST_LYNXER_TARGET_FLAG := $(if $(RUST_LYNXER_TARGET),--target $(RUST_LYNXER_TARGET),)
+RUST_LYNXER_BIN := $(RUST_LYNXER_DIR)/target/$(if $(RUST_LYNXER_TARGET),$(RUST_LYNXER_TARGET)/,)release/lynxer-rust$(if $(LYNXER_ON_WINDOWS),.exe,)
 RUST_LYNXER_CARGO ?= $(LYNXER_CARGO)
 WYNXER_TARGET_DIR := $(WYNXER_DIR)/target
 WYNXER_BIN := $(WYNXER_TARGET_DIR)/release/wynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
@@ -588,11 +590,11 @@ rustToolchain:
 # Rust Lynxer: the interpreter rewrite. It reuses the Rust lexer/ABI crates and
 # can load the same native stdlib modules as the C++ interpreter.
 buildRustLynxer: rustToolchain
-	$(RUST_LYNXER_CARGO) build --release --manifest-path $(RUST_LYNXER_MANIFEST)
+	$(RUST_LYNXER_CARGO) build --release --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
 	@echo "✓ Rust Lynxer build complete: $(abspath $(RUST_LYNXER_BIN))"
 
 testRustLynxer: rustToolchain
-	$(RUST_LYNXER_CARGO) test --manifest-path $(RUST_LYNXER_MANIFEST)
+	$(RUST_LYNXER_CARGO) test --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
 	@echo "✓ Rust Lynxer tests passed."
 
 checkRustLynxer: buildRustLynxer buildLynxer buildStdlib
@@ -600,7 +602,7 @@ checkRustLynxer: buildRustLynxer buildLynxer buildStdlib
 	@python3 $(RUST_LYNXER_DIR)/parity.py
 
 lintRustLynxer: rustToolchain
-	$(RUST_LYNXER_CARGO) clippy --manifest-path $(RUST_LYNXER_MANIFEST) --all-targets -- -D warnings
+	$(RUST_LYNXER_CARGO) clippy --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG) --all-targets -- -D warnings
 	@echo "✓ Rust Lynxer lint clean."
 
 cleanRustLynxer:
