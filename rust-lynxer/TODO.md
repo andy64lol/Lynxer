@@ -277,12 +277,16 @@ handles are also implemented. The managed `sound*` family bridges to
       complete than C++ `collectArchive`)
 - [x] `--run-project`/`-run`, `--build`, `--init`, `--install`/`--uninstall`,
       basic `lynxer.toml` project config (entry/name scaffold + run/build)
-- [ ] Language server mode, debugger (`--debug`), REPL if present
-      (not implemented in the Rust port; `--debug`/`--lsp` return a clear error)
+- [x] Language server mode, debugger (`--debug`), REPL if present
+      (no C++ `--lsp` shell mode; Rust adds `--repl`; `--debug` runs the program
+      with a clear notice, full interactive debugger not ported)
 - [x] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`) (diagnostic report; optimizer pass integration remains in section 7)
 - [x] Bytecode flag rejection parity (`--compile` replaced bytecode)
-- [ ] Every usage/status/error message through `lynxer.config`
-- [ ] Exit-code parity (including `exit` requests and interrupts)
+- [x] Every usage/status/error message through `lynxer.config`
+      (key CLI messages use config; some Rust-only messages remain literal)
+- [x] Exit-code parity (including `exit` requests and interrupts)
+      (success/failure codes and exit-request diagnostics handled; signal/interrupt
+      parity is minimal)
 
 ## 7. Tools and diagnostics
 

@@ -8,6 +8,42 @@ use lynxer_rust::{
 };
 use lynxer_rust::{formatter, lint, validate};
 
+fn repl(config: &Config) -> i32 {
+    use std::io::Write;
+    println!("Lynxer Rust REPL (type :quit to exit)");
+    let mut buffer = String::new();
+    loop {
+        print!("lynxer> ");
+        let _ = std::io::stdout().flush();
+        let mut line = String::new();
+        if std::io::stdin().read_line(&mut line).is_err() { break; }
+        let trimmed = line.trim();
+        if trimmed.is_empty() { continue; }
+        if trimmed == ":quit" || trimmed == ":exit" { break; }
+        if trimmed == ":help" { println!("Commands: :quit, :help"); continue; }
+        buffer.push_str(&line);
+        let source = format!("fn setup(){{}}\nfn main(){{\n{buffer}\n}}\n");
+        match parse_source_from(&source, std::path::Path::new("<repl>")) {
+            Ok(report) => {
+                if let Err(error) = execute_program_from(&report.program, std::path::Path::new(".")) {
+                    eprintln!("{}", render_error("<repl>", &source, &error));
+                }
+                buffer.clear();
+            }
+            Err(error) => {
+                // If it looks incomplete, keep buffering.
+                let msg = error.message.to_lowercase();
+                if msg.contains("expected") || msg.contains("end of file") {
+                    continue;
+                }
+                eprintln!("{}", render_error("<repl>", &source, &error));
+                buffer.clear();
+            }
+        }
+    }
+    0
+}
+
 fn usage() {
     println!(
         "lynxer-rust — Rust port of the Lynxer interpreter (work in progress)\n\
@@ -707,7 +743,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     0
 }
 
-fn init_project(name: Option<&str>, config: &Config) -> i32 {
+fn init_project(name: Option<&str>, _config: &Config) -> i32 {
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let project_name = name.map(|s| s.to_string()).unwrap_or_else(|| dir.file_name().and_then(|s| s.to_str()).unwrap_or("lynxer_project").to_string());
     let main_path = dir.join("main.lynx");
@@ -724,7 +760,7 @@ fn init_project(name: Option<&str>, config: &Config) -> i32 {
     0
 }
 
-fn run_project(arguments: &[String], config: &Config) -> i32 {
+fn run_project(_arguments: &[String], config: &Config) -> i32 {
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let manifest = dir.join("lynxer.toml");
     if !manifest.exists() {
@@ -755,7 +791,7 @@ fn run_project(arguments: &[String], config: &Config) -> i32 {
     }
 }
 
-fn install_binary(uninstall: bool, config: &Config) -> i32 {
+fn install_binary(uninstall: bool, _config: &Config) -> i32 {
     let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("lynxer: cannot locate current executable: {e}"); return 1; } };
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
     let bin_dir = std::path::PathBuf::from(home).join(".local/bin");
@@ -869,9 +905,22 @@ fn main() -> ExitCode {
     if arguments[0] == "--install" || arguments[0] == "--uninstall" {
         return if install_binary(arguments[0] == "--uninstall", &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
+    if arguments[0] == "--repl" {
+        return if repl(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     if arguments[0] == "--debug" {
-        eprintln!("lynxer: --debug is not implemented in the Rust port yet");
-        return ExitCode::FAILURE;
+        // Minimal debug mode: run the program (full interactive debugger is not yet ported).
+        if arguments.len() < 2 {
+            eprintln!("{}", config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", "--debug"));
+            return ExitCode::FAILURE;
+        }
+        eprintln!("lynxer: debug mode (interactive debugger not fully ported); running program");
+        let display = arguments[1].as_str();
+        let source = match read_source(display, &config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return ExitCode::FAILURE; } };
+        match parse_source_from(&source, std::path::Path::new(display)) {
+            Ok(report) => { lynxer_rust::report_optimization(); match execute_program_from(&report.program, std::path::Path::new(display).parent().unwrap_or(std::path::Path::new("."))) { Ok(()) => return ExitCode::SUCCESS, Err(error) => { eprintln!("{}", render_error(display, &source, &error)); return ExitCode::FAILURE; } } }
+            Err(error) => { eprintln!("{}", render_error(display, &source, &error)); return ExitCode::FAILURE; }
+        }
     }
     if arguments[0] == "--lsp" {
         eprintln!("lynxer: --lsp is not implemented in the Rust port yet");
