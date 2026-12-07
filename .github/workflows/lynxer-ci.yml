@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-linux:
-    name: Build all products on ${{ matrix.target }}
+    name: Lynxer, Wynxer and packages on ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,8 +35,6 @@ jobs:
         with:
           workspaces: |
             lynxer/rust -> ../build/rust
-            rust-lynxer -> target
-            bobcat -> target
             wynxer -> target
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -57,11 +55,6 @@ jobs:
         run: make -j"$(nproc)" buildLynxer LYNXER_BASELINE_ISA=${{ matrix.baseline_isa }}
       - name: Test Lynxer on Linux
         run: make testLynxer
-      - name: Build and test the Rust Lynxer port on Linux
-        run: |
-          cargo build --release --manifest-path rust-lynxer/Cargo.toml
-          cargo test --manifest-path rust-lynxer/Cargo.toml
-          python3 rust-lynxer/parity.py
       - name: Test ARM64 syscalls
         run: |
           if [ "$(uname -m)" = aarch64 ]; then
@@ -115,17 +108,6 @@ jobs:
           name: lynxer-arch-${{ matrix.package_arch }}
           path: dist/lynxer-*.zip
           if-no-files-found: error
-      - name: Build and test Bobcat on Linux
-        run: |
-          make buildBobcat
-          make testBobcat
-          make checkBobcat
-      - name: Upload Linux Bobcat binary
-        uses: actions/upload-artifact@v7
-        with:
-          name: bobcat-${{ matrix.target }}
-          path: bobcat/target/release/bobcat
-          if-no-files-found: error
       - name: Build, test, and check Wynxer on Linux
         run: |
           make buildWynxer
@@ -139,7 +121,7 @@ jobs:
           if-no-files-found: error
 
   build-windows:
-    name: Build all products on ${{ matrix.target }}
+    name: Lynxer, Wynxer and installer on ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
@@ -177,24 +159,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Bobcat and Wynxer use the native Windows MSVC Rust toolchain. Build
-      # them before adding the separate MSYS2 GNU/Clang toolchain used by Lynxer.
+      # Wynxer uses the native Windows MSVC Rust toolchain. Build it before
+      # adding the separate MSYS2 GNU/Clang toolchain used by Lynxer.
       - name: Set up native Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Cache native Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            bobcat -> target
             wynxer -> target
-      - name: Build and test Bobcat on Windows
-        shell: pwsh
-        run: |
-          cargo build --release --workspace --manifest-path bobcat/Cargo.toml
-          cargo test --workspace --manifest-path bobcat/Cargo.toml
-          cargo check --workspace --manifest-path bobcat/Cargo.toml
-          cargo build --release --manifest-path rust-lynxer/Cargo.toml
-          cargo test --manifest-path rust-lynxer/Cargo.toml
       - name: Build and test Wynxer on Windows
         shell: pwsh
         run: |
@@ -344,18 +317,118 @@ jobs:
           name: lynxer-parity-${{ matrix.target }}
           path: dist/parity-${{ matrix.target }}.txt
           if-no-files-found: warn
-      - name: Upload Windows Bobcat binary
-        uses: actions/upload-artifact@v7
-        with:
-          name: bobcat-${{ matrix.target }}
-          path: bobcat/target/release/bobcat.exe
-          if-no-files-found: error
       - name: Upload Windows Wynxer binary
         uses: actions/upload-artifact@v7
         with:
           name: wynxer-${{ matrix.target }}
           path: wynxer/target/release/wynxer.exe
           if-no-files-found: error
+
+  build-bobcat:
+    name: Bobcat on ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runs_on: ubuntu-24.04
+          - target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+          - target: windows-amd64
+            runs_on: windows-latest
+          - target: windows-arm64
+            runs_on: windows-11-arm
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bobcat -> target
+      - name: Build, test and check Bobcat on Linux
+        if: runner.os == 'Linux'
+        run: |
+          make buildBobcat
+          make testBobcat
+          make checkBobcat
+      - name: Build, test and check Bobcat on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release --workspace --manifest-path bobcat/Cargo.toml
+          cargo test --workspace --manifest-path bobcat/Cargo.toml
+          cargo check --workspace --manifest-path bobcat/Cargo.toml
+      - name: Upload Bobcat binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: bobcat-${{ matrix.target }}
+          path: ${{ runner.os == 'Windows' && 'bobcat/target/release/bobcat.exe' || 'bobcat/target/release/bobcat' }}
+          if-no-files-found: error
+
+  build-rust-lynxer-linux:
+    name: Rust Lynxer on ${{ matrix.target }}
+    needs: build-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runs_on: ubuntu-24.04
+          - target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-lynxer -> target
+      - name: Download the C++ interpreter runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: lynxer-${{ matrix.target }}
+          path: .
+      - name: Restore the interpreter's executable bit
+        run: chmod +x lynxer/lynxer
+      - name: Build the native-module fixture library
+        run: make lynxer/examples/native_signatures.so
+      - name: Build and test the Rust interpreter, then check parity
+        run: |
+          cargo build --release --manifest-path rust-lynxer/Cargo.toml
+          cargo test --manifest-path rust-lynxer/Cargo.toml
+          python3 rust-lynxer/parity.py
+
+  build-rust-lynxer-windows:
+    name: Rust Lynxer on ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-amd64
+            runs_on: windows-latest
+          - target: windows-arm64
+            runs_on: windows-11-arm
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-lynxer -> target
+      - name: Build and test the Rust interpreter
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path rust-lynxer/Cargo.toml
+          cargo test --manifest-path rust-lynxer/Cargo.toml
 
   native-module-msvc:
     name: MSVC native-module check on ${{ matrix.target }}
@@ -399,7 +472,7 @@ jobs:
   publish-release:
     name: Publish Lynxer, Bobcat and Wynxer
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ build-linux, build-windows, native-module-msvc ]
+    needs: [ build-linux, build-windows, build-bobcat, build-rust-lynxer-linux, build-rust-lynxer-windows, native-module-msvc ]
     runs-on: ubuntu-latest
     permissions:
       actions: read
