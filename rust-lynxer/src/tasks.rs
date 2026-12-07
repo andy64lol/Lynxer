@@ -8,7 +8,9 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+#[cfg(unix)]
 use std::rc::Rc;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use crate::error::Diagnostic;
@@ -30,6 +32,7 @@ struct Task {
     result: Option<Value>,
 }
 
+#[cfg(unix)]
 struct Registration {
     fd: libc::c_int,
     mask: libc::c_short,
@@ -37,6 +40,7 @@ struct Registration {
     token: String,
 }
 
+#[cfg(unix)]
 #[derive(Clone)]
 struct Timer {
     deadline: Instant,
@@ -44,6 +48,7 @@ struct Timer {
     token: String,
 }
 
+#[cfg(unix)]
 struct Wakeup {
     poll: i64,
     read: libc::c_int,
@@ -51,6 +56,7 @@ struct Wakeup {
     token: String,
 }
 
+#[cfg(unix)]
 struct Poll {
     registrations: HashMap<libc::c_int, Registration>,
     timers: Vec<i64>,
@@ -59,6 +65,10 @@ struct Poll {
 
 thread_local! {
     static TASKS: RefCell<HashMap<i64, Task>> = RefCell::new(HashMap::new());
+}
+
+#[cfg(unix)]
+thread_local! {
     static POLLS: RefCell<HashMap<i64, Poll>> = RefCell::new(HashMap::new());
     static TIMERS: RefCell<HashMap<i64, Timer>> = RefCell::new(HashMap::new());
     static WAKEUPS: RefCell<HashMap<i64, Wakeup>> = RefCell::new(HashMap::new());
@@ -68,6 +78,7 @@ fn fail(message: impl Into<String>, line: i32, column: i32) -> Diagnostic {
     Diagnostic::new(message, line, column)
 }
 
+#[cfg(unix)]
 fn as_str(value: &Value) -> Option<&str> {
     match value {
         Value::Str(text) | Value::Char(text) => Some(text),
@@ -98,6 +109,7 @@ fn next_handle(kind: TaskKind) -> i64 {
     })
 }
 
+#[cfg(unix)]
 fn next_async_handle() -> i64 {
     let mut handle = 3_000_000i64;
     POLLS.with(|polls| {
@@ -279,6 +291,7 @@ pub fn finish_task(handle: i64, result: Option<Value>, error: Option<String>) {
     });
 }
 
+#[cfg(unix)]
 fn resource_fd(value: &Value, operation: &str, line: i32, column: i32) -> Result<libc::c_int, Diagnostic> {
     if let Some(fd) = crate::filesystem::resource_fd(value) {
         return Ok(fd);
@@ -293,6 +306,7 @@ fn resource_fd(value: &Value, operation: &str, line: i32, column: i32) -> Result
     ))
 }
 
+#[cfg(unix)]
 fn events_mask(value: &Value, operation: &str, line: i32, column: i32) -> Result<(libc::c_short, String), Diagnostic> {
     let Some(text) = as_str(value) else {
         return Err(fail(
@@ -313,6 +327,7 @@ fn events_mask(value: &Value, operation: &str, line: i32, column: i32) -> Result
     }
 }
 
+#[cfg(unix)]
 fn require_poll(value: &Value, operation: &str, line: i32, column: i32) -> Result<i64, Diagnostic> {
     let Some(handle) = as_int(value) else {
         return Err(fail(
@@ -332,6 +347,7 @@ fn require_poll(value: &Value, operation: &str, line: i32, column: i32) -> Resul
     Ok(handle)
 }
 
+#[cfg(unix)]
 fn json_event(kind: &str, token: &str, fd: i32, events: &str) -> String {
     let escaped = token.replace('\\', "\\\\").replace('"', "\\\"");
     let mut result = format!("{{\"kind\":\"{kind}\",\"token\":\"{escaped}\"");
@@ -350,6 +366,7 @@ fn json_event(kind: &str, token: &str, fd: i32, events: &str) -> String {
 }
 
 /// Wait for poll events and return them as JSON strings.
+#[cfg(unix)]
 pub fn wait_values(
     handle: i64,
     timeout_ms: i64,
@@ -494,6 +511,7 @@ pub fn wait_values(
     Ok(Value::List(Rc::new(events.into_iter().map(Value::Str).collect())))
 }
 
+#[cfg(unix)]
 fn poll_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if !args.is_empty() {
         return Err(fail("asyncPollCreate() expects no arguments", line, column));
@@ -512,6 +530,7 @@ fn poll_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
     Ok(Value::Int(handle))
 }
 
+#[cfg(unix)]
 fn poll_register(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     const USAGE: &str =
         "asyncPollRegister(poll, resource, events, token) expects four arguments";
@@ -544,6 +563,7 @@ fn poll_register(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
     })
 }
 
+#[cfg(unix)]
 fn poll_modify(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     const USAGE: &str =
         "asyncPollModify(poll, resource, events, token) expects four arguments";
@@ -569,6 +589,7 @@ fn poll_modify(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
     })
 }
 
+#[cfg(unix)]
 fn poll_remove(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if args.len() != 2 {
         return Err(fail(
@@ -589,6 +610,7 @@ fn poll_remove(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
     })
 }
 
+#[cfg(unix)]
 fn poll_wait(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if !(1..=3).contains(&args.len()) {
         return Err(fail(
@@ -611,6 +633,7 @@ fn poll_wait(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic
     wait_values(handle, timeout, maximum, line, column)
 }
 
+#[cfg(unix)]
 fn poll_close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if args.len() != 1 {
         return Err(fail(
@@ -637,6 +660,7 @@ fn poll_close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
     Ok(Value::Int(0))
 }
 
+#[cfg(unix)]
 fn timer_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     const USAGE: &str =
         "asyncTimerCreate(poll, milliseconds, token, repeat_ms?) expects three or four arguments";
@@ -672,6 +696,7 @@ fn timer_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
     Ok(Value::Int(timer_handle))
 }
 
+#[cfg(unix)]
 fn timer_cancel(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if args.len() != 1 {
         return Err(fail(
@@ -704,6 +729,7 @@ fn timer_cancel(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
     Ok(Value::Int(0))
 }
 
+#[cfg(unix)]
 fn wakeup_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if args.len() != 2 || as_str(&args[1]).is_none() {
         return Err(fail(
@@ -742,6 +768,7 @@ fn wakeup_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
     Ok(Value::Int(wakeup_handle))
 }
 
+#[cfg(unix)]
 fn wakeup_signal(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if args.len() != 1 {
         return Err(fail(
@@ -788,6 +815,7 @@ fn wakeup_signal(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
     Ok(Value::Int(0))
 }
 
+#[cfg(unix)]
 fn wakeup_close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     if args.len() != 1 {
         return Err(fail(
@@ -825,20 +853,55 @@ fn wakeup_close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
 
 /// Dispatch non-callback task builtins, returning `None` for other names.
 pub fn call(name: &str, args: &[Value], line: i32, column: i32) -> Result<Option<Value>, Diagnostic> {
+    // The async polling primitives are built on `poll(2)` and pipes. The C++
+    // reference lists them as unsupported on non-POSIX hosts; keep that
+    // behaviour instead of silently returning a different result.
+    #[cfg(not(unix))]
+    if matches!(
+        name,
+        "asyncPollCreate"
+            | "asyncPollRegister"
+            | "asyncPollModify"
+            | "asyncPollRemove"
+            | "asyncPollWait"
+            | "asyncPollClose"
+            | "asyncTimerCreate"
+            | "asyncTimerCancel"
+            | "asyncWakeupCreate"
+            | "asyncWakeupSignal"
+            | "asyncWakeupClose"
+    ) {
+        return Err(fail(
+            format!("{name}() is not supported in Lynxer yet"),
+            line,
+            column,
+        ));
+    }
     let value = match name {
         "nativeThreadIsAlive" => thread_alive(args, line, column)?,
         "nativeThreadStatus" => thread_status(args, line, column)?,
         "nativeThreadDetach" => thread_detach(args, line, column)?,
+        #[cfg(unix)]
         "asyncPollCreate" => poll_create(args, line, column)?,
+        #[cfg(unix)]
         "asyncPollRegister" => poll_register(args, line, column)?,
+        #[cfg(unix)]
         "asyncPollModify" => poll_modify(args, line, column)?,
+        #[cfg(unix)]
         "asyncPollRemove" => poll_remove(args, line, column)?,
+        #[cfg(unix)]
         "asyncPollWait" => poll_wait(args, line, column)?,
+        #[cfg(unix)]
         "asyncPollClose" => poll_close(args, line, column)?,
+        #[cfg(unix)]
         "asyncTimerCreate" => timer_create(args, line, column)?,
+        #[cfg(unix)]
         "asyncTimerCancel" => timer_cancel(args, line, column)?,
+        #[cfg(unix)]
         "asyncWakeupCreate" => wakeup_create(args, line, column)?,
+        #[cfg(unix)]
         "asyncWakeupSignal" => wakeup_signal(args, line, column)?,
+        #[cfg(unix)]
         "asyncWakeupClose" => wakeup_close(args, line, column)?,
         _ => return Ok(None),
     };

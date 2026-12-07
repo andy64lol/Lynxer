@@ -489,8 +489,9 @@ mod dynlib {
     pub(crate) unsafe fn lookup_symbol(library: *mut c_void, symbol: *const c_char) -> *mut c_void {
         let library = &*(library as *mut Library);
         unsafe {
-            match library.get(symbol as *const u8) {
-                Ok(symbol_ptr) => symbol_ptr.as_ptr(),
+            let name = CStr::from_ptr(symbol).to_bytes();
+            match library.get::<*mut c_void>(name) {
+                Ok(symbol_ptr) => *symbol_ptr,
                 Err(_) => std::ptr::null_mut(),
             }
         }

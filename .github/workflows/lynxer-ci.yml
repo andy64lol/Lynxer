@@ -393,9 +393,20 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: lynxer-${{ matrix.target }}
-          path: .
-      - name: Restore the interpreter's executable bit
-        run: chmod +x lynxer/lynxer
+          path: dist/lynxer-runtime
+      - name: Install the C++ interpreter runtime
+        # The artifact preserves the paths relative to `lynxer/`, so it holds a
+        # `lynxer` file at its root. Extract it outside the checkout (a file
+        # named `lynxer` cannot be written over the source directory) and copy
+        # the pieces the parity harness needs into place.
+        run: |
+          cp dist/lynxer-runtime/lynxer lynxer/lynxer
+          cp dist/lynxer-runtime/lynxer.config lynxer/lynxer.config
+          cp dist/lynxer-runtime/liblynxer.so lynxer/liblynxer.so
+          cp dist/lynxer-runtime/lynxer.h lynxer/lynxer.h
+          cp dist/lynxer-runtime/ffi_abi.h lynxer/ffi_abi.h
+          cp -f dist/lynxer-runtime/stdlib/*.so lynxer/stdlib/
+          chmod +x lynxer/lynxer
       - name: Build the native-module fixture library
         run: make lynxer/examples/native_signatures.so
       - name: Build and test the Rust interpreter, then check parity

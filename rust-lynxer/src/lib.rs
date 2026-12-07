@@ -15,6 +15,13 @@ pub mod interp;
 pub mod memory;
 pub mod module;
 pub mod native_module;
+// The managed networking built-ins are POSIX sockets. The C++ reference marks
+// them unsupported on non-POSIX hosts, so the port exposes a matching stub
+// there instead of failing to compile.
+#[cfg(unix)]
+pub mod network;
+#[cfg(not(unix))]
+#[path = "network_windows.rs"]
 pub mod network;
 pub mod native;
 pub mod ops;

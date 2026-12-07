@@ -2784,6 +2784,13 @@ impl<'a> Interpreter<'a> {
                 }
                 Ok(Value::List(std::rc::Rc::new(results)))
             }
+            #[cfg(not(unix))]
+            "asyncPollDispatch" => Err(Diagnostic::new(
+                "asyncPollDispatch() is not supported in Lynxer yet",
+                line,
+                column,
+            )),
+            #[cfg(unix)]
             "asyncPollDispatch" => {
                 if !(2..=4).contains(&arguments.len())
                     || !matches!(arguments[1], Value::Function(_))
@@ -3673,6 +3680,7 @@ fn compound_operator(operator: &str) -> Option<&'static str> {
     }
 }
 
+#[cfg(unix)]
 fn as_task_int(value: &Value) -> Option<i64> {
     match value {
         Value::Int(number) => Some(*number),
