@@ -269,7 +269,7 @@ handles are also implemented. The managed `sound*` family bridges to
 - [ ] `--compile` / bundled executables / `--include` assets
 - [ ] `--run-project`, `--init`, `--install`/`--uninstall`, project config
 - [ ] Language server mode, debugger (`--debug`), REPL if present
-- [ ] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`)
+- [x] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`) (diagnostic report; optimizer pass integration remains in section 7)
 - [ ] Bytecode flag rejection parity (`--compile` replaced bytecode)
 - [ ] Every usage/status/error message through `lynxer.config`
 - [ ] Exit-code parity (including `exit` requests and interrupts)

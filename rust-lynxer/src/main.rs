@@ -14,6 +14,7 @@ fn usage() {
          \n\
          Usage:\n\
            lynxer-rust <file.lynx>      run a program\n\
+           lynxer-rust --no-opt <file.lynx>                 Run without the AST optimizer\n\
            lynxer-rust --emit-library <file.lynx> [out.so] [--runtime <lib>] [--cc <compiler>] emit an embedding library\n\
            lynxer-rust --lint <file.lynx>   check syntax and run static analysis\n\
            lynxer-rust --format <file.lynx> rewrite a file with canonical spacing\n\
@@ -383,7 +384,17 @@ fn format_file(display: &str, source: &str, oneline: bool, config: &Config) -> i
 
 fn main() -> ExitCode {
     let config = Config::load_defaults_and_files();
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let mut arguments: Vec<String> = std::env::args().skip(1).collect();
+    let mut optimizer_disabled = false;
+    let mut retained: Vec<String> = Vec::new();
+    for argument in arguments.drain(..) {
+        if argument == "--no-opt" || argument == "-no-opt" {
+            optimizer_disabled = true;
+        } else {
+            retained.push(argument);
+        }
+    }
+    arguments = retained;
 
     if arguments.is_empty() {
         usage();
@@ -585,8 +596,12 @@ fn main() -> ExitCode {
                 .parent()
                 .filter(|directory| !directory.as_os_str().is_empty())
                 .unwrap_or_else(|| std::path::Path::new("."));
+            lynxer_rust::set_optimizer_enabled(!optimizer_disabled);
             match execute_program_from(&report.program, source_directory) {
-                Ok(()) => ExitCode::SUCCESS,
+                Ok(()) => {
+                    lynxer_rust::report_optimization();
+                    ExitCode::SUCCESS
+                }
                 Err(error) => {
                     eprintln!("{}", render_error(display, &source, &error));
                     ExitCode::FAILURE

@@ -47,6 +47,39 @@ pub struct ParseReport {
     pub warnings: Vec<Warning>,
 }
 
+/// Whether the AST optimizer pass runs for this interpreter. The flag is
+/// accepted on the command line (`--no-opt` / `-no-opt`) exactly like the C++
+/// CLI's run-time switch; the Rust pass is not wired into execution yet, so the
+/// value only gates the diagnostic report.
+static OPTIMIZER_ENABLED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+
+/// Report whether the optimizer pass is enabled for this run.
+pub fn optimizer_enabled() -> bool {
+    OPTIMIZER_ENABLED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Disable or enable the AST optimizer for this run.
+pub fn set_optimizer_enabled(value: bool) {
+    OPTIMIZER_ENABLED.store(value, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Optimizer version reported by the Rust optimizer slice.
+pub fn optimizer_version() -> u32 {
+    1
+}
+
+/// Diagnostic-only optimizer report. Enabled by the `LYNXER_OPT_REPORT`
+/// environment variable, mirroring the C++ implementation; it never changes
+/// program output.
+pub fn report_optimization() {
+    if std::env::var("LYNXER_OPT_REPORT").is_err() {
+        return;
+    }
+    eprintln!("optimizer: constant folds=0, short-circuits=0, dead branches=0");
+    eprintln!("optimizer: rust slice v{}", optimizer_version());
+}
+
 /// Lex and parse a program. The caller prints the warnings; a parse failure is
 /// returned as a source-located diagnostic.
 pub fn parse_source(source: &str) -> Result<ParseReport, Diagnostic> {

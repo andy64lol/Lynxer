@@ -1362,3 +1362,41 @@ fn validate_executeable_runs_the_self_check() {
         stdout(&output)
     );
 }
+
+#[test]
+fn no_opt_is_accepted_and_reports_when_enabled() {
+    let path = tool_path("opt");
+    std::fs::write(&path, "fn setup(){}\nfn main(){ println(\"hello\"); }\n").expect("write fixture");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--no-opt")
+        .arg(&path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("run with --no-opt");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(stdout(&output).contains("hello"), "stdout: {}", stdout(&output));
+
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg(&path)
+        .env("LYNXER_OPT_REPORT", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("run with LYNXER_OPT_REPORT");
+    let _ = std::fs::remove_file(&path);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stderr(&output).contains("optimizer: constant folds=0"),
+        "stderr: {}",
+        stderr(&output)
+    );
+    assert!(
+        stderr(&output).contains("optimizer: rust slice v1"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
