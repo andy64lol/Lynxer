@@ -4769,6 +4769,12 @@ struct NativeThreadEntry {
     bool alive = false;
     bool detached = false;
     std::int64_t handle = 0;
+    // Set once the worker is done with its interpreter callback. Detached
+    // workers cannot be joined, so the interpreter's exit path waits on this
+    // instead of joining them.
+    std::atomic<bool> done{false};
+    std::mutex doneMutex;
+    std::condition_variable doneCV;
 };
 
 std::unordered_map<std::int64_t, std::shared_ptr<NativeThreadEntry>>&
@@ -4881,6 +4887,13 @@ Value builtinNativeThreadStart(const std::vector<Value>& args, Environment& envi
                 std::lock_guard<std::mutex> guard(nativeThreadsMutex());
                 nativeThreads().erase(entry->handle);
             }
+            // Publish completion so a detached worker can be awaited without
+            // being joined.
+            {
+                std::lock_guard<std::mutex> doneGuard(entry->doneMutex);
+                entry->done = true;
+            }
+            entry->doneCV.notify_all();
         }
     });
 
@@ -6626,20 +6639,36 @@ void joinNativeThreadsAtExitInternal() {
     {
         std::lock_guard<std::mutex> guard(nativeThreadsMutex());
         for (const auto& pair : nativeThreads()) {
-            if (!pair.second->detached) {
-                pending.push_back(pair);
-            }
+            // Keep detached workers here too: they cannot be joined, but the
+            // interpreter may not tear the environment down while they still
+            // hold a callback into it.
+            pending.push_back(pair);
         }
     }
     for (const auto& pair : pending) {
-        if (pair.second->detached) {
-            continue;
+        if (!pair.second->detached) {
+            unlockInterpreter();
+            if (pair.second->worker.joinable()) {
+                pair.second->worker.join();
+            }
+            lockInterpreter();
         }
+        // Joined workers are released by join() above; detached workers are
+        // released by their own completion flag. Always drop the interpreter
+        // lock before waiting: a detached worker has to take it to finish its
+        // callback, so waiting while holding it deadlocks the pair.
         unlockInterpreter();
-        if (pair.second->worker.joinable()) {
-            pair.second->worker.join();
+        {
+            std::unique_lock<std::mutex> doneLock(pair.second->doneMutex);
+            if (!pair.second->done.load(std::memory_order_acquire)) {
+                pair.second->doneCV.wait(
+                    doneLock,
+                    [&pair] { return pair.second->done.load(std::memory_order_acquire); });
+            }
         }
-        lockInterpreter();
+        if (!pair.second->detached) {
+            lockInterpreter();
+        }
         std::lock_guard<std::mutex> guard(nativeThreadsMutex());
         nativeThreads().erase(pair.first);
     }
