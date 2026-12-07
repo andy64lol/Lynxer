@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-linux:
-    name: Lynxer, Wynxer and packages on ${{ matrix.target }}
+    name: Lynxer and packages on ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +35,6 @@ jobs:
         with:
           workspaces: |
             lynxer/rust -> ../build/rust
-            wynxer -> target
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -108,20 +107,9 @@ jobs:
           name: lynxer-arch-${{ matrix.package_arch }}
           path: dist/lynxer-*.zip
           if-no-files-found: error
-      - name: Build, test, and check Wynxer on Linux
-        run: |
-          make buildWynxer
-          make testWynxer
-          make checkWynxer
-      - name: Upload Linux Wynxer binary
-        uses: actions/upload-artifact@v7
-        with:
-          name: wynxer-${{ matrix.target }}
-          path: wynxer/target/release/wynxer
-          if-no-files-found: error
 
   build-windows:
-    name: Lynxer, Wynxer and installer on ${{ matrix.target }}
+    name: Lynxer and installer on ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
@@ -159,25 +147,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Wynxer uses the native Windows MSVC Rust toolchain. Build it before
-      # adding the separate MSYS2 GNU/Clang toolchain used by Lynxer.
-      - name: Set up native Rust
-        uses: dtolnay/rust-toolchain@stable
-      - name: Cache native Rust dependencies
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            wynxer -> target
-      - name: Build and test Wynxer on Windows
-        shell: pwsh
-        run: |
-          cargo build --release --manifest-path wynxer/Cargo.toml
-          cargo test --manifest-path wynxer/Cargo.toml
-          cargo check --manifest-path wynxer/Cargo.toml
-          $version = & wynxer/target/release/wynxer.exe --version
-          if ($LASTEXITCODE -ne 0) { throw 'Wynxer version check failed' }
-          $count = (& wynxer/target/release/wynxer.exe elements | Measure-Object -Line).Lines
-          if ($count -ne 56) { throw "expected 56 element kinds, got $count" }
       - name: Set up MSYS2 for Lynxer
         uses: msys2/setup-msys2@v2
         with:
@@ -317,12 +286,6 @@ jobs:
           name: lynxer-parity-${{ matrix.target }}
           path: dist/parity-${{ matrix.target }}.txt
           if-no-files-found: warn
-      - name: Upload Windows Wynxer binary
-        uses: actions/upload-artifact@v7
-        with:
-          name: wynxer-${{ matrix.target }}
-          path: wynxer/target/release/wynxer.exe
-          if-no-files-found: error
 
   build-bobcat:
     name: Bobcat on ${{ matrix.target }}
@@ -366,6 +329,54 @@ jobs:
         with:
           name: bobcat-${{ matrix.target }}
           path: ${{ runner.os == 'Windows' && 'bobcat/target/release/bobcat.exe' || 'bobcat/target/release/bobcat' }}
+          if-no-files-found: error
+
+  build-wynxer:
+    name: Wynxer on ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runs_on: ubuntu-24.04
+          - target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+          - target: windows-amd64
+            runs_on: windows-latest
+          - target: windows-arm64
+            runs_on: windows-11-arm
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wynxer -> target
+      - name: Build, test and check Wynxer on Linux
+        if: runner.os == 'Linux'
+        run: |
+          make buildWynxer
+          make testWynxer
+          make checkWynxer
+      - name: Build, test and check Wynxer on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path wynxer/Cargo.toml
+          cargo test --manifest-path wynxer/Cargo.toml
+          cargo check --manifest-path wynxer/Cargo.toml
+          $version = & wynxer/target/release/wynxer.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'Wynxer version check failed' }
+          $count = (& wynxer/target/release/wynxer.exe elements | Measure-Object -Line).Lines
+          if ($count -ne 56) { throw "expected 56 element kinds, got $count" }
+      - name: Upload Wynxer binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: wynxer-${{ matrix.target }}
+          path: ${{ runner.os == 'Windows' && 'wynxer/target/release/wynxer.exe' || 'wynxer/target/release/wynxer' }}
           if-no-files-found: error
 
   build-rust-lynxer-linux:
@@ -483,7 +494,7 @@ jobs:
   publish-release:
     name: Publish Lynxer, Bobcat and Wynxer
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ build-linux, build-windows, build-bobcat, build-rust-lynxer-linux, build-rust-lynxer-windows, native-module-msvc ]
+    needs: [ build-linux, build-windows, build-bobcat, build-wynxer, build-rust-lynxer-linux, build-rust-lynxer-windows, native-module-msvc ]
     runs-on: ubuntu-latest
     permissions:
       actions: read
