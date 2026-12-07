@@ -342,6 +342,28 @@ handles are also implemented. The managed `sound*` family bridges to
       (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/bench.py`,
       `make benchRustLynxer`)
 
+## 10. Parity
+
+Goal: reduce `rust-lynxer/allowlist.json` to zero by making Rust match C++
+behavior (or by proving a divergence is intentional and documented).
+
+- [ ] Triage each allowlisted fixture and classify root cause (parser, runtime,
+      stdlib/native module, diagnostics, platform/graphics, argument handling)
+- [ ] Fix `testPathImport.lynx` (support `exec(...)` arguments / codeblock
+      parameter binding in Rust)
+- [ ] Fix `macros.lynx` and remaining macro/codeblock edge cases
+- [ ] Fix `program_args.lynx` argv parity (strip interpreter path to match C++)
+- [ ] Fix diagnostics/source attribution parity (`exceptionInfo()` module name)
+- [ ] Fix `tuple_rebinding.lynx` and value-semantics edge cases
+- [ ] Fix native/FFI aggregate and syscall fixture parity (`native_aggregate.lynx`,
+      `lowlevel_*`, `amd64Syscalls.lynx`, `arm64Syscalls.lynx`,
+      `syscall_extended.lynx`, `syscall_io_uring.lynx`)
+- [ ] Fix Windows API fixtures parity (`winapi.lynx`, `winapi_pipe.lynx`,
+      `winreg_basic.lynx`) on supported hosts/CI
+- [ ] Fix graphics/game fixture parity (`gui_graphics_window.lynx`,
+      `gui_game_window.lynx`, `stdlib_graphics.lynx`) or document host limits
+- [ ] Remove stale allowlist entries as fixtures pass and keep parity green
+
 ## Known divergences
 
 These are deliberate until the corresponding item lands; none of them silently
