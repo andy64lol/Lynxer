@@ -11,7 +11,9 @@ pub mod builtins;
 pub mod error;
 pub mod ffi;
 pub mod filesystem;
+pub mod formatter;
 pub mod interp;
+pub mod lint;
 pub mod memory;
 pub mod module;
 pub mod native_module;
@@ -31,6 +33,7 @@ pub mod sound;
 pub mod sync;
 pub mod tasks;
 pub mod types;
+pub mod validate;
 pub mod value;
 
 use lynxer_lexer::Lexer;
@@ -103,6 +106,59 @@ pub fn parse_library_from(
         program: output.program,
         warnings: output.warnings,
     })
+}
+
+/// Parse a module and always return the warnings, even when parsing fails.
+///
+/// CLI tools print parser warnings as they are produced, so a later syntax
+/// error must not hide the deprecation and missing-`setup` messages collected
+/// before it.
+pub fn parse_library_with_warnings(
+    source: &str,
+    source_path: &std::path::Path,
+) -> (Vec<Warning>, Result<ParseReport, Diagnostic>) {
+    parse_reporting(source, source_path, false)
+}
+
+/// Parse an entry-point program and always return the warnings, even when
+/// parsing fails.
+pub fn parse_source_with_warnings(
+    source: &str,
+    source_path: &std::path::Path,
+) -> (Vec<Warning>, Result<ParseReport, Diagnostic>) {
+    parse_reporting(source, source_path, true)
+}
+
+fn parse_reporting(
+    source: &str,
+    source_path: &std::path::Path,
+    require_main: bool,
+) -> (Vec<Warning>, Result<ParseReport, Diagnostic>) {
+    let tokens = match Lexer::new(source).scan() {
+        Ok(tokens) => tokens,
+        Err(error) => {
+            return (
+                Vec::new(),
+                Err(Diagnostic::new(error.message, error.line, error.column)),
+            )
+        }
+    };
+    let (result, mut warnings) = parser::Parser::new(tokens)
+        .with_source_path(source_path)
+        .parse_reporting(require_main);
+    match result {
+        Ok(output) => {
+            warnings.extend(output.warnings);
+            (
+                warnings,
+                Ok(ParseReport {
+                    program: output.program,
+                    warnings: Vec::new(),
+                }),
+            )
+        }
+        Err(error) => (warnings, Err(error)),
+    }
 }
 
 /// Run an already-parsed program, using stdin/stdout like the C++ interpreter.

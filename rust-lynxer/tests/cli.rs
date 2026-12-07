@@ -1254,3 +1254,111 @@ fn managed_sound_builtins_match_the_cpp_fixture() {
     assert!(stderr(&output).is_empty(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output), std::fs::read_to_string(expected).unwrap());
 }
+
+fn tool_path(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "lynxer-rust-tool-{}-{}-{}.lynx",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst),
+        name
+    ))
+}
+
+fn run_flag(flag: &str, path: &PathBuf) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg(flag)
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("run tool flag")
+}
+
+#[test]
+fn format_rewrites_source_with_canonical_spacing() {
+    let path = tool_path("format");
+    std::fs::write(
+        &path,
+        "fn setup(){}\nfn main(){\nint  x=1+2;println(x);\n}\n",
+    )
+    .expect("write fixture");
+    let output = run_flag("--format", &path);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), format!("Formatted {}\n", path.display()));
+    let formatted = std::fs::read_to_string(&path).expect("read formatted");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(
+        formatted,
+        "fn setup() {\n}\nfn main() {\n    int x = 1 + 2;\n    println(x);\n}\n"
+    );
+}
+
+#[test]
+fn format_oneline_collapses_the_file() {
+    let path = tool_path("oneline");
+    std::fs::write(
+        &path,
+        "fn setup(){\n}\nfn main(){\n println(\"hi\");\n}\n",
+    )
+    .expect("write fixture");
+    let output = run_flag("--format-oneline", &path);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let formatted = std::fs::read_to_string(&path).expect("read formatted");
+    let _ = std::fs::remove_file(&path);
+    assert!(!formatted.contains('\n') || formatted.ends_with('\n'));
+    assert!(formatted.trim_end().contains("println(\"hi\");"));
+}
+
+#[test]
+fn lint_reports_unused_variables_and_type_mismatches() {
+    let path = tool_path("lint");
+    std::fs::write(
+        &path,
+        "fn setup(){}\nfn main(){\n    int unused = 1;\n    str bad = 1;\n}\n",
+    )
+    .expect("write fixture");
+    let output = run_flag("--lint", &path);
+    let _ = std::fs::remove_file(&path);
+    assert!(!output.status.success());
+    let errors = stderr(&output);
+    assert!(
+        errors.contains("warning[LE027 lintUnusedVariable]: unused variable 'unused'"),
+        "stderr: {errors}"
+    );
+    assert!(
+        errors.contains("error[LE024 lintTypeMismatch]"),
+        "stderr: {errors}"
+    );
+}
+
+#[test]
+fn lint_requires_an_entry_point_like_the_reference() {
+    let path = tool_path("lint_no_main");
+    std::fs::write(&path, "fn setup(){}\nfn helper(){}\n").expect("write fixture");
+    let output = run_flag("--lint", &path);
+    let _ = std::fs::remove_file(&path);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("[LE036 mainFunctionMissing] program must define fn main()"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn validate_executeable_runs_the_self_check() {
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--validate-executeable")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("run validator");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stdout(&output).contains("validator: 20 checks, 0 failure(s)"),
+        "stdout: {}",
+        stdout(&output)
+    );
+}

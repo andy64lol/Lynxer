@@ -1113,6 +1113,14 @@ impl<'a> Interpreter<'a> {
                 Err(error) => {
                     if let Some(function) = self.resolve_function(name) {
                         Ok(self.make_function_value(function))
+                    } else if crate::builtins::is_builtin_name(name) {
+                        // A builtin is a call target, not a value: name it
+                        // precisely instead of reporting an unknown variable.
+                        Err(Diagnostic::new(
+                            format!("builtin '{name}' cannot be used as a value"),
+                            *line,
+                            *column,
+                        ))
                     } else {
                         Err(error)
                     }

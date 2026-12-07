@@ -151,6 +151,9 @@ pub fn code_name(message: &str) -> String {
     if starts("unknown class") {
         return "classUnknown".to_string();
     }
+    if starts("unknown macro") {
+        return "macroUnknown".to_string();
+    }
     if starts("expected ") {
         return "parserExpected".to_string();
     }
@@ -199,8 +202,26 @@ pub fn code_name(message: &str) -> String {
     if has("function declarations are deprecated") {
         return "deprecatedFunctionDeclaration".to_string();
     }
+    if has("'global.' prefix is deprecated") {
+        return "deprecatedGlobalPrefix".to_string();
+    }
     if has(" is deprecated; use ") {
         return "deprecatedOperator".to_string();
+    }
+    if has("unused parameter") {
+        return "lintUnusedParameter".to_string();
+    }
+    if has("unused variable") {
+        return "lintUnusedVariable".to_string();
+    }
+    if message == "unreachable statement" {
+        return "lintUnreachableStatement".to_string();
+    }
+    if has("converts '") {
+        return "lintConversionMayLoseInformation".to_string();
+    }
+    if has("cannot be assigned to '") {
+        return "lintTypeMismatch".to_string();
     }
     if starts("cannot access field of none") {
         return "fieldAccessOnNone".to_string();

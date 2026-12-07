@@ -265,7 +265,7 @@ handles are also implemented. The managed `sound*` family bridges to
 
 ## 6. CLI parity (`src/main.rs` vs `shell.cpp`)
 
-- [ ] `--lint`, `--format`, `--format-oneline`, `--validate-executeable`
+- [x] `--lint`, `--format`, `--format-oneline`, `--validate-executeable`
 - [ ] `--compile` / bundled executables / `--include` assets
 - [ ] `--run-project`, `--init`, `--install`/`--uninstall`, project config
 - [ ] Language server mode, debugger (`--debug`), REPL if present

@@ -2,7 +2,11 @@ use std::process::ExitCode;
 
 use lynxer_config::Config;
 use lynxer_lexer::{Lexer, TokenKind};
-use lynxer_rust::{execute_program_from, parse_source_from, render_error, render_warning};
+use lynxer_rust::{
+    execute_program_from, parse_source_from, parse_source_with_warnings, render_error,
+    render_warning,
+};
+use lynxer_rust::{formatter, lint, validate};
 
 fn usage() {
     println!(
@@ -10,7 +14,11 @@ fn usage() {
          \n\
          Usage:\n\
            lynxer-rust <file.lynx>      run a program\n\
-           lynxer-rust --emit-library <file.lynx> [out.so] [--runtime <lib>] [--cc <compiler>] emit an embedding library\n\\
+           lynxer-rust --emit-library <file.lynx> [out.so] [--runtime <lib>] [--cc <compiler>] emit an embedding library\n\
+           lynxer-rust --lint <file.lynx>   check syntax and run static analysis\n\
+           lynxer-rust --format <file.lynx> rewrite a file with canonical spacing\n\
+           lynxer-rust --format-oneline <file.lynx> collapse a file onto one physical line\n\
+           lynxer-rust --validate-executeable run the interpreter self-check\n\
            lynxer-rust --tokens <file>  print the token stream (port tooling)\n\
            lynxer-rust --ast <file>     print the syntax tree (port tooling)\n\
            lynxer-rust --list-stdlibs   list stdlib modules and docstrings\n\
@@ -297,6 +305,82 @@ fn emit_library(
     }
 }
 
+fn lint_file(display: &str, source: &str, config: &Config) -> i32 {
+    let (warnings, report) =
+        parse_source_with_warnings(source, std::path::Path::new(display));
+    for warning in &warnings {
+        eprintln!("{}", render_warning(display, warning));
+    }
+    let report = match report {
+        Ok(report) => report,
+        Err(error) => {
+            eprintln!("{}", render_error(display, source, &error));
+            return 1;
+        }
+    };
+    let diagnostics = lint::analyze_lint(&report.program);
+    let mut errors = 0usize;
+    let mut warnings = warnings.len();
+    for diagnostic in &diagnostics {
+        if diagnostic.severity == lint::Severity::Error {
+            errors += 1;
+        } else {
+            warnings += 1;
+        }
+        let code = lynxer_rust::error::display_code(&lynxer_rust::error::code_name(
+            &diagnostic.message,
+        ));
+        eprint!("{display}");
+        if diagnostic.line > 0 {
+            eprint!(":{}", diagnostic.line);
+            if diagnostic.column > 0 {
+                eprint!(":{}", diagnostic.column);
+            }
+        }
+        eprintln!(
+            ": {}[{code}]: {}",
+            diagnostic.severity.name(),
+            diagnostic.message
+        );
+    }
+    if errors != 0 {
+        return 1;
+    }
+    println!(
+        "{} ({warnings} warning(s))",
+        config.format("status.lint_ok", "Lint OK: {0}", "{0}", display)
+    );
+    0
+}
+
+fn format_file(display: &str, source: &str, oneline: bool, config: &Config) -> i32 {
+    match formatter::format_source(source, display, oneline) {
+        Ok(formatted) => {
+            if let Err(error) = std::fs::write(display, formatted) {
+                eprintln!(
+                    "{}: {error}",
+                    config.format(
+                        "error.could_not_write",
+                        "lynxer: could not write '{0}'",
+                        "{0}",
+                        display,
+                    )
+                );
+                return 1;
+            }
+        }
+        Err(error) => {
+            eprintln!("{}", render_error(display, source, &error));
+            return 1;
+        }
+    }
+    println!(
+        "{}",
+        config.format("status.format_ok", "Formatted {0}", "{0}", display)
+    );
+    0
+}
+
 fn main() -> ExitCode {
     let config = Config::load_defaults_and_files();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -363,6 +447,50 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         };
         return if emit_library(source, output, runtime, compiler, &config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+
+    if arguments[0] == "--validate-executeable" || arguments[0] == "--validate-executable" {
+        return if validate::validate_interpreter() == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+    if matches!(
+        arguments[0].as_str(),
+        "--lint" | "--format" | "--format-oneline"
+    ) {
+        if arguments.len() != 2 {
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.requires_one_file",
+                    "lynxer: {0} requires exactly one file argument",
+                    "{0}",
+                    &arguments[0],
+                )
+            );
+            return ExitCode::FAILURE;
+        }
+        let flag = arguments[0].as_str();
+        let display = arguments[1].as_str();
+        let source = match read_source(display, &config) {
+            Ok(source) => source,
+            Err(message) => {
+                eprintln!("{message}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let status = if flag == "--lint" {
+            lint_file(display, &source, &config)
+        } else {
+            format_file(display, &source, flag == "--format-oneline", &config)
+        };
+        return if status == 0 {
             ExitCode::SUCCESS
         } else {
             ExitCode::FAILURE

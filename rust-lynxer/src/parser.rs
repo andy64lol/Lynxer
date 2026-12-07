@@ -92,19 +92,31 @@ impl Parser {
     }
 
     /// Parse an entry-point program: `fn main()` is required.
-    pub fn parse(self) -> Result<ParseOutput, Diagnostic> {
+    pub fn parse(mut self) -> Result<ParseOutput, Diagnostic> {
         self.parse_with(true)
     }
 
     /// Parse a source module. Modules have no entry point, so `fn main()` is
     /// optional (and ignored if present), matching `Parser::parseProgram(false, ...)`.
-    pub fn parse_library(self) -> Result<ParseOutput, Diagnostic> {
+    pub fn parse_library(mut self) -> Result<ParseOutput, Diagnostic> {
         self.parse_with(false)
     }
 
-    fn parse_with(mut self, require_main: bool) -> Result<ParseOutput, Diagnostic> {
+    /// Parse and keep the warnings collected before a failure. The reference
+    /// parser prints warnings as it goes, so a later error still shows the
+    /// deprecation and missing-`setup` messages.
+    pub fn parse_reporting(
+        mut self,
+        require_main: bool,
+    ) -> (Result<ParseOutput, Diagnostic>, Vec<Warning>) {
+        let result = self.parse_with(require_main);
+        let warnings = std::mem::take(&mut self.warnings);
+        (result, warnings)
+    }
+
+    fn parse_with(&mut self, require_main: bool) -> Result<ParseOutput, Diagnostic> {
         let source_path = self.source_path.clone();
-        self.tokens = expand_macros(self.tokens, source_path.as_deref())?;
+        self.tokens = expand_macros(std::mem::take(&mut self.tokens), source_path.as_deref())?;
         let mut functions: HashMap<String, Function> = HashMap::new();
         while self.current().kind != TokenKind::End {
             let start = self.current().clone();
@@ -204,12 +216,12 @@ impl Parser {
             program: Program {
                 functions,
                 exports,
-                enums: self.enums,
-                structs: self.structs,
-                templates: self.templates,
-                classes: self.classes,
+                enums: std::mem::take(&mut self.enums),
+                structs: std::mem::take(&mut self.structs),
+                templates: std::mem::take(&mut self.templates),
+                classes: std::mem::take(&mut self.classes),
             },
-            warnings: self.warnings,
+            warnings: std::mem::take(&mut self.warnings),
         })
     }
 
@@ -899,6 +911,16 @@ impl Parser {
     // --- statements -----------------------------------------------------------
 
     fn parse_statement(&mut self) -> Result<Statement, Diagnostic> {
+        // Match `Parser::parseBlock`: every statement's reported location is
+        // the first token of the statement, not the token that built its node.
+        let start = self.current().clone();
+        let mut statement = self.parse_statement_unlocated()?;
+        statement.line = start.line;
+        statement.column = start.column;
+        Ok(statement)
+    }
+
+    fn parse_statement_unlocated(&mut self) -> Result<Statement, Diagnostic> {
         let start = self.current().clone();
         let text = start.text.clone();
         match text.as_str() {
