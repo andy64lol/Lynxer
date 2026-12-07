@@ -7,7 +7,6 @@
   "native_aggregate.lynx",
   "stdlib_graphics.lynx",
   "testPathImport.lynx",
-  "tuple_rebinding.lynx",
   "winapi_pipe.lynx",
   "winreg_basic.lynx"
 ]

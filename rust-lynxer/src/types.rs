@@ -172,7 +172,10 @@ pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<
         }
         "tuple" => match value {
             Value::Tuple(_) => Ok(value),
-            Value::List(items) => Ok(Value::Tuple(items)),
+            Value::List(items) => {
+                eprintln!("Warning: line {line}, column {column} [LE013 deprecatedTupleCoercion]: tuple assigned from a bracketed list is deprecated; use the '(int 1, int 2)' form instead.");
+                Ok(Value::Tuple(items))
+            }
             _ => Err(mismatch()),
         },
         "vargroup" => {
