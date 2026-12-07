@@ -157,6 +157,9 @@ pub fn code_name(message: &str) -> String {
     if starts("module '") && has(" was not found") {
         return "moduleNotFound".to_string();
     }
+    if has("could not load native module") {
+        return "nativeModuleLoadFailed".to_string();
+    }
     if starts("expected ") {
         return "parserExpected".to_string();
     }

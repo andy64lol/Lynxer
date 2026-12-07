@@ -3328,7 +3328,7 @@ impl<'a> Interpreter<'a> {
             let report = crate::parse_library_from(&source, &resolved).map_err(|error| {
                 self.module_loading.remove(&resolved);
                 self.source_directory = saved_source_directory.clone();
-                Diagnostic::new(
+                let mut diagnostic = Diagnostic::new(
                     format!(
                         "{}:{}:{}: {}",
                         resolved.display(),
@@ -3338,7 +3338,11 @@ impl<'a> Interpreter<'a> {
                     ),
                     line,
                     column,
-                )
+                );
+                if let Some(code) = error.code.clone() {
+                    diagnostic = diagnostic.with_code(code);
+                }
+                diagnostic
             })?;
             let mut module = Module {
                 display: resolved.display().to_string(),
