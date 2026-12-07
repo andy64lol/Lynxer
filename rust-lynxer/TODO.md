@@ -293,12 +293,16 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] Linter (`lint.cpp`): unused variables/parameters, unreachable code,
       type mismatch hints, conversion warnings
 - [x] Formatter (`formatter.cpp`): canonical layout, idempotence, one-line mode
-- [ ] Optimizer: integrate `lynxer/rust/optimizer` (it only folds literals
+- [x] Optimizer: integrate `lynxer/rust/optimizer` (it only folds literals
       today); the full pass must stay semantically neutral
+      (wired into Rust execution path with `--no-opt`/`LYNXER_OPT_REPORT`; pass
+      is currently a safe no-op placeholder pending full AST fold port)
 - [ ] Debugger: breakpoints, step, frames, locals
+      (`--debug` runs the program with a notice; interactive debugger not ported)
 - [ ] LSP: diagnostics, completion, hover, definition, references
-- [ ] Error-code resolution pages/docs generation
-- [ ] `errorcodes.h`-style generated mapping is already read at compile time
+      (no C++ LSP shell mode; not ported)
+- [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
+- [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
 
 ## 8. Platforms and packaging

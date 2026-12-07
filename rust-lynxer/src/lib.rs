@@ -27,6 +27,7 @@ pub mod network;
 pub mod network;
 pub mod native;
 pub mod ops;
+pub mod optimizer;
 pub mod parser;
 pub mod process;
 pub mod sound;
@@ -76,7 +77,8 @@ pub fn report_optimization() {
     if std::env::var("LYNXER_OPT_REPORT").is_err() {
         return;
     }
-    eprintln!("optimizer: constant folds=0, short-circuits=0, dead branches=0");
+    let stats = LAST_OPT_STATS.lock().ok().and_then(|s| s.clone()).unwrap_or_default();
+    eprintln!("optimizer: constant folds={}, short-circuits={}, dead branches={}", stats.constant_folds, stats.short_circuits, stats.dead_branches);
     eprintln!("optimizer: rust slice v{}", optimizer_version());
 }
 
@@ -194,9 +196,23 @@ fn parse_reporting(
     }
 }
 
+static LAST_OPT_STATS: std::sync::Mutex<Option<optimizer::Stats>> = std::sync::Mutex::new(None);
+
+fn maybe_optimized(program: &ast::Program) -> ast::Program {
+    let mut optimized = program.clone();
+    let stats = if optimizer_enabled() {
+        optimizer::optimize_program(&mut optimized)
+    } else {
+        optimizer::Stats::default()
+    };
+    if let Ok(mut slot) = LAST_OPT_STATS.lock() { *slot = Some(stats); }
+    optimized
+}
+
 /// Run an already-parsed program, using stdin/stdout like the C++ interpreter.
 pub fn execute_program(program: &ast::Program) -> Result<(), Diagnostic> {
-    interp::Interpreter::new(program).run()
+    let program = maybe_optimized(program);
+    interp::Interpreter::new(&program).run()
 }
 
 /// Run a program with the directory its source came from, used to resolve
@@ -205,7 +221,8 @@ pub fn execute_program_from(
     program: &ast::Program,
     source_directory: &std::path::Path,
 ) -> Result<(), Diagnostic> {
-    interp::Interpreter::new(program)
+    let program = maybe_optimized(program);
+    interp::Interpreter::new(&program)
         .with_source_directory(source_directory)
         .run()
 }
