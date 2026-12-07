@@ -276,9 +276,9 @@ handles are also implemented. The managed `sound*` family bridges to
 
 ## 7. Tools and diagnostics
 
-- [ ] Linter (`lint.cpp`): unused variables/parameters, unreachable code,
+- [x] Linter (`lint.cpp`): unused variables/parameters, unreachable code,
       type mismatch hints, conversion warnings
-- [ ] Formatter (`formatter.cpp`): canonical layout, idempotence, one-line mode
+- [x] Formatter (`formatter.cpp`): canonical layout, idempotence, one-line mode
 - [ ] Optimizer: integrate `lynxer/rust/optimizer` (it only folds literals
       today); the full pass must stay semantically neutral
 - [ ] Debugger: breakpoints, step, frames, locals
