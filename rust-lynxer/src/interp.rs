@@ -99,6 +99,7 @@ pub struct Interpreter<'a> {
     module_loading: std::collections::HashSet<PathBuf>,
     exit_request: Option<i64>,
     current_module: Option<String>,
+    current_module_functions: HashMap<String, Function>,
     current_function: Option<String>,
     forever_warning_suppressed: bool,
     deprecation_warning_suppressed: bool,
@@ -196,6 +197,7 @@ impl<'a> Interpreter<'a> {
             module_loading: std::collections::HashSet::new(),
             exit_request: None,
             current_module: None,
+            current_module_functions: HashMap::new(),
             current_function: None,
             forever_warning_suppressed: false,
             deprecation_warning_suppressed: false,
@@ -1194,15 +1196,36 @@ impl<'a> Interpreter<'a> {
                 }
                 let value = self.evaluate(object)?;
                 if let Value::Module(namespace) = &value {
-                    if let Some(module) = self.modules.get(namespace.as_ref()) {
+                    let namespace_name = namespace.as_ref();
+                    if namespace_name == "global" {
+                        // `global.name` resolves module namespaces, then globals.
+                        if self.modules.contains_key(field) {
+                            return Ok(Value::Module(std::rc::Rc::from(field.as_str())));
+                        }
+                        if let Some(variable) = self.frames.first().and_then(|frame| frame.get(field)) {
+                            return Ok(variable.value.clone());
+                        }
+                        return Err(Diagnostic::new(
+                            format!("unknown variable '{field}'"),
+                            *line,
+                            *column,
+                        ));
+                    }
+                    if let Some(module) = self.modules.get(namespace_name) {
                         for frame in module.frames.iter().rev() {
                             if let Some(variable) = frame.get(field) {
                                 return Ok(variable.value.clone());
                             }
                         }
                     }
+                    // Allow dotted access into a module namespace object exposed as
+                    // a field (e.g. global.nativeMath.maxInt where nativeMath is
+                    // itself a module namespace).
+                    if self.modules.contains_key(field) {
+                        return Ok(Value::Module(std::rc::Rc::from(field.as_str())));
+                    }
                     return Err(Diagnostic::new(
-                        format!("module '{namespace}' has no field '{field}'"),
+                        format!("module '{namespace_name}' has no field '{field}'"),
                         *line,
                         *column,
                     ));
@@ -1265,6 +1288,9 @@ impl<'a> Interpreter<'a> {
     }
 
     fn get(&self, name: &str, line: i32, column: i32) -> Result<Value, Diagnostic> {
+        if name == "global" {
+            return Ok(Value::Module(std::rc::Rc::from("global")));
+        }
         let mut current = name;
         let mut seen = HashSet::new();
         loop {
@@ -1279,10 +1305,13 @@ impl<'a> Interpreter<'a> {
                 .frames
                 .iter()
                 .rev()
-                .find_map(|frame| frame.get(current))
-                .ok_or_else(|| {
-                    Diagnostic::new(format!("unknown variable '{name}'"), line, column)
-                })?;
+                .find_map(|frame| frame.get(current));
+            let Some(variable) = variable else {
+                if self.modules.contains_key(current) {
+                    return Ok(Value::Module(std::rc::Rc::from(current)));
+                }
+                return Err(Diagnostic::new(format!("unknown variable '{name}'"), line, column));
+            };
             if let Some(source) = &variable.alias_of {
                 current = source;
             } else {
@@ -1936,11 +1965,8 @@ impl<'a> Interpreter<'a> {
         // A module's own functions shadow both the entry program's functions
         // and builtins, matching the module's user-function handler in C++.
         if !is_global {
-            if let Some(namespace) = self.current_module.clone() {
-                if let Some(function) = self
-                    .modules
-                    .get(&namespace)
-                    .and_then(|module| module.functions.get(function_name))
+            if self.current_module.is_some() {
+                if let Some(function) = self.current_module_functions.get(function_name)
                     .cloned()
                 {
                     return self
@@ -2280,12 +2306,25 @@ impl<'a> Interpreter<'a> {
     }
 
     fn resolve_function(&self, name: &str) -> Option<Function> {
-        self.program.functions.get(name).cloned().or_else(|| {
-            self.current_function
-                .as_ref()
-                .and_then(|parent| self.program.functions.get(&format!("{parent}.{name}")))
-                .cloned()
-        })
+        if let Some(function) = self.program.functions.get(name).cloned() {
+            return Some(function);
+        }
+        if let Some(parent) = &self.current_function {
+            if let Some(function) = self.program.functions.get(&format!("{parent}.{name}")).cloned() {
+                return Some(function);
+            }
+        }
+        if self.current_module.is_some() {
+            if let Some(function) = self.current_module_functions.get(name).cloned() {
+                return Some(function);
+            }
+        }
+        if let Some((namespace, function_name)) = self.wildcard_functions.get(name).cloned() {
+            if let Some(module) = self.modules.get(&namespace) {
+                return module.functions.get(&function_name).cloned();
+            }
+        }
+        None
     }
 
     fn make_function_value(&self, function: Function) -> Value {
@@ -3075,9 +3114,11 @@ impl<'a> Interpreter<'a> {
         };
         let saved_frames = std::mem::replace(&mut self.frames, module.frames);
         let saved_module = self.current_module.replace(namespace.to_string());
+        let saved_module_functions = std::mem::replace(&mut self.current_module_functions, module.functions.clone());
         let result = self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
         module.frames = std::mem::replace(&mut self.frames, saved_frames);
         self.current_module = saved_module;
+        self.current_module_functions = saved_module_functions;
         self.modules.insert(namespace.to_string(), module);
         result
     }
@@ -3272,9 +3313,11 @@ impl<'a> Interpreter<'a> {
         };
         let saved_frames = std::mem::replace(&mut self.frames, module.frames);
         let saved_module = self.current_module.replace(namespace.to_string());
+        let saved_module_functions = std::mem::replace(&mut self.current_module_functions, module.functions.clone());
         let result = self.execute_statements(&setup.statements);
         module.frames = std::mem::replace(&mut self.frames, saved_frames);
         self.current_module = saved_module;
+        self.current_module_functions = saved_module_functions;
         self.modules.insert(namespace.to_string(), module);
         result.map(|_| ()).map_err(|error| {
             Diagnostic::new(
@@ -3413,91 +3456,7 @@ impl<'a> Interpreter<'a> {
         line: i32,
         column: i32,
     ) -> Result<Value, Diagnostic> {
-        use lynxer_ffi::{lynxer_ffi_call, lynxer_ffi_last_error, LynxerFfiArg, LynxerFfiResult};
-        use std::ffi::{c_void, CStr, CString};
-
-        let signature = CString::new(signature)
-            .map_err(|_| Diagnostic::new("invalid native function signature", line, column))?;
-        let text_storage: Vec<CString> = arguments
-            .iter()
-            .filter_map(|value| match value {
-                Value::Str(text) | Value::Char(text) => CString::new(text.as_str()).ok(),
-                _ => None,
-            })
-            .collect();
-        let mut text_index = 0usize;
-        let mut packed: Vec<LynxerFfiArg> = Vec::with_capacity(arguments.len());
-        for value in &arguments {
-            let mut argument = LynxerFfiArg {
-                tag: 5,
-                i: 0,
-                f: 0.0,
-                s: std::ptr::null(),
-                data: std::ptr::null(),
-                data_length: 0,
-                value: std::ptr::null(),
-            };
-            match value {
-                Value::Int(number) => {
-                    argument.tag = 0;
-                    argument.i = *number;
-                }
-                Value::Float(number) => {
-                    argument.tag = 1;
-                    argument.f = *number;
-                }
-                Value::Bool(flag) => {
-                    argument.tag = 2;
-                    argument.i = if *flag { 1 } else { 0 };
-                    argument.f = if *flag { 1.0 } else { 0.0 };
-                }
-                Value::Str(_) | Value::Char(_) => {
-                    argument.tag = 3;
-                    argument.s = text_storage[text_index].as_ptr();
-                    text_index += 1;
-                }
-                _ => {}
-            }
-            packed.push(argument);
-        }
-        let mut result = LynxerFfiResult {
-            tag: 0,
-            i: 0,
-            f: 0.0,
-            s: std::ptr::null(),
-            data: std::ptr::null(),
-            data_length: 0,
-            value: std::ptr::null(),
-        };
-        let status = unsafe {
-            lynxer_ffi_call(
-                address as *mut c_void,
-                signature.as_ptr(),
-                if packed.is_empty() {
-                    std::ptr::null()
-                } else {
-                    packed.as_ptr()
-                },
-                packed.len() as i64,
-                &mut result,
-            )
-        };
-        if status != 0 {
-            let message = unsafe { CStr::from_ptr(lynxer_ffi_last_error()) }
-                .to_string_lossy()
-                .into_owned();
-            return Err(Diagnostic::new(message, line, column));
-        }
-        Ok(match result.tag {
-            1 => Value::Int(result.i),
-            2 => Value::Float(result.f),
-            3 => Value::Str(
-                unsafe { CStr::from_ptr(result.s) }
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
-            _ => Value::None,
-        })
+        crate::ffi::call_native(address, signature, &arguments, line, column)
     }
 
     fn read_line(&self, line: i32, column: i32) -> Result<Value, Diagnostic> {

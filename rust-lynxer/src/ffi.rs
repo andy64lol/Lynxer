@@ -260,6 +260,14 @@ pub fn call_native(
         })
         .collect();
     let mut text_index = 0usize;
+    let bytes_storage: Vec<std::rc::Rc<Vec<u8>>> = arguments
+        .iter()
+        .filter_map(|value| match value {
+            Value::Bytes(bytes) => Some(bytes.clone()),
+            _ => None,
+        })
+        .collect();
+    let mut bytes_index = 0usize;
     let mut packed: Vec<LynxerFfiArg> = Vec::with_capacity(arguments.len());
     for value in arguments {
         let mut argument = LynxerFfiArg {
@@ -293,6 +301,13 @@ pub fn call_native(
                 argument.tag = 3;
                 argument.s = text_storage[text_index].as_ptr();
                 text_index += 1;
+            }
+            Value::Bytes(_) => {
+                let bytes = &bytes_storage[bytes_index];
+                argument.tag = 6;
+                argument.data = bytes.as_ptr();
+                argument.data_length = bytes.len() as i64;
+                bytes_index += 1;
             }
             _ => {}
         }
@@ -334,6 +349,15 @@ pub fn call_native(
                 .to_string_lossy()
                 .into_owned(),
         ),
+        4 if result.data_length >= 0 => {
+            let bytes = if result.data_length == 0 || result.data.is_null() {
+                Vec::new()
+            } else {
+                unsafe { std::slice::from_raw_parts(result.data, result.data_length as usize) }
+                    .to_vec()
+            };
+            Value::Bytes(std::rc::Rc::new(bytes))
+        }
         _ => Value::None,
     })
 }

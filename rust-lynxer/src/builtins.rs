@@ -766,14 +766,14 @@ pub fn call(
             let Some(text) = as_str(&args[0]) else {
                 return Err(fail("upper() expects a string", line, column));
             };
-            Value::Str(text.to_uppercase())
+            Value::Str(text.chars().map(|c| if c.is_ascii() { c.to_ascii_uppercase() } else { c }).collect())
         }
         "lower" => {
             arity(args, 1, "lower() takes exactly 1 argument", line, column)?;
             let Some(text) = as_str(&args[0]) else {
                 return Err(fail("lower() expects a string", line, column));
             };
-            Value::Str(text.to_lowercase())
+            Value::Str(text.chars().map(|c| if c.is_ascii() { c.to_ascii_lowercase() } else { c }).collect())
         }
         "replace" => {
             arity(args, 3, "replace() takes exactly 3 arguments", line, column)?;

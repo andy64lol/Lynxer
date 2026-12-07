@@ -552,7 +552,7 @@ fn main(){
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        "é\n65\n☃\nel\nhi\nCAFÉ\nbbb\n[a, b, c]\n[1, 2, 3]\n20\n[2, 3]\na-b\n[1, 2, 3]\n[3, 2, 1]\n[x, x, x]\n[0, 1, 2]\n[1, 3, 5]\n[1, \"two\", true, null]\n{\"name\": \"Ada\", \"age\": 36}\n[{\"a\": 1, \"b\": \"a\"}, {\"a\": 2, \"b\": \"b\"}]\ntrue true\n(2, 3)\n[1, \"two\"]\n(1, 2, 3) (3, 2, 1)\n3\n(1, 2, 3)\n({\"a\": 1, \"b\": \"a\"}, {\"a\": 2, \"b\": \"b\"})\n42 16 3\n8 4 8\n16 8 3\n4 4 int32\n3 7\n3\n12 3.5\ntrue 101\n102\nfalse\nint\nstr\n"
+        "é\n65\n☃\nel\nhi\nCAFé\nbbb\n[a, b, c]\n[1, 2, 3]\n20\n[2, 3]\na-b\n[1, 2, 3]\n[3, 2, 1]\n[x, x, x]\n[0, 1, 2]\n[1, 3, 5]\n[1, \"two\", true, null]\n{\"name\": \"Ada\", \"age\": 36}\n[{\"a\": 1, \"b\": \"a\"}, {\"a\": 2, \"b\": \"b\"}]\ntrue true\n(2, 3)\n[1, \"two\"]\n(1, 2, 3) (3, 2, 1)\n3\n(1, 2, 3)\n({\"a\": 1, \"b\": \"a\"}, {\"a\": 2, \"b\": \"b\"})\n42 16 3\n8 4 8\n16 8 3\n4 4 int32\n3 7\n3\n12 3.5\ntrue 101\n102\nfalse\nint\nstr\n"
     );
 }
 
