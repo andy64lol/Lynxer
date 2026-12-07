@@ -66,6 +66,10 @@ pub fn set_optimizer_enabled(value: bool) {
 }
 
 /// Optimizer version reported by the Rust optimizer slice.
+pub fn set_program_args(args: Vec<String>) {
+    interp::set_program_args(args);
+}
+
 pub fn optimizer_version() -> u32 {
     1
 }

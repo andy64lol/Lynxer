@@ -114,6 +114,11 @@ pub struct Interpreter<'a> {
 thread_local! {
     static HOST_PROGRAM_ARGS: RefCell<CString> =
         RefCell::new(CString::new("[]").expect("static JSON"));
+    static PROGRAM_ARGS: RefCell<Vec<String>> = RefCell::new(Vec::new());
+}
+
+pub fn set_program_args(args: Vec<String>) {
+    PROGRAM_ARGS.with(|slot| *slot.borrow_mut() = args);
 }
 
 extern "C" fn host_invoke(
@@ -144,13 +149,12 @@ extern "C" fn host_interrupted(_context: *mut c_void) -> c_int {
 
 extern "C" fn host_program_args(context: *mut c_void) -> *const c_char {
     let _ = context;
-    let args: Vec<String> = std::env::args()
-        .map(|value| value.replace('"', "\\\""))
-        .collect();
+    let args: Vec<String> = PROGRAM_ARGS.with(|slot| slot.borrow().clone());
+    let args = if args.is_empty() { std::env::args().collect() } else { args };
     let json = format!(
         "[{}]",
         args.iter()
-            .map(|value| format!("\"{value}\""))
+            .map(|value| format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\"")))
             .collect::<Vec<_>>()
             .join(",")
     );

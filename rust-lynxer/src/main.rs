@@ -1325,6 +1325,13 @@ fn main() -> ExitCode {
                 .filter(|directory| !directory.as_os_str().is_empty())
                 .unwrap_or_else(|| std::path::Path::new("."));
             lynxer_rust::set_optimizer_enabled(!optimizer_disabled);
+            let mut pargs = vec![display.to_string()];
+            // pass through any args after the script name
+            let raw: Vec<String> = std::env::args().collect();
+            if let Some(pos) = raw.iter().position(|a| a == display) {
+                pargs.extend(raw.iter().skip(pos + 1).cloned());
+            }
+            lynxer_rust::set_program_args(pargs);
             match execute_program_from(&report.program, source_directory) {
                 Ok(()) => {
                     lynxer_rust::report_optimization();
