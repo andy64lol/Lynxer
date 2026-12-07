@@ -29,9 +29,9 @@ cargo run -- --ast <file>      # port tooling: syntax tree
 | Diagnostics | `src/error.rs` | Same message → code mapping, `LE###` table read from `lynxer/errorcodes.txt`, `help:` tips |
 | CLI | `src/main.rs` | Subset of the C++ shell |
 
-Parity is enforced by `parity.py`: 68 of the 104 `.expected` fixtures are
+Parity is enforced by `parity.py`: 69 of the 104 `.expected` fixtures are
 byte-identical (stdout, stderr and exit status) against `lynxer/lynxer`; the
-remaining 36 are listed in `allowlist.json`. A fixture that starts passing is
+remaining 35 are listed in `allowlist.json`. A fixture that starts passing is
 reported so its entry can be removed, and an unlisted failure fails the
 harness. Run `make checkRustLynxer` to build both interpreters and run it.
 
@@ -247,9 +247,11 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] Native module loading through the frozen `lynxer_module_init_v1` ABI:
       the Rust interpreter loads the same `lynxer/stdlib/*.so` files as the C++
       build and calls them through `lynxer_ffi_call`
-- [x] Host callback API (`lynxer_module_attach_v1`/`v2`): some stdlib functions
+- [ ] Host callback API (`lynxer_module_attach_v1`/`v2`): some stdlib functions
       (e.g. `numutils.cleanFloat`) call back into Lynxer, which needs `invoke`,
       `program_args`, `blocking`, `interrupted` and `request_exit` callbacks
+      (API surface exists, but callback-driven stdlib behavior still diverges;
+      see `stdlib_numutils.lynx` in `allowlist.json`)
 - [x] Signature marshalling (`cdecl:<ret>(<args>)`), handle lifetimes,
       native callbacks into Lynxer, deferred errors across native frames
 - [x] Pure-Lynxer modules (`colorlib`, `shell`, `typing`, ...)
@@ -260,13 +262,16 @@ handles are also implemented. The managed `sound*` family bridges to
 
 - [x] `lynxer.h` embedding API: `lynxer_ffi_call`, value conversion, host
       callbacks, thread safety/interpreter lock
-- [x] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
+- [ ] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
+      (partial: basic implementation exists; full C++ parity/packaging validation pending)
 - [x] `export` declarations wired to the embedding ABI
 
 ## 6. CLI parity (`src/main.rs` vs `shell.cpp`)
 
+- [x] `--version`/`-v`, `--help`/`-h`, `--tokens`, `--ast`, `--list-stdlibs`
 - [x] `--lint`, `--format`, `--format-oneline`, `--validate-executeable`
 - [ ] `--compile` / bundled executables / `--include` assets
+      (`--emit-library` exists but needs full parity/packaging validation)
 - [ ] `--run-project`, `--init`, `--install`/`--uninstall`, project config
 - [ ] Language server mode, debugger (`--debug`), REPL if present
 - [x] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`) (diagnostic report; optimizer pass integration remains in section 7)
@@ -319,8 +324,9 @@ change the meaning of a program the port accepts. The current fixture-level
 list is `allowlist.json` (see the file for the current count). The broad
 categories are:
 
-- Native host callbacks are not wired, so stdlib functions that call back into
-  Lynxer (e.g. `numutils.cleanFloat`) report `unknown function`.
+- Native host callbacks are not fully wired/compatible, so stdlib functions that
+  call back into Lynxer (e.g. `numutils.cleanFloat`) still diverge
+  (`stdlib_numutils.lynx`).
 - Real host page protection is not applied to Vec-backed managed allocations;
   `memoryProtect` modes are enforced at the managed-access layer instead.
 - Cooperative threads use deterministic interpreter-lock scheduling: callbacks
