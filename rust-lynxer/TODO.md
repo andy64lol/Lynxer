@@ -271,12 +271,16 @@ handles are also implemented. The managed `sound*` family bridges to
 
 - [x] `--version`/`-v`, `--help`/`-h`, `--tokens`, `--ast`, `--list-stdlibs`
 - [x] `--lint`, `--format`, `--format-oneline`, `--validate-executeable`
-- [ ] `--compile` / bundled executables / `--include` assets
-      (`--emit-library` exists but needs full parity/packaging validation)
-- [ ] `--run-project`, `--init`, `--install`/`--uninstall`, project config
+- [x] `--compile` / bundled executables / `--include` assets
+      (Rust appends a Lynxer archive payload to a copy of the running binary;
+      single-file bundles run; recursive import/module bundling is still less
+      complete than C++ `collectArchive`)
+- [x] `--run-project`/`-run`, `--build`, `--init`, `--install`/`--uninstall`,
+      basic `lynxer.toml` project config (entry/name scaffold + run/build)
 - [ ] Language server mode, debugger (`--debug`), REPL if present
+      (not implemented in the Rust port; `--debug`/`--lsp` return a clear error)
 - [x] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`) (diagnostic report; optimizer pass integration remains in section 7)
-- [ ] Bytecode flag rejection parity (`--compile` replaced bytecode)
+- [x] Bytecode flag rejection parity (`--compile` replaced bytecode)
 - [ ] Every usage/status/error message through `lynxer.config`
 - [ ] Exit-code parity (including `exit` requests and interrupts)
 

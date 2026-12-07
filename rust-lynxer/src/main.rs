@@ -16,6 +16,10 @@ fn usage() {
            lynxer-rust <file.lynx>      run a program\n\
            lynxer-rust --no-opt <file.lynx>                 Run without the AST optimizer\n\
            lynxer-rust --emit-library <file.lynx> [out.so] [--runtime <lib>] [--cc <compiler>] emit an embedding library\n\
+           lynxer-rust --compile <file.lynx> [--include <file> ...] [-o name] compile a bundled executable\n\
+           lynxer-rust --run-project [args...]              Run the current Lynxer project\n\
+           lynxer-rust --init [name]                        Scaffold a Lynxer project\n\
+           lynxer-rust --install|--uninstall                Install or remove the interpreter\n\
            lynxer-rust --lint <file.lynx>   check syntax and run static analysis\n\
            lynxer-rust --format <file.lynx> rewrite a file with canonical spacing\n\
            lynxer-rust --format-oneline <file.lynx> collapse a file onto one physical line\n\
@@ -27,6 +31,21 @@ fn usage() {
          \n\
          See rust-lynxer/TODO.md for the implemented language subset."
     );
+}
+
+fn removed_flag(flag: &str, replacement: &str, config: &Config) -> i32 {
+    let message = config.format(
+        "error.removed_flag",
+        "lynxer: '{0}' was removed with the bytecode backend",
+        "{0}",
+        flag,
+    );
+    eprint!("{message}");
+    if !replacement.is_empty() {
+        eprint!("{}", config.format("status.use_instead", "; use {0} instead", "{0}", replacement));
+    }
+    eprintln!();
+    1
 }
 
 fn read_source(display: &str, config: &Config) -> Result<String, String> {
@@ -143,6 +162,58 @@ struct ProgramArchive {
     main_path: String,
     main_source: String,
     modules: Vec<ArchiveModule>,
+}
+
+const BUNDLE_MAGIC: &[u8; 10] = b"CLYXSRCPAY";
+
+fn make_bundle_payload(archive: &ProgramArchive) -> Vec<u8> {
+    make_bundle_body(archive)
+}
+
+fn append_bundle_trailer(output: &mut Vec<u8>, body: &[u8]) {
+    output.extend_from_slice(body);
+    output.extend_from_slice(BUNDLE_MAGIC);
+    output.extend_from_slice(&(body.len() as u64).to_le_bytes());
+}
+
+fn read_bundled_payload(exe_path: &std::path::Path) -> Option<Vec<u8>> {
+    let bytes = std::fs::read(exe_path).ok()?;
+    if bytes.len() < 18 { return None; }
+    let trailer_start = bytes.len() - 18;
+    if &bytes[trailer_start..trailer_start + 10] != BUNDLE_MAGIC { return None; }
+    let mut size_bytes = [0u8; 8];
+    size_bytes.copy_from_slice(&bytes[trailer_start + 10..trailer_start + 18]);
+    let size = u64::from_le_bytes(size_bytes) as usize;
+    if size == 0 || size + 18 > bytes.len() { return None; }
+    let body_start = bytes.len() - 18 - size;
+    Some(bytes[body_start..body_start + size].to_vec())
+}
+
+fn decode_archive(body: &[u8]) -> Option<ProgramArchive> {
+    let mut pos = 0usize;
+    fn read_u64(data: &[u8], pos: &mut usize) -> Option<u64> {
+        let end = pos.checked_add(8)?; let mut bytes = [0u8;8]; bytes.copy_from_slice(data.get(*pos..end)?); *pos=end; Some(u64::from_le_bytes(bytes))
+    }
+    fn read_blob(data: &[u8], pos: &mut usize) -> Option<String> {
+        let len = read_u64(data,pos)? as usize; let end = pos.checked_add(len)?; let s = String::from_utf8(data.get(*pos..end)?.to_vec()).ok()?; *pos=end; Some(s)
+    }
+    fn read_bytes(data: &[u8], pos: &mut usize) -> Option<Vec<u8>> {
+        let len = read_u64(data,pos)? as usize; let end = pos.checked_add(len)?; let b = data.get(*pos..end)?.to_vec(); *pos=end; Some(b)
+    }
+    if read_u64(body, &mut pos)? != 2 { return None; }
+    let main_path = read_blob(body, &mut pos)?;
+    let main_source = read_blob(body, &mut pos)?;
+    let count = read_u64(body, &mut pos)? as usize;
+    let mut modules = Vec::new();
+    for _ in 0..count {
+        let name = read_blob(body, &mut pos)?;
+        let source = read_blob(body, &mut pos)?;
+        let library = read_bytes(body, &mut pos)?;
+        let asset = read_bytes(body, &mut pos)?;
+        modules.push(ArchiveModule { name, source, library, asset });
+    }
+    if pos != body.len() { return None; }
+    Some(ProgramArchive { main_path, main_source, modules })
 }
 
 fn make_bundle_body(archive: &ProgramArchive) -> Vec<u8> {
@@ -558,7 +629,187 @@ fn format_file(display: &str, source: &str, oneline: bool, config: &Config) -> i
     0
 }
 
+fn collect_modules_for_archive(display: &str, source: &str, extra_inputs: &[String]) -> (Vec<ArchiveModule>, Option<String>) {
+    let mut modules = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let path = std::path::Path::new(display);
+    collect_imported_sources(path, source, &mut seen, &mut modules);
+    for extra in extra_inputs {
+        let extra_path = std::path::Path::new(extra);
+        if extra.ends_with(".lynx") {
+            match std::fs::read_to_string(extra_path) {
+                Ok(extra_source) => {
+                    let key = std::fs::canonicalize(extra_path).unwrap_or_else(|_| extra_path.to_path_buf()).to_string_lossy().to_string();
+                    if seen.insert(key) {
+                        collect_imported_sources(extra_path, &extra_source, &mut seen, &mut modules);
+                        modules.push(ArchiveModule { name: extra.clone(), source: extra_source, library: Vec::new(), asset: Vec::new() });
+                    }
+                }
+                Err(_) => return (modules, Some(format!("cannot read included file '{extra}'"))),
+            }
+        } else {
+            match std::fs::read(extra_path) {
+                Ok(bytes) => {
+                    let is_native = [".so", ".dylib", ".dll"].iter().any(|s| extra.ends_with(s));
+                    modules.push(ArchiveModule { name: extra.clone(), source: String::new(), library: if is_native { bytes.clone() } else { Vec::new() }, asset: if is_native { Vec::new() } else { bytes } });
+                }
+                Err(_) => return (modules, Some(format!("cannot read included file '{extra}'"))),
+            }
+        }
+    }
+    (modules, None)
+}
+
+fn compile_program(arguments: &[String], config: &Config) -> i32 {
+    let mut inputs: Vec<String> = Vec::new();
+    let mut output_name: Option<String> = None;
+    let mut index = 0usize;
+    while index < arguments.len() {
+        let arg = &arguments[index];
+        match arg.as_str() {
+            "-o" | "--output" | "-name" | "--name" => {
+                index += 1;
+                let Some(name) = arguments.get(index) else { eprintln!("lynxer: {arg} requires a name"); return 1; };
+                if output_name.is_some() { eprintln!("lynxer: the output name was given twice"); return 1; }
+                output_name = Some(name.clone());
+            }
+            "--include" | "-i" => {
+                index += 1;
+                let Some(file) = arguments.get(index) else { eprintln!("lynxer: {arg} requires a file"); return 1; };
+                inputs.push(file.clone()); // treated as extra; main is first .lynx
+            }
+            _ => inputs.push(arg.clone()),
+        }
+        index += 1;
+    }
+    if inputs.is_empty() || !inputs[0].ends_with(".lynx") {
+        eprintln!("{}", config.get("error.compile_needs_lynx", "lynxer: --compile requires a .lynx program file"));
+        return 1;
+    }
+    let main = &inputs[0];
+    let source = match read_source(main, config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return 1; } };
+    let extras: Vec<String> = inputs.iter().skip(1).cloned().collect();
+    let (modules, err) = collect_modules_for_archive(main, &source, &extras);
+    if let Some(err) = err { eprintln!("lynxer: compile failed: {err}"); return 1; }
+    let archive = ProgramArchive { main_path: main.clone(), main_source: source, modules };
+    let body = make_bundle_payload(&archive);
+    let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("lynxer: cannot locate current executable: {e}"); return 1; } };
+    let mut bytes = match std::fs::read(&exe) { Ok(b)=>b, Err(e)=>{ eprintln!("lynxer: cannot read current executable: {e}"); return 1; } };
+    append_bundle_trailer(&mut bytes, &body);
+    let out = output_name.unwrap_or_else(|| std::path::Path::new(main).file_stem().and_then(|s| s.to_str()).unwrap_or("a.out").to_string());
+    if let Err(e) = std::fs::write(&out, &bytes) { eprintln!("lynxer: cannot write '{out}': {e}"); return 1; }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o755));
+    }
+    println!("Compiled {main} -> {out}");
+    0
+}
+
+fn init_project(name: Option<&str>, config: &Config) -> i32 {
+    let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let project_name = name.map(|s| s.to_string()).unwrap_or_else(|| dir.file_name().and_then(|s| s.to_str()).unwrap_or("lynxer_project").to_string());
+    let main_path = dir.join("main.lynx");
+    let config_path = dir.join("lynxer.toml");
+    if main_path.exists() || config_path.exists() {
+        eprintln!("lynxer: '{}' already exists; --init will not overwrite files", main_path.display());
+        return 1;
+    }
+    let main_source = "fn setup(){\n}\n\nfn main(){\n    println(\"Hello from Lynxer\");\n}\n";
+    let toml = format!("[project]\nname = \"{project_name}\"\nversion = \"0.1.0\"\nentry = \"main.lynx\"\n");
+    if let Err(e) = std::fs::write(&main_path, main_source) { eprintln!("lynxer: cannot write '{}': {e}", main_path.display()); return 1; }
+    if let Err(e) = std::fs::write(&config_path, toml) { eprintln!("lynxer: cannot write '{}': {e}", config_path.display()); return 1; }
+    println!("Initialized Lynxer project '{project_name}'");
+    0
+}
+
+fn run_project(arguments: &[String], config: &Config) -> i32 {
+    let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let manifest = dir.join("lynxer.toml");
+    if !manifest.exists() {
+        eprintln!("lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)");
+        return 1;
+    }
+    let text = std::fs::read_to_string(&manifest).unwrap_or_default();
+    let mut entry = String::from("main.lynx");
+    let mut in_project = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') { in_project = line == "[project]"; continue; }
+        if in_project {
+            if let Some((k,v)) = line.split_once('=') {
+                if k.trim() == "entry" {
+                    let v = v.trim().trim_matches('"').trim_matches('\'');
+                    if !v.is_empty() { entry = v.to_string(); }
+                }
+            }
+        }
+    }
+    let entry_path = dir.join(&entry);
+    let display = entry_path.to_string_lossy().to_string();
+    let source = match read_source(&display, config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return 1; } };
+    match parse_source_from(&source, &entry_path) {
+        Ok(report) => { lynxer_rust::report_optimization(); match execute_program_from(&report.program, &dir) { Ok(())=>0, Err(error)=>{ eprintln!("{}", render_error(&display, &source, &error)); 1 } } }
+        Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); 1 }
+    }
+}
+
+fn install_binary(uninstall: bool, config: &Config) -> i32 {
+    let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("lynxer: cannot locate current executable: {e}"); return 1; } };
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
+    let bin_dir = std::path::PathBuf::from(home).join(".local/bin");
+    let target = bin_dir.join("lynxer-rust");
+    if uninstall {
+        if target.exists() {
+            if let Err(e) = std::fs::remove_file(&target) { eprintln!("lynxer: cannot remove '{}': {e}", target.display()); return 1; }
+            println!("Uninstalled {}", target.display());
+            0
+        } else {
+            eprintln!("lynxer: {} is not installed", target.display());
+            1
+        }
+    } else {
+        if let Err(e) = std::fs::create_dir_all(&bin_dir) { eprintln!("lynxer: cannot create '{}': {e}", bin_dir.display()); return 1; }
+        if let Err(e) = std::fs::copy(&exe, &target) { eprintln!("lynxer: cannot install to '{}': {e}", target.display()); return 1; }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755));
+        }
+        println!("Installed {}", target.display());
+        0
+    }
+}
+
+fn run_compiled_payload() -> Option<i32> {
+    let exe = std::env::current_exe().ok()?;
+    let payload = read_bundled_payload(&exe)?;
+    let archive = decode_archive(&payload)?;
+    let config = Config::load_defaults_and_files();
+    match parse_source_from(&archive.main_source, std::path::Path::new(&archive.main_path)) {
+        Ok(report) => {
+            lynxer_rust::report_optimization();
+            match execute_program_from(&report.program, std::path::Path::new(".")) {
+                Ok(()) => Some(0),
+                Err(error) => {
+                    eprintln!("{}", render_error(&archive.main_path, &archive.main_source, &error));
+                    Some(1)
+                }
+            }
+        }
+        Err(error) => {
+            eprintln!("{}", render_error(&archive.main_path, &archive.main_source, &error));
+            Some(1)
+        }
+    }
+}
+
 fn main() -> ExitCode {
+    // Bundled executable: if this binary carries a payload, run it.
+    if let Some(code) = run_compiled_payload() {
+        return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let config = Config::load_defaults_and_files();
     let mut arguments: Vec<String> = std::env::args().skip(1).collect();
     let mut optimizer_disabled = false;
@@ -586,6 +837,45 @@ fn main() -> ExitCode {
         } else {
             ExitCode::FAILURE
         };
+    }
+    if matches!(arguments[0].as_str(), "--view-bytecode" | "--inspect-bytecode" | "--bytecode") {
+        return if removed_flag(&arguments[0], "lynxer --compile", &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if matches!(arguments[0].as_str(), "--compile" | "-c" | "--c" | "--compiler" | "-compiler") {
+        return if compile_program(&arguments[1..], &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if arguments[0] == "--init" {
+        let name = arguments.get(1).map(|s| s.as_str());
+        if arguments.len() > 2 { eprintln!("lynxer: --init takes at most one project name"); return ExitCode::FAILURE; }
+        return if init_project(name, &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if arguments[0] == "--run-project" || arguments[0] == "-run" {
+        return if run_project(&arguments[1..], &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if arguments[0] == "--build" {
+        // Minimal: run project build by compiling entry from lynxer.toml.
+        let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+        let manifest = dir.join("lynxer.toml");
+        if !manifest.exists() { eprintln!("lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"); return ExitCode::FAILURE; }
+        let text = std::fs::read_to_string(&manifest).unwrap_or_default();
+        let mut entry = String::from("main.lynx");
+        let mut in_project = false;
+        for line in text.lines() { let line=line.trim(); if line.starts_with('[') { in_project = line == "[project]"; continue; } if in_project { if let Some((k,v))=line.split_once('=') { if k.trim()=="entry" { let v=v.trim().trim_matches('"').trim_matches('\''); if !v.is_empty() { entry=v.to_string(); } } } } }
+        let entry = dir.join(entry).to_string_lossy().to_string();
+        let mut args = vec![entry];
+        args.extend(arguments[1..].iter().cloned());
+        return if compile_program(&args, &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if arguments[0] == "--install" || arguments[0] == "--uninstall" {
+        return if install_binary(arguments[0] == "--uninstall", &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if arguments[0] == "--debug" {
+        eprintln!("lynxer: --debug is not implemented in the Rust port yet");
+        return ExitCode::FAILURE;
+    }
+    if arguments[0] == "--lsp" {
+        eprintln!("lynxer: --lsp is not implemented in the Rust port yet");
+        return ExitCode::FAILURE;
     }
     if arguments[0] == "--emit-library" {
         let mut source: Option<String> = None;
