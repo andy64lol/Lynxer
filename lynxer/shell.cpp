@@ -709,7 +709,7 @@ const std::vector<ValidationCase>& validationCases() {
         {"division-by-zero", "global setup(){}\nglobal main(){ int z = 1 /% 0; }", "division by zero"},
         {"const-reassign", "global setup(){}\nglobal main(){ const int n = 1; n = 2; }", "constant"},
         {"field-compound", "global setup(){}\nclass C { int v = 1; }\nglobal main(){ C c = new C(); c.v += 2; c.v *= 3; assert(c.v is 9); }", ""},
-        {"none-return", "global setup(){}\nglobal log(str m) -> none { }\nglobal main(){ global.log(\"x\"); }", ""},
+        {"none-return", "fn setup(){}\nfn log(str m) -> none { }\nfn main(){ log(\"x\"); }", ""},
         {"list-value-semantics", "global setup(){}\nglobal main(){ list a = [1, 2]; list b = listPush(a, 3); assert(returnLength(a) is 2); assert(returnLength(b) is 3); }", ""},
         {"int64-memory", "global setup(){}\nglobal main(){ int p = memoryAllocate(16); memoryWriteInt64(p, 0, 9223372036854775807); assert(memoryReadInt64(p, 0) is 9223372036854775807); memoryFree(p); }", ""},
         {"freed-memory", "global setup(){}\nglobal main(){ int p = memoryAllocate(8); memoryFree(p); memoryReadInt32(p, 0); }", "freed memory"},

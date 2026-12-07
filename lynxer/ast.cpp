@@ -1635,6 +1635,11 @@ Value CallExpression::evaluate(Environment& environment) const {
                                                     blocks, line_, column_);
             }
         }
+        // Without `global.`, a module function with a builtin name can no
+        // longer disambiguate; prefer the builtin for builtin names.
+        if (isBuiltinName(name_)) {
+            return callBuiltin(name_, arguments, environment, line_, column_);
+        }
         return environment.callUserFunction(name_, arguments, blocks, line_,
                                             column_);
     } catch (const SourceError& error) {

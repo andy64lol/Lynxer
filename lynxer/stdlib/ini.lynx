@@ -14,12 +14,12 @@ Requires a Rust toolchain to build (see `rust/ini`).
 fn setup(){ importAs("ini.so", "nativeIni"); }
 
 // The INI document as a JSON string, or "" when it does not parse.
-fn iniParse(str text) -> str { return global.nativeIni.iniParse(text); }
+fn iniParse(str text) -> str { return nativeIni.iniParse(text); }
 // The JSON object as an INI document, or "".
-fn iniSerialize(str json) -> str { return global.nativeIni.iniSerialize(json); }
+fn iniSerialize(str json) -> str { return nativeIni.iniSerialize(json); }
 // True when `text` is a well-formed INI document.
-fn iniValid(str text) -> bool { return global.nativeIni.iniValid(text) isnt 0; }
+fn iniValid(str text) -> bool { return nativeIni.iniValid(text) isnt 0; }
 // The value of `key` in `section` (use "" for the unnamed section), or "".
-fn iniGet(str text, str section, str key) -> str { return global.nativeIni.iniGet(text, section, key); }
+fn iniGet(str text, str section, str key) -> str { return nativeIni.iniGet(text, section, key); }
 
 fn main(){}

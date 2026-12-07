@@ -21,7 +21,7 @@ fn repeat(str value, int count) -> str {
     while(index < count){ result = result + value; index = index + 1; }
     return result;
 }
-fn trim(str value) -> str { return global.trim(value); }
+fn trim(str value) -> str { return trim(value); }
 fn contains(str value, str needle) -> bool {
     if(needle is ""){ return true; }
     int index = 0;
@@ -54,14 +54,14 @@ fn count(str value, str needle) -> int {
     return total;
 }
 fn replace(str value, str oldValue, str newValue) -> str {
-    return global.replace(value, oldValue, newValue);
+    return replace(value, oldValue, newValue);
 }
-fn upper(str value) -> str { return global.nativeText.upper(value); }
-fn lower(str value) -> str { return global.nativeText.lower(value); }
-fn upperAscii(str value) -> str { return global.upper(value); }
-fn lowerAscii(str value) -> str { return global.lower(value); }
+fn upper(str value) -> str { return nativeText.upper(value); }
+fn lower(str value) -> str { return nativeText.lower(value); }
+fn upperAscii(str value) -> str { return upper(value); }
+fn lowerAscii(str value) -> str { return lower(value); }
 fn isEmpty(str value) -> bool { return returnLength(value) is 0; }
-fn isBlank(str value) -> bool { return returnLength(global.trim(value)) is 0; }
+fn isBlank(str value) -> bool { return returnLength(trim(value)) is 0; }
 
 // Space, tab, carriage return and newline. Python's text helpers strip all
 // Unicode whitespace; the ASCII set is what Lynxer matches.
@@ -70,18 +70,18 @@ fn textIsSpace(str value) -> bool {
 }
 
 // Forwarders to the interpreter's own string builtins, so that
-// `global.text.<name>` resolves like the reference module.
+// `text.<name>` resolves like the reference module.
 fn substring(str value, int start, int end) -> str {
-    return global.substring(value, start, end);
+    return substring(value, start, end);
 }
 fn charAt(str value, int index) -> str {
-    return global.charAt(value, index);
+    return charAt(value, index);
 }
 fn split(str value, str separator) -> list {
-    return global.splitStr(value, separator);
+    return splitStr(value, separator);
 }
 fn join(list parts, str separator) -> str {
-    return global.listJoin(parts, separator);
+    return listJoin(parts, separator);
 }
 fn trimLeft(str value) -> str {
     int index = 0;
@@ -111,7 +111,7 @@ fn replaceFirst(str value, str oldValue, str newValue) -> str {
     return value;
 }
 fn remove(str value, str target) -> str {
-    return global.replace(value, target, "");
+    return replace(value, target, "");
 }
 fn capitalize(str value) -> str {
     if(returnLength(value) is 0){ return ""; }
@@ -153,10 +153,10 @@ fn title(str value) -> str {
     return result;
 }
 fn isAlpha(str value) -> bool {
-    return global.nativeText.isAlpha(value) isnt 0;
+    return nativeText.isAlpha(value) isnt 0;
 }
 fn isNumeric(str value) -> bool {
-    return global.nativeText.isNumeric(value) isnt 0;
+    return nativeText.isNumeric(value) isnt 0;
 }
 fn isDigit(str value) -> bool { return isNumeric(value); }
 fn isAlphaAscii(str value) -> bool {
@@ -244,7 +244,7 @@ fn splitLines(str value) -> list {
     return parts;
 }
 fn indent(str value, str prefix) -> str {
-    return prefix + global.replace(value, "\n", "\n" + prefix);
+    return prefix + replace(value, "\n", "\n" + prefix);
 }
 fn indexOf(str value, str needle) -> int {
     if(returnLength(needle) is 0){ return 0; }

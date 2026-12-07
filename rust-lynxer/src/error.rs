@@ -202,7 +202,7 @@ pub fn code_name(message: &str) -> String {
     if has("function declarations are deprecated") {
         return "deprecatedFunctionDeclaration".to_string();
     }
-    if has("'global.' prefix is deprecated") {
+    if has("'global.' prefix is deprecated") || has("'global.' prefix is no longer supported") {
         return "deprecatedGlobalPrefix".to_string();
     }
     if has(" is deprecated; use ") {

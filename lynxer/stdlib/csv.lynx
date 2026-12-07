@@ -10,82 +10,82 @@ fn setup(){ importAs("csv.so", "nativeCsv"); }
 
 // ── Read / Write ──
 // Read a CSV file and return its raw content. Returns "ERROR: ..." on failure.
-fn readCSV(str path) -> str { return global.nativeCsv.readCSV(path); }
+fn readCSV(str path) -> str { return nativeCsv.readCSV(path); }
 // Write a CSV file from a JSON array of objects and a comma-separated header list.
 fn writeCSV(str path, str jsonRows, str headers) -> str {
-    return global.nativeCsv.writeCSV(path, jsonRows, headers);
+    return nativeCsv.writeCSV(path, jsonRows, headers);
 }
 // Append a single row (JSON array of values) to an existing CSV string.
 fn appendRow(str csvStr, str jsonRow) -> str {
-    return global.nativeCsv.appendRow(csvStr, jsonRow);
+    return nativeCsv.appendRow(csvStr, jsonRow);
 }
 // Build a CSV string from a JSON array of objects and a header list.
 fn buildCSV(str jsonRows, str headers) -> str {
-    return global.nativeCsv.buildCSV(jsonRows, headers);
+    return nativeCsv.buildCSV(jsonRows, headers);
 }
 
 // ── Parsing ──
 // Parse a CSV string into a JSON array-of-arrays (includes the header row).
-fn parseRows(str csvStr) -> str { return global.nativeCsv.parseRows(csvStr); }
+fn parseRows(str csvStr) -> str { return nativeCsv.parseRows(csvStr); }
 // Return the header row as a JSON array.
 fn parseHeaders(str csvStr) -> str {
-    return global.nativeCsv.parseHeaders(csvStr);
+    return nativeCsv.parseHeaders(csvStr);
 }
 // Parse a CSV string into a JSON array of objects (first row = keys).
 fn parseToJson(str csvStr) -> str {
-    return global.nativeCsv.parseToJson(csvStr);
+    return nativeCsv.parseToJson(csvStr);
 }
 
 // ── Column and row access ──
 // Return a JSON array of all values in the named column (excludes header).
 fn getColumn(str csvStr, str colName) -> str {
-    return global.nativeCsv.getColumn(csvStr, colName);
+    return nativeCsv.getColumn(csvStr, colName);
 }
 // Return a JSON array of values for data row rowIdx (0-based).
 fn getRow(str csvStr, int rowIdx) -> str {
-    return global.nativeCsv.getRow(csvStr, rowIdx);
+    return nativeCsv.getRow(csvStr, rowIdx);
 }
 // Return the number of data rows (excluding the header).
-fn rowCount(str csvStr) -> int { return global.nativeCsv.rowCount(csvStr); }
+fn rowCount(str csvStr) -> int { return nativeCsv.rowCount(csvStr); }
 // Return the number of columns in the header row.
-fn colCount(str csvStr) -> int { return global.nativeCsv.colCount(csvStr); }
+fn colCount(str csvStr) -> int { return nativeCsv.colCount(csvStr); }
 // Return 1 if the CSV has a column with the given name, else 0.
 fn hasColumn(str csvStr, str colName) -> int {
-    return global.nativeCsv.hasColumn(csvStr, colName);
+    return nativeCsv.hasColumn(csvStr, colName);
 }
 
 // ── Filtering and sorting ──
 // Return a CSV string with only rows where colName equals value.
 fn filterRows(str csvStr, str colName, str value) -> str {
-    return global.nativeCsv.filterRows(csvStr, colName, value);
+    return nativeCsv.filterRows(csvStr, colName, value);
 }
 // Return a CSV string sorted ascending by colName (lexicographic).
 fn sortCSV(str csvStr, str colName) -> str {
-    return global.nativeCsv.sortCSV(csvStr, colName);
+    return nativeCsv.sortCSV(csvStr, colName);
 }
 // Return a CSV string sorted descending by colName.
 fn sortCSVDesc(str csvStr, str colName) -> str {
-    return global.nativeCsv.sortCSVDesc(csvStr, colName);
+    return nativeCsv.sortCSVDesc(csvStr, colName);
 }
 
 // ── Column statistics ──
 // Return JSON {count, min, max, sum, mean} for a numeric column, or "{}".
 fn columnStats(str csvStr, str colName) -> str {
-    return global.nativeCsv.columnStats(csvStr, colName);
+    return nativeCsv.columnStats(csvStr, colName);
 }
 
 // ── TSV ──
 // Convert a CSV string to TSV.
-fn toTSV(str csvStr) -> str { return global.nativeCsv.toTSV(csvStr); }
+fn toTSV(str csvStr) -> str { return nativeCsv.toTSV(csvStr); }
 // Convert a TSV string to CSV.
-fn fromTSV(str tsvStr) -> str { return global.nativeCsv.fromTSV(tsvStr); }
+fn fromTSV(str tsvStr) -> str { return nativeCsv.fromTSV(tsvStr); }
 // Read a file using a custom delimiter (returns raw content).
 fn readWithDelimiter(str path, str delimiter) -> str {
-    return global.nativeCsv.readWithDelimiter(path, delimiter);
+    return nativeCsv.readWithDelimiter(path, delimiter);
 }
 // Parse a custom-delimited string into a JSON array of objects.
 fn parseDelimited(str csvStr, str delimiter) -> str {
-    return global.nativeCsv.parseDelimited(csvStr, delimiter);
+    return nativeCsv.parseDelimited(csvStr, delimiter);
 }
 
 // ── Legacy aliases ──
@@ -97,22 +97,22 @@ fn parseCSV(str csvStr) -> str { return parseToJson(csvStr); }
 fn parseCSVRaw(str csvStr) -> str { return parseRows(csvStr); }
 fn readCSVRaw(str path) -> str {
     str raw = readCSV(path);
-    if (returnLength(raw) >= 6 and global.substring(raw, 0, 6) is "ERROR:") {
+    if (returnLength(raw) >= 6 and substring(raw, 0, 6) is "ERROR:") {
         return "[]";
     }
     return parseRows(raw);
 }
 fn csvColumn(str csvStr, str colName) -> str { return getColumn(csvStr, colName); }
 fn csvRowCount(str csvStr) -> int { return rowCount(csvStr); }
-fn csvHeaders(str csvStr) -> str { return global.nativeCsv.csvHeaders(csvStr); }
+fn csvHeaders(str csvStr) -> str { return nativeCsv.csvHeaders(csvStr); }
 fn csvRow(str csvStr, int rowIdx) -> str {
-    return global.nativeCsv.csvRow(csvStr, rowIdx);
+    return nativeCsv.csvRow(csvStr, rowIdx);
 }
 fn filterCSV(str csvStr, str colName, str value) -> str {
     return filterRows(csvStr, colName, value);
 }
 fn dedupCSV(str csvStr, str colName) -> str {
-    return global.nativeCsv.dedupCSV(csvStr, colName);
+    return nativeCsv.dedupCSV(csvStr, colName);
 }
 
 fn main(){}

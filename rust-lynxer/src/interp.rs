@@ -1962,13 +1962,15 @@ impl<'a> Interpreter<'a> {
             .or_else(|| name.strip_prefix("async."))
             .unwrap_or(name);
 
-        // A module's own functions shadow both the entry program's functions
-        // and builtins, matching the module's user-function handler in C++.
+        // Without `global.`, prefer builtins for bare builtin names so module
+        // wrappers can still call the underlying builtin (self-call case).
+        if !is_global && crate::builtins::is_builtin_name(function_name) {
+            return self.call_builtin(function_name, arguments, line, column);
+        }
+        // A module's own functions shadow the entry program's functions.
         if !is_global {
             if self.current_module.is_some() {
-                if let Some(function) = self.current_module_functions.get(function_name)
-                    .cloned()
-                {
+                if let Some(function) = self.current_module_functions.get(function_name).cloned() {
                     return self
                         .invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
                 }

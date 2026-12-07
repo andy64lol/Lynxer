@@ -59,7 +59,7 @@ fn validation_cases() -> &'static [ValidationCase] {
         },
         ValidationCase {
             name: "none-return",
-            source: "global setup(){}\nglobal log(str m) -> none { }\nglobal main(){ global.log(\"x\"); }",
+            source: "fn setup(){}\nfn log(str m) -> none { }\nfn main(){ log(\"x\"); }",
             error: "",
         },
         ValidationCase {

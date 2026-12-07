@@ -14,49 +14,49 @@ fn setup(){ import("graphics"); }
 
 // Move forward by `distance`, drawing a line when the pen is down.
 fn forward(float distance) -> int {
-    return global.graphics.turtleForward(0, distance);
+    return graphics.turtleForward(0, distance);
 }
 // Move backward by `distance`.
 fn back(float distance) -> int {
-    return global.graphics.turtleBack(0, distance);
+    return graphics.turtleBack(0, distance);
 }
 // Turn `degrees` clockwise.
 fn turn(float degrees) -> int {
-    return global.graphics.turtleTurnRight(0, degrees);
+    return graphics.turtleTurnRight(0, degrees);
 }
 // Turn `degrees` clockwise (explicit name).
 fn turnRight(float degrees) -> int {
-    return global.graphics.turtleTurnRight(0, degrees);
+    return graphics.turtleTurnRight(0, degrees);
 }
 // Turn `degrees` counter-clockwise.
 fn turnLeft(float degrees) -> int {
-    return global.graphics.turtleTurnLeft(0, degrees);
+    return graphics.turtleTurnLeft(0, degrees);
 }
 // Move straight to `x, y` without changing the heading.
 fn goto(float x, float y) -> int {
-    return global.graphics.turtleGoto(0, x, y);
+    return graphics.turtleGoto(0, x, y);
 }
 // Return to the origin, facing east.
-fn home() -> int { return global.graphics.turtleHome(0); }
+fn home() -> int { return graphics.turtleHome(0); }
 // Lift the pen: moving no longer draws.
-fn penUp() -> int { return global.graphics.turtlePenUp(0); }
+fn penUp() -> int { return graphics.turtlePenUp(0); }
 // Put the pen down again.
-fn penDown() -> int { return global.graphics.turtlePenDown(0); }
+fn penDown() -> int { return graphics.turtlePenDown(0); }
 // Set the pen colour.
 fn setColor(int r, int g, int b, int a = 255) -> int {
-    return global.graphics.turtleSetColor(0, r, g, b, a);
+    return graphics.turtleSetColor(0, r, g, b, a);
 }
 // Set the pen width in pixels.
 fn setWidth(float width) -> int {
-    return global.graphics.turtleSetWidth(0, width);
+    return graphics.turtleSetWidth(0, width);
 }
 // The turtle's x position.
-fn x() -> float { return global.graphics.turtleX(0); }
+fn x() -> float { return graphics.turtleX(0); }
 // The turtle's y position.
-fn y() -> float { return global.graphics.turtleY(0); }
+fn y() -> float { return graphics.turtleY(0); }
 // The turtle's heading in degrees (0 = east, increasing clockwise).
-fn heading() -> float { return global.graphics.turtleHeading(0); }
+fn heading() -> float { return graphics.turtleHeading(0); }
 // Whether the pen is down.
-fn penIsDown() -> bool { return global.graphics.turtlePenIsDown(0); }
+fn penIsDown() -> bool { return graphics.turtlePenIsDown(0); }
 
 fn main(){}

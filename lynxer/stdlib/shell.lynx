@@ -3,38 +3,38 @@ Shell command helpers backed by the native C++ process API.
 ////
 fn setup(){ importAs("shell.so", "nativeShell"); }
 fn runShell(str command) -> int {
-    return global.nativeShell.runShell(command);
+    return nativeShell.runShell(command);
 }
 fn runShellCapture(str command) -> str {
-    return global.nativeShell.runShellCapture(command);
+    return nativeShell.runShellCapture(command);
 }
 fn runShellSilent(str command) -> int {
-    return global.nativeShell.runShellSilent(command);
+    return nativeShell.runShellSilent(command);
 }
 fn commandExists(str command) -> bool {
-    return global.nativeShell.commandExists(command) isnt 0;
+    return nativeShell.commandExists(command) isnt 0;
 }
 fn checkShell(str shell) -> bool {
-    return global.nativeShell.checkShell(shell) isnt 0;
+    return nativeShell.checkShell(shell) isnt 0;
 }
 fn runShellCode(str command) -> int {
-    return global.nativeShell.runShellCode(command);
+    return nativeShell.runShellCode(command);
 }
 fn runShellAs(str shell, str command) -> int {
-    return global.nativeShell.runShellAs(shell, command);
+    return nativeShell.runShellAs(shell, command);
 }
 fn runShellCaptureAs(str shell, str command) -> str {
-    return global.nativeShell.runShellCaptureAs(shell, command);
+    return nativeShell.runShellCaptureAs(shell, command);
 }
-fn currentShell() -> str { return global.nativeShell.currentShell(); }
+fn currentShell() -> str { return nativeShell.currentShell(); }
 fn shellPath(str command) -> str {
-    return global.nativeShell.shellPath(command);
+    return nativeShell.shellPath(command);
 }
 fn runShellErr(str command) -> str {
-    return global.nativeShell.runShellErr(command);
+    return nativeShell.runShellErr(command);
 }
 fn shellVersion(str shell) -> str {
-    return global.nativeShell.shellVersion(shell);
+    return nativeShell.shellVersion(shell);
 }
-fn availableShells() -> str { return global.nativeShell.availableShells(); }
+fn availableShells() -> str { return nativeShell.availableShells(); }
 fn main(){}

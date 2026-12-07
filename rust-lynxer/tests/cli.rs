@@ -632,7 +632,7 @@ fn version_matches_the_cpp_config() {
 }
 
 #[test]
-fn supports_global_and_local_function_prefixes() {
+fn supports_local_prefix_but_rejects_global_prefix() {
     let output = run_source(
         r#"fn setup(){}
 fn answer() -> int { return 42; }
@@ -641,7 +641,7 @@ fn outer() -> int {
     return local.answer();
 }
 fn main(){
-    println(global.answer());
+    println(answer());
     println(outer());
 }
 "#,
@@ -649,8 +649,19 @@ fn main(){
     );
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output), "42\n7\n");
+
+    let output = run_source(
+        r#"fn setup(){}
+fn answer() -> int { return 42; }
+fn main(){
+    println(global.answer());
+}
+"#,
+        "",
+    );
+    assert!(!output.status.success());
     assert!(
-        stderr(&output).contains("the 'global.' prefix is deprecated"),
+        stderr(&output).contains("the 'global.' prefix is no longer supported"),
         "stderr: {}",
         stderr(&output)
     );

@@ -2063,13 +2063,13 @@ impl Parser {
                         && self.peek(0).text == "."
                         && self.peek(1).kind == TokenKind::Identifier
                     {
-                        self.warn(
+                        return Err(self.fail_at(
                             format!(
-                                "the 'global.' prefix is deprecated; use '{}' instead",
+                                "the 'global.' prefix is no longer supported; use '{}' instead",
                                 self.peek(1).text
                             ),
                             &token,
-                        );
+                        ));
                     }
                     let expression = Expression::Variable {
                         name: token.text.clone(),

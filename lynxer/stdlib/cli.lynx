@@ -40,76 +40,76 @@ fn cliJsonBool(bool value) -> str {
 }
 
 // Return the process command line as a JSON array.
-fn argv() -> str { return global.nativeCli.argv(); }
+fn argv() -> str { return nativeCli.argv(); }
 // Return the number of command-line entries.
-fn argCount() -> int { return global.nativeCli.argCount(); }
+fn argCount() -> int { return nativeCli.argCount(); }
 // Return the command-line entry at index, or "".
-fn getArg(int index) -> str { return global.nativeCli.getArg(index); }
+fn getArg(int index) -> str { return nativeCli.getArg(index); }
 // Return an environment variable's value, or "".
-fn envGet(str name) -> str { return global.nativeCli.envGet(name); }
+fn envGet(str name) -> str { return nativeCli.envGet(name); }
 // Return true if the environment variable is set.
-fn envHas(str name) -> bool { return global.nativeCli.envHas(name) isnt 0; }
+fn envHas(str name) -> bool { return nativeCli.envHas(name) isnt 0; }
 // Return all environment variables as a JSON object.
-fn envAll() -> str { return global.nativeCli.envAll(); }
+fn envAll() -> str { return nativeCli.envAll(); }
 // Return the current working directory.
-fn cwd() -> str { return global.nativeCli.cwd(); }
+fn cwd() -> str { return nativeCli.cwd(); }
 // Change the working directory.
-fn chdir(str path) -> bool { return global.nativeCli.chdir(path) isnt 0; }
+fn chdir(str path) -> bool { return nativeCli.chdir(path) isnt 0; }
 // Return true if stdin is a terminal.
-fn stdinIsTty() -> bool { return global.nativeCli.stdinIsTty() isnt 0; }
+fn stdinIsTty() -> bool { return nativeCli.stdinIsTty() isnt 0; }
 // Return true if stdout is a terminal.
-fn stdoutIsTty() -> bool { return global.nativeCli.stdoutIsTty() isnt 0; }
+fn stdoutIsTty() -> bool { return nativeCli.stdoutIsTty() isnt 0; }
 // Read all of stdin.
-fn readStdin() -> str { return global.nativeCli.readStdin(); }
+fn readStdin() -> str { return nativeCli.readStdin(); }
 // Write text to stdout.
-fn writeStdout(str text) { global.nativeCli.writeStdout(text); }
+fn writeStdout(str text) { nativeCli.writeStdout(text); }
 // Write text to stderr.
-fn writeStderr(str text) { global.nativeCli.writeStderr(text); }
+fn writeStderr(str text) { nativeCli.writeStderr(text); }
 // Return the terminal size as JSON {"columns": N, "lines": M}.
-fn terminalSize() -> str { return global.nativeCli.terminalSize(); }
+fn terminalSize() -> str { return nativeCli.terminalSize(); }
 // Exit the process with the given code.
-fn exit(int code) { global.nativeCli.exit(code); }
+fn exit(int code) { nativeCli.exit(code); }
 // Return true if the path exists.
 fn pathExists(str path) -> bool {
-    return global.nativeCli.pathExists(path) isnt 0;
+    return nativeCli.pathExists(path) isnt 0;
 }
 // Return true if the path is a regular file.
-fn isFile(str path) -> bool { return global.nativeCli.isFile(path) isnt 0; }
+fn isFile(str path) -> bool { return nativeCli.isFile(path) isnt 0; }
 // Return true if the path is a directory.
 fn isDirectory(str path) -> bool {
-    return global.nativeCli.isDirectory(path) isnt 0;
+    return nativeCli.isDirectory(path) isnt 0;
 }
 // Resolve an executable on PATH, or "".
-fn which(str executable) -> str { return global.nativeCli.which(executable); }
+fn which(str executable) -> str { return nativeCli.which(executable); }
 // Run a command. With capture=true return its stdout; otherwise return the exit
 // code as a string.
 fn run(str command, bool capture) -> str {
-    if(capture){ return global.nativeCli.run(command, 1); }
-    return global.nativeCli.run(command, 0);
+    if(capture){ return nativeCli.run(command, 1); }
+    return nativeCli.run(command, 0);
 }
 // Run a command silently and return its exit code.
-fn runCode(str command) -> int { return global.nativeCli.runCode(command); }
+fn runCode(str command) -> int { return nativeCli.runCode(command); }
 
 // --- Click-style builders ---------------------------------------------------
 
 // Reset the builder registry. Call before creating any command or group.
-fn clickInit() { global.nativeCli.clickInit(); }
+fn clickInit() { nativeCli.clickInit(); }
 
 // Create a command; returns its handle (0 on failure).
 fn clickCommandCreate(str name, str help) -> int {
-    return global.nativeCli.clickCommandCreate(
+    return nativeCli.clickCommandCreate(
         "[" + cliJsonString(name) + "," + cliJsonString(help) + "]");
 }
 
 // Create a command group; returns its handle (0 on failure).
 fn clickGroupCreate(str name, str help) -> int {
-    return global.nativeCli.clickGroupCreate(
+    return nativeCli.clickGroupCreate(
         "[" + cliJsonString(name) + "," + cliJsonString(help) + "]");
 }
 
 // Register a command in a group.
 fn clickGroupAddCommand(int group, int command, str name) -> int {
-    return global.nativeCli.clickGroupAddCommand(
+    return nativeCli.clickGroupAddCommand(
         "[" + strOf(group) + "," + strOf(command) + "," + cliJsonString(name) +
         "]");
 }
@@ -117,7 +117,7 @@ fn clickGroupAddCommand(int group, int command, str name) -> int {
 // Add a positional argument. nargs < 0 collects all remaining arguments.
 fn clickAddArgument(int command, str name, bool required, int nargs,
                         str help = "") -> int {
-    return global.nativeCli.clickAddArgument(
+    return nativeCli.clickAddArgument(
         "[" + strOf(command) + "," + cliJsonString(name) + "," +
         cliJsonBool(required) + "," + strOf(nargs) + "," + cliJsonString(help) +
         "]");
@@ -130,7 +130,7 @@ fn clickAddArgument(int command, str name, bool required, int nargs,
 fn clickAddOption(int command, str declarations, str help,
                       str defaultValue, bool flag, bool required,
                       str kind, str envvar = "", bool multiple = false) -> int {
-    return global.nativeCli.clickAddOption(
+    return nativeCli.clickAddOption(
         "[" + strOf(command) + "," + cliJsonString(declarations) + "," +
         cliJsonString(help) + "," + cliJsonString(defaultValue) + "," +
         cliJsonBool(flag) + "," + cliJsonBool(required) + "," +
@@ -141,7 +141,7 @@ fn clickAddOption(int command, str declarations, str help,
 // Set a shell template run when the command is invoked. Parsed parameters are
 // substituted as {name}.
 fn clickCommandSetShell(int command, str template) -> int {
-    return global.nativeCli.clickCommandSetShell(
+    return nativeCli.clickCommandSetShell(
         "[" + strOf(command) + "," + cliJsonString(template) + "]");
 }
 
@@ -149,42 +149,42 @@ fn clickCommandSetShell(int command, str template) -> int {
 // {"params": {...}, "output": "...", "exitCode": N}. On a failure it returns
 // {"error": "..."}.
 fn clickInvoke(int handle, str argsJson) -> str {
-    return global.nativeCli.clickInvoke(
+    return nativeCli.clickInvoke(
         "[" + strOf(handle) + "," + cliJsonString(argsJson) + "]");
 }
 
 // Invoke a group: the first argument selects the subcommand.
 fn clickGroupInvoke(int handle, str argsJson) -> str {
-    return global.nativeCli.clickGroupInvoke(
+    return nativeCli.clickGroupInvoke(
         "[" + strOf(handle) + "," + cliJsonString(argsJson) + "]");
 }
 
 // Invoke a command with the process command line (arguments after argv[0]).
 fn clickRun(int command) -> str {
-    return global.nativeCli.clickRun("[" + strOf(command) + "]");
+    return nativeCli.clickRun("[" + strOf(command) + "]");
 }
 
 // The parameters parsed by the most recent invoke, as JSON.
-fn clickLastParams() -> str { return global.nativeCli.clickLastParams(); }
+fn clickLastParams() -> str { return nativeCli.clickLastParams(); }
 
 // --- Typer-style builders ---------------------------------------------------
 
 // Reset the builder registry. Call before creating the app.
-fn typerInit() { global.nativeCli.clickInit(); }
+fn typerInit() { nativeCli.clickInit(); }
 
 // Create a Typer app (a group). Returns its handle (0 on failure).
 fn typerAppCreate(str name, str help, bool noArgsHelp) -> int {
-    return global.nativeCli.clickGroupCreate(
+    return nativeCli.clickGroupCreate(
         "[" + cliJsonString(name) + "," + cliJsonString(help) + "," +
         cliJsonBool(noArgsHelp) + "]");
 }
 
 // Register a command in a Typer app; returns the command handle.
 fn typerCommandCreate(int app, str name, str help) -> int {
-    int command = global.nativeCli.clickCommandCreate(
+    int command = nativeCli.clickCommandCreate(
         "[" + cliJsonString(name) + "," + cliJsonString(help) + "]");
     if (command > 0) {
-        global.nativeCli.clickGroupAddCommand(
+        nativeCli.clickGroupAddCommand(
             "[" + strOf(app) + "," + strOf(command) + "," + cliJsonString(name) +
             "]");
     }
@@ -194,7 +194,7 @@ fn typerCommandCreate(int app, str name, str help) -> int {
 // Add a positional argument. nargs < 0 collects all remaining arguments.
 fn typerAddArgument(int command, str name, bool required, int nargs,
                         str help = "") -> int {
-    return global.nativeCli.clickAddArgument(
+    return nativeCli.clickAddArgument(
         "[" + strOf(command) + "," + cliJsonString(name) + "," +
         cliJsonBool(required) + "," + strOf(nargs) + "," + cliJsonString(help) +
         "]");
@@ -205,7 +205,7 @@ fn typerAddArgument(int command, str name, bool required, int nargs,
 fn typerAddOption(int command, str declarations, str help,
                       str defaultValue, bool flag, bool required,
                       str kind, str envvar = "", bool multiple = false) -> int {
-    return global.nativeCli.clickAddOption(
+    return nativeCli.clickAddOption(
         "[" + strOf(command) + "," + cliJsonString(declarations) + "," +
         cliJsonString(help) + "," + cliJsonString(defaultValue) + "," +
         cliJsonBool(flag) + "," + cliJsonBool(required) + "," +
@@ -215,22 +215,22 @@ fn typerAddOption(int command, str declarations, str help,
 
 // Set a shell template run when the command is invoked.
 fn typerCommandSetShell(int command, str template) -> int {
-    return global.nativeCli.clickCommandSetShell(
+    return nativeCli.clickCommandSetShell(
         "[" + strOf(command) + "," + cliJsonString(template) + "]");
 }
 
 // Invoke an app with a JSON array of arguments; returns JSON like clickInvoke.
 fn typerInvoke(int app, str argsJson) -> str {
-    return global.nativeCli.clickInvoke(
+    return nativeCli.clickInvoke(
         "[" + strOf(app) + "," + cliJsonString(argsJson) + "]");
 }
 
 // Invoke an app with the process command line.
 fn typerRun(int app) -> str {
-    return global.nativeCli.clickRun("[" + strOf(app) + "]");
+    return nativeCli.clickRun("[" + strOf(app) + "]");
 }
 
 // The parameters parsed by the most recent invoke, as JSON.
-fn typerLastParams() -> str { return global.nativeCli.clickLastParams(); }
+fn typerLastParams() -> str { return nativeCli.clickLastParams(); }
 
 fn main(){}

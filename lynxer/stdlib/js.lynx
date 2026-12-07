@@ -9,14 +9,14 @@ Functions return the subprocess stdout; missing Node is reported as
 fn setup(){ importAs("js.so", "nativeJs"); }
 
 // Run a JavaScript source string. Returns stdout.
-fn runJS(str code) -> str { return global.nativeJs.runJS(code); }
+fn runJS(str code) -> str { return nativeJs.runJS(code); }
 // Run a .js file. Returns stdout.
-fn runJSFile(str path) -> str { return global.nativeJs.runJSFile(path); }
+fn runJSFile(str path) -> str { return nativeJs.runJSFile(path); }
 // Evaluate a JS expression (wrapped in console.log) and return its result.
-fn evalJS(str expr) -> str { return global.nativeJs.evalJS(expr); }
+fn evalJS(str expr) -> str { return nativeJs.evalJS(expr); }
 // Return the Node.js version string (e.g. "v20.11.0"), or "".
-fn nodeVersion() -> str { return global.nativeJs.nodeVersion(); }
+fn nodeVersion() -> str { return nativeJs.nodeVersion(); }
 // Return 1 if Node.js is available on PATH, else 0.
-fn nodeExists() -> int { return global.nativeJs.nodeExists(); }
+fn nodeExists() -> int { return nativeJs.nodeExists(); }
 
 fn main(){}

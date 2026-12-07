@@ -5,10 +5,10 @@ Lua print output is captured and returned as a string.
 ////
 fn setup(){ importAs("lua.so", "nativeLua"); }
 
-fn runLua(str code) -> str { return global.nativeLua.runLua(code); }
-fn runLuaFile(str path) -> str { return global.nativeLua.runLuaFile(path); }
-fn evalLua(str expr) -> str { return global.nativeLua.evalLua(expr); }
-fn luaVersion() -> str { return global.nativeLua.luaVersion(); }
-fn luaExists() -> bool { return global.nativeLua.luaExists() isnt 0; }
+fn runLua(str code) -> str { return nativeLua.runLua(code); }
+fn runLuaFile(str path) -> str { return nativeLua.runLuaFile(path); }
+fn evalLua(str expr) -> str { return nativeLua.evalLua(expr); }
+fn luaVersion() -> str { return nativeLua.luaVersion(); }
+fn luaExists() -> bool { return nativeLua.luaExists() isnt 0; }
 
 fn main(){}

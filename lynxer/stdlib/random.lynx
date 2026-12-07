@@ -9,27 +9,27 @@ produces the same sequence. `seed(0)` restores the default seed.
 fn setup(){ importAs("random.so", "nativeRandom"); }
 
 // Reseed the generator; 0 restores the default seed.
-fn seed(int value) { global.nativeRandom.seed(value); }
+fn seed(int value) { nativeRandom.seed(value); }
 // Uniform integer in [low, high]. Returns low when high <= low.
 fn randint(int low, int high) -> int {
-    return global.nativeRandom.randint(low, high);
+    return nativeRandom.randint(low, high);
 }
 // Uniform integer in [start, stop). Returns start when stop <= start.
 fn randrange(int start, int stop) -> int {
-    return global.nativeRandom.randrange(start, stop);
+    return nativeRandom.randrange(start, stop);
 }
 // Float in [0.0, 1.0).
-fn random() -> float { return global.nativeRandom.random(); }
+fn random() -> float { return nativeRandom.random(); }
 // Float in [low, high].
 fn uniform(float low, float high) -> float {
-    return global.nativeRandom.uniform(low, high);
+    return nativeRandom.uniform(low, high);
 }
 // Equal-probability boolean.
-fn coinflip() -> bool { return global.nativeRandom.coinflip() isnt 0; }
+fn coinflip() -> bool { return nativeRandom.coinflip() isnt 0; }
 // Alias of coinflip.
-fn randBool() -> bool { return global.nativeRandom.coinflip() isnt 0; }
+fn randBool() -> bool { return nativeRandom.coinflip() isnt 0; }
 // Pick one character of the input string, or "" when it is empty.
-fn choice(str items) -> str { return global.nativeRandom.choice(items); }
+fn choice(str items) -> str { return nativeRandom.choice(items); }
 
 // A random lowercase hex string of `n` characters.
 fn randHex(int n) -> str {
@@ -37,7 +37,7 @@ fn randHex(int n) -> str {
     str result = "";
     int index = 0;
     while(index < n){
-        result = result + global.charAt(digits, randint(0, 15));
+        result = result + charAt(digits, randint(0, 15));
         index = index + 1;
     }
     return result;
@@ -51,12 +51,12 @@ fn randrangeStep(int start, int stop, int step) -> int {
 }
 // The non-empty "|"-separated parts of `items`.
 fn splitParts(str items) -> list {
-    list parts = global.splitStr(items, "|");
+    list parts = splitStr(items, "|");
     list kept = [];
     int index = 0;
     while(index < returnLength(parts)){
-        str part = global.listGet(parts, index);
-        if(returnLength(part) > 0){ kept = global.listPush(kept, part); }
+        str part = listGet(parts, index);
+        if(returnLength(part) > 0){ kept = listPush(kept, part); }
         index = index + 1;
     }
     return kept;
@@ -65,14 +65,14 @@ fn splitParts(str items) -> list {
 fn sampleStr(str items) -> str {
     list kept = splitParts(items);
     if(returnLength(kept) is 0){ return ""; }
-    return global.trim(global.listGet(kept, randint(0, returnLength(kept) - 1)));
+    return trim(listGet(kept, randint(0, returnLength(kept) - 1)));
 }
 // Like sampleStr, parsed as an integer; 0 when the part is missing or not a number.
 fn sampleInt(str items) -> int {
     str chosen = sampleStr(items);
     if(returnLength(chosen) is 0){ return 0; }
     try {
-        return global.intOf(chosen);
+        return intOf(chosen);
     } catch (str error) {
         return 0;
     }
@@ -85,18 +85,18 @@ fn sample(str items, int k) -> str {
     int position = 0;
     while(position < k){
         int pick = randint(position, count - 1);
-        str temporary = global.listGet(kept, position);
-        kept = global.listSet(kept, position, global.listGet(kept, pick));
-        kept = global.listSet(kept, pick, temporary);
+        str temporary = listGet(kept, position);
+        kept = listSet(kept, position, listGet(kept, pick));
+        kept = listSet(kept, pick, temporary);
         position = position + 1;
     }
     list chosen = [];
     position = 0;
     while(position < k){
-        chosen = global.listPush(chosen, global.listGet(kept, position));
+        chosen = listPush(chosen, listGet(kept, position));
         position = position + 1;
     }
-    return global.listJoin(chosen, "|");
+    return listJoin(chosen, "|");
 }
 // A shuffled copy of the non-empty parts, joined by "|".
 fn shuffle(str items) -> str {
@@ -104,32 +104,32 @@ fn shuffle(str items) -> str {
     int last = returnLength(kept) - 1;
     while(last > 0){
         int pick = randint(0, last);
-        str temporary = global.listGet(kept, last);
-        kept = global.listSet(kept, last, global.listGet(kept, pick));
-        kept = global.listSet(kept, pick, temporary);
+        str temporary = listGet(kept, last);
+        kept = listSet(kept, last, listGet(kept, pick));
+        kept = listSet(kept, pick, temporary);
         last = last - 1;
     }
-    return global.listJoin(kept, "|");
+    return listJoin(kept, "|");
 }
 // Gaussian sample with mean `mu` and standard deviation `sigma`.
 fn gauss(float mu, float sigma) -> float {
-    return global.nativeRandom.gauss(mu, sigma);
+    return nativeRandom.gauss(mu, sigma);
 }
 // Triangular sample over [low, high] peaking at `mid`.
 fn triangular(float low, float high, float mid) -> float {
-    return global.nativeRandom.triangular(low, high, mid);
+    return nativeRandom.triangular(low, high, mid);
 }
 // A random RFC 4122 version-4 UUID, lowercase.
 fn uuid4() -> str {
     str raw = randHex(32);
-    str versioned = global.substring(raw, 0, 12) + "4" +
-                    global.substring(raw, 13, 16) + "8" +
-                    global.substring(raw, 17, 32);
-    return global.substring(versioned, 0, 8) + "-" +
-           global.substring(versioned, 8, 12) + "-" +
-           global.substring(versioned, 12, 16) + "-" +
-           global.substring(versioned, 16, 20) + "-" +
-           global.substring(versioned, 20, 32);
+    str versioned = substring(raw, 0, 12) + "4" +
+                    substring(raw, 13, 16) + "8" +
+                    substring(raw, 17, 32);
+    return substring(versioned, 0, 8) + "-" +
+           substring(versioned, 8, 12) + "-" +
+           substring(versioned, 12, 16) + "-" +
+           substring(versioned, 16, 20) + "-" +
+           substring(versioned, 20, 32);
 }
 
 fn main(){}

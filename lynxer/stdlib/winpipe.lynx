@@ -13,23 +13,23 @@ exists only in Windows builds.
 ////
 fn setup(){ importAs("winpipe.so", "nativeWinpipe"); }
 
-fn create(str name) -> int { return global.nativeWinpipe.create(name); }
+fn create(str name) -> int { return nativeWinpipe.create(name); }
 fn connect(int handle) -> bool {
-    return global.nativeWinpipe.connect(handle) isnt 0;
+    return nativeWinpipe.connect(handle) isnt 0;
 }
-fn open(str name) -> int { return global.nativeWinpipe.open(name); }
+fn open(str name) -> int { return nativeWinpipe.open(name); }
 fn read(int handle, int length) -> str {
-    return global.nativeWinpipe.read(handle, length);
+    return nativeWinpipe.read(handle, length);
 }
 fn write(int handle, str text) -> int {
-    return global.nativeWinpipe.write(handle, text);
+    return nativeWinpipe.write(handle, text);
 }
 fn disconnect(int handle) -> bool {
-    return global.nativeWinpipe.disconnect(handle) isnt 0;
+    return nativeWinpipe.disconnect(handle) isnt 0;
 }
-fn peek(int handle) -> int { return global.nativeWinpipe.peek(handle); }
+fn peek(int handle) -> int { return nativeWinpipe.peek(handle); }
 fn close(int handle) -> bool {
-    return global.nativeWinpipe.close(handle) isnt 0;
+    return nativeWinpipe.close(handle) isnt 0;
 }
 
 fn main(){}

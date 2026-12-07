@@ -19,71 +19,71 @@ fn setup(){ importAs("numutils.so", "nativeNumutils"); }
 fn decimal(any value) -> str {
     if (returnType(value) is "int") {
         int whole = value;
-        return global.nativeNumutils.decimalFromInt(whole);
+        return nativeNumutils.decimalFromInt(whole);
     }
     if (returnType(value) is "float") {
         float fractional = value;
-        return global.nativeNumutils.decimalFromFloat(fractional);
+        return nativeNumutils.decimalFromFloat(fractional);
     }
     str text = strOf(value);
-    return global.nativeNumutils.decimalFromStr(text);
+    return nativeNumutils.decimalFromStr(text);
 }
 
 // Exact decimal arithmetic. Operands may be int, float, str, or decimal strings.
 fn decimalAdd(any a, any b) -> str {
     str da = decimal(a);
     str db = decimal(b);
-    return global.nativeNumutils.decimalAdd(da, db);
+    return nativeNumutils.decimalAdd(da, db);
 }
 fn decimalSub(any a, any b) -> str {
     str da = decimal(a);
     str db = decimal(b);
-    return global.nativeNumutils.decimalSub(da, db);
+    return nativeNumutils.decimalSub(da, db);
 }
 fn decimalMul(any a, any b) -> str {
     str da = decimal(a);
     str db = decimal(b);
-    return global.nativeNumutils.decimalMul(da, db);
+    return nativeNumutils.decimalMul(da, db);
 }
 fn decimalDiv(any a, any b) -> str {
     str da = decimal(a);
     str db = decimal(b);
-    return global.nativeNumutils.decimalDiv(da, db);
+    return nativeNumutils.decimalDiv(da, db);
 }
 // Division rounded to `places` decimal places.
 fn decimalDivScale(any a, any b, int places) -> str {
     str da = decimal(a);
     str db = decimal(b);
-    return global.nativeNumutils.decimalDivScale(da, db, places);
+    return nativeNumutils.decimalDivScale(da, db, places);
 }
 fn decimalNeg(any value) -> str {
-    return global.nativeNumutils.decimalNeg(decimal(value));
+    return nativeNumutils.decimalNeg(decimal(value));
 }
 fn decimalAbs(any value) -> str {
-    return global.nativeNumutils.decimalAbs(decimal(value));
+    return nativeNumutils.decimalAbs(decimal(value));
 }
 fn decimalRound(any value, int places) -> str {
-    return global.nativeNumutils.decimalRound(decimal(value), places);
+    return nativeNumutils.decimalRound(decimal(value), places);
 }
 // Returns -1 / 0 / 1.
 fn decimalCmp(any a, any b) -> int {
     str da = decimal(a);
     str db = decimal(b);
-    return global.nativeNumutils.decimalCmp(da, db);
+    return nativeNumutils.decimalCmp(da, db);
 }
 fn decimalEq(any a, any b) -> bool {
     str da = decimal(a);
     str db = decimal(b);
-    return global.nativeNumutils.decimalEq(da, db) isnt 0;
+    return nativeNumutils.decimalEq(da, db) isnt 0;
 }
 fn decimalPow(any value, int exponent) -> str {
-    return global.nativeNumutils.decimalPow(decimal(value), exponent);
+    return nativeNumutils.decimalPow(decimal(value), exponent);
 }
 fn decimalToFloat(str value) -> float {
-    return global.nativeNumutils.decimalToFloat(value);
+    return nativeNumutils.decimalToFloat(value);
 }
 fn decimalToInt(str value) -> int {
-    return global.nativeNumutils.decimalToInt(value);
+    return nativeNumutils.decimalToInt(value);
 }
 
 // --- fraction --------------------------------------------------------------
@@ -93,86 +93,86 @@ fn fraction(any num, any den) -> str {
     if (returnType(num) is "int" and returnType(den) is "int") {
         int numerator = num;
         int denominator = den;
-        return global.nativeNumutils.fractionFromInts(numerator, denominator);
+        return nativeNumutils.fractionFromInts(numerator, denominator);
     }
     str n = decimal(num);
     str d = decimal(den);
-    str fracN = global.nativeNumutils.fractionFromDecimal(n);
-    str fracD = global.nativeNumutils.fractionFromDecimal(d);
+    str fracN = nativeNumutils.fractionFromDecimal(n);
+    str fracD = nativeNumutils.fractionFromDecimal(d);
     // divide the two fractions
-    return global.nativeNumutils.fractionDiv(fracN, fracD);
+    return nativeNumutils.fractionDiv(fracN, fracD);
 }
 // Parses a fraction string ("a/b" or an integer).
 fn fractionParse(str value) -> str {
-    return global.nativeNumutils.fractionFromStr(value);
+    return nativeNumutils.fractionFromStr(value);
 }
 
 fn fractionAdd(any a, any b) -> str {
     str fa = fractionToFraction(a);
     str fb = fractionToFraction(b);
-    return global.nativeNumutils.fractionAdd(fa, fb);
+    return nativeNumutils.fractionAdd(fa, fb);
 }
 fn fractionSub(any a, any b) -> str {
     str fa = fractionToFraction(a);
     str fb = fractionToFraction(b);
-    return global.nativeNumutils.fractionSub(fa, fb);
+    return nativeNumutils.fractionSub(fa, fb);
 }
 fn fractionMul(any a, any b) -> str {
     str fa = fractionToFraction(a);
     str fb = fractionToFraction(b);
-    return global.nativeNumutils.fractionMul(fa, fb);
+    return nativeNumutils.fractionMul(fa, fb);
 }
 fn fractionDiv(any a, any b) -> str {
     str fa = fractionToFraction(a);
     str fb = fractionToFraction(b);
-    return global.nativeNumutils.fractionDiv(fa, fb);
+    return nativeNumutils.fractionDiv(fa, fb);
 }
 fn fractionNeg(any value) -> str {
-    return global.nativeNumutils.fractionNeg(fractionToFraction(value));
+    return nativeNumutils.fractionNeg(fractionToFraction(value));
 }
 fn fractionAbs(any value) -> str {
-    return global.nativeNumutils.fractionAbs(fractionToFraction(value));
+    return nativeNumutils.fractionAbs(fractionToFraction(value));
 }
 fn fractionCmp(any a, any b) -> int {
     str fa = fractionToFraction(a);
     str fb = fractionToFraction(b);
-    return global.nativeNumutils.fractionCmp(fa, fb);
+    return nativeNumutils.fractionCmp(fa, fb);
 }
 fn fractionEq(any a, any b) -> bool {
     str fa = fractionToFraction(a);
     str fb = fractionToFraction(b);
-    return global.nativeNumutils.fractionEq(fa, fb) isnt 0;
+    return nativeNumutils.fractionEq(fa, fb) isnt 0;
 }
 fn fractionToFloat(str value) -> float {
-    return global.nativeNumutils.fractionToFloat(value);
+    return nativeNumutils.fractionToFloat(value);
 }
 fn fractionToDecimal(str value, int places) -> str {
-    return global.nativeNumutils.fractionToDecimal(value, places);
+    return nativeNumutils.fractionToDecimal(value, places);
 }
 fn fractionNumerator(str value) -> str {
-    return global.nativeNumutils.fractionNumerator(value);
+    return nativeNumutils.fractionNumerator(value);
 }
 fn fractionDenominator(str value) -> str {
-    return global.nativeNumutils.fractionDenominator(value);
+    return nativeNumutils.fractionDenominator(value);
 }
 
 // helper: normalize any value into a fraction string
 fn fractionToFraction(any value) -> str {
     if (returnType(value) is "str") {
         str s = value;
-        return global.nativeNumutils.fractionFromStr(s);
+        return nativeNumutils.fractionFromStr(s);
     }
     if (returnType(value) is "int") {
         int whole = value;
-        return global.nativeNumutils.fractionFromInts(whole, 1);
+        return nativeNumutils.fractionFromInts(whole, 1);
     }
     str d = decimal(value);
-    return global.nativeNumutils.fractionFromDecimal(d);
+    return nativeNumutils.fractionFromDecimal(d);
 }
 
 // --- misc ------------------------------------------------------------------
 
 // Returns the shortest round-tripping decimal text for a float.
 fn cleanFloat(float value) -> str {
-    return global.nativeNumutils.cleanFloat(value);
+    return nativeNumutils.cleanFloat(value);
 }

@@ -15,12 +15,12 @@ Requires a Rust toolchain to build (see `rust/yaml`).
 fn setup(){ importAs("yaml.so", "nativeYaml"); }
 
 // The YAML document as a JSON string, or "" when it does not parse.
-fn yamlParse(str text) -> str { return global.nativeYaml.yamlParse(text); }
+fn yamlParse(str text) -> str { return nativeYaml.yamlParse(text); }
 // The JSON value as a YAML document, or "".
-fn yamlSerialize(str json) -> str { return global.nativeYaml.yamlSerialize(json); }
+fn yamlSerialize(str json) -> str { return nativeYaml.yamlSerialize(json); }
 // True when `text` is valid YAML (and within the input cap).
-fn yamlValid(str text) -> bool { return global.nativeYaml.yamlValid(text) isnt 0; }
+fn yamlValid(str text) -> bool { return nativeYaml.yamlValid(text) isnt 0; }
 // The value at a dotted `key` (`a.b`) as a JSON string, or "".
-fn yamlGet(str text, str key) -> str { return global.nativeYaml.yamlGet(text, key); }
+fn yamlGet(str text, str key) -> str { return nativeYaml.yamlGet(text, key); }
 
 fn main(){}
