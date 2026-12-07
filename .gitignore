@@ -41,5 +41,9 @@ lynxer/examples/lynxer_scratch_*
 /.lynxer_server_tls/
 /lynxer_scratch_*
 
+# Temporary files produced by make testLynxer / compile-run comparisons.
+lynxer/.lynxer_*
+/.lynxer_*
+
 .autohand/
 .bob/
