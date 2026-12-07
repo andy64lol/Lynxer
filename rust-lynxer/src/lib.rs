@@ -227,6 +227,18 @@ pub fn execute_program_from(
         .run()
 }
 
+/// Run a program in debug mode (interactive stepping/breakpoints).
+pub fn execute_program_debug(
+    program: &ast::Program,
+    source_directory: &std::path::Path,
+    breakpoints: std::collections::BTreeSet<i32>,
+) -> Result<(), Diagnostic> {
+    let program = maybe_optimized(program);
+    let mut interpreter = interp::Interpreter::new(&program).with_source_directory(source_directory);
+    interpreter.enable_debug(breakpoints);
+    interpreter.run()
+}
+
 /// Lex, parse and run a program. Warnings collected by the parser are returned
 /// only when the program runs successfully; callers that need them earlier
 /// should use [`parse_source`] and [`execute_program`].

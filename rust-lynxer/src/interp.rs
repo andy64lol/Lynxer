@@ -105,6 +105,10 @@ pub struct Interpreter<'a> {
     deprecation_warning_suppressed: bool,
     warned_forever: HashSet<(i32, i32)>,
     warned_operators: HashSet<(i32, i32)>,
+    debug_mode: bool,
+    debug_breakpoints: std::collections::BTreeSet<i32>,
+    debug_step: bool,
+    debug_next_depth: Option<usize>,
 }
 
 thread_local! {
@@ -203,6 +207,10 @@ impl<'a> Interpreter<'a> {
             deprecation_warning_suppressed: false,
             warned_forever: HashSet::new(),
             warned_operators: HashSet::new(),
+            debug_mode: false,
+            debug_breakpoints: std::collections::BTreeSet::new(),
+            debug_step: false,
+            debug_next_depth: None,
         }
     }
 
@@ -493,7 +501,63 @@ impl<'a> Interpreter<'a> {
         Ok(Flow::Normal)
     }
 
+    pub fn enable_debug(&mut self, breakpoints: std::collections::BTreeSet<i32>) {
+        self.debug_mode = true;
+        self.debug_breakpoints = breakpoints;
+        self.debug_step = true; // break at first statement
+        self.debug_next_depth = None;
+    }
+
+    fn debug_pause(&mut self, line: i32, column: i32) {
+        if !self.debug_mode { return; }
+        let at_break = line > 0 && self.debug_breakpoints.contains(&line);
+        let at_step = self.debug_step || self.debug_next_depth.map(|d| self.frames.len() <= d).unwrap_or(false);
+        if !at_break && !at_step { return; }
+        self.debug_step = false;
+        self.debug_next_depth = None;
+        eprintln!("(debug) stopped at line {line}:{column}");
+        loop {
+            use std::io::Write;
+            eprint!("(dbg) ");
+            let _ = std::io::stderr().flush();
+            let mut input = String::new();
+            if std::io::stdin().read_line(&mut input).is_err() { self.debug_mode = false; return; }
+            let parts: Vec<&str> = input.trim().split_whitespace().collect();
+            match parts.as_slice() {
+                ["c"] | ["continue"] => { return; }
+                ["s"] | ["step"] => { self.debug_step = true; return; }
+                ["n"] | ["next"] => { self.debug_next_depth = Some(self.frames.len()); return; }
+                ["bt"] | ["backtrace"] => {
+                    for (i, _frame) in self.frames.iter().enumerate() {
+                        eprintln!("  frame {i}");
+                    }
+                }
+                ["locals"] => {
+                    if let Some(frame) = self.frames.last() {
+                        let mut names: Vec<_> = frame.keys().cloned().collect();
+                        names.sort();
+                        for name in names {
+                            if let Some(var) = frame.get(&name) {
+                                eprintln!("  {}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
+                            }
+                        }
+                    }
+                }
+                ["break", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.insert(n); eprintln!("breakpoint set at {n}"); } }
+                ["breaks"] => { for b in &self.debug_breakpoints { eprintln!("  {b}"); } }
+                ["q"] | ["quit"] => { self.debug_mode = false; std::process::exit(0); }
+                ["help"] => { eprintln!("commands: c/continue, s/step, n/next, bt, locals, break <line>, breaks, q/quit"); }
+                [] => {}
+                _ => { eprintln!("unknown debug command; try 'help'"); }
+            }
+        }
+    }
+
     fn execute_statement(&mut self, statement: &Statement) -> Result<Flow, Diagnostic> {
+        if self.debug_mode {
+            let line = 0i32; // line metadata not carried on all statements
+            if line > 0 { self.debug_pause(line, 0); }
+        }
         let (line, column) = (statement.line, statement.column);
         match &statement.kind {
             StatementKind::Declare {

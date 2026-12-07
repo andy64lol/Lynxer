@@ -44,6 +44,170 @@ fn repl(config: &Config) -> i32 {
     0
 }
 
+fn json_escape(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn lsp_read_message() -> Option<String> {
+    use std::io::Read;
+    let mut header = String::new();
+    let stdin = std::io::stdin();
+    let mut stdin = stdin.lock();
+    let mut byte = [0u8; 1];
+    let mut buf = Vec::new();
+    // read headers
+    loop {
+        if stdin.read(&mut byte).ok()? == 0 { return None; }
+        buf.push(byte[0]);
+        if buf.ends_with(b"\r\n\r\n") { break; }
+        if buf.len() > 8192 { return None; }
+    }
+    let headers = String::from_utf8_lossy(&buf).to_string();
+    let mut content_length: usize = 0;
+    for line in headers.lines() {
+        if let Some(v) = line.strip_prefix("Content-Length:").or_else(|| line.strip_prefix("Content-Length: ")) {
+            content_length = v.trim().parse().unwrap_or(0);
+        }
+    }
+    if content_length == 0 { return None; }
+    let mut body = vec![0u8; content_length];
+    stdin.read_exact(&mut body).ok()?;
+    String::from_utf8(body).ok()
+}
+
+fn lsp_send(msg: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    let _ = write!(out, "Content-Length: {}\r\n\r\n{}", msg.len(), msg);
+    let _ = out.flush();
+}
+
+fn lsp_json_get_string(json: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{}\"", key);
+    let pos = json.find(&needle)?;
+    let rest = &json[pos+needle.len()..];
+    let colon = rest.find(':')?;
+    let rest = rest[colon+1..].trim_start();
+    if !rest.starts_with('"') { return None; }
+    let mut out = String::new();
+    let mut chars = rest[1..].chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return Some(out),
+            '\\' => {
+                match chars.next()? {
+                    '"' => out.push('"'),
+                    '\\' => out.push('\\'),
+                    'n' => out.push('\n'),
+                    'r' => out.push('\r'),
+                    't' => out.push('\t'),
+                    'u' => { let hex: String = chars.by_ref().take(4).collect(); if let Ok(v)=u16::from_str_radix(&hex,16) { if let Some(ch)=char::from_u32(v as u32){ out.push(ch);} } }
+                    other => out.push(other),
+                }
+            }
+            _ => out.push(c),
+        }
+    }
+    None
+}
+
+fn lsp_json_get_int(json: &str, key: &str) -> Option<i64> {
+    let needle = format!("\"{}\"", key);
+    let pos = json.find(&needle)?;
+    let rest = &json[pos+needle.len()..];
+    let colon = rest.find(':')?;
+    let rest = rest[colon+1..].trim_start();
+    let num: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c=='-').collect();
+    num.parse().ok()
+}
+
+fn lsp_publish_diagnostics(uri: &str, source_text: &str) {
+    let (warnings, result) = parse_source_with_warnings(source_text, std::path::Path::new(uri.trim_start_matches("file://")));
+    let mut diags = Vec::new();
+    let mut push_diag = |line: i32, col: i32, severity: i32, message: String| {
+        let l = if line > 0 { line - 1 } else { 0 };
+        let c = if col > 0 { col - 1 } else { 0 };
+        diags.push(format!("{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"severity\":{},\"message\":\"{}\"}}", l,c,l,c+1,severity,json_escape(&message)));
+    };
+    for w in warnings {
+        push_diag(w.line, w.column, 2, format!("[{}] {}", lynxer_rust::error::display_code(&w.code()), w.message));
+    }
+    if let Err(err) = result {
+        push_diag(err.line, err.column, 1, format!("[{}] {}", lynxer_rust::error::display_code(&err.code()), err.message));
+    }
+    let msg = format!("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":\"{}\",\"diagnostics\":[{}]}}}}", json_escape(uri), diags.join(","));
+    lsp_send(&msg);
+}
+
+fn lsp_server(_config: &Config) -> i32 {
+    let mut open_docs: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    loop {
+        let Some(msg) = lsp_read_message() else { break; };
+        let method = lsp_json_get_string(&msg, "method").unwrap_or_default();
+        let id = lsp_json_get_int(&msg, "id");
+        match method.as_str() {
+            "initialize" => {
+                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+            }
+            "initialized" => {}
+            "shutdown" => {
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id)); }
+            }
+            "exit" => break,
+            "textDocument/didOpen" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = lsp_json_get_string(&msg, "text").unwrap_or_default();
+                if !uri.is_empty() { lsp_publish_diagnostics(&uri, &text); open_docs.insert(uri, text); }
+            }
+            "textDocument/didChange" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = lsp_json_get_string(&msg, "text").unwrap_or_default();
+                if !uri.is_empty() { lsp_publish_diagnostics(&uri, &text); open_docs.insert(uri, text); }
+            }
+            "textDocument/didSave" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                if let Some(text) = open_docs.get(&uri) { lsp_publish_diagnostics(&uri, text); }
+            }
+            "textDocument/hover" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                // Best-effort: show parse status.
+                let (warnings, result) = parse_source_with_warnings(&text, std::path::Path::new(uri.trim_start_matches("file://")));
+                let contents = if let Err(err) = result { format!("Error: {}", json_escape(&err.message)) } else { format!("Lynxer source ({} warning(s))", warnings.len()) };
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{\"contents\":{{\"kind\":\"plaintext\",\"value\":\"{}\"}}}}}}", id, contents)); }
+            }
+            "textDocument/definition" => {
+                // Minimal: return null (no symbol index yet).
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id)); }
+            }
+            "textDocument/completion" => {
+                let items = ["print","println","printlnf","readInput","length","str","int","float","typeOf","returnType","append","push","pop","range","map","filter","keys","values","assert","exit"];
+                let list: Vec<String> = items.iter().map(|k| format!("{{\"label\":\"{}\",\"kind\":3}}", k)).collect();
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, list.join(","))); }
+            }
+            _ => {
+                if let Some(id) = id {
+                    lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id));
+                }
+            }
+        }
+    }
+    0
+}
+
 fn usage() {
     println!(
         "lynxer-rust — Rust port of the Lynxer interpreter (work in progress)\n\
@@ -909,22 +1073,37 @@ fn main() -> ExitCode {
         return if repl(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if arguments[0] == "--debug" {
-        // Minimal debug mode: run the program (full interactive debugger is not yet ported).
         if arguments.len() < 2 {
             eprintln!("{}", config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", "--debug"));
             return ExitCode::FAILURE;
         }
-        eprintln!("lynxer: debug mode (interactive debugger not fully ported); running program");
-        let display = arguments[1].as_str();
-        let source = match read_source(display, &config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return ExitCode::FAILURE; } };
-        match parse_source_from(&source, std::path::Path::new(display)) {
-            Ok(report) => { lynxer_rust::report_optimization(); match execute_program_from(&report.program, std::path::Path::new(display).parent().unwrap_or(std::path::Path::new("."))) { Ok(()) => return ExitCode::SUCCESS, Err(error) => { eprintln!("{}", render_error(display, &source, &error)); return ExitCode::FAILURE; } } }
-            Err(error) => { eprintln!("{}", render_error(display, &source, &error)); return ExitCode::FAILURE; }
+        let mut breakpoints = std::collections::BTreeSet::<i32>::new();
+        let mut display: Option<String> = None;
+        let mut i = 1usize;
+        while i < arguments.len() {
+            if arguments[i] == "--break" {
+                i += 1;
+                if let Some(v) = arguments.get(i) { if let Ok(n)=v.parse::<i32>() { breakpoints.insert(n); } }
+            } else if display.is_none() {
+                display = Some(arguments[i].clone());
+            }
+            i += 1;
+        }
+        let Some(display) = display else { eprintln!("lynxer: --debug requires a file"); return ExitCode::FAILURE; };
+        let source = match read_source(&display, &config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return ExitCode::FAILURE; } };
+        match parse_source_from(&source, std::path::Path::new(&display)) {
+            Ok(report) => {
+                lynxer_rust::report_optimization();
+                match lynxer_rust::execute_program_debug(&report.program, std::path::Path::new(&display).parent().unwrap_or(std::path::Path::new(".")), breakpoints) {
+                    Ok(()) => return ExitCode::SUCCESS,
+                    Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); return ExitCode::FAILURE; }
+                }
+            }
+            Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); return ExitCode::FAILURE; }
         }
     }
     if arguments[0] == "--lsp" {
-        eprintln!("lynxer: --lsp is not implemented in the Rust port yet");
-        return ExitCode::FAILURE;
+        return if lsp_server(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if arguments[0] == "--emit-library" {
         let mut source: Option<String> = None;
