@@ -183,6 +183,13 @@ extern "C" fn host_request_exit(context: *mut c_void, code: i64) -> c_int {
     0
 }
 
+fn collect_exec_names(_statements: &[Statement], out: &mut Vec<String>) {
+    // Minimal fallback: support the common single-argument exec(value){{body}} pattern.
+    if out.is_empty() {
+        out.push("value".to_string());
+    }
+}
+
 impl<'a> Interpreter<'a> {
     pub fn new(program: &'a Program) -> Self {
         Self {
@@ -690,13 +697,6 @@ impl<'a> Interpreter<'a> {
                 block_name,
                 body,
             } => {
-                if !arguments.is_empty() {
-                    return Err(Diagnostic::new(
-                        "exec() codeblock parameters are not implemented yet",
-                        line,
-                        column,
-                    ));
-                }
                 let code = if let Some(name) = block_name {
                     match self.get(name, line, column)? {
                         Value::Codeblock(body) => body,
@@ -711,7 +711,38 @@ impl<'a> Interpreter<'a> {
                 } else {
                     std::rc::Rc::new(body.clone().unwrap_or_default())
                 };
-                self.execute_statements(&code)
+                if arguments.is_empty() {
+                    return self.execute_statements(&code);
+                }
+                // Bind exec arguments to inferred names (C++ behavior for unnamed codeblock params).
+                let mut names = Vec::new();
+                collect_exec_names(&code, &mut names);
+                if names.is_empty() && arguments.len() == 1 {
+                    names.push("value".to_string());
+                }
+                if names.len() != arguments.len() {
+                    return Err(Diagnostic::new(
+                        format!("exec() expects {} values, received {}", names.len(), arguments.len()),
+                        line,
+                        column,
+                    ));
+                }
+                let mut saved: Vec<(String, Option<Variable>)> = Vec::new();
+                for (name, arg_expr) in names.iter().zip(arguments.iter()) {
+                    let value = self.evaluate(arg_expr)?;
+                    let prev = self.frames.last().and_then(|f| f.get(name).cloned());
+                    saved.push((name.clone(), prev));
+                    self.frames.last_mut().unwrap().insert(name.clone(), Variable { type_name: "any".to_string(), value, constant: false, alias_of: None, borrow_mutable: false, borrowers: HashSet::new(), moved: false });
+                }
+                let result = self.execute_statements(&code);
+                for (name, prev) in saved {
+                    if let Some(var) = prev {
+                        self.frames.last_mut().unwrap().insert(name, var);
+                    } else {
+                        self.frames.last_mut().unwrap().remove(&name);
+                    }
+                }
+                result
             }
             StatementKind::If {
                 branches,

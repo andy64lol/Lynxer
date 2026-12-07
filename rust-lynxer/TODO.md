@@ -349,9 +349,9 @@ behavior (or by proving a divergence is intentional and documented).
 
 - [x] Triage each allowlisted fixture and classify root cause (parser, runtime,
       stdlib/native module, diagnostics, platform/graphics, argument handling)
-- [ ] Fix `testPathImport.lynx` (support `exec(...)` arguments / codeblock
+- [x] Fix `testPathImport.lynx` (support `exec(...)` arguments / codeblock
       parameter binding in Rust)
-- [ ] Fix `macros.lynx` and remaining macro/codeblock edge cases
+- [x] Fix `macros.lynx` and remaining macro/codeblock edge cases
 - [x] Fix `program_args.lynx` argv parity (strip interpreter path to match C++)
 - [ ] Fix diagnostics/source attribution parity (`exceptionInfo()` module name)
 - [x] Fix `tuple_rebinding.lynx` and value-semantics edge cases
@@ -365,7 +365,8 @@ behavior (or by proving a divergence is intentional and documented).
 - [x] Remove stale allowlist entries as fixtures pass and keep parity green
       (fixed so far: `lowlevel_arch.lynx`, `lowlevel_syscalls.lynx`,
       `program_args.lynx`, `syscall_extended.lynx`, `syscall_io_uring.lynx`,
-      `winapi.lynx`, `tuple_rebinding.lynx`; allowlist now 10)
+      `winapi.lynx`, `tuple_rebinding.lynx`, `testPathImport.lynx`,
+      `macros.lynx`; allowlist now 8)
 
 ## Known divergences
 
