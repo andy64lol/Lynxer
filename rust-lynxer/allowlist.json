@@ -11,6 +11,7 @@
   "stdlib_graphics.lynx",
   "syscall_extended.lynx",
   "syscall_io_uring.lynx",
+  "testPathImport.lynx",
   "tuple_rebinding.lynx",
   "winapi.lynx",
   "winapi_pipe.lynx",

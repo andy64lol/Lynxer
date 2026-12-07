@@ -8,7 +8,7 @@ use lynxer_rust::{
 };
 use lynxer_rust::{formatter, lint, validate};
 
-fn repl(config: &Config) -> i32 {
+fn repl(_config: &Config) -> i32 {
     use std::io::Write;
     println!("Lynxer Rust REPL (type :quit to exit)");
     let mut buffer = String::new();
@@ -62,7 +62,7 @@ fn json_escape(s: &str) -> String {
 
 fn lsp_read_message() -> Option<String> {
     use std::io::Read;
-    let mut header = String::new();
+    let _header = String::new();
     let stdin = std::io::stdin();
     let mut stdin = stdin.lock();
     let mut byte = [0u8; 1];
@@ -986,7 +986,7 @@ fn run_compiled_payload() -> Option<i32> {
     let exe = std::env::current_exe().ok()?;
     let payload = read_bundled_payload(&exe)?;
     let archive = decode_archive(&payload)?;
-    let config = Config::load_defaults_and_files();
+    let _config = Config::load_defaults_and_files();
     match parse_source_from(&archive.main_source, std::path::Path::new(&archive.main_path)) {
         Ok(report) => {
             lynxer_rust::report_optimization();
