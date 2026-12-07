@@ -1,16 +1,13 @@
 # Built-in functions
 
-Functions implemented directly by the Lynxer interpreter. They can be called
-by their bare name or with a `global.` prefix (`print(...)` and
-`global.print(...)` are the same call). The `global.` form is deprecated and
-emits `warning[deprecatedGlobalPrefix]`; prefer the bare name in new code (see
-[deprecated.md](deprecated.md#the-global-prefix)).
+Functions implemented directly by the Lynxer interpreter. Call them by their
+bare name (`print(...)`, `len(...)`, etc.).
 
-Inside a module, the legacy `global.name(...)` form always resolves to a *core
-builtin*, never to the module's own function of that name. Ordinary functions
-use their bare name, including when referenced as values — see
-[modules.md](modules.md#calling-module-members). Module sources do not emit the
-prefix deprecation warning.
+The legacy `` prefix (`print(...)`) is no longer supported; use
+the bare name instead (see [deprecated.md](deprecated.md#the-global-prefix)).
+
+Inside a module, ordinary functions also use their bare name, including when
+referenced as values — see [modules.md](modules.md#calling-module-members).
 
 Names that Lynxer recognises but does not implement fail with a source-located
 `<name>() is not supported in Lynxer yet`. On a Linux/POSIX build the
@@ -483,9 +480,8 @@ Three deliberate constraints, all recorded in
 ## Native threads
 
 `nativeThreadStart(function, arguments)` runs a Lynxer function on a
-`std::thread`. The function is named as a value — `nativeThreadStart(worker, [int 42])`
-— which is what makes `global.<name>` resolve to a callable when no variable has
-that name.
+`std::thread`. Pass the function as a named value, e.g.
+`nativeThreadStart(worker, [int 42])`.
 
 | Builtin | Notes |
 | --- | --- |

@@ -216,7 +216,7 @@ existing conventions and does not need a new ABI shape.
 
 | Mechanism | What it checks |
 | --- | --- |
-| `scripts/check_module_contracts.py`, run by `make test` | Every `global.native<Alias>.<op>(...)` call in a wrapper names a registered op; a Rust backend's packed reads are in range for the arguments that wrapper passes; and any registered op no wrapper calls is reported. |
+| `scripts/check_module_contracts.py`, run by `make test` | Every `native<Alias>.<op>(...)` call in a wrapper names a registered op; a Rust backend's packed reads are in range for the arguments that wrapper passes; and any registered op no wrapper calls is reported. |
 | Fixture suite (`examples/stdlib_*.lynx` + `.expected`) | Each module's observable behaviour, per operation, including failure paths. |
 | Compiled/bundled parity (`make test`) | The same fixtures behave identically when compiled into a standalone executable, with the module sources and `.so` files embedded. |
 | `stdlib/*.so` registration | The interpreter rejects a module whose initialiser fails, whose name is a duplicate, or whose symbol does not resolve. |

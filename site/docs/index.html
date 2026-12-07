@@ -307,7 +307,7 @@ lynxer/lynxer --list-stdlibs</code></pre>
 <li>Add <code>examples/stdlib_&lt;name&gt;.lynx</code> plus a sibling <code>stdlib_&lt;name&gt;.expected</code>. The suite runs every <code>examples/stdlib_*.lynx</code> and diffs it against its <code>.expected</code> output.</li>
 </ol>
 <ol>
-<li>Run <code>make testLynxer</code>. It runs <code>lynxer/scripts/check_module_contracts.py</code>, which compares the wrapper against the backend: every <code>global.native&lt;Alias&gt;.&lt;op&gt;(...)</code> call must name a registered op, and for a Rust backend every <code>args.&lt;kind&gt;(i)</code> read must be in range for the arguments the wrapper passes. This catches contract mismatches a fixture cannot — a fixture records what the code does, so it will happily assert a broken module whose behaviour it reproduces.</li>
+<li>Run <code>make testLynxer</code>. It runs <code>lynxer/scripts/check_module_contracts.py</code>, which compares the wrapper against the backend: every <code>native&lt;Alias&gt;.&lt;op&gt;(...)</code> call must name a registered op, and for a Rust backend every <code>args.&lt;kind&gt;(i)</code> read must be in range for the arguments the wrapper passes. This catches contract mismatches a fixture cannot — a fixture records what the code does, so it will happily assert a broken module whose behaviour it reproduces.</li>
 </ol>
 <p>See <a href="extending.html">extending</a> and <a href="stdlib-contracts.html">stdlib-contracts</a> for the full checklist and the contract.</p>
 <h2 id="environment-variables">Environment variables</h2>

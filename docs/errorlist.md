@@ -112,7 +112,7 @@ Every stable code produced by `diagnosticCodeForMessage`, with the message patte
 | --- | --- | --- |
 | `LE009` | `deprecatedClassDeclaration` | `'class' declarations are deprecated; use 'template'` |
 | `LE010` | `deprecatedFunctionDeclaration` | `function declarations are deprecated` |
-| `LE011` | `deprecatedGlobalPrefix` | `'global.' prefix is deprecated` |
+| `LE011` | `deprecatedGlobalPrefix` | `the 'global.' prefix is no longer supported; use '...' instead` |
 | `LE012` | `deprecatedOperator` | ` is deprecated; use ` |
 | `LE013` | `deprecatedTupleCoercion` | `tuple assigned from a bracketed list is deprecated` |
 | `LE014` | `deprecatedWinApiBuiltin` | `WinAPI built-in calls are deprecated` |

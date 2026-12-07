@@ -316,7 +316,7 @@ extern &quot;C&quot; int lynxer_module_init_v1(RegisterFunction f, RegisterConst
 <p>A fixture records what the code <em>does</em>, so it cannot detect a module that is broken in exactly the way the fixture reproduces. Two bundled modules shipped that way: <code>sqldb</code> passed a path through its wrapper while the backend read an integer handle, and every call returned <code>ERROR: invalid handle</code> — which is what the fixture asserted. <code>tui</code> read packed arguments positionally.</p>
 <p><code>scripts/check_module_contracts.py</code> runs first in <code>make test</code> and compares the wrapper against the backend structurally:</p>
 <ul>
-<li>every <code>global.native&lt;Alias&gt;.&lt;op&gt;(...)</code> call names a registered op;</li>
+<li>every <code>native&lt;Alias&gt;.&lt;op&gt;(...)</code> call names a registered op;</li>
 <li>a Rust backend's packed reads are in range for the arguments the wrapper passes;</li>
 <li>any registered op no wrapper calls is reported as a warning.</li>
 </ul>

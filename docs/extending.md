@@ -276,7 +276,7 @@ the fixture asserted. `tui` read packed arguments positionally.
 `scripts/check_module_contracts.py` runs first in `make test` and compares the
 wrapper against the backend structurally:
 
-- every `global.native<Alias>.<op>(...)` call names a registered op;
+- every `native<Alias>.<op>(...)` call names a registered op;
 - a Rust backend's packed reads are in range for the arguments the wrapper
   passes;
 - any registered op no wrapper calls is reported as a warning.

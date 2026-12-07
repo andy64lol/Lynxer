@@ -51,8 +51,8 @@ The old `global`, `local` and `func` declarations remain accepted for
 backwards compatibility, but each produces a deprecation warning recommending
 `fn`. Replace the declaration keyword with `fn`; call functions directly in
 the current module, through an imported module namespace, or through their
-nested function path. The old `global.` and `local.` function prefixes are
-also unnecessary for ordinary function calls.
+nested function path. The `` prefix is no longer supported; use bare names or
+`<module>.<name>(...)`. The old `local.` function prefix is also unnecessary.
 See [deprecated.md](deprecated.md) for the complete migration index.
 
 ## Named lambdas

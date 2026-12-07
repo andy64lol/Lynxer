@@ -291,7 +291,7 @@
 <h2 id="how-it-is-enforced">How it is enforced</h2>
 <table>
 <tr><th>Mechanism</th><th>What it checks</th></tr>
-<tr><td><code>scripts/check_module_contracts.py</code>, run by <code>make test</code></td><td>Every <code>global.native&lt;Alias&gt;.&lt;op&gt;(...)</code> call in a wrapper names a registered op; a Rust backend's packed reads are in range for the arguments that wrapper passes; and any registered op no wrapper calls is reported.</td></tr>
+<tr><td><code>scripts/check_module_contracts.py</code>, run by <code>make test</code></td><td>Every <code>native&lt;Alias&gt;.&lt;op&gt;(...)</code> call in a wrapper names a registered op; a Rust backend's packed reads are in range for the arguments that wrapper passes; and any registered op no wrapper calls is reported.</td></tr>
 <tr><td>Fixture suite (<code>examples/stdlib_*.lynx</code> + <code>.expected</code>)</td><td>Each module's observable behaviour, per operation, including failure paths.</td></tr>
 <tr><td>Compiled/bundled parity (<code>make test</code>)</td><td>The same fixtures behave identically when compiled into a standalone executable, with the module sources and <code>.so</code> files embedded.</td></tr>
 <tr><td><code>stdlib/*.so</code> registration</td><td>The interpreter rejects a module whose initialiser fails, whose name is a duplicate, or whose symbol does not resolve.</td></tr>

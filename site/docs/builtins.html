@@ -165,8 +165,9 @@
             <div class="search-results" aria-live="polite"></div>
         </div>
 <h1 id="built-in-functions">Built-in functions</h1>
-<p>Functions implemented directly by the Lynxer interpreter. They can be called by their bare name or with a <code>global.</code> prefix (<code>print(...)</code> and <code>global.print(...)</code> are the same call). The <code>global.</code> form is deprecated and emits <code>warning[deprecatedGlobalPrefix]</code>; prefer the bare name in new code (see <a href="deprecated.html#the-global-prefix">deprecated</a>).</p>
-<p>Inside a module, the legacy <code>global.name(...)</code> form always resolves to a <em>core builtin</em>, never to the module's own function of that name. Ordinary functions use their bare name, including when referenced as values — see <a href="modules.html#calling-module-members">modules</a>. Module sources do not emit the prefix deprecation warning.</p>
+<p>Functions implemented directly by the Lynxer interpreter. Call them by their bare name (<code>print(...)</code>, <code>len(...)</code>, etc.).</p>
+<p>The legacy `<code> prefix (</code>print(...)`) is no longer supported; use the bare name instead (see <a href="deprecated.html#the-global-prefix">deprecated</a>).</p>
+<p>Inside a module, ordinary functions also use their bare name, including when referenced as values — see <a href="modules.html#calling-module-members">modules</a>.</p>
 <p>Names that Lynxer recognises but does not implement fail with a source-located <code>&lt;name&gt;() is not supported in Lynxer yet</code>. On a Linux/POSIX build the <strong>supported</strong> families include the <code>ffi*</code>, <code>async*</code>, <code>sound*</code>, <code>filesystem*</code>, <code>process*</code>, <code>networking*</code>, <code>nativeThread*</code>, <code>nativeMutex*</code>, <code>nativeCondition*</code> and <code>nativeSemaphore*</code> builtins; the unsupported set is listed under <a href="#unsupported-names">Unsupported names</a> and is defined by <code>unsupportedTable()</code> in <code>lynxer/builtins.cpp</code>. On a build without POSIX support, the <code>filesystem*</code>/<code>process*</code>/<code>networking*</code>/<code>sound*</code> families join the unsupported set. Linux named syscalls are provided by the architecture-specific <a href="syscalls.html"><code>linux-amd64</code> and <code>linux-arm64</code> standard-library modules</a>, not by built-ins. Legacy <code>winAPI.*</code> operations remain available with a deprecation warning; new code should use the native-backed <code>winAPI-amd64</code> or <code>winAPI-arm64</code> module.</p>
 <h2 id="input-output-and-conversion">Input, output and conversion</h2>
 <table>
@@ -492,7 +493,7 @@ fn main() {
 <p><code>stdlib/sound.so</code> must be reachable — next to the interpreter, in <code>stdlib/</code>, or under <code>lynxer/stdlib</code>. A <strong>compiled executable</strong> only carries it if the program also has <code>import(&quot;sound&quot;)</code>, because bundling follows imports.</p>
 <p>Three deliberate constraints, all recorded in <a href="limitations.html">limitations</a>: the backend's own failure text is not Arcade's; <code>soundPause</code>/<code>soundResume</code> work, where the reference fails by design; and <code>soundStop</code> works, where the reference's Arcade version has no <code>Player.stop</code>.</p>
 <h2 id="native-threads">Native threads</h2>
-<p><code>nativeThreadStart(function, arguments)</code> runs a Lynxer function on a <code>std::thread</code>. The function is named as a value — <code>nativeThreadStart(worker, [int 42])</code> — which is what makes <code>global.&lt;name&gt;</code> resolve to a callable when no variable has that name.</p>
+<p><code>nativeThreadStart(function, arguments)</code> runs a Lynxer function on a <code>std::thread</code>. Pass the function as a named value, e.g. <code>nativeThreadStart(worker, [int 42])</code>.</p>
 <table>
 <tr><th>Builtin</th><th>Notes</th></tr>
 <tr><td><code>nativeThreadStart(function, arguments)</code></td><td>Returns a thread handle. <code>function</code> is a named function; <code>arguments</code> is a list</td></tr>

@@ -226,7 +226,7 @@ with `bundledFile(name)` / `bundledFiles()`. See [CLI.md](CLI.md#compile-to-an-e
 
 4. Run `make testLynxer`. It runs
    `lynxer/scripts/check_module_contracts.py`, which compares the wrapper
-   against the backend: every `global.native<Alias>.<op>(...)` call must name a
+   against the backend: every `native<Alias>.<op>(...)` call must name a
    registered op, and for a Rust backend every `args.<kind>(i)` read must be in
    range for the arguments the wrapper passes. This catches contract mismatches
    a fixture cannot — a fixture records what the code does, so it will happily
