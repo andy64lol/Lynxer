@@ -335,10 +335,12 @@ handles are also implemented. The managed `sound*` family bridges to
       `allowlist.json` for known divergences
 - [x] Add the port to `make testLynxer` as an optional stage
       (`LYNXER_RUST=1`) so both implementations can be exercised together
-- [ ] Fuzz the parser with truncated/garbage input; both must reject with
+- [x] Fuzz the parser with truncated/garbage input; both must reject with
       a source-located error, never panic
-- [ ] Benchmark interpreter startup and loops against the C++ build
-      (see `docs/benchmarks.md`)
+      (`rust-lynxer/fuzz_parser.py`, `make fuzzRustLynxer`)
+- [x] Benchmark interpreter startup and loops against the C++ build
+      (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/bench.py`,
+      `make benchRustLynxer`)
 
 ## Known divergences
 

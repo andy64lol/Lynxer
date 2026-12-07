@@ -436,7 +436,7 @@ SYSCALL_ARCH := $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/
 endif
 SYSCALL_OTHER_ARCH := $(if $(filter amd64,$(SYSCALL_ARCH)),arm64,amd64)
 
-.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer testRustLynxer checkRustLynxer lintRustLynxer cleanRustLynxer help
+.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer testRustLynxer checkRustLynxer fuzzRustLynxer benchRustLynxer lintRustLynxer cleanRustLynxer help
 .PHONY: buildStdlib dist sdk benchLynxer testLynxerEmit where checkAur srcinfo
 .PHONY: buildWynxer testWynxer checkWynxer cleanWynxer buildBobcat testBobcat checkBobcat cleanBobcat
 .PHONY: lint lintWynxer lintBobcat lintPython
@@ -600,6 +600,12 @@ testRustLynxer: rustToolchain
 checkRustLynxer: buildRustLynxer buildLynxer buildStdlib
 	@"$(RUST_LYNXER_BIN)" --version
 	@python3 $(RUST_LYNXER_DIR)/parity.py
+
+fuzzRustLynxer: buildRustLynxer buildLynxer
+	@python3 $(RUST_LYNXER_DIR)/fuzz_parser.py --iterations 200 --seed 1 --cpp
+
+benchRustLynxer: buildRustLynxer buildLynxer
+	@python3 $(RUST_LYNXER_DIR)/bench.py --cpp "$(CLYX)" --rust "$(RUST_LYNXER_BIN)" 
 
 lintRustLynxer: rustToolchain
 	$(RUST_LYNXER_CARGO) clippy --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG) --all-targets -- -D warnings
