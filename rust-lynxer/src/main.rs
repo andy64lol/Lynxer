@@ -321,16 +321,33 @@ fn list_stdlibs() -> i32 {
             let Some(stem) = stem else {
                 continue;
             };
-            let description = std::fs::read_to_string(&path)
-                .ok()
-                .and_then(|source| docstring(source.trim_start()));
+            let description = std::fs::read_to_string(&path).ok().and_then(|source| {
+                let s = source.trim_start();
+                if !s.starts_with("////") { return None; }
+                let rest = &s[4..];
+                let end = rest.find("////")?;
+                let mut body = rest[..end].to_string();
+                if body.starts_with('\n') { body.remove(0); }
+                if body.ends_with('\n') { body.pop(); }
+                if body.ends_with('\r') { body.pop(); }
+                Some(body)
+            });
             entries.entry(stem.to_string()).or_insert(description);
         }
     }
+    println!("Available Lynxer stdlib modules:");
     for (name, description) in entries {
-        match description {
-            Some(text) => println!("{name}\n{text}\n"),
-            None => println!("{name}"),
+        println!();
+        println!("  {name}");
+        if let Some(text) = description {
+            for line in text.lines() {
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                if line.is_empty() {
+                    println!();
+                } else {
+                    println!("    {line}");
+                }
+            }
         }
     }
     0
@@ -1255,10 +1272,7 @@ fn main() -> ExitCode {
     let (mode, display) = match arguments[0].as_str() {
         "--tokens" => ("tokens", arguments.get(1)),
         "--ast" => ("ast", arguments.get(1)),
-        flag if flag.starts_with('-') => {
-            eprintln!("lynxer: unrecognized option '{flag}'");
-            return ExitCode::FAILURE;
-        }
+        // C++ treats unknown flags as file paths; preserve that behavior.
         _ => ("run", arguments.first()),
     };
     let Some(display) = display else {

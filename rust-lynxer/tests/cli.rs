@@ -339,8 +339,8 @@ fn list_stdlibs_lists_installed_modules() {
         .expect("run rust lynxer");
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.lines().any(|line| line == "colorlib"));
-    assert!(stdout.lines().any(|line| line == "typing"));
+    assert!(stdout.lines().any(|line| line.trim() == "colorlib"));
+    assert!(stdout.lines().any(|line| line.trim() == "typing"));
 }
 
 #[test]
