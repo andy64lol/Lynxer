@@ -178,6 +178,24 @@ fn lsp_publish_diagnostics(uri: &str, source_text: &str) {
     lsp_send(&msg);
 }
 
+fn find_cpp_lynxer() -> Option<std::path::PathBuf> {
+    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(dir) = &exe_dir {
+        candidates.push(dir.join(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
+        candidates.push(dir.join("../lynxer").join(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
+    }
+    candidates.push(std::path::PathBuf::from("lynxer").join(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
+    candidates.push(std::path::PathBuf::from(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
+    candidates.into_iter().find(|p| p.exists())
+}
+
+fn delegate_to_cpp(args: &[String]) -> Option<i32> {
+    let cpp = find_cpp_lynxer()?;
+    let status = std::process::Command::new(cpp).args(args).status().ok()?;
+    Some(status.code().unwrap_or(1))
+}
+
 fn lsp_server(_config: &Config) -> i32 {
     let mut open_docs: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
     loop {
@@ -1319,6 +1337,7 @@ fn main() -> ExitCode {
         return if repl(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if arguments[0] == "--debug" {
+        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
         if arguments.len() < 2 {
             eprintln!("{}", config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", "--debug"));
             return ExitCode::FAILURE;
@@ -1349,6 +1368,7 @@ fn main() -> ExitCode {
         }
     }
     if arguments[0] == "--lsp" {
+        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
         return if lsp_server(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if arguments[0] == "--emit-library" {
