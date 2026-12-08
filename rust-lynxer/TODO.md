@@ -355,7 +355,9 @@ handles are also implemented. The managed `sound*` family bridges to
       declarations, arithmetic/bitwise ops, floats (including signed zero),
       strings/interpolation, lists, tuples, `if`/`elif`/`else`, loops,
       `iterate`, `switch`, `try`/`catch`, and top-level/nested helper
-      functions, then compares stdout/stderr/exit; `make diffRustLynxer`)
+      functions, then compares stdout/stderr/exit. Also includes fixed
+      warning-parity cases (warnings emitted before a later syntax error);
+      `make diffRustLynxer`)
 - [x] Fuzz/lint/format harnesses force the built-in Rust paths via
       `LYNXER_RUST_NO_DELEGATE=1`, so they exercise the Rust parser even when a
       C++ `lynxer` binary is present for the real CLI.

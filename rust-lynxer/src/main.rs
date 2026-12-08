@@ -1207,7 +1207,11 @@ fn run_project(_arguments: &[String], config: &Config) -> i32 {
     let entry_path = dir.join(&entry);
     let display = entry_path.to_string_lossy().to_string();
     let source = match read_source(&display, config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return 1; } };
-    match parse_source_from(&source, &entry_path) {
+    let (warnings, report) = parse_source_with_warnings(&source, &entry_path);
+    for warning in &warnings {
+        eprintln!("{}", render_warning(&display, warning));
+    }
+    match report {
         Ok(report) => { lynxer_rust::report_optimization(); match execute_program_from(&report.program, &dir) { Ok(())=>0, Err(error)=>{ eprintln!("{}", render_error(&display, &source, &error)); 1 } } }
         Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); 1 }
     }
@@ -1574,11 +1578,15 @@ fn main() -> ExitCode {
         };
     }
 
-    match parse_source_from(&source, std::path::Path::new(display)) {
+    let (warnings, report) =
+        parse_source_with_warnings(&source, std::path::Path::new(display));
+    // The reference parser prints warnings as it goes, so warnings collected
+    // before a later syntax error must still appear before the error itself.
+    for warning in &warnings {
+        eprintln!("{}", render_warning(display, warning));
+    }
+    match report {
         Ok(report) => {
-            for warning in &report.warnings {
-                eprintln!("{}", render_warning(display, warning));
-            }
             let source_directory = std::path::Path::new(display)
                 .parent()
                 .filter(|directory| !directory.as_os_str().is_empty())

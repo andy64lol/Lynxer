@@ -36,6 +36,15 @@ ENV.pop("DISPLAY", None)
 ENV.pop("WAYLAND_DISPLAY", None)
 
 
+# Fixed programs where the reference parser emits warnings before a later
+# syntax error. Both interpreters must print the same warnings *and* error.
+WARNING_CASES = [
+    "global setup(){}\nglobal main(){\n    int x = ;\n}\n",
+    "global setup(){}\nglobal main(){\n    println(1 == 1);\n    fn broken( {\n}\n",
+    "global setup(){}\nglobal main(){\n    println(1 ^ 2);\n    struct {\n}\n",
+]
+
+
 class ProgramGenerator:
     """Emits small deterministic programs using a safe subset of the language."""
 
@@ -281,6 +290,18 @@ def main() -> int:
     failures = 0
     tmp = ROOT / "rust-lynxer" / ".differential.tmp.lynx"
     try:
+        for index, source in enumerate(WARNING_CASES):
+            tmp.write_text(source, encoding="utf-8")
+            left = run(CPP, tmp)
+            right = run(RUST, tmp)
+            if left == right:
+                continue
+            failures += 1
+            print(f"WARNING-PARITY DIVERGENCE #{index}:")
+            print(source)
+            print(f"  cpp : exit={left[2]} stdout={left[0]!r} stderr={left[1]!r}")
+            print(f"  rust: exit={right[2]} stdout={right[0]!r} stderr={right[1]!r}")
+
         for index in range(args.count):
             source = ProgramGenerator(rng).program()
             tmp.write_text(source, encoding="utf-8")
