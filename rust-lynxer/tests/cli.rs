@@ -1411,3 +1411,51 @@ fn no_opt_is_accepted_and_reports_when_enabled() {
         stderr(&output)
     );
 }
+
+#[test]
+fn lsp_supports_rename_and_workspace_symbols() {
+    fn frame(body: &str) -> String {
+        format!("Content-Length: {}\r\n\r\n{}", body.len(), body)
+    }
+
+    let source = "fn helper(int x) -> int { return x + 1; }\n\
+                  fn main(){ println(helper(2)); }\n";
+    let did_open = format!(
+        r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"file:///tmp/lsp_rename.lynx","languageId":"lynxer","version":1,"text":"{}"}}}}}}"#,
+        source.replace('\n', "\\n")
+    );
+    let stdin = [
+        frame(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#),
+        frame(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#),
+        frame(&did_open),
+        frame(r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/references","params":{"textDocument":{"uri":"file:///tmp/lsp_rename.lynx"},"position":{"line":1,"character":20}}}"#),
+        frame(r#"{"jsonrpc":"2.0","id":3,"method":"textDocument/rename","params":{"textDocument":{"uri":"file:///tmp/lsp_rename.lynx"},"position":{"line":1,"character":20},"newName":"helper2"}}"#),
+        frame(r#"{"jsonrpc":"2.0","id":4,"method":"workspace/symbol","params":{"query":"help"}}"#),
+        frame(r#"{"jsonrpc":"2.0","id":5,"method":"shutdown","params":{}}"#),
+        frame(r#"{"jsonrpc":"2.0","method":"exit","params":{}}"#),
+    ]
+    .concat();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--lsp")
+        .env("LYNXER_RUST_NO_DELEGATE", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn lsp server");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(stdin.as_bytes())
+        .expect("write lsp messages");
+    let output = child.wait_with_output().expect("lsp output");
+    let text = stdout(&output);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(text.contains("\"renameProvider\":true"), "stdout: {text}");
+    assert!(text.contains("\"workspaceSymbolProvider\":true"), "stdout: {text}");
+    // References and rename should both cover the declaration and the call.
+    assert_eq!(text.matches("\"newText\":\"helper2\"").count(), 2, "stdout: {text}");
+    assert!(text.contains("\"name\":\"helper\""), "stdout: {text}");
+}

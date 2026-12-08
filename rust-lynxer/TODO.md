@@ -433,11 +433,12 @@ are not currently captured by the fixture harness (or are by-design):
       Rust fallback debugger improved (`list`, source display, `out/finish`,
       `info locals`, `clear`, print/break helpers). C++ debugger is used via C
       ABI delegation when available; standalone Rust parity still incomplete.
-- [~] Full `--lsp` parity (references/rename/document symbols/workspace features
-      as applicable, richer completion/hover, robust incremental sync/framing).
-      Rust fallback has definition/references/document symbols/completion; C++
-      LSP is used via C ABI delegation when available. Rename/workspace features
-      and incremental-sync robustness remain incomplete in the Rust fallback.
+- [~] Full `--lsp` parity (richer completion/hover, robust incremental
+      sync/framing, workspace-wide references). Rust fallback has
+      definition/references/document symbols/completion plus
+      `textDocument/rename` and `workspace/symbol` (covered by a CLI test); C++
+      LSP is used via C ABI delegation when available. Incremental-sync
+      robustness and cross-file references remain incomplete.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi

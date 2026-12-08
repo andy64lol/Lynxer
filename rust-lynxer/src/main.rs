@@ -145,6 +145,38 @@ fn lsp_word_at(text: &str, line: usize, character: usize) -> String {
     chars[start..end].iter().collect()
 }
 
+/// Whole-word occurrences of `name` as `(line, start, end)` character columns.
+fn lsp_occurrences(text: &str, name: &str) -> Vec<(usize, usize, usize)> {
+    let mut out = Vec::new();
+    let name_chars: Vec<char> = name.chars().collect();
+    if name_chars.is_empty() {
+        return out;
+    }
+    for (line_index, line) in text.lines().enumerate() {
+        let chars: Vec<char> = line.chars().collect();
+        if chars.len() < name_chars.len() {
+            continue;
+        }
+        let mut start = 0;
+        while start + name_chars.len() <= chars.len() {
+            if chars[start..start + name_chars.len()] == name_chars[..] {
+                let before = if start > 0 { chars[start - 1] } else { ' ' };
+                let after = chars
+                    .get(start + name_chars.len())
+                    .copied()
+                    .unwrap_or(' ');
+                if !(before.is_alphanumeric() || before == '_')
+                    && !(after.is_alphanumeric() || after == '_')
+                {
+                    out.push((line_index, start, start + name_chars.len()));
+                }
+            }
+            start += 1;
+        }
+    }
+    out
+}
+
 fn lsp_find_definition_line(text: &str, name: &str) -> Option<i32> {
     if name.is_empty() { return None; }
     for (i, line) in text.lines().enumerate() {
@@ -239,7 +271,7 @@ fn lsp_server(_config: &Config) -> i32 {
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
-                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"documentSymbolProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
+                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
             }
             "initialized" => {}
@@ -293,28 +325,63 @@ fn lsp_server(_config: &Config) -> i32 {
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
                 let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
-                let mut refs: Vec<String> = Vec::new();
-                if !name.is_empty() {
-                    for (i, l) in text.lines().enumerate() {
-                        let mut search = l;
-                        let mut offset = 0usize;
-                        while let Some(pos) = search.find(&name) {
-                            let abs = offset + pos;
-                            let before = l.chars().nth(abs.saturating_sub(1)).unwrap_or(' ');
-                            let after = l.chars().nth(abs + name.chars().count()).unwrap_or(' ');
-                            let is_ident_before = before.is_alphanumeric() || before == '_';
-                            let is_ident_after = after.is_alphanumeric() || after == '_';
-                            if !is_ident_before && !is_ident_after {
-                                refs.push(format!("{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}}}}", json_escape(&uri), i, abs, i, abs + name.len()));
+                let refs: Vec<String> = lsp_occurrences(&text, &name)
+                    .into_iter()
+                    .map(|(line, start, end)| {
+                        format!("{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}}}}", json_escape(&uri), line, start, line, end)
+                    })
+                    .collect();
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, refs.join(","))); }
+            }
+            "textDocument/rename" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let new_name = lsp_json_get_string(&msg, "newName").unwrap_or_default();
+                let pos_idx = msg.find("\"position\"").unwrap_or(0);
+                let pos_slice = &msg[pos_idx..];
+                let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
+                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let name = lsp_word_at(&text, line, character);
+                let result = if name.is_empty() || new_name.is_empty() || name == new_name {
+                    "null".to_string()
+                } else {
+                    let edits: Vec<String> = lsp_occurrences(&text, &name)
+                        .into_iter()
+                        .map(|(line, start, end)| {
+                            format!("{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}", line, start, line, end, json_escape(&new_name))
+                        })
+                        .collect();
+                    format!("{{\"changes\":{{\"{}\":[{}]}}}}", json_escape(&uri), edits.join(","))
+                };
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+            }
+            "workspace/symbol" => {
+                let query = lsp_json_get_string(&msg, "query").unwrap_or_default().to_lowercase();
+                let mut symbols: Vec<String> = Vec::new();
+                for (uri, text) in &open_docs {
+                    let path = uri.trim_start_matches("file://");
+                    if let Ok(report) = parse_source_with_warnings(text, std::path::Path::new(path)).1 {
+                        let mut add = |name: &str, kind: i32, line: i32| {
+                            if query.is_empty() || name.to_lowercase().contains(&query) {
+                                symbols.push(format!("{{\"name\":\"{}\",\"kind\":{},\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), kind, json_escape(uri), line, line));
                             }
-                            let advance = pos + name.len();
-                            if advance >= search.len() { break; }
-                            offset += advance;
-                            search = &search[advance..];
+                        };
+                        for (name, func) in &report.program.functions {
+                            let line = func.statements.first().map(|s| (s.line - 1).max(0)).unwrap_or(0);
+                            add(name, 12, line);
+                        }
+                        for name in report.program.templates.keys() {
+                            add(name, 5, 0);
+                        }
+                        for name in report.program.enums.keys() {
+                            add(name, 10, 0);
+                        }
+                        for name in report.program.structs.keys() {
+                            add(name, 23, 0);
                         }
                     }
                 }
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, refs.join(","))); }
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, symbols.join(","))); }
             }
             "textDocument/completion" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
@@ -651,7 +718,13 @@ fn platform_default_library_name(base: &str) -> String {
 }
 
 fn runtime_library_name() -> &'static str {
-    if cfg!(windows) { "lynxer_rust.dll" } else { "liblynxer_rust.so" }
+    if cfg!(windows) {
+        "lynxer_rust.dll"
+    } else if cfg!(target_os = "macos") {
+        "liblynxer_rust.dylib"
+    } else {
+        "liblynxer_rust.so"
+    }
 }
 
 fn runtime_static_library_name() -> &'static str {
