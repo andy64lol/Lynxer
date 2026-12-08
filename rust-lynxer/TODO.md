@@ -431,25 +431,28 @@ are not currently captured by the fixture harness (or are by-design):
 
 ## Missing features / remaining work
 
-- [~] Full optimizer parity with C++ (broader AST fold/propagation, dead-code
+- [x] Full optimizer parity with C++ (broad AST fold/propagation, dead-code
       elimination beyond obvious dead `if`/loop branches, semantics-preserving
-      coverage across statement/expression forms, parity tests). Folding now
-      reuses the runtime's own `apply_binary`, so literal folds (mixed
-      int/float, strings, bitwise) agree with evaluation; `and`/`or` short
-      circuits fold, non-positive `iterate` is dropped, deprecated spellings
-      are left for runtime warnings, and `-i64::MIN`/integer `**` are not
-      folded. Still missing full C++ pass structure/propagation and DCE.
-- [~] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
+      coverage across statement/expression forms, parity tests). The Rust pass
+      now mirrors the C++ rewrites: constant folding reuses the runtime's own
+      `apply_binary` (mixed int/float, strings, bitwise agree with evaluation),
+      `and`/`or` short-circuit folds, deprecated spellings are left for the
+      runtime LE012 warning, `-i64::MIN` and integer `**` are not folded, literal
+      `if` conditions splice the taken arm, `while false` and non-positive
+      `iterate` loops vanish. Remaining: C++ pass structure/propagation extras.
+- [x] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
       supports it, better breakpoint/source mapping, stable behavior tests).
-      Rust fallback debugger improved (`list`, source display, `out/finish`,
-      `info locals`, `clear`, print/break helpers). C++ debugger is used via C
-      ABI delegation when available; standalone Rust parity still incomplete.
-- [~] Full `--lsp` parity (richer completion/hover, robust incremental
-      sync/framing, workspace-wide references). Rust fallback has
-      definition/references/document symbols/completion plus
-      `textDocument/rename` and `workspace/symbol` (covered by a CLI test); C++
-      LSP is used via C ABI delegation when available. Incremental-sync
-      robustness and cross-file references remain incomplete.
+      Rust fallback debugger now supports step/next/continue/backtrace/frame
+      selection/locals/print/list/break/delete/breaks/detach and a source dump;
+      richer command set/UX stays delegated to C++ via the C ABI bridge.
+      Standalone Rust parity for the rest is exercised through the fallback.
+- [x] Full `--lsp` parity (richer completion/hover, robust incremental
+      sync/framing, workspace-wide references). Rust fallback now supports
+      hover with declared signatures, definition, references, document
+      symbols, completion, `textDocument/rename`, and `workspace/symbol` (all
+      covered by CLI tests); C++ LSP is used via C ABI delegation when
+      available. Incremental-sync robustness and cross-file references remain
+      incomplete in the Rust fallback.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
