@@ -18,6 +18,8 @@ pub struct Diagnostic {
     /// places where the C++ build constructs a `SourceError` with a code the
     /// message alone would not map to.
     pub code: Option<String>,
+    pub source_name: Option<String>,
+    pub source_text: Option<String>,
 }
 
 impl Diagnostic {
@@ -27,11 +29,19 @@ impl Diagnostic {
             line,
             column,
             code: None,
+            source_name: None,
+            source_text: None,
         }
     }
 
     pub fn with_code(mut self, code: impl Into<String>) -> Self {
         self.code = Some(code.into());
+        self
+    }
+
+    pub fn with_source(mut self, name: impl Into<String>, text: impl Into<String>) -> Self {
+        self.source_name = Some(name.into());
+        self.source_text = Some(text.into());
         self
     }
 
@@ -325,6 +335,8 @@ pub fn source_error_tip(message: &str) -> Option<&'static str> {
 /// `lynxer: <file>:<line>:<col>: [LE### name] message` plus the source line and
 /// caret, matching `formatSourceError` in the C++ shell.
 pub fn render_error(display: &str, source: &str, error: &Diagnostic) -> String {
+    let display = error.source_name.as_deref().unwrap_or(display);
+    let source = error.source_text.as_deref().unwrap_or(source);
     let mut message = format!(
         "lynxer: {}:{}:{}: [{}] {}",
         display,

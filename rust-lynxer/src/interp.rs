@@ -67,10 +67,12 @@ fn add_template_field(
 /// A loaded source module. `frames` is its persistent variable scope: it is
 /// swapped into the interpreter while one of the module's functions runs, then
 /// swapped back, matching the C++ module `Environment`.
+#[derive(Clone)]
 struct Module {
     /// Resolved source path, kept for module-attributed diagnostics.
     #[allow(dead_code)]
     display: String,
+    source: String,
     frames: Vec<HashMap<String, Variable>>,
     functions: HashMap<String, Function>,
 }
@@ -109,6 +111,9 @@ pub struct Interpreter<'a> {
     debug_breakpoints: std::collections::BTreeSet<i32>,
     debug_step: bool,
     debug_next_depth: Option<usize>,
+    program_frames: Vec<HashMap<String, Variable>>,
+    in_module_call: usize,
+    suspended_modules: Vec<(String, Module)>,
 }
 
 thread_local! {
@@ -131,13 +136,38 @@ extern "C" fn host_invoke(
         return 1;
     }
     let interpreter = unsafe { &mut *(context as *mut Interpreter<'static>) };
-    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy();
+    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy().to_string();
     let arguments = if has_argument != 0 {
         vec![Value::Float(argument)]
     } else {
         Vec::new()
     };
-    match interpreter.call_with_codeblocks(&name, arguments, Vec::new(), 0, 0) {
+    let switched = interpreter.in_module_call > 0;
+    let (saved_frames, saved_module, saved_module_funcs, suspended) = if switched {
+        let suspended = interpreter.suspended_modules.pop();
+        if let Some((ref ns, ref module)) = suspended {
+            interpreter.modules.insert(ns.clone(), module.clone());
+        }
+        (
+            std::mem::replace(&mut interpreter.frames, std::mem::take(&mut interpreter.program_frames)),
+            interpreter.current_module.take(),
+            std::mem::take(&mut interpreter.current_module_functions),
+            suspended,
+        )
+    } else {
+        (Vec::new(), None, HashMap::new(), None)
+    };
+    let result = interpreter.call_with_codeblocks(&name, arguments, Vec::new(), 0, 0);
+    if switched {
+        interpreter.program_frames = std::mem::replace(&mut interpreter.frames, saved_frames);
+        interpreter.current_module = saved_module;
+        interpreter.current_module_functions = saved_module_funcs;
+        if let Some((ns, module)) = suspended {
+            interpreter.modules.remove(&ns);
+            interpreter.suspended_modules.push((ns, module));
+        }
+    }
+    match result {
         Ok(_) => 0,
         Err(_) => 1,
     }
@@ -222,6 +252,9 @@ impl<'a> Interpreter<'a> {
             debug_breakpoints: std::collections::BTreeSet::new(),
             debug_step: false,
             debug_next_depth: None,
+            program_frames: Vec::new(),
+            in_module_call: 0,
+            suspended_modules: Vec::new(),
         }
     }
 
@@ -3213,15 +3246,40 @@ impl<'a> Interpreter<'a> {
                 column,
             ));
         };
+        let module_for_suspend = module.clone();
         let saved_frames = std::mem::replace(&mut self.frames, module.frames);
         let saved_module = self.current_module.replace(namespace.to_string());
         let saved_module_functions = std::mem::replace(&mut self.current_module_functions, module.functions.clone());
+        let was_top = self.in_module_call == 0;
+        let mut saved_non_top = None;
+        if was_top {
+            self.program_frames = saved_frames;
+        } else {
+            saved_non_top = Some(saved_frames);
+        }
+        self.in_module_call += 1;
+        // Keep module available for re-entrant host callbacks.
+        self.suspended_modules.push((namespace.to_string(), module_for_suspend));
         let result = self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
-        module.frames = std::mem::replace(&mut self.frames, saved_frames);
+        self.suspended_modules.pop();
+        self.in_module_call -= 1;
+        let restore_frames = if was_top {
+            std::mem::take(&mut self.program_frames)
+        } else {
+            saved_non_top.unwrap_or_default()
+        };
+        module.frames = std::mem::replace(&mut self.frames, restore_frames);
         self.current_module = saved_module;
         self.current_module_functions = saved_module_functions;
+        let source_display = module.display.clone();
+        let source_text = module.source.clone();
         self.modules.insert(namespace.to_string(), module);
-        result
+        result.map_err(|mut error| {
+            if error.source_name.is_none() {
+                error = error.with_source(source_display, source_text);
+            }
+            error
+        })
     }
 
     fn import_module(
@@ -3344,8 +3402,12 @@ impl<'a> Interpreter<'a> {
                 }
                 diagnostic
             })?;
+            let display = std::env::current_dir().ok()
+                .and_then(|cwd| resolved.strip_prefix(&cwd).ok().map(|p| p.display().to_string()))
+                .unwrap_or_else(|| resolved.display().to_string());
             let mut module = Module {
-                display: resolved.display().to_string(),
+                display,
+                source: source.clone(),
                 frames: vec![HashMap::new()],
                 functions: report.program.functions.clone(),
             };
@@ -3410,8 +3472,8 @@ impl<'a> Interpreter<'a> {
         &mut self,
         namespace: &str,
         setup: &Function,
-        line: i32,
-        column: i32,
+        _line: i32,
+        _column: i32,
     ) -> Result<(), Diagnostic> {
         let Some(mut module) = self.modules.remove(namespace) else {
             return Ok(());
@@ -3423,16 +3485,14 @@ impl<'a> Interpreter<'a> {
         module.frames = std::mem::replace(&mut self.frames, saved_frames);
         self.current_module = saved_module;
         self.current_module_functions = saved_module_functions;
+        let source_display = module.display.clone();
+        let source_text = module.source.clone();
         self.modules.insert(namespace.to_string(), module);
-        result.map(|_| ()).map_err(|error| {
-            Diagnostic::new(
-                format!(
-                    "{}:{}:{}: {}",
-                    "<module>", error.line, error.column, error.message
-                ),
-                line,
-                column,
-            )
+        result.map(|_| ()).map_err(|mut error| {
+            if error.source_name.is_none() {
+                error = error.with_source(source_display, source_text);
+            }
+            error
         })
     }
 
@@ -3539,6 +3599,7 @@ impl<'a> Interpreter<'a> {
             namespace.to_string(),
             Module {
                 display,
+                source: String::new(),
                 frames: vec![module_frame],
                 functions: HashMap::new(),
             },
