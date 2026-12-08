@@ -3,7 +3,6 @@
   "arm64Syscalls.lynx",
   "gui_game_window.lynx",
   "gui_graphics_window.lynx",
-  "native_aggregate.lynx",
   "stdlib_graphics.lynx",
   "winapi_pipe.lynx",
   "winreg_basic.lynx"

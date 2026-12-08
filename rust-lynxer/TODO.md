@@ -355,7 +355,7 @@ behavior (or by proving a divergence is intentional and documented).
 - [x] Fix `program_args.lynx` argv parity (strip interpreter path to match C++)
 - [ ] Fix diagnostics/source attribution parity (`exceptionInfo()` module name)
 - [x] Fix `tuple_rebinding.lynx` and value-semantics edge cases
-- [ ] Fix native/FFI aggregate and syscall fixture parity (`native_aggregate.lynx`,
+- [~] Fix native/FFI aggregate and syscall fixture parity (`native_aggregate.lynx`,
       `lowlevel_*`, `amd64Syscalls.lynx`, `arm64Syscalls.lynx`,
       `syscall_extended.lynx`, `syscall_io_uring.lynx`)
 - [ ] Fix Windows API fixtures parity (`winapi.lynx`, `winapi_pipe.lynx`,
@@ -366,7 +366,7 @@ behavior (or by proving a divergence is intentional and documented).
       (fixed so far: `lowlevel_arch.lynx`, `lowlevel_syscalls.lynx`,
       `program_args.lynx`, `syscall_extended.lynx`, `syscall_io_uring.lynx`,
       `winapi.lynx`, `tuple_rebinding.lynx`, `testPathImport.lynx`,
-      `macros.lynx`; allowlist now 8)
+      `macros.lynx`, `native_aggregate.lynx`; allowlist now 7)
 
 ## Known divergences
 

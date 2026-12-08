@@ -19,6 +19,85 @@ use dynlib::{
     last_dynamic_library_error, load_dynamic_library, lookup_symbol, unload_dynamic_library,
 };
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FfiValueField {
+    name: *const u8,
+    name_length: i64,
+    r#type: *const u8,
+    type_length: i64,
+    constant: u32,
+    value: *const FfiValue,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FfiEnum {
+    enum_name: *const u8,
+    enum_name_length: i64,
+    variant_name: *const u8,
+    variant_name_length: i64,
+    fields: *const FfiValueField,
+    count: i64,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FfiBytes { data: *const u8, length: i64 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FfiArray { items: *const FfiValue, count: i64 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FfiRecord {
+    fields: *const FfiValueField,
+    count: i64,
+    type_name: *const u8,
+    type_name_length: i64,
+    display_name: *const u8,
+    display_name_length: i64,
+    kind: u32,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+union FfiValueUnion {
+    i: i64,
+    u: u64,
+    f: f64,
+    boolean: u32,
+    bytes: FfiBytes, // also used for string/char
+    array: FfiArray,
+    record: FfiRecord,
+    enumeration: FfiEnum,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct FfiValue { tag: u32, value: FfiValueUnion }
+
+struct FfiValueArena {
+    values: Vec<Box<FfiValue>>,
+    fields: Vec<Box<FfiValueField>>,
+    strings: Vec<Box<[u8]>>,
+    arrays: Vec<Box<[FfiValue]>>,
+    field_arrays: Vec<Box<[FfiValueField]>>,
+}
+
+impl FfiValueArena {
+    fn new() -> Self { Self { values: Vec::new(), fields: Vec::new(), strings: Vec::new(), arrays: Vec::new(), field_arrays: Vec::new() } }
+    fn bytes(&mut self, s: &[u8]) -> (*const u8, i64) {
+        let b = s.to_vec().into_boxed_slice();
+        let ptr = b.as_ptr();
+        let len = b.len() as i64;
+        self.strings.push(b);
+        (ptr, len)
+    }
+    fn str_bytes(&mut self, s: &str) -> (*const u8, i64) { self.bytes(s.as_bytes()) }
+    fn value_ptr(&mut self, v: FfiValue) -> *const FfiValue {
+        let b = Box::new(v);
+        let p: *const FfiValue = &*b;
+        self.values.push(b);
+        p
+    }
+}
+
 struct Callback {
     #[allow(dead_code)]
     signature: String,
@@ -53,6 +132,179 @@ pub fn unregister_library(key: usize) {
 
 fn fail(message: impl Into<String>, line: i32, column: i32) -> Diagnostic {
     Diagnostic::new(message, line, column)
+}
+
+fn build_ffi_value(value: &Value, arena: &mut FfiValueArena) -> *const FfiValue {
+    let zero = FfiValueUnion { i: 0 };
+    match value {
+        Value::None | Value::Sentinel(_) | Value::Object(_) | Value::Function(_) | Value::Codeblock(_) | Value::Module(_) => {
+            arena.value_ptr(FfiValue { tag: 0, value: zero })
+        }
+        Value::Int(n) => arena.value_ptr(FfiValue { tag: 1, value: FfiValueUnion { i: *n } }),
+        Value::Float(n) => arena.value_ptr(FfiValue { tag: 2, value: FfiValueUnion { f: *n } }),
+        Value::Bool(b) => arena.value_ptr(FfiValue { tag: 3, value: FfiValueUnion { boolean: if *b { 1 } else { 0 } } }),
+        Value::Str(s) => {
+            let (data, length) = arena.str_bytes(s);
+            arena.value_ptr(FfiValue { tag: 4, value: FfiValueUnion { bytes: FfiBytes { data, length } } })
+        }
+        Value::Char(s) => {
+            let (data, length) = arena.str_bytes(s);
+            arena.value_ptr(FfiValue { tag: 10, value: FfiValueUnion { bytes: FfiBytes { data, length } } })
+        }
+        Value::Bytes(bytes) => {
+            let (data, length) = arena.bytes(bytes);
+            arena.value_ptr(FfiValue { tag: 5, value: FfiValueUnion { bytes: FfiBytes { data, length } } })
+        }
+        Value::UInt64(n) => arena.value_ptr(FfiValue { tag: 9, value: FfiValueUnion { u: *n } }),
+        Value::List(items) => {
+            let mut vals: Vec<FfiValue> = Vec::with_capacity(items.len());
+            for item in items.iter() { vals.push(unsafe { *build_ffi_value(item, arena) }); }
+            let boxed = vals.into_boxed_slice();
+            let items_ptr = boxed.as_ptr();
+            let count = boxed.len() as i64;
+            arena.arrays.push(boxed);
+            arena.value_ptr(FfiValue { tag: 6, value: FfiValueUnion { array: FfiArray { items: items_ptr, count } } })
+        }
+        Value::Tuple(items) => {
+            let mut vals: Vec<FfiValue> = Vec::with_capacity(items.len());
+            for item in items.iter() { vals.push(unsafe { *build_ffi_value(item, arena) }); }
+            let boxed = vals.into_boxed_slice();
+            let items_ptr = boxed.as_ptr();
+            let count = boxed.len() as i64;
+            arena.arrays.push(boxed);
+            arena.value_ptr(FfiValue { tag: 8, value: FfiValueUnion { array: FfiArray { items: items_ptr, count } } })
+        }
+        Value::Struct(s) => {
+            let borrowed = s.fields.borrow();
+            let mut fields: Vec<FfiValueField> = Vec::with_capacity(borrowed.len());
+            for (name, field) in borrowed.iter() {
+                let (name_ptr, name_len) = arena.str_bytes(name);
+                let (type_ptr, type_len) = arena.str_bytes(&field.type_name);
+                let value_ptr = build_ffi_value(&field.value, arena);
+                fields.push(FfiValueField { name: name_ptr, name_length: name_len, r#type: type_ptr, type_length: type_len, constant: if field.constant {1} else {0}, value: value_ptr });
+            }
+            let boxed = fields.into_boxed_slice();
+            let fields_ptr = boxed.as_ptr();
+            let count = boxed.len() as i64;
+            arena.field_arrays.push(boxed);
+            let (type_name, type_name_length) = arena.str_bytes(&s.type_name);
+            let (display_name, display_name_length) = arena.str_bytes(&s.type_name);
+            arena.value_ptr(FfiValue { tag: 7, value: FfiValueUnion { record: FfiRecord { fields: fields_ptr, count, type_name, type_name_length, display_name, display_name_length, kind: 1 } } })
+        }
+        Value::Vargroup(fields_map) => {
+            let borrowed = fields_map.borrow();
+            let mut fields: Vec<FfiValueField> = Vec::with_capacity(borrowed.len());
+            for (name, field) in borrowed.iter() {
+                let (name_ptr, name_len) = arena.str_bytes(name);
+                let (type_ptr, type_len) = arena.str_bytes(&field.type_name);
+                let value_ptr = build_ffi_value(&field.value, arena);
+                fields.push(FfiValueField { name: name_ptr, name_length: name_len, r#type: type_ptr, type_length: type_len, constant: if field.constant {1} else {0}, value: value_ptr });
+            }
+            let boxed = fields.into_boxed_slice();
+            let fields_ptr = boxed.as_ptr();
+            let count = boxed.len() as i64;
+            arena.field_arrays.push(boxed);
+            let (type_name, type_name_length) = arena.str_bytes("vargroup");
+            let (display_name, display_name_length) = arena.str_bytes("vargroup");
+            arena.value_ptr(FfiValue { tag: 7, value: FfiValueUnion { record: FfiRecord { fields: fields_ptr, count, type_name, type_name_length, display_name, display_name_length, kind: 0 } } })
+        }
+        Value::Enum(e) => {
+            let mut fields: Vec<FfiValueField> = Vec::with_capacity(e.fields.len());
+            for (name, val) in e.fields.iter() {
+                let (name_ptr, name_len) = arena.str_bytes(name);
+                let (type_ptr, type_len) = arena.str_bytes(&val.type_name_owned());
+                let value_ptr = build_ffi_value(val, arena);
+                fields.push(FfiValueField { name: name_ptr, name_length: name_len, r#type: type_ptr, type_length: type_len, constant: 0, value: value_ptr });
+            }
+            let boxed = fields.into_boxed_slice();
+            let fields_ptr = boxed.as_ptr();
+            let count = boxed.len() as i64;
+            arena.field_arrays.push(boxed);
+            let (enum_name, enum_name_length) = arena.str_bytes(&e.enum_name);
+            let (variant_name, variant_name_length) = arena.str_bytes(&e.variant_name);
+            arena.value_ptr(FfiValue { tag: 11, value: FfiValueUnion { enumeration: FfiEnum { enum_name, enum_name_length, variant_name, variant_name_length, fields: fields_ptr, count } } })
+        }
+    }
+}
+
+unsafe fn decode_bytes(data: *const u8, length: i64) -> Vec<u8> {
+    if length <= 0 || data.is_null() { return Vec::new(); }
+    std::slice::from_raw_parts(data, length as usize).to_vec()
+}
+unsafe fn decode_cstr(ptr: *const u8, len: i64) -> String {
+    if ptr.is_null() || len < 0 { return String::new(); }
+    String::from_utf8_lossy(std::slice::from_raw_parts(ptr as *const u8, len as usize)).into_owned()
+}
+unsafe fn decode_ffi_value(ptr: *const FfiValue) -> Value {
+    if ptr.is_null() { return Value::None; }
+    let v = &*ptr;
+    match v.tag {
+        0 => Value::None,
+        1 => Value::Int(v.value.i),
+        2 => Value::Float(v.value.f),
+        3 => Value::Bool(v.value.boolean != 0),
+        4 => Value::Str(String::from_utf8_lossy(&decode_bytes(v.value.bytes.data, v.value.bytes.length)).into_owned()),
+        5 => Value::Bytes(Rc::new(decode_bytes(v.value.bytes.data, v.value.bytes.length))),
+        6 => {
+            let arr = v.value.array;
+            let mut items = Vec::new();
+            if !arr.items.is_null() && arr.count > 0 {
+                for i in 0..arr.count as usize {
+                    let item_ptr = arr.items.add(i);
+                    items.push(decode_ffi_value(item_ptr));
+                }
+            }
+            Value::List(Rc::new(items))
+        }
+        7 => {
+            let rec = v.value.record;
+            let mut fields = Vec::new();
+            if !rec.fields.is_null() && rec.count > 0 {
+                for i in 0..rec.count as usize {
+                    let f = &*rec.fields.add(i);
+                    let name = decode_cstr(f.name, f.name_length);
+                    let type_name = decode_cstr(f.r#type, f.type_length);
+                    let val = decode_ffi_value(f.value);
+                    fields.push((name, crate::value::VargroupFieldValue { type_name, value: val, constant: f.constant != 0 }));
+                }
+            }
+            if rec.kind == 1 {
+                let type_name = decode_cstr(rec.type_name as *const u8, rec.type_name_length);
+                Value::Struct(Rc::new(crate::value::StructValue { type_name, fields: Rc::new(std::cell::RefCell::new(fields)) }))
+            } else {
+                Value::Vargroup(Rc::new(std::cell::RefCell::new(fields.into_iter().collect())))
+            }
+        }
+        8 => {
+            let arr = v.value.array;
+            let mut items = Vec::new();
+            if !arr.items.is_null() && arr.count > 0 {
+                for i in 0..arr.count as usize {
+                    let item_ptr = arr.items.add(i);
+                    items.push(decode_ffi_value(item_ptr));
+                }
+            }
+            Value::Tuple(Rc::new(items))
+        }
+        9 => Value::UInt64(v.value.u),
+        10 => Value::Char(String::from_utf8_lossy(&decode_bytes(v.value.bytes.data, v.value.bytes.length)).into_owned()),
+        11 => {
+            let e = v.value.enumeration;
+            let enum_name = decode_cstr(e.enum_name as *const u8, e.enum_name_length);
+            let variant_name = decode_cstr(e.variant_name as *const u8, e.variant_name_length);
+            let mut fields = Vec::new();
+            if !e.fields.is_null() && e.count > 0 {
+                for i in 0..e.count as usize {
+                    let f = &*e.fields.add(i);
+                    let name = decode_cstr(f.name, f.name_length);
+                    let val = decode_ffi_value(f.value);
+                    fields.push((name, val));
+                }
+            }
+            Value::Enum(std::rc::Rc::new(crate::value::EnumValue { enum_name, variant_name, fields }))
+        }
+        _ => Value::None,
+    }
 }
 
 fn as_str(value: &Value) -> Option<&str> {
@@ -268,8 +520,18 @@ pub fn call_native(
         })
         .collect();
     let mut bytes_index = 0usize;
-    let mut packed: Vec<LynxerFfiArg> = Vec::with_capacity(arguments.len());
+    let mut value_arena = FfiValueArena::new();
+    let mut value_ptrs: Vec<*const FfiValue> = Vec::with_capacity(arguments.len());
+    // Pre-build value args so arena owns them for the call duration.
     for value in arguments {
+        if matches!(value, Value::List(_) | Value::Tuple(_) | Value::Struct(_) | Value::Vargroup(_) | Value::Enum(_) | Value::None | Value::Sentinel(_) | Value::Object(_) | Value::Function(_) | Value::Codeblock(_) | Value::Module(_)) {
+            value_ptrs.push(build_ffi_value(value, &mut value_arena));
+        } else {
+            value_ptrs.push(std::ptr::null());
+        }
+    }
+    let mut packed: Vec<LynxerFfiArg> = Vec::with_capacity(arguments.len());
+    for (idx, value) in arguments.iter().enumerate() {
         let mut argument = LynxerFfiArg {
             tag: 5,
             i: 0,
@@ -304,12 +566,20 @@ pub fn call_native(
             }
             Value::Bytes(_) => {
                 let bytes = &bytes_storage[bytes_index];
-                argument.tag = 6;
-                argument.data = bytes.as_ptr();
-                argument.data_length = bytes.len() as i64;
+                if signature_param_is_value(signature.to_str().unwrap_or(""), idx) {
+                    argument.tag = 7; // ARG_VALUE
+                    argument.value = build_ffi_value(value, &mut value_arena) as _;
+                } else {
+                    argument.tag = 6;
+                    argument.data = bytes.as_ptr();
+                    argument.data_length = bytes.len() as i64;
+                }
                 bytes_index += 1;
             }
-            _ => {}
+            _ => {
+                argument.tag = 7; // ARG_VALUE
+                argument.value = value_ptrs[idx] as _;
+            }
         }
         packed.push(argument);
     }
@@ -358,10 +628,41 @@ pub fn call_native(
             };
             Value::Bytes(std::rc::Rc::new(bytes))
         }
+        5 if !result.value.is_null() => unsafe { decode_ffi_value(result.value as *const FfiValue) },
         _ => Value::None,
     })
 }
 
+
+fn signature_param_is_value(signature: &str, index: usize) -> bool {
+    // Very small parser: take params inside (...) before -> or end.
+    let sig = signature.trim();
+    let Some(lparen) = sig.find('(') else { return false; };
+    let mut depth = 0i32;
+    let mut rparen = None;
+    for (i,ch) in sig[lparen..].char_indices() {
+        match ch { '(' => depth+=1, ')' => { depth-=1; if depth==0 { rparen = Some(lparen+i); break; } }, _ => {} }
+    }
+    let Some(rparen) = rparen else { return false; };
+    let inner = &sig[lparen+1..rparen];
+    // split top-level commas
+    let mut parts: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    depth = 0;
+    for ch in inner.chars() {
+        match ch {
+            '('|'['|'<' => { depth+=1; cur.push(ch); }
+            ')'|']'|'>' => { depth-=1; cur.push(ch); }
+            ',' if depth==0 => { parts.push(cur.trim().to_string()); cur.clear(); }
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() { parts.push(cur.trim().to_string()); }
+    let Some(param) = parts.get(index) else { return false; };
+    // param may be "value name" or just "value"
+    let ty = param.split_whitespace().next().unwrap_or("");
+    ty == "value" || ty == "any"
+}
 fn call_ffi(
     args: &[Value],
     line: i32,
