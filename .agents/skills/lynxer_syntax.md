@@ -76,8 +76,8 @@ iterate 3 { println("tick"); }
 forever { break; }
 
 switch (x) {
-    case 1 { println("one"); }
-    default { println("other"); }
+    case(1){ println("one"); }
+    default(){ println("other"); }
 }
 
 try { int z = 1 /% 0; } catch (str error) { println(error); }

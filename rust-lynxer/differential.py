@@ -91,6 +91,8 @@ class ProgramGenerator:
 
     def string_expr(self) -> str:
         rng = self.rng
+        if rng.random() < 0.3:
+            return f'inter"s{rng.randint(0, 9)}={{{self.int_expr(1)}}}"'
         parts = [f'"s{rng.randint(0, 99)}"']
         if rng.random() < 0.6:
             parts.append(self.int_expr(1))
@@ -164,24 +166,39 @@ class ProgramGenerator:
             lines.append("    }")
             lines.append("}")
             return lines
-        if choice < 0.55:
+        if choice < 0.5:
             name = self.fresh("v")
             self.int_vars.append(name)
             keyword = "const int" if rng.random() < 0.2 else "int"
             return [f"{keyword} {name} = {self.int_expr()};"]
-        if choice < 0.62:
+        if choice < 0.57:
             name = self.fresh("f")
             self.float_vars.append(name)
             return [f"float {name} = {self.float_expr()};"]
-        if choice < 0.74:
+        if choice < 0.62:
+            name = self.fresh("L")
+            items = ", ".join(f"int {self.int_expr(1)}" for _ in range(rng.randint(1, 4)))
+            return [f"list {name} = [{items}];", f"println({name});"]
+        if choice < 0.67:
+            name = self.fresh("T")
+            items = ", ".join(self.int_expr(1) for _ in range(rng.randint(2, 3)))
+            return [f"tuple {name} = ({items});", f"println({name});"]
+        if choice < 0.76:
             return [f"println({self.int_expr()});"]
-        if choice < 0.82:
+        if choice < 0.83:
             return [f"println({self.float_expr()});"]
-        if choice < 0.9:
+        if choice < 0.88:
             return [f"println({self.string_expr()});"]
-        if choice < 0.94:
+        if choice < 0.92:
             op = rng.choice(["is", "isnt"])
             return [f'println("s{rng.randint(0, 9)}" {op} "s{rng.randint(0, 9)}");']
+        if choice < 0.96:
+            z = self.fresh("z")
+            err = self.fresh("err")
+            return [
+                f"try {{ int {z} = 1 /% 0; println({z}); }}"
+                f" catch (str {err}) {{ println(\"caught\"); }}",
+            ]
         return [f"println({self.bool_expr()});"]
 
     def program(self) -> str:
