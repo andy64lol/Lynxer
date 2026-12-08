@@ -394,8 +394,8 @@ are not currently captured by the fixture harness (or are by-design):
   parity is still unfinished.
 - The library API (`execute_source`/embedding helpers) always uses process
   stdin/stdout; an output/input sink for embedding/tests is not implemented.
-- `--debug` and `--lsp` are minimal functional implementations, not full C++
-  feature/behavior parity.
+- `--debug` and `--lsp` delegate to C++ via C ABI when a C++ `lynxer` binary
+  is available; the built-in Rust fallback implementations are still minimal.
 - The optimizer is a conservative constant-fold + dead-`if` pruning pass, not
   full C++ optimizer parity.
 
@@ -408,16 +408,19 @@ are not currently captured by the fixture harness (or are by-design):
       `while false`; still missing full C++ pass structure/propagation/DCE.
 - [~] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
       supports it, better breakpoint/source mapping, stable behavior tests).
-      Added `list`/source display, `out`/`finish`, `info locals`, `clear` alias,
-      and debug source plumbing; still missing expr eval/watchpoints/full C++ UX.
+      Rust fallback debugger improved (`list`, source display, `out/finish`,
+      `info locals`, `clear`, print/break helpers). C++ debugger is used via C
+      ABI delegation when available; standalone Rust parity still incomplete.
 - [ ] Full `--lsp` parity (references/rename/document symbols/workspace features
       as applicable, richer completion/hover, robust incremental sync/framing).
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
       still required. Windows packaging/runtime bundling still incomplete).
-- [ ] Full config/message parity for every remaining Rust-only literal CLI/error
-      message through `lynxer.config`.
+- [~] Full config/message parity for every remaining Rust-only literal CLI/error
+      message through `lynxer.config`. Key paths use config; many Rust-only
+      literals remain (and format/lint/validate/debug/lsp may use C++ when
+      delegated).
 - [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during
       statement execution; not full C++ signal/exit parity across platforms).
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
