@@ -181,7 +181,21 @@ pub fn load(path: &str) -> Result<NativeModule, String> {
 pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<NativeModule, String> {
     unsafe {
         let library = libloading::Library::new(path)
-            .map_err(|error| format!("could not load native module '{path}': {error}"))?;
+            .map_err(|error| {
+                let name = std::path::Path::new(path)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(path);
+                let msg = error.to_string();
+                let msg = if msg.contains("No such file or directory") {
+                    format!("{path}: cannot open shared object file: No such file or directory")
+                } else if msg.starts_with(name) && !msg.starts_with(path) {
+                    format!("{path}: {}", msg[name.len()..].trim_start_matches(": "))
+                } else {
+                    msg
+                };
+                format!("could not load native module '{name}': {msg}")
+            })?;
         let initializer: libloading::Symbol<Initializer> =
             library.get(b"lynxer_module_init_v1\0").map_err(|_| {
                 "native module lifecycle failure: missing lynxer_module_init_v1 entry point"

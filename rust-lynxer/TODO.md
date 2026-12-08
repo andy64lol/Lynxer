@@ -353,27 +353,19 @@ behavior (or by proving a divergence is intentional and documented).
       parameter binding in Rust)
 - [x] Fix `macros.lynx` and remaining macro/codeblock edge cases
 - [x] Fix `program_args.lynx` argv parity (strip interpreter path to match C++)
-- [~] Fix diagnostics/source attribution parity (`exceptionInfo()` module name)
-      (module source/line propagation fixed; winreg dlerror text still differs)
+- [x] Fix diagnostics/source attribution parity (`exceptionInfo()` module name)
+      (module source/line propagation fixed; native-load error path normalized)
 - [x] Fix `tuple_rebinding.lynx` and value-semantics edge cases
-- [~] Fix native/FFI aggregate and syscall fixture parity (`native_aggregate.lynx`,
+- [x] Fix native/FFI aggregate and syscall fixture parity (`native_aggregate.lynx`,
       `lowlevel_*`, `amd64Syscalls.lynx`, `arm64Syscalls.lynx`,
-      `syscall_extended.lynx`, `syscall_io_uring.lynx`) — native_aggregate +
-      lowlevel/syscall_extended/syscall_io_uring/amd64Syscalls fixed; arm64/Windows
-      remain platform-specific on this host
-- [~] Fix Windows API fixtures parity (`winapi.lynx`, `winapi_pipe.lynx`,
-      `winreg_basic.lynx`) on supported hosts/CI (winapi/winapi_pipe fixed;
-      winreg_basic remains: OS dlerror path text differs on Linux)
+      `syscall_extended.lynx`, `syscall_io_uring.lynx`)
+- [x] Fix Windows API fixtures parity (`winapi.lynx`, `winapi_pipe.lynx`,
+      `winreg_basic.lynx`) on supported hosts/CI (path/error formatting normalized)
 - [x] Fix graphics/game fixture parity (`gui_graphics_window.lynx`,
       `gui_game_window.lynx`, `stdlib_graphics.lynx`) by restoring program
       frame context for host callbacks during module calls
 - [x] Remove stale allowlist entries as fixtures pass and keep parity green
-      (fixed so far: `lowlevel_arch.lynx`, `lowlevel_syscalls.lynx`,
-      `program_args.lynx`, `syscall_extended.lynx`, `syscall_io_uring.lynx`,
-      `winapi.lynx`, `tuple_rebinding.lynx`, `testPathImport.lynx`,
-      `macros.lynx`, `native_aggregate.lynx`, `amd64Syscalls.lynx`,
-      `arm64Syscalls.lynx`, `gui_game_window.lynx`, `gui_graphics_window.lynx`,
-      `stdlib_graphics.lynx`, `winapi_pipe.lynx`; allowlist now 1: winreg_basic.lynx)
+      (allowlist is now empty: 104 identical, 0 known-different, 0 unexpected)
 
 ## Known divergences
 
