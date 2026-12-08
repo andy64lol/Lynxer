@@ -1,0 +1,135 @@
+////
+Lynxer standard library: random.
+Random number and character helpers backed by the native C++ module
+`stdlib/random.so`.
+
+The generator is a seeded linear congruential sequence, so a given seed always
+produces the same sequence. `seed(0)` restores the default seed.
+////
+fn setup(){ importAs("random.so", "nativeRandom"); }
+
+// Reseed the generator; 0 restores the default seed.
+fn seed(int value) { nativeRandom.seed(value); }
+// Uniform integer in [low, high]. Returns low when high <= low.
+fn randint(int low, int high) -> int {
+    return nativeRandom.randint(low, high);
+}
+// Uniform integer in [start, stop). Returns start when stop <= start.
+fn randrange(int start, int stop) -> int {
+    return nativeRandom.randrange(start, stop);
+}
+// Float in [0.0, 1.0).
+fn random() -> float { return nativeRandom.random(); }
+// Float in [low, high].
+fn uniform(float low, float high) -> float {
+    return nativeRandom.uniform(low, high);
+}
+// Equal-probability boolean.
+fn coinflip() -> bool { return nativeRandom.coinflip() isnt 0; }
+// Alias of coinflip.
+fn randBool() -> bool { return nativeRandom.coinflip() isnt 0; }
+// Pick one character of the input string, or "" when it is empty.
+fn choice(str items) -> str { return nativeRandom.choice(items); }
+
+// A random lowercase hex string of `n` characters.
+fn randHex(int n) -> str {
+    str digits = "0123456789abcdef";
+    str result = "";
+    int index = 0;
+    while(index < n){
+        result = result + charAt(digits, randint(0, 15));
+        index = index + 1;
+    }
+    return result;
+}
+// Uniform multiple of `step` in [start, stop). Returns start when the range is
+// empty or `step` is not positive.
+fn randrangeStep(int start, int stop, int step) -> int {
+    if(step <= 0 or start >= stop){ return start; }
+    int terms = (stop - start + step - 1) /% step;
+    return start + randint(0, terms - 1) * step;
+}
+// The non-empty "|"-separated parts of `items`.
+fn splitParts(str items) -> list {
+    list parts = splitStr(items, "|");
+    list kept = [];
+    int index = 0;
+    while(index < returnLength(parts)){
+        str part = listGet(parts, index);
+        if(returnLength(part) > 0){ kept = listPush(kept, part); }
+        index = index + 1;
+    }
+    return kept;
+}
+// A random non-empty part of a "|"-separated list, trimmed; "" when there is none.
+fn sampleStr(str items) -> str {
+    list kept = splitParts(items);
+    if(returnLength(kept) is 0){ return ""; }
+    return trim(listGet(kept, randint(0, returnLength(kept) - 1)));
+}
+// Like sampleStr, parsed as an integer; 0 when the part is missing or not a number.
+fn sampleInt(str items) -> int {
+    str chosen = sampleStr(items);
+    if(returnLength(chosen) is 0){ return 0; }
+    try {
+        return intOf(chosen);
+    } catch (str error) {
+        return 0;
+    }
+}
+// `k` distinct parts chosen without replacement, joined by "|".
+fn sample(str items, int k) -> str {
+    list kept = splitParts(items);
+    int count = returnLength(kept);
+    if(k > count){ k = count; }
+    int position = 0;
+    while(position < k){
+        int pick = randint(position, count - 1);
+        str temporary = listGet(kept, position);
+        kept = listSet(kept, position, listGet(kept, pick));
+        kept = listSet(kept, pick, temporary);
+        position = position + 1;
+    }
+    list chosen = [];
+    position = 0;
+    while(position < k){
+        chosen = listPush(chosen, listGet(kept, position));
+        position = position + 1;
+    }
+    return listJoin(chosen, "|");
+}
+// A shuffled copy of the non-empty parts, joined by "|".
+fn shuffle(str items) -> str {
+    list kept = splitParts(items);
+    int last = returnLength(kept) - 1;
+    while(last > 0){
+        int pick = randint(0, last);
+        str temporary = listGet(kept, last);
+        kept = listSet(kept, last, listGet(kept, pick));
+        kept = listSet(kept, pick, temporary);
+        last = last - 1;
+    }
+    return listJoin(kept, "|");
+}
+// Gaussian sample with mean `mu` and standard deviation `sigma`.
+fn gauss(float mu, float sigma) -> float {
+    return nativeRandom.gauss(mu, sigma);
+}
+// Triangular sample over [low, high] peaking at `mid`.
+fn triangular(float low, float high, float mid) -> float {
+    return nativeRandom.triangular(low, high, mid);
+}
+// A random RFC 4122 version-4 UUID, lowercase.
+fn uuid4() -> str {
+    str raw = randHex(32);
+    str versioned = substring(raw, 0, 12) + "4" +
+                    substring(raw, 13, 16) + "8" +
+                    substring(raw, 17, 32);
+    return substring(versioned, 0, 8) + "-" +
+           substring(versioned, 8, 12) + "-" +
+           substring(versioned, 12, 16) + "-" +
+           substring(versioned, 16, 20) + "-" +
+           substring(versioned, 20, 32);
+}
+
+fn main(){}

@@ -1,0 +1,121 @@
+////
+Lynxer standard library: re.
+Regular expression helpers backed by the Rust module `stdlib/re.so` (`rust/re`
+over the shared `rust/regex_engine`, built on `fancy-regex`).
+
+Patterns use Python syntax. The engine is a superset of ECMAScript: lookbehind
+(including variable length), atomic groups, possessive quantifiers,
+backreferences, `\p{...}` property escapes, inline flags at any position and
+`(?x)` verbose mode all work. An invalid pattern yields sentinel results
+(false / "" / -1) rather than raising.
+////
+fn setup(){ importAs("re.so", "nativeRe"); }
+
+// Return true if pattern matches anywhere in string.
+fn test(str pattern, str string) -> bool {
+    return nativeRe.test(pattern, string) isnt 0;
+}
+// Match pattern at the start of string; returns the match or "".
+fn match(str pattern, str string) -> str {
+    return nativeRe.match(pattern, string);
+}
+// Match pattern against the entire string; returns the match or "".
+fn matchFull(str pattern, str string) -> str {
+    return nativeRe.matchFull(pattern, string);
+}
+// Return the first match anywhere, or "".
+fn search(str pattern, str string) -> str {
+    return nativeRe.search(pattern, string);
+}
+// Return a JSON array of all non-overlapping matches.
+fn findall(str pattern, str string) -> str {
+    return nativeRe.findall(pattern, string);
+}
+// Return the number of non-overlapping matches.
+fn count(str pattern, str string) -> int {
+    return nativeRe.count(pattern, string);
+}
+// Return a JSON array of capture groups from the first match, or "[]".
+fn groups(str pattern, str string) -> str {
+    return nativeRe.groups(pattern, string);
+}
+// Return a JSON array-of-arrays of capture groups for every match.
+fn groupsAll(str pattern, str string) -> str {
+    return nativeRe.groupsAll(pattern, string);
+}
+// Return a JSON object of named capture groups from the first match.
+fn named(str pattern, str string) -> str {
+    return nativeRe.named(pattern, string);
+}
+// Replace all occurrences with repl (\\1 and \\g<name> backreferences work).
+fn sub(str pattern, str repl, str string) -> str {
+    return nativeRe.sub(pattern, repl, string);
+}
+// Replace the first n occurrences.
+fn subN(str pattern, str repl, str string, int n) -> str {
+    return nativeRe.subN(pattern, repl, string, n);
+}
+// Replace all and report the count: {"result": "...", "count": N}.
+fn subn(str pattern, str repl, str string) -> str {
+    return nativeRe.subn(pattern, repl, string);
+}
+// Split string by every occurrence of pattern; returns a JSON array.
+fn split(str pattern, str string) -> str {
+    return nativeRe.split(pattern, string);
+}
+// Split string by pattern at most maxSplit times.
+fn splitN(str pattern, str string, int maxSplit) -> str {
+    return nativeRe.splitN(pattern, string, maxSplit);
+}
+// Escape all special regex characters so string matches literally.
+fn escape(str string) -> str { return nativeRe.escape(string); }
+// Return the start index of the first match, or -1.
+fn matchStart(str pattern, str string) -> int {
+    return nativeRe.matchStart(pattern, string);
+}
+// Return the end index of the first match, or -1.
+fn matchEnd(str pattern, str string) -> int {
+    return nativeRe.matchEnd(pattern, string);
+}
+// Return the Unicode scalar-value start index of the first match, or -1.
+fn matchStartChar(str pattern, str string) -> int {
+    return nativeRe.matchStartChar(pattern, string);
+}
+// Return the Unicode scalar-value index immediately after the first match.
+fn matchEndChar(str pattern, str string) -> int {
+    return nativeRe.matchEndChar(pattern, string);
+}
+// Return a JSON array of {start, end, match} for every match.
+fn findSpans(str pattern, str string) -> str {
+    return nativeRe.findSpans(pattern, string);
+}
+// Like findSpans, with Unicode scalar-value indices instead of byte offsets.
+fn findSpansChar(str pattern, str string) -> str {
+    return nativeRe.findSpansChar(pattern, string);
+}
+fn testIgnoreCase(str pattern, str string) -> bool {
+    return nativeRe.testIgnoreCase(pattern, string) isnt 0;
+}
+fn matchIgnoreCase(str pattern, str string) -> str {
+    return nativeRe.matchIgnoreCase(pattern, string);
+}
+fn searchIgnoreCase(str pattern, str string) -> str {
+    return nativeRe.searchIgnoreCase(pattern, string);
+}
+fn findallIgnoreCase(str pattern, str string) -> str {
+    return nativeRe.findallIgnoreCase(pattern, string);
+}
+fn subIgnoreCase(str pattern, str repl, str string) -> str {
+    return nativeRe.subIgnoreCase(pattern, repl, string);
+}
+fn findallMultiline(str pattern, str string) -> str {
+    return nativeRe.findallMultiline(pattern, string);
+}
+fn subMultiline(str pattern, str repl, str string) -> str {
+    return nativeRe.subMultiline(pattern, repl, string);
+}
+fn searchDotall(str pattern, str string) -> str {
+    return nativeRe.searchDotall(pattern, string);
+}
+
+fn main(){}

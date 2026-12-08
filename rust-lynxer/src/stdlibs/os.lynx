@@ -1,0 +1,81 @@
+////
+Lynxer standard library: os.
+Operating system, filesystem, environment and platform helpers backed by the
+native C++ module `stdlib/os.so`.
+
+Directory listings return newline-joined entries; the wrapper splits them into
+lists. Platform helpers report the host through uname(2).
+////
+fn setup(){ importAs("os.so", "nativeOs"); }
+
+// ---------- Files and directories ----------
+fn getcwd() -> str { return nativeOs.getcwd(); }
+fn chdir(str path) -> bool { return nativeOs.chdir(path) isnt 0; }
+fn listdir(str path) -> list {
+    str raw = nativeOs.listdir(path);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+fn mkdir(str path) -> bool { return nativeOs.mkdir(path) isnt 0; }
+fn makedirs(str path) -> bool { return nativeOs.makedirs(path) isnt 0; }
+fn rmdir(str path) -> bool { return nativeOs.rmdir(path) isnt 0; }
+fn remove(str path) -> bool { return nativeOs.remove(path) isnt 0; }
+fn rename(str src, str dst) -> bool {
+    return nativeOs.rename(src, dst) isnt 0;
+}
+fn exists(str path) -> bool { return nativeOs.exists(path) isnt 0; }
+fn isFile(str path) -> bool { return nativeOs.isFile(path) isnt 0; }
+fn isDir(str path) -> bool { return nativeOs.isDir(path) isnt 0; }
+fn rmTree(str path) -> bool { return nativeOs.rmTree(path) isnt 0; }
+fn copyTree(str src, str dst) -> bool {
+    return nativeOs.copyTree(src, dst) isnt 0;
+}
+fn listdirExt(str path, str ext) -> list {
+    str raw = nativeOs.listdirExt(path, ext);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+fn walkFiles(str path) -> str { return nativeOs.walkFiles(path); }
+
+// ---------- Paths and environment ----------
+fn joinPath(str a, str b) -> str { return nativeOs.joinPath(a, b); }
+fn basename(str path) -> str { return nativeOs.basename(path); }
+fn dirname(str path) -> str { return nativeOs.dirname(path); }
+fn absPath(str path) -> str { return nativeOs.absPath(path); }
+fn extname(str path) -> str { return nativeOs.extname(path); }
+fn normPath(str path) -> str { return nativeOs.normPath(path); }
+fn expandUser(str path) -> str { return nativeOs.expandUser(path); }
+fn sep() -> str { return nativeOs.sep(); }
+fn getenv(str key) -> str { return nativeOs.getenv(key); }
+fn setenv(str key, str val) -> bool {
+    return nativeOs.setenv(key, val) isnt 0;
+}
+fn tempDir() -> str { return nativeOs.tempDir(); }
+fn homedir() -> str { return nativeOs.homedir(); }
+fn configDir() -> str { return nativeOs.configDir(); }
+fn dataDir() -> str { return nativeOs.dataDir(); }
+fn cacheDir() -> str { return nativeOs.cacheDir(); }
+fn username() -> str { return nativeOs.username(); }
+fn hostname() -> str { return nativeOs.hostname(); }
+fn getpid() -> int { return nativeOs.getpid(); }
+fn cpuCount() -> int { return nativeOs.cpuCount(); }
+fn diskTotal(str path) -> int { return nativeOs.diskTotal(path); }
+fn diskFree(str path) -> int { return nativeOs.diskFree(path); }
+
+// ---------- Platform and runtime information ----------
+fn getSystemName() -> str { return nativeOs.getSystemName(); }
+fn getSystemRelease() -> str { return nativeOs.getSystemRelease(); }
+fn getSystemVersion() -> str { return nativeOs.getSystemVersion(); }
+fn getSystemMachine() -> str { return nativeOs.getSystemMachine(); }
+fn getSystemProcessor() -> str {
+    return nativeOs.getSystemProcessor();
+}
+fn getSystemArchitecture() -> str {
+    return nativeOs.getSystemArchitecture();
+}
+fn getSystemNode() -> str { return nativeOs.getSystemNode(); }
+fn getSystemUname() -> str { return nativeOs.getSystemUname(); }
+fn getSystemInfo() -> str { return nativeOs.getSystemInfo(); }
+fn getSystemDistro() -> str { return nativeOs.getSystemDistro(); }
+
+fn main(){}

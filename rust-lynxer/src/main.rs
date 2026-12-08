@@ -309,8 +309,11 @@ fn list_stdlibs() -> i32 {
     let roots = [
         std::path::PathBuf::from("stdlib"),
         std::path::PathBuf::from("lynxer/stdlib"),
+        std::path::PathBuf::from("rust-lynxer/src/stdlibs"),
         std::path::PathBuf::from("../lynxer/stdlib"),
+        std::path::PathBuf::from("../rust-lynxer/src/stdlibs"),
         std::path::PathBuf::from("../../lynxer/stdlib"),
+        std::path::PathBuf::from("../../rust-lynxer/src/stdlibs"),
     ];
     let mut entries = std::collections::BTreeMap::<String, Option<String>>::new();
     for root in roots {

@@ -1,0 +1,118 @@
+////
+Lynxer standard library: path.
+pathlib-style path manipulation backed by the native C++ module
+`stdlib/path.so`.
+
+Paths are plain strings. Functions return "" / an empty list / false / -1 when
+the underlying operation fails. `readTextEncoding`/`writeTextEncoding` use
+UTF-8 by default and support ASCII, Latin-1, Windows-1252, UTF-16/32 and
+host-supported `iconv` encodings; invalid conversions use the failure sentinel.
+////
+fn setup(){ importAs("path.so", "nativePath"); }
+
+fn platform() -> str { return nativePath.platform(); }
+fn separator() -> str { return nativePath.separator(); }
+fn listSeparator() -> str { return nativePath.listSeparator(); }
+fn cwd() -> str { return nativePath.cwd(); }
+fn home() -> str { return nativePath.home(); }
+fn absolute(str path) -> str { return nativePath.absolute(path); }
+fn resolve(str path) -> str { return nativePath.resolve(path); }
+fn expandUser(str path) -> str { return nativePath.expandUser(path); }
+fn join(str base, str child) -> str {
+    return nativePath.join(base, child);
+}
+fn join3(str first, str second, str third) -> str {
+    return nativePath.join3(first, second, third);
+}
+fn normalize(str path) -> str { return nativePath.normalize(path); }
+fn name(str path) -> str { return nativePath.name(path); }
+fn stem(str path) -> str { return nativePath.stem(path); }
+fn suffix(str path) -> str { return nativePath.suffix(path); }
+fn suffixes(str path) -> list {
+    str raw = nativePath.suffixes(path);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+fn parent(str path) -> str { return nativePath.parent(path); }
+fn anchor(str path) -> str { return nativePath.anchor(path); }
+fn root(str path) -> str { return nativePath.root(path); }
+fn drive(str path) -> str { return nativePath.drive(path); }
+fn isAbsolute(str path) -> bool {
+    return nativePath.isAbsolute(path) isnt 0;
+}
+fn parts(str path) -> list {
+    str raw = nativePath.parts(path);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+fn match(str path, str pattern) -> bool {
+    return nativePath.match(path, pattern) isnt 0;
+}
+fn relativeTo(str path, str base) -> str {
+    return nativePath.relativeTo(path, base);
+}
+fn withName(str path, str newName) -> str {
+    return nativePath.withName(path, newName);
+}
+fn withSuffix(str path, str newSuffix) -> str {
+    return nativePath.withSuffix(path, newSuffix);
+}
+fn exists(str path) -> bool { return nativePath.exists(path) isnt 0; }
+fn isFile(str path) -> bool { return nativePath.isFile(path) isnt 0; }
+fn isDir(str path) -> bool { return nativePath.isDir(path) isnt 0; }
+fn isSymlink(str path) -> bool {
+    return nativePath.isSymlink(path) isnt 0;
+}
+fn isMount(str path) -> bool { return nativePath.isMount(path) isnt 0; }
+fn sameFile(str first, str second) -> bool {
+    return nativePath.sameFile(first, second) isnt 0;
+}
+fn iterDir(str path) -> list {
+    str raw = nativePath.iterDir(path);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+fn glob(str path, str pattern) -> list {
+    str raw = nativePath.glob(path, pattern);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+fn rglob(str path, str pattern) -> list {
+    str raw = nativePath.rglob(path, pattern);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+fn mkdir(str path) -> bool { return nativePath.mkdir(path) isnt 0; }
+fn mkdirs(str path) -> bool { return nativePath.mkdirs(path) isnt 0; }
+fn rmdir(str path) -> bool { return nativePath.rmdir(path) isnt 0; }
+fn unlink(str path) -> bool { return nativePath.unlink(path) isnt 0; }
+fn unlinkMissingOk(str path) -> bool {
+    return nativePath.unlinkMissingOk(path) isnt 0;
+}
+fn touch(str path) -> bool { return nativePath.touch(path) isnt 0; }
+fn rename(str path, str target) -> str {
+    return nativePath.rename(path, target);
+}
+fn replace(str path, str target) -> str {
+    return nativePath.replace(path, target);
+}
+fn readText(str path) -> str { return nativePath.readText(path); }
+fn readTextEncoding(str path, str encoding) -> str {
+    return nativePath.readTextEncoding(path, encoding);
+}
+fn writeText(str path, str content) -> bool {
+    return nativePath.writeText(path, content) isnt 0;
+}
+fn writeTextEncoding(str path, str content, str encoding) -> bool {
+    return nativePath.writeTextEncoding(path, content, encoding) isnt 0;
+}
+fn appendText(str path, str content) -> bool {
+    return nativePath.appendText(path, content) isnt 0;
+}
+fn size(str path) -> int { return nativePath.size(path); }
+fn modifiedTime(str path) -> float {
+    return nativePath.modifiedTime(path);
+}
+fn asUri(str path) -> str { return nativePath.asUri(path); }
+
+fn main(){}

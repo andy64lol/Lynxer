@@ -1,0 +1,62 @@
+////
+Lynxer standard library: turtle.
+Classic turtle graphics over the `graphics` module: `forward`, `back`, `turn`,
+`goto`, `penUp`, `penDown`, `setColor`, with the turtle's position, heading and
+pen state readable.
+
+The turtle state lives in the `graphics` module, not here: Lynxer has no
+module-level mutable state, so a pure-Lynxer module cannot remember anything
+between calls. This module therefore drives the `graphics` module's implicit
+default turtle (handle 0), which is created on first use. The drawing goes
+through the ordinary shape ops, so it works on the headless rasterizer too.
+////
+fn setup(){ import("graphics"); }
+
+// Move forward by `distance`, drawing a line when the pen is down.
+fn forward(float distance) -> int {
+    return graphics.turtleForward(0, distance);
+}
+// Move backward by `distance`.
+fn back(float distance) -> int {
+    return graphics.turtleBack(0, distance);
+}
+// Turn `degrees` clockwise.
+fn turn(float degrees) -> int {
+    return graphics.turtleTurnRight(0, degrees);
+}
+// Turn `degrees` clockwise (explicit name).
+fn turnRight(float degrees) -> int {
+    return graphics.turtleTurnRight(0, degrees);
+}
+// Turn `degrees` counter-clockwise.
+fn turnLeft(float degrees) -> int {
+    return graphics.turtleTurnLeft(0, degrees);
+}
+// Move straight to `x, y` without changing the heading.
+fn goto(float x, float y) -> int {
+    return graphics.turtleGoto(0, x, y);
+}
+// Return to the origin, facing east.
+fn home() -> int { return graphics.turtleHome(0); }
+// Lift the pen: moving no longer draws.
+fn penUp() -> int { return graphics.turtlePenUp(0); }
+// Put the pen down again.
+fn penDown() -> int { return graphics.turtlePenDown(0); }
+// Set the pen colour.
+fn setColor(int r, int g, int b, int a = 255) -> int {
+    return graphics.turtleSetColor(0, r, g, b, a);
+}
+// Set the pen width in pixels.
+fn setWidth(float width) -> int {
+    return graphics.turtleSetWidth(0, width);
+}
+// The turtle's x position.
+fn x() -> float { return graphics.turtleX(0); }
+// The turtle's y position.
+fn y() -> float { return graphics.turtleY(0); }
+// The turtle's heading in degrees (0 = east, increasing clockwise).
+fn heading() -> float { return graphics.turtleHeading(0); }
+// Whether the pen is down.
+fn penIsDown() -> bool { return graphics.turtlePenIsDown(0); }
+
+fn main(){}

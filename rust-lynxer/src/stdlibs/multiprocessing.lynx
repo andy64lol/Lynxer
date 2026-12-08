@@ -1,0 +1,74 @@
+////
+Lynxer standard library: multiprocessing.
+Run shell commands in parallel, backed by the native C++ module
+`stdlib/multiprocessing.so`.
+
+Commands run in worker threads (one shell subprocess each) and results are kept
+in input order. The Python reference's process-pool variant is an alias here,
+since every command already runs in its own process.
+////
+fn setup(){ importAs("multiprocessing.so", "nativeMp"); }
+
+// Read a captured-output handle back into a list of strings.
+fn _collectOutputs(int handle) -> list {
+    list out = listRepeat("", 0);
+    int count = nativeMp.resultCount(handle);
+    int index = 0;
+    while(index < count){
+        out = listPush(out, nativeMp.resultAt(handle, index));
+        index = index + 1;
+    }
+    nativeMp.release(handle);
+    return out;
+}
+// Read a captured-exit-code handle back into a list of integers.
+fn _collectCodes(int handle) -> list {
+    list out = listRepeat(0, 0);
+    int count = nativeMp.resultCount(handle);
+    int index = 0;
+    while(index < count){
+        out = listPush(out, nativeMp.codeAt(handle, index));
+        index = index + 1;
+    }
+    nativeMp.release(handle);
+    return out;
+}
+
+// Return the number of CPU cores available, or 1.
+fn workerCount() -> int { return nativeMp.workerCount(); }
+// Run commands in parallel; returns a list of stdout strings in input order.
+fn runParallel(list commands) -> list {
+    return _collectOutputs(nativeMp.runParallel(listJsonArray(commands)));
+}
+// Run commands in parallel; returns a list of exit codes.
+fn runParallelSilent(list commands) -> list {
+    return _collectCodes(nativeMp.runParallelSilent(listJsonArray(commands)));
+}
+// Run commands in parallel using the process pool (alias of runParallel).
+fn runParallelProcess(list commands) -> list {
+    return _collectOutputs(nativeMp.runParallelProcess(listJsonArray(commands)));
+}
+// Low-level result-handle operations for callers that want to retrieve output
+// and exit codes separately. Release every returned handle when finished.
+fn runParallelHandle(list commands) -> int {
+    return nativeMp.runParallel(listJsonArray(commands));
+}
+fn resultCount(int handle) -> int { return nativeMp.resultCount(handle); }
+fn resultAt(int handle, int index) -> str {
+    return nativeMp.resultAt(handle, index);
+}
+fn codeAt(int handle, int index) -> int {
+    return nativeMp.codeAt(handle, index);
+}
+fn release(int handle) -> bool { return nativeMp.release(handle) isnt 0; }
+// Substitute each item into the "{}" placeholder of a command template and run
+// the commands in parallel; returns a list of stdout strings.
+fn mapShell(str template, list items) -> list {
+    return _collectOutputs(nativeMp.mapShell(template, listJsonArray(items)));
+}
+// Alias for mapShell.
+fn threadMap(str template, list items) -> list {
+    return mapShell(template, items);
+}
+
+fn main(){}

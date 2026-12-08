@@ -1,0 +1,35 @@
+////
+Lynxer standard library: winpipe.
+Blocking Windows named pipes backed by the native C++ module
+`stdlib/winpipe.so`.
+
+Names are relative to `\\.\pipe\`; a full `\\.\pipe\name` path is also
+accepted. `create` returns a server handle, `connect` blocks until a client
+connects, and `open` returns a client handle (retrying for five seconds while
+the server is still creating the pipe). Reads and writes are blocking; release
+every handle with `close`. `disconnect` discards the data still in the pipe,
+so a server waits for the client to close before it disconnects. This module
+exists only in Windows builds.
+////
+fn setup(){ importAs("winpipe.so", "nativeWinpipe"); }
+
+fn create(str name) -> int { return nativeWinpipe.create(name); }
+fn connect(int handle) -> bool {
+    return nativeWinpipe.connect(handle) isnt 0;
+}
+fn open(str name) -> int { return nativeWinpipe.open(name); }
+fn read(int handle, int length) -> str {
+    return nativeWinpipe.read(handle, length);
+}
+fn write(int handle, str text) -> int {
+    return nativeWinpipe.write(handle, text);
+}
+fn disconnect(int handle) -> bool {
+    return nativeWinpipe.disconnect(handle) isnt 0;
+}
+fn peek(int handle) -> int { return nativeWinpipe.peek(handle); }
+fn close(int handle) -> bool {
+    return nativeWinpipe.close(handle) isnt 0;
+}
+
+fn main(){}

@@ -1,0 +1,129 @@
+////
+Lynxer standard library: network.
+HTTP and WebSocket client backed by Rust (`ureq` + rustls + `tungstenite`),
+exposed through the native module `stdlib/network.so`. Replaces the older
+`http` and `net` modules for Lynxer; HTTPS/WSS need no system OpenSSL.
+
+Also carries the RFC 3986 URL helpers (`urlParse`, `urlJoin`, `urlNormalize`,
+the `urlGet`/`urlSet*`/`urlQuery*` family, and component percent-encoding),
+backed by the Rust `url` crate.
+
+Requires a Rust toolchain to build (see `rust/network`); the module is skipped
+when `cargo` is unavailable.
+////
+fn setup(){ importAs("network.so", "nativeNetwork"); }
+
+fn get(str url) -> str { return nativeNetwork.get(url); }
+fn getStatus(str url) -> int { return nativeNetwork.getStatus(url); }
+fn getHeaders(str url) -> str { return nativeNetwork.getHeaders(url); }
+fn post(str url, str body, str contentType) -> str {
+    return nativeNetwork.post(url, body, contentType);
+}
+fn put(str url, str body, str contentType) -> str {
+    return nativeNetwork.put(url, body, contentType);
+}
+fn delete(str url) -> str { return nativeNetwork.delete(url); }
+fn patch(str url, str body, str contentType) -> str {
+    return nativeNetwork.patch(url, body, contentType);
+}
+fn getJson(str url) -> str { return nativeNetwork.getJson(url); }
+fn postJson(str url, str jsonBody) -> str {
+    return nativeNetwork.postJson(url, jsonBody);
+}
+fn download(str url, str filepath) -> str {
+    return nativeNetwork.download(url, filepath);
+}
+fn urlencode(str text) -> str { return nativeNetwork.urlencode(text); }
+fn httpHead(str url) -> int { return nativeNetwork.httpHead(url); }
+fn urlScheme(str url) -> str { return nativeNetwork.urlScheme(url); }
+fn urlHost(str url) -> str { return nativeNetwork.urlHost(url); }
+fn urlPath(str url) -> str { return nativeNetwork.urlPath(url); }
+fn urlParse(str url) -> str { return nativeNetwork.urlParse(url); }
+fn getHostname() -> str { return nativeNetwork.getHostname(); }
+fn resolveHost(str hostname) -> str {
+    return nativeNetwork.resolveHost(hostname);
+}
+
+// RFC 3986 URL manipulation (the Rust `url` crate).
+fn urlIsValid(str url) -> bool {
+    return nativeNetwork.urlIsValid(url) isnt 0;
+}
+fn urlJoin(str base, str ref) -> str {
+    return nativeNetwork.urlJoin(base, ref);
+}
+fn urlNormalize(str url) -> str {
+    return nativeNetwork.urlNormalize(url);
+}
+fn urlGet(str url, str part) -> str {
+    return nativeNetwork.urlGet(url, part);
+}
+fn urlSetScheme(str url, str scheme) -> str {
+    return nativeNetwork.urlSetScheme(url, scheme);
+}
+fn urlSetHost(str url, str host) -> str {
+    return nativeNetwork.urlSetHost(url, host);
+}
+fn urlSetPort(str url, int port) -> str {
+    return nativeNetwork.urlSetPort(url, port);
+}
+fn urlSetPath(str url, str path) -> str {
+    return nativeNetwork.urlSetPath(url, path);
+}
+fn urlQueryGet(str url, str key) -> str {
+    return nativeNetwork.urlQueryGet(url, key);
+}
+fn urlQuerySet(str url, str key, str value) -> str {
+    return nativeNetwork.urlQuerySet(url, key, value);
+}
+fn urlQueryRemove(str url, str key) -> str {
+    return nativeNetwork.urlQueryRemove(url, key);
+}
+fn urlQueryAppend(str url, str key, str value) -> str {
+    return nativeNetwork.urlQueryAppend(url, key, value);
+}
+fn urlEncodeComponent(str text) -> str {
+    return nativeNetwork.urlEncodeComponent(text);
+}
+fn urlDecodeComponent(str text) -> str {
+    return nativeNetwork.urlDecodeComponent(text);
+}
+
+fn wsConnect(str name, str uri) -> str {
+    return nativeNetwork.wsConnect(name, uri);
+}
+fn wsSend(str name, str message) -> str {
+    return nativeNetwork.wsSend(name, message);
+}
+fn wsReceive(str name) -> str { return nativeNetwork.wsReceive(name); }
+fn wsSendReceive(str name, str message) -> str {
+    return nativeNetwork.wsSendReceive(name, message);
+}
+fn wsClose(str name) -> str { return nativeNetwork.wsClose(name); }
+fn wsConnected(str name) -> bool {
+    return nativeNetwork.wsConnected(name) isnt 0;
+}
+
+fn tcpConnect(str name, str host, int port) -> str {
+    return nativeNetwork.tcpConnect(name, host, port);
+}
+fn tcpSend(str name, str data) -> str {
+    return nativeNetwork.tcpSend(name, data);
+}
+fn tcpReceive(str name, int bufSize) -> str {
+    return nativeNetwork.tcpReceive(name, bufSize);
+}
+fn tcpSendReceive(str name, str data, int bufSize) -> str {
+    return nativeNetwork.tcpSendReceive(name, data, bufSize);
+}
+fn tcpClose(str name) -> str {
+    return nativeNetwork.tcpClose(name);
+}
+fn isPortOpen(str host, int port, int timeoutSecs) -> bool {
+    return nativeNetwork.isPortOpen(host, port, timeoutSecs) isnt 0;
+}
+fn ping(str host) -> bool {
+    return nativeNetwork.ping(host) isnt 0;
+}
+fn getLocalIP() -> str { return nativeNetwork.getLocalIP(); }
+
+fn main(){}

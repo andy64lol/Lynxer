@@ -1,0 +1,88 @@
+////
+Lynxer standard library: crypto.
+Hashes, HMAC, constant-time comparison, OS randomness and Ed25519 signatures,
+backed by the Rust crates `sha2`/`sha1`/`md-5`/`sha3`/`blake3`/`hmac`/`subtle`/
+`getrandom`/`ed25519-dalek`, exposed through the native module `stdlib/crypto.so`.
+
+Binary payloads cross the module ABI as `bytes`: a message, key, signature or
+random payload is `bytes`, while a digest is returned as lower-case hex (a text
+form is the API). Arbitrary file contents go through `hashFile` / `hmacFile`,
+which read the bytes inside the module. See `docs/stdlib/crypto.md`.
+
+A failure is in-band: an unknown algorithm, a malformed payload or a missing
+file yields empty bytes (and `false` for a predicate).
+
+Requires a Rust toolchain to build (see `rust/crypto`).
+////
+fn setup(){ importAs("crypto.so", "nativeCrypto"); }
+
+// --- hashing ---------------------------------------------------------------
+
+// The digest of `data` as lower-case hex. `algorithm` accepts common aliases such as
+// `SHA-256`, `sha_256`, `md-5` and `sha3_256`; any other name yields "".
+fn hash(str algorithm, bytes data) -> str {
+    return nativeCrypto.hash(algorithm, data);
+}
+// The digest of a file's bytes as lower-case hex, or "".
+fn hashFile(str algorithm, str path) -> str {
+    return nativeCrypto.hashFile(algorithm, path);
+}
+
+// --- HMAC ------------------------------------------------------------------
+
+// The HMAC of `data` under `key`, as lower-case hex. "" for an algorithm with
+// no HMAC.
+fn hmac(str algorithm, bytes key, bytes data) -> str {
+    return nativeCrypto.hmac(algorithm, key, data);
+}
+// The HMAC of a file's bytes under `key`, as lower-case hex, or "".
+fn hmacFile(str algorithm, bytes key, str path) -> str {
+    return nativeCrypto.hmacFile(algorithm, key, path);
+}
+// True when the hex `mac` is the constant-time match of the HMAC of `data`
+// under `key`.
+fn verifyHmac(str algorithm, bytes key, bytes data, str mac) -> bool {
+    return nativeCrypto.verifyHmac(algorithm, key, data, mac) isnt 0;
+}
+
+// --- constant-time comparison ---------------------------------------------
+
+// True when `a` and `b` are equal, compared without leaking where they differ.
+fn constantTimeEquals(bytes a, bytes b) -> bool {
+    return nativeCrypto.constantTimeEquals(a, b) isnt 0;
+}
+
+// --- randomness ------------------------------------------------------------
+
+// `count` random bytes, or empty bytes when count is negative or too large.
+fn randomBytes(int count) -> bytes {
+    return nativeCrypto.randomBytes(count);
+}
+// `count` random bytes as lower-case hex, or "".
+fn randomHex(int count) -> str {
+    return nativeCrypto.randomHex(count);
+}
+// `count` random bytes as URL-safe base64 without padding, or "".
+fn randomToken(int count) -> str {
+    return nativeCrypto.randomToken(count);
+}
+
+// --- Ed25519 ---------------------------------------------------------------
+
+// A fresh Ed25519 key pair as JSON: `{"private": "...", "public": "..."}`, both
+// base64 of the 32 raw bytes.
+fn generateEd25519KeyPair() -> str {
+    return nativeCrypto.generateEd25519KeyPair();
+}
+// The signature of `message` under `privateKey`, as bytes (empty on failure).
+// `privateKey` is the 32 raw bytes.
+fn signEd25519(bytes privateKey, bytes message) -> bytes {
+    return nativeCrypto.signEd25519(privateKey, message);
+}
+// True when `signature` is valid for `message` under `publicKey`; `publicKey`
+// is the 32 raw bytes.
+fn verifyEd25519(bytes publicKey, bytes message, bytes signature) -> bool {
+    return nativeCrypto.verifyEd25519(publicKey, message, signature) isnt 0;
+}
+
+fn main(){}

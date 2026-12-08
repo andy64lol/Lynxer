@@ -136,8 +136,11 @@ pub fn resolve_module_path(source_directory: &Path, requested: &str) -> Option<P
     let stdlib_roots = [
         PathBuf::from("stdlib"),
         PathBuf::from("lynxer/stdlib"),
+        PathBuf::from("rust-lynxer/src/stdlibs"),
         PathBuf::from("../lynxer/stdlib"),
+        PathBuf::from("../rust-lynxer/src/stdlibs"),
         PathBuf::from("../../lynxer/stdlib"),
+        PathBuf::from("../../rust-lynxer/src/stdlibs"),
     ];
     for root in stdlib_roots {
         for name in &names {
@@ -185,8 +188,11 @@ pub fn resolve_native_path(source_directory: &Path, requested: &str) -> Option<P
     for root in [
         PathBuf::from("stdlib"),
         PathBuf::from("lynxer/stdlib"),
+        PathBuf::from("rust-lynxer/src/stdlibs"),
         PathBuf::from("../lynxer/stdlib"),
+        PathBuf::from("../rust-lynxer/src/stdlibs"),
         PathBuf::from("../../lynxer/stdlib"),
+        PathBuf::from("../../rust-lynxer/src/stdlibs"),
     ] {
         let candidate = root.join(file);
         if candidate.is_file() {

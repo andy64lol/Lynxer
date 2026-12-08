@@ -1,0 +1,1348 @@
+////
+Lynxer standard library: raylib.
+Bindings for (almost) every raylib 6.0 function, generated from raylib's own
+API description by `lynxer/rust/raylib/codegen/generate.py` and backed by the
+Rust crate `lynxer_raylib` (`lynxer/rust/raylib`).
+
+Every raylib function keeps its name, lower-camel-cased (DrawText ->
+drawText), and raylib's enum values and #defines are exposed as getters
+(flagWindowHidden(), keySpace()). Scalar-only structs (Vector2/3/4, Color,
+Rectangle, Camera3D, Ray, BoundingBox, Texture, ...) are passed by value as
+flattened scalars; every other struct (Image, Model, Sound, Music, Font, ...)
+is an opaque int handle made with <struct>New, read/written with
+<struct>Get<Field>/<struct>Set<Field>, and released with <struct>Free.
+Requires a Rust toolchain (cargo) to build the backend; see docs/stdlib/raylib.md.
+////
+
+fn setup(){
+    importAs("raylib.so", "nativeRaylib");
+}
+
+fn initWindow(int a0, int a1, str a2) { nativeRaylib.initWindow(a0, a1, a2); }
+fn closeWindow() { nativeRaylib.closeWindow(); }
+fn windowShouldClose() -> int { return nativeRaylib.windowShouldClose(); }
+fn isWindowReady() -> int { return nativeRaylib.isWindowReady(); }
+fn isWindowFullscreen() -> int { return nativeRaylib.isWindowFullscreen(); }
+fn isWindowHidden() -> int { return nativeRaylib.isWindowHidden(); }
+fn isWindowMinimized() -> int { return nativeRaylib.isWindowMinimized(); }
+fn isWindowMaximized() -> int { return nativeRaylib.isWindowMaximized(); }
+fn isWindowFocused() -> int { return nativeRaylib.isWindowFocused(); }
+fn isWindowResized() -> int { return nativeRaylib.isWindowResized(); }
+fn isWindowState(int a0) -> int { return nativeRaylib.isWindowState(a0); }
+fn setWindowState(int a0) { nativeRaylib.setWindowState(a0); }
+fn clearWindowState(int a0) { nativeRaylib.clearWindowState(a0); }
+fn toggleFullscreen() { nativeRaylib.toggleFullscreen(); }
+fn toggleBorderlessWindowed() { nativeRaylib.toggleBorderlessWindowed(); }
+fn maximizeWindow() { nativeRaylib.maximizeWindow(); }
+fn minimizeWindow() { nativeRaylib.minimizeWindow(); }
+fn restoreWindow() { nativeRaylib.restoreWindow(); }
+fn setWindowIcon(int a0) { nativeRaylib.setWindowIcon(a0); }
+fn setWindowIcons(int a0, int a1) { nativeRaylib.setWindowIcons(a0, a1); }
+fn setWindowTitle(str a0) { nativeRaylib.setWindowTitle(a0); }
+fn setWindowPosition(int a0, int a1) { nativeRaylib.setWindowPosition(a0, a1); }
+fn setWindowMonitor(int a0) { nativeRaylib.setWindowMonitor(a0); }
+fn setWindowMinSize(int a0, int a1) { nativeRaylib.setWindowMinSize(a0, a1); }
+fn setWindowMaxSize(int a0, int a1) { nativeRaylib.setWindowMaxSize(a0, a1); }
+fn setWindowSize(int a0, int a1) { nativeRaylib.setWindowSize(a0, a1); }
+fn setWindowOpacity(float a0) { nativeRaylib.setWindowOpacity(a0); }
+fn setWindowFocused() { nativeRaylib.setWindowFocused(); }
+fn getWindowHandle() { nativeRaylib.getWindowHandle(); }
+fn getScreenWidth() -> int { return nativeRaylib.getScreenWidth(); }
+fn getScreenHeight() -> int { return nativeRaylib.getScreenHeight(); }
+fn getRenderWidth() -> int { return nativeRaylib.getRenderWidth(); }
+fn getRenderHeight() -> int { return nativeRaylib.getRenderHeight(); }
+fn getMonitorCount() -> int { return nativeRaylib.getMonitorCount(); }
+fn getCurrentMonitor() -> int { return nativeRaylib.getCurrentMonitor(); }
+fn getMonitorPosition(int a0) -> int { return nativeRaylib.getMonitorPosition(a0); }
+fn getMonitorWidth(int a0) -> int { return nativeRaylib.getMonitorWidth(a0); }
+fn getMonitorHeight(int a0) -> int { return nativeRaylib.getMonitorHeight(a0); }
+fn getMonitorPhysicalWidth(int a0) -> int { return nativeRaylib.getMonitorPhysicalWidth(a0); }
+fn getMonitorPhysicalHeight(int a0) -> int { return nativeRaylib.getMonitorPhysicalHeight(a0); }
+fn getMonitorRefreshRate(int a0) -> int { return nativeRaylib.getMonitorRefreshRate(a0); }
+fn getWindowPosition() -> int { return nativeRaylib.getWindowPosition(); }
+fn getWindowScaleDPI() -> int { return nativeRaylib.getWindowScaleDPI(); }
+fn getMonitorName(int a0) -> str { return nativeRaylib.getMonitorName(a0); }
+fn setClipboardText(str a0) { nativeRaylib.setClipboardText(a0); }
+fn getClipboardText() -> str { return nativeRaylib.getClipboardText(); }
+fn getClipboardImage() -> int { return nativeRaylib.getClipboardImage(); }
+fn enableEventWaiting() { nativeRaylib.enableEventWaiting(); }
+fn disableEventWaiting() { nativeRaylib.disableEventWaiting(); }
+fn showCursor() { nativeRaylib.showCursor(); }
+fn hideCursor() { nativeRaylib.hideCursor(); }
+fn isCursorHidden() -> int { return nativeRaylib.isCursorHidden(); }
+fn enableCursor() { nativeRaylib.enableCursor(); }
+fn disableCursor() { nativeRaylib.disableCursor(); }
+fn isCursorOnScreen() -> int { return nativeRaylib.isCursorOnScreen(); }
+fn clearBackground(int a0_r, int a0_g, int a0_b, int a0_a) { nativeRaylib.clearBackground(a0_r, a0_g, a0_b, a0_a); }
+fn beginDrawing() { nativeRaylib.beginDrawing(); }
+fn endDrawing() { nativeRaylib.endDrawing(); }
+fn beginMode2D(float a0_offset_x, float a0_offset_y, float a0_target_x, float a0_target_y, float a0_rotation, float a0_zoom) { nativeRaylib.beginMode2D(a0_offset_x, a0_offset_y, a0_target_x, a0_target_y, a0_rotation, a0_zoom); }
+fn endMode2D() { nativeRaylib.endMode2D(); }
+fn beginMode3D(float a0_position_x, float a0_position_y, float a0_position_z, float a0_target_x, float a0_target_y, float a0_target_z, float a0_up_x, float a0_up_y, float a0_up_z, float a0_fovy, int a0_projection) { nativeRaylib.beginMode3D(a0_position_x, a0_position_y, a0_position_z, a0_target_x, a0_target_y, a0_target_z, a0_up_x, a0_up_y, a0_up_z, a0_fovy, a0_projection); }
+fn endMode3D() { nativeRaylib.endMode3D(); }
+fn beginTextureMode(int a0_id, int a0_texture_id, int a0_texture_width, int a0_texture_height, int a0_texture_mipmaps, int a0_texture_format, int a0_depth_id, int a0_depth_width, int a0_depth_height, int a0_depth_mipmaps, int a0_depth_format) { nativeRaylib.beginTextureMode(a0_id, a0_texture_id, a0_texture_width, a0_texture_height, a0_texture_mipmaps, a0_texture_format, a0_depth_id, a0_depth_width, a0_depth_height, a0_depth_mipmaps, a0_depth_format); }
+fn endTextureMode() { nativeRaylib.endTextureMode(); }
+fn beginShaderMode(int a0) { nativeRaylib.beginShaderMode(a0); }
+fn endShaderMode() { nativeRaylib.endShaderMode(); }
+fn beginBlendMode(int a0) { nativeRaylib.beginBlendMode(a0); }
+fn endBlendMode() { nativeRaylib.endBlendMode(); }
+fn beginScissorMode(int a0, int a1, int a2, int a3) { nativeRaylib.beginScissorMode(a0, a1, a2, a3); }
+fn endScissorMode() { nativeRaylib.endScissorMode(); }
+fn beginVrStereoMode(int a0) { nativeRaylib.beginVrStereoMode(a0); }
+fn endVrStereoMode() { nativeRaylib.endVrStereoMode(); }
+fn loadVrStereoConfig(int a0) -> int { return nativeRaylib.loadVrStereoConfig(a0); }
+fn unloadVrStereoConfig(int a0) { nativeRaylib.unloadVrStereoConfig(a0); }
+fn loadShader(str a0, str a1) -> int { return nativeRaylib.loadShader(a0, a1); }
+fn loadShaderFromMemory(str a0, str a1) -> int { return nativeRaylib.loadShaderFromMemory(a0, a1); }
+fn isShaderValid(int a0) -> int { return nativeRaylib.isShaderValid(a0); }
+fn getShaderLocation(int a0, str a1) -> int { return nativeRaylib.getShaderLocation(a0, a1); }
+fn getShaderLocationAttrib(int a0, str a1) -> int { return nativeRaylib.getShaderLocationAttrib(a0, a1); }
+fn setShaderValue(int a0, int a1, int a2, int a3) { nativeRaylib.setShaderValue(a0, a1, a2, a3); }
+fn setShaderValueV(int a0, int a1, int a2, int a3, int a4) { nativeRaylib.setShaderValueV(a0, a1, a2, a3, a4); }
+fn setShaderValueMatrix(int a0, int a1, float a2_m0, float a2_m4, float a2_m8, float a2_m12, float a2_m1, float a2_m5, float a2_m9, float a2_m13, float a2_m2, float a2_m6, float a2_m10, float a2_m14, float a2_m3, float a2_m7, float a2_m11, float a2_m15) { nativeRaylib.setShaderValueMatrix(a0, a1, a2_m0, a2_m4, a2_m8, a2_m12, a2_m1, a2_m5, a2_m9, a2_m13, a2_m2, a2_m6, a2_m10, a2_m14, a2_m3, a2_m7, a2_m11, a2_m15); }
+fn setShaderValueTexture(int a0, int a1, int a2_id, int a2_width, int a2_height, int a2_mipmaps, int a2_format) { nativeRaylib.setShaderValueTexture(a0, a1, a2_id, a2_width, a2_height, a2_mipmaps, a2_format); }
+fn unloadShader(int a0) { nativeRaylib.unloadShader(a0); }
+fn getScreenToWorldRay(float a0_x, float a0_y, float a1_position_x, float a1_position_y, float a1_position_z, float a1_target_x, float a1_target_y, float a1_target_z, float a1_up_x, float a1_up_y, float a1_up_z, float a1_fovy, int a1_projection) -> int { return nativeRaylib.getScreenToWorldRay(a0_x, a0_y, a1_position_x, a1_position_y, a1_position_z, a1_target_x, a1_target_y, a1_target_z, a1_up_x, a1_up_y, a1_up_z, a1_fovy, a1_projection); }
+fn getScreenToWorldRayEx(float a0_x, float a0_y, float a1_position_x, float a1_position_y, float a1_position_z, float a1_target_x, float a1_target_y, float a1_target_z, float a1_up_x, float a1_up_y, float a1_up_z, float a1_fovy, int a1_projection, int a2, int a3) -> int { return nativeRaylib.getScreenToWorldRayEx(a0_x, a0_y, a1_position_x, a1_position_y, a1_position_z, a1_target_x, a1_target_y, a1_target_z, a1_up_x, a1_up_y, a1_up_z, a1_fovy, a1_projection, a2, a3); }
+fn getWorldToScreen(float a0_x, float a0_y, float a0_z, float a1_position_x, float a1_position_y, float a1_position_z, float a1_target_x, float a1_target_y, float a1_target_z, float a1_up_x, float a1_up_y, float a1_up_z, float a1_fovy, int a1_projection) -> int { return nativeRaylib.getWorldToScreen(a0_x, a0_y, a0_z, a1_position_x, a1_position_y, a1_position_z, a1_target_x, a1_target_y, a1_target_z, a1_up_x, a1_up_y, a1_up_z, a1_fovy, a1_projection); }
+fn getWorldToScreenEx(float a0_x, float a0_y, float a0_z, float a1_position_x, float a1_position_y, float a1_position_z, float a1_target_x, float a1_target_y, float a1_target_z, float a1_up_x, float a1_up_y, float a1_up_z, float a1_fovy, int a1_projection, int a2, int a3) -> int { return nativeRaylib.getWorldToScreenEx(a0_x, a0_y, a0_z, a1_position_x, a1_position_y, a1_position_z, a1_target_x, a1_target_y, a1_target_z, a1_up_x, a1_up_y, a1_up_z, a1_fovy, a1_projection, a2, a3); }
+fn getWorldToScreen2D(float a0_x, float a0_y, float a1_offset_x, float a1_offset_y, float a1_target_x, float a1_target_y, float a1_rotation, float a1_zoom) -> int { return nativeRaylib.getWorldToScreen2D(a0_x, a0_y, a1_offset_x, a1_offset_y, a1_target_x, a1_target_y, a1_rotation, a1_zoom); }
+fn getScreenToWorld2D(float a0_x, float a0_y, float a1_offset_x, float a1_offset_y, float a1_target_x, float a1_target_y, float a1_rotation, float a1_zoom) -> int { return nativeRaylib.getScreenToWorld2D(a0_x, a0_y, a1_offset_x, a1_offset_y, a1_target_x, a1_target_y, a1_rotation, a1_zoom); }
+fn getCameraMatrix(float a0_position_x, float a0_position_y, float a0_position_z, float a0_target_x, float a0_target_y, float a0_target_z, float a0_up_x, float a0_up_y, float a0_up_z, float a0_fovy, int a0_projection) -> int { return nativeRaylib.getCameraMatrix(a0_position_x, a0_position_y, a0_position_z, a0_target_x, a0_target_y, a0_target_z, a0_up_x, a0_up_y, a0_up_z, a0_fovy, a0_projection); }
+fn getCameraMatrix2D(float a0_offset_x, float a0_offset_y, float a0_target_x, float a0_target_y, float a0_rotation, float a0_zoom) -> int { return nativeRaylib.getCameraMatrix2D(a0_offset_x, a0_offset_y, a0_target_x, a0_target_y, a0_rotation, a0_zoom); }
+fn setTargetFPS(int a0) { nativeRaylib.setTargetFPS(a0); }
+fn getFrameTime() -> float { return nativeRaylib.getFrameTime(); }
+fn getTime() -> float { return nativeRaylib.getTime(); }
+fn getFPS() -> int { return nativeRaylib.getFPS(); }
+fn swapScreenBuffer() { nativeRaylib.swapScreenBuffer(); }
+fn pollInputEvents() { nativeRaylib.pollInputEvents(); }
+fn waitTime(float a0) { nativeRaylib.waitTime(a0); }
+fn setRandomSeed(int a0) { nativeRaylib.setRandomSeed(a0); }
+fn getRandomValue(int a0, int a1) -> int { return nativeRaylib.getRandomValue(a0, a1); }
+fn loadRandomSequence(int a0, int a1, int a2) -> int { return nativeRaylib.loadRandomSequence(a0, a1, a2); }
+fn unloadRandomSequence(int a0) { nativeRaylib.unloadRandomSequence(a0); }
+fn takeScreenshot(str a0) { nativeRaylib.takeScreenshot(a0); }
+fn setConfigFlags(int a0) { nativeRaylib.setConfigFlags(a0); }
+fn openURL(str a0) { nativeRaylib.openURL(a0); }
+fn setTraceLogLevel(int a0) { nativeRaylib.setTraceLogLevel(a0); }
+fn memAlloc(int a0) { nativeRaylib.memAlloc(a0); }
+fn memRealloc(int a0, int a1) { nativeRaylib.memRealloc(a0, a1); }
+fn memFree(int a0) { nativeRaylib.memFree(a0); }
+fn loadFileData(str a0, int a1) -> int { return nativeRaylib.loadFileData(a0, a1); }
+fn unloadFileData(int a0) { nativeRaylib.unloadFileData(a0); }
+fn saveFileData(str a0, int a1, int a2) -> int { return nativeRaylib.saveFileData(a0, a1, a2); }
+fn exportDataAsCode(int a0, int a1, str a2) -> int { return nativeRaylib.exportDataAsCode(a0, a1, a2); }
+fn loadFileText(str a0) -> str { return nativeRaylib.loadFileText(a0); }
+fn unloadFileText(str a0) { nativeRaylib.unloadFileText(a0); }
+fn saveFileText(str a0, str a1) -> int { return nativeRaylib.saveFileText(a0, a1); }
+fn fileRename(str a0, str a1) -> int { return nativeRaylib.fileRename(a0, a1); }
+fn fileRemove(str a0) -> int { return nativeRaylib.fileRemove(a0); }
+fn fileCopy(str a0, str a1) -> int { return nativeRaylib.fileCopy(a0, a1); }
+fn fileMove(str a0, str a1) -> int { return nativeRaylib.fileMove(a0, a1); }
+fn fileTextReplace(str a0, str a1, str a2) -> int { return nativeRaylib.fileTextReplace(a0, a1, a2); }
+fn fileTextFindIndex(str a0, str a1) -> int { return nativeRaylib.fileTextFindIndex(a0, a1); }
+fn fileExists(str a0) -> int { return nativeRaylib.fileExists(a0); }
+fn directoryExists(str a0) -> int { return nativeRaylib.directoryExists(a0); }
+fn isFileExtension(str a0, str a1) -> int { return nativeRaylib.isFileExtension(a0, a1); }
+fn getFileLength(str a0) -> int { return nativeRaylib.getFileLength(a0); }
+fn getFileModTime(str a0) -> int { return nativeRaylib.getFileModTime(a0); }
+fn getFileExtension(str a0) -> str { return nativeRaylib.getFileExtension(a0); }
+fn getFileName(str a0) -> str { return nativeRaylib.getFileName(a0); }
+fn getFileNameWithoutExt(str a0) -> str { return nativeRaylib.getFileNameWithoutExt(a0); }
+fn getDirectoryPath(str a0) -> str { return nativeRaylib.getDirectoryPath(a0); }
+fn getPrevDirectoryPath(str a0) -> str { return nativeRaylib.getPrevDirectoryPath(a0); }
+fn getWorkingDirectory() -> str { return nativeRaylib.getWorkingDirectory(); }
+fn getApplicationDirectory() -> str { return nativeRaylib.getApplicationDirectory(); }
+fn makeDirectory(str a0) -> int { return nativeRaylib.makeDirectory(a0); }
+fn changeDirectory(str a0) -> int { return nativeRaylib.changeDirectory(a0); }
+fn isPathFile(str a0) -> int { return nativeRaylib.isPathFile(a0); }
+fn isFileNameValid(str a0) -> int { return nativeRaylib.isFileNameValid(a0); }
+fn loadDirectoryFiles(str a0) -> int { return nativeRaylib.loadDirectoryFiles(a0); }
+fn loadDirectoryFilesEx(str a0, str a1, int a2) -> int { return nativeRaylib.loadDirectoryFilesEx(a0, a1, a2); }
+fn unloadDirectoryFiles(int a0) { nativeRaylib.unloadDirectoryFiles(a0); }
+fn isFileDropped() -> int { return nativeRaylib.isFileDropped(); }
+fn loadDroppedFiles() -> int { return nativeRaylib.loadDroppedFiles(); }
+fn unloadDroppedFiles(int a0) { nativeRaylib.unloadDroppedFiles(a0); }
+fn getDirectoryFileCount(str a0) -> int { return nativeRaylib.getDirectoryFileCount(a0); }
+fn getDirectoryFileCountEx(str a0, str a1, int a2) -> int { return nativeRaylib.getDirectoryFileCountEx(a0, a1, a2); }
+fn compressData(int a0, int a1, int a2) -> int { return nativeRaylib.compressData(a0, a1, a2); }
+fn decompressData(int a0, int a1, int a2) -> int { return nativeRaylib.decompressData(a0, a1, a2); }
+fn encodeDataBase64(int a0, int a1, int a2) -> str { return nativeRaylib.encodeDataBase64(a0, a1, a2); }
+fn decodeDataBase64(str a0, int a1) -> int { return nativeRaylib.decodeDataBase64(a0, a1); }
+fn computeCRC32(int a0, int a1) -> int { return nativeRaylib.computeCRC32(a0, a1); }
+fn computeMD5(int a0, int a1) -> int { return nativeRaylib.computeMD5(a0, a1); }
+fn computeSHA1(int a0, int a1) -> int { return nativeRaylib.computeSHA1(a0, a1); }
+fn computeSHA256(int a0, int a1) -> int { return nativeRaylib.computeSHA256(a0, a1); }
+fn loadAutomationEventList(str a0) -> int { return nativeRaylib.loadAutomationEventList(a0); }
+fn unloadAutomationEventList(int a0) { nativeRaylib.unloadAutomationEventList(a0); }
+fn exportAutomationEventList(int a0, str a1) -> int { return nativeRaylib.exportAutomationEventList(a0, a1); }
+fn setAutomationEventList(int a0) { nativeRaylib.setAutomationEventList(a0); }
+fn setAutomationEventBaseFrame(int a0) { nativeRaylib.setAutomationEventBaseFrame(a0); }
+fn startAutomationEventRecording() { nativeRaylib.startAutomationEventRecording(); }
+fn stopAutomationEventRecording() { nativeRaylib.stopAutomationEventRecording(); }
+fn playAutomationEvent(int a0) { nativeRaylib.playAutomationEvent(a0); }
+fn isKeyPressed(int a0) -> int { return nativeRaylib.isKeyPressed(a0); }
+fn isKeyPressedRepeat(int a0) -> int { return nativeRaylib.isKeyPressedRepeat(a0); }
+fn isKeyDown(int a0) -> int { return nativeRaylib.isKeyDown(a0); }
+fn isKeyReleased(int a0) -> int { return nativeRaylib.isKeyReleased(a0); }
+fn isKeyUp(int a0) -> int { return nativeRaylib.isKeyUp(a0); }
+fn getKeyPressed() -> int { return nativeRaylib.getKeyPressed(); }
+fn getCharPressed() -> int { return nativeRaylib.getCharPressed(); }
+fn getKeyName(int a0) -> str { return nativeRaylib.getKeyName(a0); }
+fn setExitKey(int a0) { nativeRaylib.setExitKey(a0); }
+fn isGamepadAvailable(int a0) -> int { return nativeRaylib.isGamepadAvailable(a0); }
+fn getGamepadName(int a0) -> str { return nativeRaylib.getGamepadName(a0); }
+fn isGamepadButtonPressed(int a0, int a1) -> int { return nativeRaylib.isGamepadButtonPressed(a0, a1); }
+fn isGamepadButtonDown(int a0, int a1) -> int { return nativeRaylib.isGamepadButtonDown(a0, a1); }
+fn isGamepadButtonReleased(int a0, int a1) -> int { return nativeRaylib.isGamepadButtonReleased(a0, a1); }
+fn isGamepadButtonUp(int a0, int a1) -> int { return nativeRaylib.isGamepadButtonUp(a0, a1); }
+fn getGamepadButtonPressed() -> int { return nativeRaylib.getGamepadButtonPressed(); }
+fn getGamepadAxisCount(int a0) -> int { return nativeRaylib.getGamepadAxisCount(a0); }
+fn getGamepadAxisMovement(int a0, int a1) -> float { return nativeRaylib.getGamepadAxisMovement(a0, a1); }
+fn setGamepadMappings(str a0) -> int { return nativeRaylib.setGamepadMappings(a0); }
+fn setGamepadVibration(int a0, float a1, float a2, float a3) { nativeRaylib.setGamepadVibration(a0, a1, a2, a3); }
+fn isMouseButtonPressed(int a0) -> int { return nativeRaylib.isMouseButtonPressed(a0); }
+fn isMouseButtonDown(int a0) -> int { return nativeRaylib.isMouseButtonDown(a0); }
+fn isMouseButtonReleased(int a0) -> int { return nativeRaylib.isMouseButtonReleased(a0); }
+fn isMouseButtonUp(int a0) -> int { return nativeRaylib.isMouseButtonUp(a0); }
+fn getMouseX() -> int { return nativeRaylib.getMouseX(); }
+fn getMouseY() -> int { return nativeRaylib.getMouseY(); }
+fn getMousePosition() -> int { return nativeRaylib.getMousePosition(); }
+fn getMouseDelta() -> int { return nativeRaylib.getMouseDelta(); }
+fn setMousePosition(int a0, int a1) { nativeRaylib.setMousePosition(a0, a1); }
+fn setMouseOffset(int a0, int a1) { nativeRaylib.setMouseOffset(a0, a1); }
+fn setMouseScale(float a0, float a1) { nativeRaylib.setMouseScale(a0, a1); }
+fn getMouseWheelMove() -> float { return nativeRaylib.getMouseWheelMove(); }
+fn getMouseWheelMoveV() -> int { return nativeRaylib.getMouseWheelMoveV(); }
+fn setMouseCursor(int a0) { nativeRaylib.setMouseCursor(a0); }
+fn getTouchX() -> int { return nativeRaylib.getTouchX(); }
+fn getTouchY() -> int { return nativeRaylib.getTouchY(); }
+fn getTouchPosition(int a0) -> int { return nativeRaylib.getTouchPosition(a0); }
+fn getTouchPointId(int a0) -> int { return nativeRaylib.getTouchPointId(a0); }
+fn getTouchPointCount() -> int { return nativeRaylib.getTouchPointCount(); }
+fn setGesturesEnabled(int a0) { nativeRaylib.setGesturesEnabled(a0); }
+fn isGestureDetected(int a0) -> int { return nativeRaylib.isGestureDetected(a0); }
+fn getGestureDetected() -> int { return nativeRaylib.getGestureDetected(); }
+fn getGestureHoldDuration() -> float { return nativeRaylib.getGestureHoldDuration(); }
+fn getGestureDragVector() -> int { return nativeRaylib.getGestureDragVector(); }
+fn getGestureDragAngle() -> float { return nativeRaylib.getGestureDragAngle(); }
+fn getGesturePinchVector() -> int { return nativeRaylib.getGesturePinchVector(); }
+fn getGesturePinchAngle() -> float { return nativeRaylib.getGesturePinchAngle(); }
+fn updateCamera(int a0, int a1) { nativeRaylib.updateCamera(a0, a1); }
+fn updateCameraPro(int a0, float a1_x, float a1_y, float a1_z, float a2_x, float a2_y, float a2_z, float a3) { nativeRaylib.updateCameraPro(a0, a1_x, a1_y, a1_z, a2_x, a2_y, a2_z, a3); }
+fn setShapesTexture(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, float a1_x, float a1_y, float a1_width, float a1_height) { nativeRaylib.setShapesTexture(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1_x, a1_y, a1_width, a1_height); }
+fn getShapesTexture() -> int { return nativeRaylib.getShapesTexture(); }
+fn getShapesTextureRectangle() -> int { return nativeRaylib.getShapesTextureRectangle(); }
+fn drawPixel(int a0, int a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawPixel(a0, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawPixelV(float a0_x, float a0_y, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.drawPixelV(a0_x, a0_y, a1_r, a1_g, a1_b, a1_a); }
+fn drawLine(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawLine(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawLineV(float a0_x, float a0_y, float a1_x, float a1_y, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawLineV(a0_x, a0_y, a1_x, a1_y, a2_r, a2_g, a2_b, a2_a); }
+fn drawLineEx(float a0_x, float a0_y, float a1_x, float a1_y, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawLineEx(a0_x, a0_y, a1_x, a1_y, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawLineStrip(int a0, int a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawLineStrip(a0, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawLineBezier(float a0_x, float a0_y, float a1_x, float a1_y, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawLineBezier(a0_x, a0_y, a1_x, a1_y, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawLineDashed(float a0_x, float a0_y, float a1_x, float a1_y, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawLineDashed(a0_x, a0_y, a1_x, a1_y, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawCircle(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawCircle(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawCircleV(float a0_x, float a0_y, float a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawCircleV(a0_x, a0_y, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawCircleGradient(float a0_x, float a0_y, float a1, int a2_r, int a2_g, int a2_b, int a2_a, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawCircleGradient(a0_x, a0_y, a1, a2_r, a2_g, a2_b, a2_a, a3_r, a3_g, a3_b, a3_a); }
+fn drawCircleSector(float a0_x, float a0_y, float a1, float a2, float a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCircleSector(a0_x, a0_y, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawCircleSectorLines(float a0_x, float a0_y, float a1, float a2, float a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCircleSectorLines(a0_x, a0_y, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawCircleLines(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawCircleLines(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawCircleLinesV(float a0_x, float a0_y, float a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawCircleLinesV(a0_x, a0_y, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawEllipse(int a0, int a1, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawEllipse(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawEllipseV(float a0_x, float a0_y, float a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawEllipseV(a0_x, a0_y, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawEllipseLines(int a0, int a1, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawEllipseLines(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawEllipseLinesV(float a0_x, float a0_y, float a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawEllipseLinesV(a0_x, a0_y, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawRing(float a0_x, float a0_y, float a1, float a2, float a3, float a4, int a5, int a6_r, int a6_g, int a6_b, int a6_a) { nativeRaylib.drawRing(a0_x, a0_y, a1, a2, a3, a4, a5, a6_r, a6_g, a6_b, a6_a); }
+fn drawRingLines(float a0_x, float a0_y, float a1, float a2, float a3, float a4, int a5, int a6_r, int a6_g, int a6_b, int a6_a) { nativeRaylib.drawRingLines(a0_x, a0_y, a1, a2, a3, a4, a5, a6_r, a6_g, a6_b, a6_a); }
+fn drawRectangle(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawRectangle(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawRectangleV(float a0_x, float a0_y, float a1_x, float a1_y, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawRectangleV(a0_x, a0_y, a1_x, a1_y, a2_r, a2_g, a2_b, a2_a); }
+fn drawRectangleRec(float a0_x, float a0_y, float a0_width, float a0_height, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.drawRectangleRec(a0_x, a0_y, a0_width, a0_height, a1_r, a1_g, a1_b, a1_a); }
+fn drawRectanglePro(float a0_x, float a0_y, float a0_width, float a0_height, float a1_x, float a1_y, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawRectanglePro(a0_x, a0_y, a0_width, a0_height, a1_x, a1_y, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawRectangleGradientV(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawRectangleGradientV(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a, a5_r, a5_g, a5_b, a5_a); }
+fn drawRectangleGradientH(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawRectangleGradientH(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a, a5_r, a5_g, a5_b, a5_a); }
+fn drawRectangleGradientEx(float a0_x, float a0_y, float a0_width, float a0_height, int a1_r, int a1_g, int a1_b, int a1_a, int a2_r, int a2_g, int a2_b, int a2_a, int a3_r, int a3_g, int a3_b, int a3_a, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawRectangleGradientEx(a0_x, a0_y, a0_width, a0_height, a1_r, a1_g, a1_b, a1_a, a2_r, a2_g, a2_b, a2_a, a3_r, a3_g, a3_b, a3_a, a4_r, a4_g, a4_b, a4_a); }
+fn drawRectangleLines(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawRectangleLines(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawRectangleLinesEx(float a0_x, float a0_y, float a0_width, float a0_height, float a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawRectangleLinesEx(a0_x, a0_y, a0_width, a0_height, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawRectangleRounded(float a0_x, float a0_y, float a0_width, float a0_height, float a1, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawRectangleRounded(a0_x, a0_y, a0_width, a0_height, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawRectangleRoundedLines(float a0_x, float a0_y, float a0_width, float a0_height, float a1, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawRectangleRoundedLines(a0_x, a0_y, a0_width, a0_height, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawRectangleRoundedLinesEx(float a0_x, float a0_y, float a0_width, float a0_height, float a1, int a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawRectangleRoundedLinesEx(a0_x, a0_y, a0_width, a0_height, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawTriangle(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawTriangle(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_r, a3_g, a3_b, a3_a); }
+fn drawTriangleLines(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawTriangleLines(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_r, a3_g, a3_b, a3_a); }
+fn drawTriangleFan(int a0, int a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawTriangleFan(a0, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawTriangleStrip(int a0, int a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawTriangleStrip(a0, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawPoly(float a0_x, float a0_y, int a1, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawPoly(a0_x, a0_y, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawPolyLines(float a0_x, float a0_y, int a1, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawPolyLines(a0_x, a0_y, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawPolyLinesEx(float a0_x, float a0_y, int a1, float a2, float a3, float a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawPolyLinesEx(a0_x, a0_y, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawSplineLinear(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawSplineLinear(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawSplineBasis(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawSplineBasis(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawSplineCatmullRom(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawSplineCatmullRom(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawSplineBezierQuadratic(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawSplineBezierQuadratic(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawSplineBezierCubic(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawSplineBezierCubic(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawSplineSegmentLinear(float a0_x, float a0_y, float a1_x, float a1_y, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawSplineSegmentLinear(a0_x, a0_y, a1_x, a1_y, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawSplineSegmentBasis(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, float a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawSplineSegmentBasis(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawSplineSegmentCatmullRom(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, float a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawSplineSegmentCatmullRom(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawSplineSegmentBezierQuadratic(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawSplineSegmentBezierQuadratic(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawSplineSegmentBezierCubic(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, float a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawSplineSegmentBezierCubic(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4, a5_r, a5_g, a5_b, a5_a); }
+fn getSplinePointLinear(float a0_x, float a0_y, float a1_x, float a1_y, float a2) -> int { return nativeRaylib.getSplinePointLinear(a0_x, a0_y, a1_x, a1_y, a2); }
+fn getSplinePointBasis(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, float a4) -> int { return nativeRaylib.getSplinePointBasis(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4); }
+fn getSplinePointCatmullRom(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, float a4) -> int { return nativeRaylib.getSplinePointCatmullRom(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4); }
+fn getSplinePointBezierQuad(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3) -> int { return nativeRaylib.getSplinePointBezierQuad(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3); }
+fn getSplinePointBezierCubic(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, float a4) -> int { return nativeRaylib.getSplinePointBezierCubic(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4); }
+fn checkCollisionRecs(float a0_x, float a0_y, float a0_width, float a0_height, float a1_x, float a1_y, float a1_width, float a1_height) -> int { return nativeRaylib.checkCollisionRecs(a0_x, a0_y, a0_width, a0_height, a1_x, a1_y, a1_width, a1_height); }
+fn checkCollisionCircles(float a0_x, float a0_y, float a1, float a2_x, float a2_y, float a3) -> int { return nativeRaylib.checkCollisionCircles(a0_x, a0_y, a1, a2_x, a2_y, a3); }
+fn checkCollisionCircleRec(float a0_x, float a0_y, float a1, float a2_x, float a2_y, float a2_width, float a2_height) -> int { return nativeRaylib.checkCollisionCircleRec(a0_x, a0_y, a1, a2_x, a2_y, a2_width, a2_height); }
+fn checkCollisionCircleLine(float a0_x, float a0_y, float a1, float a2_x, float a2_y, float a3_x, float a3_y) -> int { return nativeRaylib.checkCollisionCircleLine(a0_x, a0_y, a1, a2_x, a2_y, a3_x, a3_y); }
+fn checkCollisionPointRec(float a0_x, float a0_y, float a1_x, float a1_y, float a1_width, float a1_height) -> int { return nativeRaylib.checkCollisionPointRec(a0_x, a0_y, a1_x, a1_y, a1_width, a1_height); }
+fn checkCollisionPointCircle(float a0_x, float a0_y, float a1_x, float a1_y, float a2) -> int { return nativeRaylib.checkCollisionPointCircle(a0_x, a0_y, a1_x, a1_y, a2); }
+fn checkCollisionPointTriangle(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y) -> int { return nativeRaylib.checkCollisionPointTriangle(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y); }
+fn checkCollisionPointLine(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, int a3) -> int { return nativeRaylib.checkCollisionPointLine(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3); }
+fn checkCollisionPointPoly(float a0_x, float a0_y, int a1, int a2) -> int { return nativeRaylib.checkCollisionPointPoly(a0_x, a0_y, a1, a2); }
+fn checkCollisionLines(float a0_x, float a0_y, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, int a4) -> int { return nativeRaylib.checkCollisionLines(a0_x, a0_y, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4); }
+fn getCollisionRec(float a0_x, float a0_y, float a0_width, float a0_height, float a1_x, float a1_y, float a1_width, float a1_height) -> int { return nativeRaylib.getCollisionRec(a0_x, a0_y, a0_width, a0_height, a1_x, a1_y, a1_width, a1_height); }
+fn loadImage(str a0) -> int { return nativeRaylib.loadImage(a0); }
+fn loadImageRaw(str a0, int a1, int a2, int a3, int a4) -> int { return nativeRaylib.loadImageRaw(a0, a1, a2, a3, a4); }
+fn loadImageAnim(str a0, int a1) -> int { return nativeRaylib.loadImageAnim(a0, a1); }
+fn loadImageAnimFromMemory(str a0, int a1, int a2, int a3) -> int { return nativeRaylib.loadImageAnimFromMemory(a0, a1, a2, a3); }
+fn loadImageFromMemory(str a0, int a1, int a2) -> int { return nativeRaylib.loadImageFromMemory(a0, a1, a2); }
+fn loadImageFromTexture(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format) -> int { return nativeRaylib.loadImageFromTexture(a0_id, a0_width, a0_height, a0_mipmaps, a0_format); }
+fn loadImageFromScreen() -> int { return nativeRaylib.loadImageFromScreen(); }
+fn isImageValid(int a0) -> int { return nativeRaylib.isImageValid(a0); }
+fn unloadImage(int a0) { nativeRaylib.unloadImage(a0); }
+fn exportImage(int a0, str a1) -> int { return nativeRaylib.exportImage(a0, a1); }
+fn exportImageToMemory(int a0, str a1, int a2) -> int { return nativeRaylib.exportImageToMemory(a0, a1, a2); }
+fn exportImageAsCode(int a0, str a1) -> int { return nativeRaylib.exportImageAsCode(a0, a1); }
+fn genImageColor(int a0, int a1, int a2_r, int a2_g, int a2_b, int a2_a) -> int { return nativeRaylib.genImageColor(a0, a1, a2_r, a2_g, a2_b, a2_a); }
+fn genImageGradientLinear(int a0, int a1, int a2, int a3_r, int a3_g, int a3_b, int a3_a, int a4_r, int a4_g, int a4_b, int a4_a) -> int { return nativeRaylib.genImageGradientLinear(a0, a1, a2, a3_r, a3_g, a3_b, a3_a, a4_r, a4_g, a4_b, a4_a); }
+fn genImageGradientRadial(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a, int a4_r, int a4_g, int a4_b, int a4_a) -> int { return nativeRaylib.genImageGradientRadial(a0, a1, a2, a3_r, a3_g, a3_b, a3_a, a4_r, a4_g, a4_b, a4_a); }
+fn genImageGradientSquare(int a0, int a1, float a2, int a3_r, int a3_g, int a3_b, int a3_a, int a4_r, int a4_g, int a4_b, int a4_a) -> int { return nativeRaylib.genImageGradientSquare(a0, a1, a2, a3_r, a3_g, a3_b, a3_a, a4_r, a4_g, a4_b, a4_a); }
+fn genImageChecked(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a, int a5_r, int a5_g, int a5_b, int a5_a) -> int { return nativeRaylib.genImageChecked(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a, a5_r, a5_g, a5_b, a5_a); }
+fn genImageWhiteNoise(int a0, int a1, float a2) -> int { return nativeRaylib.genImageWhiteNoise(a0, a1, a2); }
+fn genImagePerlinNoise(int a0, int a1, int a2, int a3, float a4) -> int { return nativeRaylib.genImagePerlinNoise(a0, a1, a2, a3, a4); }
+fn genImageCellular(int a0, int a1, int a2) -> int { return nativeRaylib.genImageCellular(a0, a1, a2); }
+fn genImageText(int a0, int a1, str a2) -> int { return nativeRaylib.genImageText(a0, a1, a2); }
+fn imageCopy(int a0) -> int { return nativeRaylib.imageCopy(a0); }
+fn imageFromImage(int a0, float a1_x, float a1_y, float a1_width, float a1_height) -> int { return nativeRaylib.imageFromImage(a0, a1_x, a1_y, a1_width, a1_height); }
+fn imageFromChannel(int a0, int a1) -> int { return nativeRaylib.imageFromChannel(a0, a1); }
+fn imageText(str a0, int a1, int a2_r, int a2_g, int a2_b, int a2_a) -> int { return nativeRaylib.imageText(a0, a1, a2_r, a2_g, a2_b, a2_a); }
+fn imageTextEx(int a0, str a1, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) -> int { return nativeRaylib.imageTextEx(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn imageFormat(int a0, int a1) { nativeRaylib.imageFormat(a0, a1); }
+fn imageToPOT(int a0, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.imageToPOT(a0, a1_r, a1_g, a1_b, a1_a); }
+fn imageCrop(int a0, float a1_x, float a1_y, float a1_width, float a1_height) { nativeRaylib.imageCrop(a0, a1_x, a1_y, a1_width, a1_height); }
+fn imageAlphaCrop(int a0, float a1) { nativeRaylib.imageAlphaCrop(a0, a1); }
+fn imageAlphaClear(int a0, int a1_r, int a1_g, int a1_b, int a1_a, float a2) { nativeRaylib.imageAlphaClear(a0, a1_r, a1_g, a1_b, a1_a, a2); }
+fn imageAlphaMask(int a0, int a1) { nativeRaylib.imageAlphaMask(a0, a1); }
+fn imageAlphaPremultiply(int a0) { nativeRaylib.imageAlphaPremultiply(a0); }
+fn imageBlurGaussian(int a0, int a1) { nativeRaylib.imageBlurGaussian(a0, a1); }
+fn imageKernelConvolution(int a0, int a1, int a2) { nativeRaylib.imageKernelConvolution(a0, a1, a2); }
+fn imageResize(int a0, int a1, int a2) { nativeRaylib.imageResize(a0, a1, a2); }
+fn imageResizeNN(int a0, int a1, int a2) { nativeRaylib.imageResizeNN(a0, a1, a2); }
+fn imageResizeCanvas(int a0, int a1, int a2, int a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.imageResizeCanvas(a0, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn imageMipmaps(int a0) { nativeRaylib.imageMipmaps(a0); }
+fn imageDither(int a0, int a1, int a2, int a3, int a4) { nativeRaylib.imageDither(a0, a1, a2, a3, a4); }
+fn imageFlipVertical(int a0) { nativeRaylib.imageFlipVertical(a0); }
+fn imageFlipHorizontal(int a0) { nativeRaylib.imageFlipHorizontal(a0); }
+fn imageRotate(int a0, int a1) { nativeRaylib.imageRotate(a0, a1); }
+fn imageRotateCW(int a0) { nativeRaylib.imageRotateCW(a0); }
+fn imageRotateCCW(int a0) { nativeRaylib.imageRotateCCW(a0); }
+fn imageColorTint(int a0, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.imageColorTint(a0, a1_r, a1_g, a1_b, a1_a); }
+fn imageColorInvert(int a0) { nativeRaylib.imageColorInvert(a0); }
+fn imageColorGrayscale(int a0) { nativeRaylib.imageColorGrayscale(a0); }
+fn imageColorContrast(int a0, float a1) { nativeRaylib.imageColorContrast(a0, a1); }
+fn imageColorBrightness(int a0, int a1) { nativeRaylib.imageColorBrightness(a0, a1); }
+fn imageColorReplace(int a0, int a1_r, int a1_g, int a1_b, int a1_a, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.imageColorReplace(a0, a1_r, a1_g, a1_b, a1_a, a2_r, a2_g, a2_b, a2_a); }
+fn loadImageColors(int a0) -> int { return nativeRaylib.loadImageColors(a0); }
+fn loadImagePalette(int a0, int a1, int a2) -> int { return nativeRaylib.loadImagePalette(a0, a1, a2); }
+fn unloadImageColors(int a0) { nativeRaylib.unloadImageColors(a0); }
+fn unloadImagePalette(int a0) { nativeRaylib.unloadImagePalette(a0); }
+fn getImageAlphaBorder(int a0, float a1) -> int { return nativeRaylib.getImageAlphaBorder(a0, a1); }
+fn getImageColor(int a0, int a1, int a2) -> int { return nativeRaylib.getImageColor(a0, a1, a2); }
+fn imageClearBackground(int a0, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.imageClearBackground(a0, a1_r, a1_g, a1_b, a1_a); }
+fn imageDrawPixel(int a0, int a1, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawPixel(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn imageDrawPixelV(int a0, float a1_x, float a1_y, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.imageDrawPixelV(a0, a1_x, a1_y, a2_r, a2_g, a2_b, a2_a); }
+fn imageDrawLine(int a0, int a1, int a2, int a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.imageDrawLine(a0, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn imageDrawLineV(int a0, float a1_x, float a1_y, float a2_x, float a2_y, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawLineV(a0, a1_x, a1_y, a2_x, a2_y, a3_r, a3_g, a3_b, a3_a); }
+fn imageDrawLineEx(int a0, float a1_x, float a1_y, float a2_x, float a2_y, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.imageDrawLineEx(a0, a1_x, a1_y, a2_x, a2_y, a3, a4_r, a4_g, a4_b, a4_a); }
+fn imageDrawCircle(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.imageDrawCircle(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn imageDrawCircleV(int a0, float a1_x, float a1_y, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawCircleV(a0, a1_x, a1_y, a2, a3_r, a3_g, a3_b, a3_a); }
+fn imageDrawCircleLines(int a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.imageDrawCircleLines(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn imageDrawCircleLinesV(int a0, float a1_x, float a1_y, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawCircleLinesV(a0, a1_x, a1_y, a2, a3_r, a3_g, a3_b, a3_a); }
+fn imageDrawRectangle(int a0, int a1, int a2, int a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.imageDrawRectangle(a0, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn imageDrawRectangleV(int a0, float a1_x, float a1_y, float a2_x, float a2_y, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawRectangleV(a0, a1_x, a1_y, a2_x, a2_y, a3_r, a3_g, a3_b, a3_a); }
+fn imageDrawRectangleRec(int a0, float a1_x, float a1_y, float a1_width, float a1_height, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.imageDrawRectangleRec(a0, a1_x, a1_y, a1_width, a1_height, a2_r, a2_g, a2_b, a2_a); }
+fn imageDrawRectangleLines(int a0, float a1_x, float a1_y, float a1_width, float a1_height, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawRectangleLines(a0, a1_x, a1_y, a1_width, a1_height, a2, a3_r, a3_g, a3_b, a3_a); }
+fn imageDrawTriangle(int a0, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.imageDrawTriangle(a0, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4_r, a4_g, a4_b, a4_a); }
+fn imageDrawTriangleEx(int a0, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, int a4_r, int a4_g, int a4_b, int a4_a, int a5_r, int a5_g, int a5_b, int a5_a, int a6_r, int a6_g, int a6_b, int a6_a) { nativeRaylib.imageDrawTriangleEx(a0, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4_r, a4_g, a4_b, a4_a, a5_r, a5_g, a5_b, a5_a, a6_r, a6_g, a6_b, a6_a); }
+fn imageDrawTriangleLines(int a0, float a1_x, float a1_y, float a2_x, float a2_y, float a3_x, float a3_y, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.imageDrawTriangleLines(a0, a1_x, a1_y, a2_x, a2_y, a3_x, a3_y, a4_r, a4_g, a4_b, a4_a); }
+fn imageDrawTriangleFan(int a0, int a1, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawTriangleFan(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn imageDrawTriangleStrip(int a0, int a1, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.imageDrawTriangleStrip(a0, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn imageDraw(int a0, int a1, float a2_x, float a2_y, float a2_width, float a2_height, float a3_x, float a3_y, float a3_width, float a3_height, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.imageDraw(a0, a1, a2_x, a2_y, a2_width, a2_height, a3_x, a3_y, a3_width, a3_height, a4_r, a4_g, a4_b, a4_a); }
+fn imageDrawText(int a0, str a1, int a2, int a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.imageDrawText(a0, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn imageDrawTextEx(int a0, int a1, str a2, float a3_x, float a3_y, float a4, float a5, int a6_r, int a6_g, int a6_b, int a6_a) { nativeRaylib.imageDrawTextEx(a0, a1, a2, a3_x, a3_y, a4, a5, a6_r, a6_g, a6_b, a6_a); }
+fn loadTexture(str a0) -> int { return nativeRaylib.loadTexture(a0); }
+fn loadTextureFromImage(int a0) -> int { return nativeRaylib.loadTextureFromImage(a0); }
+fn loadTextureCubemap(int a0, int a1) -> int { return nativeRaylib.loadTextureCubemap(a0, a1); }
+fn loadRenderTexture(int a0, int a1) -> int { return nativeRaylib.loadRenderTexture(a0, a1); }
+fn isTextureValid(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format) -> int { return nativeRaylib.isTextureValid(a0_id, a0_width, a0_height, a0_mipmaps, a0_format); }
+fn unloadTexture(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format) { nativeRaylib.unloadTexture(a0_id, a0_width, a0_height, a0_mipmaps, a0_format); }
+fn isRenderTextureValid(int a0_id, int a0_texture_id, int a0_texture_width, int a0_texture_height, int a0_texture_mipmaps, int a0_texture_format, int a0_depth_id, int a0_depth_width, int a0_depth_height, int a0_depth_mipmaps, int a0_depth_format) -> int { return nativeRaylib.isRenderTextureValid(a0_id, a0_texture_id, a0_texture_width, a0_texture_height, a0_texture_mipmaps, a0_texture_format, a0_depth_id, a0_depth_width, a0_depth_height, a0_depth_mipmaps, a0_depth_format); }
+fn unloadRenderTexture(int a0_id, int a0_texture_id, int a0_texture_width, int a0_texture_height, int a0_texture_mipmaps, int a0_texture_format, int a0_depth_id, int a0_depth_width, int a0_depth_height, int a0_depth_mipmaps, int a0_depth_format) { nativeRaylib.unloadRenderTexture(a0_id, a0_texture_id, a0_texture_width, a0_texture_height, a0_texture_mipmaps, a0_texture_format, a0_depth_id, a0_depth_width, a0_depth_height, a0_depth_mipmaps, a0_depth_format); }
+fn updateTexture(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, int a1) { nativeRaylib.updateTexture(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1); }
+fn updateTextureRec(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, float a1_x, float a1_y, float a1_width, float a1_height, int a2) { nativeRaylib.updateTextureRec(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1_x, a1_y, a1_width, a1_height, a2); }
+fn genTextureMipmaps(int a0) { nativeRaylib.genTextureMipmaps(a0); }
+fn setTextureFilter(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, int a1) { nativeRaylib.setTextureFilter(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1); }
+fn setTextureWrap(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, int a1) { nativeRaylib.setTextureWrap(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1); }
+fn drawTexture(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, int a1, int a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawTexture(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawTextureV(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, float a1_x, float a1_y, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawTextureV(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1_x, a1_y, a2_r, a2_g, a2_b, a2_a); }
+fn drawTextureEx(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, float a1_x, float a1_y, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawTextureEx(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1_x, a1_y, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawTextureRec(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, float a1_x, float a1_y, float a1_width, float a1_height, float a2_x, float a2_y, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawTextureRec(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1_x, a1_y, a1_width, a1_height, a2_x, a2_y, a3_r, a3_g, a3_b, a3_a); }
+fn drawTexturePro(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, float a1_x, float a1_y, float a1_width, float a1_height, float a2_x, float a2_y, float a2_width, float a2_height, float a3_x, float a3_y, float a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawTexturePro(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1_x, a1_y, a1_width, a1_height, a2_x, a2_y, a2_width, a2_height, a3_x, a3_y, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawTextureNPatch(int a0_id, int a0_width, int a0_height, int a0_mipmaps, int a0_format, float a1_source_x, float a1_source_y, float a1_source_width, float a1_source_height, int a1_left, int a1_top, int a1_right, int a1_bottom, int a1_layout, float a2_x, float a2_y, float a2_width, float a2_height, float a3_x, float a3_y, float a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawTextureNPatch(a0_id, a0_width, a0_height, a0_mipmaps, a0_format, a1_source_x, a1_source_y, a1_source_width, a1_source_height, a1_left, a1_top, a1_right, a1_bottom, a1_layout, a2_x, a2_y, a2_width, a2_height, a3_x, a3_y, a4, a5_r, a5_g, a5_b, a5_a); }
+fn colorIsEqual(int a0_r, int a0_g, int a0_b, int a0_a, int a1_r, int a1_g, int a1_b, int a1_a) -> int { return nativeRaylib.colorIsEqual(a0_r, a0_g, a0_b, a0_a, a1_r, a1_g, a1_b, a1_a); }
+fn fade(int a0_r, int a0_g, int a0_b, int a0_a, float a1) -> int { return nativeRaylib.fade(a0_r, a0_g, a0_b, a0_a, a1); }
+fn colorToInt(int a0_r, int a0_g, int a0_b, int a0_a) -> int { return nativeRaylib.colorToInt(a0_r, a0_g, a0_b, a0_a); }
+fn colorNormalize(int a0_r, int a0_g, int a0_b, int a0_a) -> int { return nativeRaylib.colorNormalize(a0_r, a0_g, a0_b, a0_a); }
+fn colorFromNormalized(float a0_x, float a0_y, float a0_z, float a0_w) -> int { return nativeRaylib.colorFromNormalized(a0_x, a0_y, a0_z, a0_w); }
+fn colorToHSV(int a0_r, int a0_g, int a0_b, int a0_a) -> int { return nativeRaylib.colorToHSV(a0_r, a0_g, a0_b, a0_a); }
+fn colorFromHSV(float a0, float a1, float a2) -> int { return nativeRaylib.colorFromHSV(a0, a1, a2); }
+fn colorTint(int a0_r, int a0_g, int a0_b, int a0_a, int a1_r, int a1_g, int a1_b, int a1_a) -> int { return nativeRaylib.colorTint(a0_r, a0_g, a0_b, a0_a, a1_r, a1_g, a1_b, a1_a); }
+fn colorBrightness(int a0_r, int a0_g, int a0_b, int a0_a, float a1) -> int { return nativeRaylib.colorBrightness(a0_r, a0_g, a0_b, a0_a, a1); }
+fn colorContrast(int a0_r, int a0_g, int a0_b, int a0_a, float a1) -> int { return nativeRaylib.colorContrast(a0_r, a0_g, a0_b, a0_a, a1); }
+fn colorAlpha(int a0_r, int a0_g, int a0_b, int a0_a, float a1) -> int { return nativeRaylib.colorAlpha(a0_r, a0_g, a0_b, a0_a, a1); }
+fn colorAlphaBlend(int a0_r, int a0_g, int a0_b, int a0_a, int a1_r, int a1_g, int a1_b, int a1_a, int a2_r, int a2_g, int a2_b, int a2_a) -> int { return nativeRaylib.colorAlphaBlend(a0_r, a0_g, a0_b, a0_a, a1_r, a1_g, a1_b, a1_a, a2_r, a2_g, a2_b, a2_a); }
+fn colorLerp(int a0_r, int a0_g, int a0_b, int a0_a, int a1_r, int a1_g, int a1_b, int a1_a, float a2) -> int { return nativeRaylib.colorLerp(a0_r, a0_g, a0_b, a0_a, a1_r, a1_g, a1_b, a1_a, a2); }
+fn getColor(int a0) -> int { return nativeRaylib.getColor(a0); }
+fn getPixelColor(int a0, int a1) -> int { return nativeRaylib.getPixelColor(a0, a1); }
+fn setPixelColor(int a0, int a1_r, int a1_g, int a1_b, int a1_a, int a2) { nativeRaylib.setPixelColor(a0, a1_r, a1_g, a1_b, a1_a, a2); }
+fn getPixelDataSize(int a0, int a1, int a2) -> int { return nativeRaylib.getPixelDataSize(a0, a1, a2); }
+fn getFontDefault() -> int { return nativeRaylib.getFontDefault(); }
+fn loadFont(str a0) -> int { return nativeRaylib.loadFont(a0); }
+fn loadFontEx(str a0, int a1, int a2, int a3) -> int { return nativeRaylib.loadFontEx(a0, a1, a2, a3); }
+fn loadFontFromImage(int a0, int a1_r, int a1_g, int a1_b, int a1_a, int a2) -> int { return nativeRaylib.loadFontFromImage(a0, a1_r, a1_g, a1_b, a1_a, a2); }
+fn loadFontFromMemory(str a0, int a1, int a2, int a3, int a4, int a5) -> int { return nativeRaylib.loadFontFromMemory(a0, a1, a2, a3, a4, a5); }
+fn isFontValid(int a0) -> int { return nativeRaylib.isFontValid(a0); }
+fn loadFontData(int a0, int a1, int a2, int a3, int a4, int a5, int a6) -> int { return nativeRaylib.loadFontData(a0, a1, a2, a3, a4, a5, a6); }
+fn genImageFontAtlas(int a0, int a1, int a2, int a3, int a4, int a5) -> int { return nativeRaylib.genImageFontAtlas(a0, a1, a2, a3, a4, a5); }
+fn unloadFontData(int a0, int a1) { nativeRaylib.unloadFontData(a0, a1); }
+fn unloadFont(int a0) { nativeRaylib.unloadFont(a0); }
+fn exportFontAsCode(int a0, str a1) -> int { return nativeRaylib.exportFontAsCode(a0, a1); }
+fn drawFPS(int a0, int a1) { nativeRaylib.drawFPS(a0, a1); }
+fn drawText(str a0, int a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawText(a0, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawTextEx(int a0, str a1, float a2_x, float a2_y, float a3, float a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawTextEx(a0, a1, a2_x, a2_y, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawTextPro(int a0, str a1, float a2_x, float a2_y, float a3_x, float a3_y, float a4, float a5, float a6, int a7_r, int a7_g, int a7_b, int a7_a) { nativeRaylib.drawTextPro(a0, a1, a2_x, a2_y, a3_x, a3_y, a4, a5, a6, a7_r, a7_g, a7_b, a7_a); }
+fn drawTextCodepoint(int a0, int a1, float a2_x, float a2_y, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawTextCodepoint(a0, a1, a2_x, a2_y, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawTextCodepoints(int a0, int a1, int a2, float a3_x, float a3_y, float a4, float a5, int a6_r, int a6_g, int a6_b, int a6_a) { nativeRaylib.drawTextCodepoints(a0, a1, a2, a3_x, a3_y, a4, a5, a6_r, a6_g, a6_b, a6_a); }
+fn setTextLineSpacing(int a0) { nativeRaylib.setTextLineSpacing(a0); }
+fn measureText(str a0, int a1) -> int { return nativeRaylib.measureText(a0, a1); }
+fn measureTextEx(int a0, str a1, float a2, float a3) -> int { return nativeRaylib.measureTextEx(a0, a1, a2, a3); }
+fn measureTextCodepoints(int a0, int a1, int a2, float a3, float a4) -> int { return nativeRaylib.measureTextCodepoints(a0, a1, a2, a3, a4); }
+fn getGlyphIndex(int a0, int a1) -> int { return nativeRaylib.getGlyphIndex(a0, a1); }
+fn getGlyphInfo(int a0, int a1) -> int { return nativeRaylib.getGlyphInfo(a0, a1); }
+fn getGlyphAtlasRec(int a0, int a1) -> int { return nativeRaylib.getGlyphAtlasRec(a0, a1); }
+fn loadUTF8(int a0, int a1) -> str { return nativeRaylib.loadUTF8(a0, a1); }
+fn unloadUTF8(str a0) { nativeRaylib.unloadUTF8(a0); }
+fn loadCodepoints(str a0, int a1) -> int { return nativeRaylib.loadCodepoints(a0, a1); }
+fn unloadCodepoints(int a0) { nativeRaylib.unloadCodepoints(a0); }
+fn getCodepointCount(str a0) -> int { return nativeRaylib.getCodepointCount(a0); }
+fn getCodepoint(str a0, int a1) -> int { return nativeRaylib.getCodepoint(a0, a1); }
+fn getCodepointNext(str a0, int a1) -> int { return nativeRaylib.getCodepointNext(a0, a1); }
+fn getCodepointPrevious(str a0, int a1) -> int { return nativeRaylib.getCodepointPrevious(a0, a1); }
+fn codepointToUTF8(int a0, int a1) -> str { return nativeRaylib.codepointToUTF8(a0, a1); }
+fn loadTextLines(str a0, int a1) -> int { return nativeRaylib.loadTextLines(a0, a1); }
+fn unloadTextLines(int a0, int a1) { nativeRaylib.unloadTextLines(a0, a1); }
+fn textCopy(str a0, str a1) -> int { return nativeRaylib.textCopy(a0, a1); }
+fn textIsEqual(str a0, str a1) -> int { return nativeRaylib.textIsEqual(a0, a1); }
+fn textLength(str a0) -> int { return nativeRaylib.textLength(a0); }
+fn textSubtext(str a0, int a1, int a2) -> str { return nativeRaylib.textSubtext(a0, a1, a2); }
+fn textRemoveSpaces(str a0) -> str { return nativeRaylib.textRemoveSpaces(a0); }
+fn getTextBetween(str a0, str a1, str a2) -> str { return nativeRaylib.getTextBetween(a0, a1, a2); }
+fn textReplace(str a0, str a1, str a2) -> str { return nativeRaylib.textReplace(a0, a1, a2); }
+fn textReplaceAlloc(str a0, str a1, str a2) -> str { return nativeRaylib.textReplaceAlloc(a0, a1, a2); }
+fn textReplaceBetween(str a0, str a1, str a2, str a3) -> str { return nativeRaylib.textReplaceBetween(a0, a1, a2, a3); }
+fn textReplaceBetweenAlloc(str a0, str a1, str a2, str a3) -> str { return nativeRaylib.textReplaceBetweenAlloc(a0, a1, a2, a3); }
+fn textInsert(str a0, str a1, int a2) -> str { return nativeRaylib.textInsert(a0, a1, a2); }
+fn textInsertAlloc(str a0, str a1, int a2) -> str { return nativeRaylib.textInsertAlloc(a0, a1, a2); }
+fn textJoin(int a0, int a1, str a2) -> str { return nativeRaylib.textJoin(a0, a1, a2); }
+fn textSplit(str a0, int a1, int a2) -> int { return nativeRaylib.textSplit(a0, a1, a2); }
+fn textAppend(str a0, str a1, int a2) { nativeRaylib.textAppend(a0, a1, a2); }
+fn textFindIndex(str a0, str a1) -> int { return nativeRaylib.textFindIndex(a0, a1); }
+fn textToUpper(str a0) -> str { return nativeRaylib.textToUpper(a0); }
+fn textToLower(str a0) -> str { return nativeRaylib.textToLower(a0); }
+fn textToPascal(str a0) -> str { return nativeRaylib.textToPascal(a0); }
+fn textToSnake(str a0) -> str { return nativeRaylib.textToSnake(a0); }
+fn textToCamel(str a0) -> str { return nativeRaylib.textToCamel(a0); }
+fn textToInteger(str a0) -> int { return nativeRaylib.textToInteger(a0); }
+fn textToFloat(str a0) -> float { return nativeRaylib.textToFloat(a0); }
+fn drawLine3D(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawLine3D(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2_r, a2_g, a2_b, a2_a); }
+fn drawPoint3D(float a0_x, float a0_y, float a0_z, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.drawPoint3D(a0_x, a0_y, a0_z, a1_r, a1_g, a1_b, a1_a); }
+fn drawCircle3D(float a0_x, float a0_y, float a0_z, float a1, float a2_x, float a2_y, float a2_z, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawCircle3D(a0_x, a0_y, a0_z, a1, a2_x, a2_y, a2_z, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawTriangle3D(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, float a2_x, float a2_y, float a2_z, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawTriangle3D(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2_x, a2_y, a2_z, a3_r, a3_g, a3_b, a3_a); }
+fn drawTriangleStrip3D(int a0, int a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawTriangleStrip3D(a0, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawCube(float a0_x, float a0_y, float a0_z, float a1, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawCube(a0_x, a0_y, a0_z, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawCubeV(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawCubeV(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2_r, a2_g, a2_b, a2_a); }
+fn drawCubeWires(float a0_x, float a0_y, float a0_z, float a1, float a2, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawCubeWires(a0_x, a0_y, a0_z, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawCubeWiresV(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawCubeWiresV(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2_r, a2_g, a2_b, a2_a); }
+fn drawSphere(float a0_x, float a0_y, float a0_z, float a1, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawSphere(a0_x, a0_y, a0_z, a1, a2_r, a2_g, a2_b, a2_a); }
+fn drawSphereEx(float a0_x, float a0_y, float a0_z, float a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawSphereEx(a0_x, a0_y, a0_z, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawSphereWires(float a0_x, float a0_y, float a0_z, float a1, int a2, int a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawSphereWires(a0_x, a0_y, a0_z, a1, a2, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawCylinder(float a0_x, float a0_y, float a0_z, float a1, float a2, float a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCylinder(a0_x, a0_y, a0_z, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawCylinderEx(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, float a2, float a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCylinderEx(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawCylinderWires(float a0_x, float a0_y, float a0_z, float a1, float a2, float a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCylinderWires(a0_x, a0_y, a0_z, a1, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawCylinderWiresEx(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, float a2, float a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCylinderWiresEx(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawCapsule(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, float a2, int a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCapsule(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawCapsuleWires(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, float a1_z, float a2, int a3, int a4, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawCapsuleWires(a0_x, a0_y, a0_z, a1_x, a1_y, a1_z, a2, a3, a4, a5_r, a5_g, a5_b, a5_a); }
+fn drawPlane(float a0_x, float a0_y, float a0_z, float a1_x, float a1_y, int a2_r, int a2_g, int a2_b, int a2_a) { nativeRaylib.drawPlane(a0_x, a0_y, a0_z, a1_x, a1_y, a2_r, a2_g, a2_b, a2_a); }
+fn drawRay(float a0_position_x, float a0_position_y, float a0_position_z, float a0_direction_x, float a0_direction_y, float a0_direction_z, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.drawRay(a0_position_x, a0_position_y, a0_position_z, a0_direction_x, a0_direction_y, a0_direction_z, a1_r, a1_g, a1_b, a1_a); }
+fn drawGrid(int a0, float a1) { nativeRaylib.drawGrid(a0, a1); }
+fn loadModel(str a0) -> int { return nativeRaylib.loadModel(a0); }
+fn loadModelFromMesh(int a0) -> int { return nativeRaylib.loadModelFromMesh(a0); }
+fn isModelValid(int a0) -> int { return nativeRaylib.isModelValid(a0); }
+fn unloadModel(int a0) { nativeRaylib.unloadModel(a0); }
+fn getModelBoundingBox(int a0) -> int { return nativeRaylib.getModelBoundingBox(a0); }
+fn drawModel(int a0, float a1_x, float a1_y, float a1_z, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawModel(a0, a1_x, a1_y, a1_z, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawModelEx(int a0, float a1_x, float a1_y, float a1_z, float a2_x, float a2_y, float a2_z, float a3, float a4_x, float a4_y, float a4_z, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawModelEx(a0, a1_x, a1_y, a1_z, a2_x, a2_y, a2_z, a3, a4_x, a4_y, a4_z, a5_r, a5_g, a5_b, a5_a); }
+fn drawModelWires(int a0, float a1_x, float a1_y, float a1_z, float a2, int a3_r, int a3_g, int a3_b, int a3_a) { nativeRaylib.drawModelWires(a0, a1_x, a1_y, a1_z, a2, a3_r, a3_g, a3_b, a3_a); }
+fn drawModelWiresEx(int a0, float a1_x, float a1_y, float a1_z, float a2_x, float a2_y, float a2_z, float a3, float a4_x, float a4_y, float a4_z, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawModelWiresEx(a0, a1_x, a1_y, a1_z, a2_x, a2_y, a2_z, a3, a4_x, a4_y, a4_z, a5_r, a5_g, a5_b, a5_a); }
+fn drawBoundingBox(float a0_min_x, float a0_min_y, float a0_min_z, float a0_max_x, float a0_max_y, float a0_max_z, int a1_r, int a1_g, int a1_b, int a1_a) { nativeRaylib.drawBoundingBox(a0_min_x, a0_min_y, a0_min_z, a0_max_x, a0_max_y, a0_max_z, a1_r, a1_g, a1_b, a1_a); }
+fn drawBillboard(float a0_position_x, float a0_position_y, float a0_position_z, float a0_target_x, float a0_target_y, float a0_target_z, float a0_up_x, float a0_up_y, float a0_up_z, float a0_fovy, int a0_projection, int a1_id, int a1_width, int a1_height, int a1_mipmaps, int a1_format, float a2_x, float a2_y, float a2_z, float a3, int a4_r, int a4_g, int a4_b, int a4_a) { nativeRaylib.drawBillboard(a0_position_x, a0_position_y, a0_position_z, a0_target_x, a0_target_y, a0_target_z, a0_up_x, a0_up_y, a0_up_z, a0_fovy, a0_projection, a1_id, a1_width, a1_height, a1_mipmaps, a1_format, a2_x, a2_y, a2_z, a3, a4_r, a4_g, a4_b, a4_a); }
+fn drawBillboardRec(float a0_position_x, float a0_position_y, float a0_position_z, float a0_target_x, float a0_target_y, float a0_target_z, float a0_up_x, float a0_up_y, float a0_up_z, float a0_fovy, int a0_projection, int a1_id, int a1_width, int a1_height, int a1_mipmaps, int a1_format, float a2_x, float a2_y, float a2_width, float a2_height, float a3_x, float a3_y, float a3_z, float a4_x, float a4_y, int a5_r, int a5_g, int a5_b, int a5_a) { nativeRaylib.drawBillboardRec(a0_position_x, a0_position_y, a0_position_z, a0_target_x, a0_target_y, a0_target_z, a0_up_x, a0_up_y, a0_up_z, a0_fovy, a0_projection, a1_id, a1_width, a1_height, a1_mipmaps, a1_format, a2_x, a2_y, a2_width, a2_height, a3_x, a3_y, a3_z, a4_x, a4_y, a5_r, a5_g, a5_b, a5_a); }
+fn drawBillboardPro(float a0_position_x, float a0_position_y, float a0_position_z, float a0_target_x, float a0_target_y, float a0_target_z, float a0_up_x, float a0_up_y, float a0_up_z, float a0_fovy, int a0_projection, int a1_id, int a1_width, int a1_height, int a1_mipmaps, int a1_format, float a2_x, float a2_y, float a2_width, float a2_height, float a3_x, float a3_y, float a3_z, float a4_x, float a4_y, float a4_z, float a5_x, float a5_y, float a6_x, float a6_y, float a7, int a8_r, int a8_g, int a8_b, int a8_a) { nativeRaylib.drawBillboardPro(a0_position_x, a0_position_y, a0_position_z, a0_target_x, a0_target_y, a0_target_z, a0_up_x, a0_up_y, a0_up_z, a0_fovy, a0_projection, a1_id, a1_width, a1_height, a1_mipmaps, a1_format, a2_x, a2_y, a2_width, a2_height, a3_x, a3_y, a3_z, a4_x, a4_y, a4_z, a5_x, a5_y, a6_x, a6_y, a7, a8_r, a8_g, a8_b, a8_a); }
+fn uploadMesh(int a0, int a1) { nativeRaylib.uploadMesh(a0, a1); }
+fn updateMeshBuffer(int a0, int a1, int a2, int a3, int a4) { nativeRaylib.updateMeshBuffer(a0, a1, a2, a3, a4); }
+fn unloadMesh(int a0) { nativeRaylib.unloadMesh(a0); }
+fn drawMesh(int a0, int a1, float a2_m0, float a2_m4, float a2_m8, float a2_m12, float a2_m1, float a2_m5, float a2_m9, float a2_m13, float a2_m2, float a2_m6, float a2_m10, float a2_m14, float a2_m3, float a2_m7, float a2_m11, float a2_m15) { nativeRaylib.drawMesh(a0, a1, a2_m0, a2_m4, a2_m8, a2_m12, a2_m1, a2_m5, a2_m9, a2_m13, a2_m2, a2_m6, a2_m10, a2_m14, a2_m3, a2_m7, a2_m11, a2_m15); }
+fn drawMeshInstanced(int a0, int a1, int a2, int a3) { nativeRaylib.drawMeshInstanced(a0, a1, a2, a3); }
+fn getMeshBoundingBox(int a0) -> int { return nativeRaylib.getMeshBoundingBox(a0); }
+fn genMeshTangents(int a0) { nativeRaylib.genMeshTangents(a0); }
+fn exportMesh(int a0, str a1) -> int { return nativeRaylib.exportMesh(a0, a1); }
+fn exportMeshAsCode(int a0, str a1) -> int { return nativeRaylib.exportMeshAsCode(a0, a1); }
+fn genMeshPoly(int a0, float a1) -> int { return nativeRaylib.genMeshPoly(a0, a1); }
+fn genMeshPlane(float a0, float a1, int a2, int a3) -> int { return nativeRaylib.genMeshPlane(a0, a1, a2, a3); }
+fn genMeshCube(float a0, float a1, float a2) -> int { return nativeRaylib.genMeshCube(a0, a1, a2); }
+fn genMeshSphere(float a0, int a1, int a2) -> int { return nativeRaylib.genMeshSphere(a0, a1, a2); }
+fn genMeshHemiSphere(float a0, int a1, int a2) -> int { return nativeRaylib.genMeshHemiSphere(a0, a1, a2); }
+fn genMeshCylinder(float a0, float a1, int a2) -> int { return nativeRaylib.genMeshCylinder(a0, a1, a2); }
+fn genMeshCone(float a0, float a1, int a2) -> int { return nativeRaylib.genMeshCone(a0, a1, a2); }
+fn genMeshTorus(float a0, float a1, int a2, int a3) -> int { return nativeRaylib.genMeshTorus(a0, a1, a2, a3); }
+fn genMeshKnot(float a0, float a1, int a2, int a3) -> int { return nativeRaylib.genMeshKnot(a0, a1, a2, a3); }
+fn genMeshHeightmap(int a0, float a1_x, float a1_y, float a1_z) -> int { return nativeRaylib.genMeshHeightmap(a0, a1_x, a1_y, a1_z); }
+fn genMeshCubicmap(int a0, float a1_x, float a1_y, float a1_z) -> int { return nativeRaylib.genMeshCubicmap(a0, a1_x, a1_y, a1_z); }
+fn loadMaterials(str a0, int a1) -> int { return nativeRaylib.loadMaterials(a0, a1); }
+fn loadMaterialDefault() -> int { return nativeRaylib.loadMaterialDefault(); }
+fn isMaterialValid(int a0) -> int { return nativeRaylib.isMaterialValid(a0); }
+fn unloadMaterial(int a0) { nativeRaylib.unloadMaterial(a0); }
+fn setMaterialTexture(int a0, int a1, int a2_id, int a2_width, int a2_height, int a2_mipmaps, int a2_format) { nativeRaylib.setMaterialTexture(a0, a1, a2_id, a2_width, a2_height, a2_mipmaps, a2_format); }
+fn setModelMeshMaterial(int a0, int a1, int a2) { nativeRaylib.setModelMeshMaterial(a0, a1, a2); }
+fn loadModelAnimations(str a0, int a1) -> int { return nativeRaylib.loadModelAnimations(a0, a1); }
+fn updateModelAnimation(int a0, int a1, float a2) { nativeRaylib.updateModelAnimation(a0, a1, a2); }
+fn updateModelAnimationEx(int a0, int a1, float a2, int a3, float a4, float a5) { nativeRaylib.updateModelAnimationEx(a0, a1, a2, a3, a4, a5); }
+fn unloadModelAnimations(int a0, int a1) { nativeRaylib.unloadModelAnimations(a0, a1); }
+fn isModelAnimationValid(int a0, int a1) -> int { return nativeRaylib.isModelAnimationValid(a0, a1); }
+fn checkCollisionSpheres(float a0_x, float a0_y, float a0_z, float a1, float a2_x, float a2_y, float a2_z, float a3) -> int { return nativeRaylib.checkCollisionSpheres(a0_x, a0_y, a0_z, a1, a2_x, a2_y, a2_z, a3); }
+fn checkCollisionBoxes(float a0_min_x, float a0_min_y, float a0_min_z, float a0_max_x, float a0_max_y, float a0_max_z, float a1_min_x, float a1_min_y, float a1_min_z, float a1_max_x, float a1_max_y, float a1_max_z) -> int { return nativeRaylib.checkCollisionBoxes(a0_min_x, a0_min_y, a0_min_z, a0_max_x, a0_max_y, a0_max_z, a1_min_x, a1_min_y, a1_min_z, a1_max_x, a1_max_y, a1_max_z); }
+fn checkCollisionBoxSphere(float a0_min_x, float a0_min_y, float a0_min_z, float a0_max_x, float a0_max_y, float a0_max_z, float a1_x, float a1_y, float a1_z, float a2) -> int { return nativeRaylib.checkCollisionBoxSphere(a0_min_x, a0_min_y, a0_min_z, a0_max_x, a0_max_y, a0_max_z, a1_x, a1_y, a1_z, a2); }
+fn getRayCollisionSphere(float a0_position_x, float a0_position_y, float a0_position_z, float a0_direction_x, float a0_direction_y, float a0_direction_z, float a1_x, float a1_y, float a1_z, float a2) -> int { return nativeRaylib.getRayCollisionSphere(a0_position_x, a0_position_y, a0_position_z, a0_direction_x, a0_direction_y, a0_direction_z, a1_x, a1_y, a1_z, a2); }
+fn getRayCollisionBox(float a0_position_x, float a0_position_y, float a0_position_z, float a0_direction_x, float a0_direction_y, float a0_direction_z, float a1_min_x, float a1_min_y, float a1_min_z, float a1_max_x, float a1_max_y, float a1_max_z) -> int { return nativeRaylib.getRayCollisionBox(a0_position_x, a0_position_y, a0_position_z, a0_direction_x, a0_direction_y, a0_direction_z, a1_min_x, a1_min_y, a1_min_z, a1_max_x, a1_max_y, a1_max_z); }
+fn getRayCollisionMesh(float a0_position_x, float a0_position_y, float a0_position_z, float a0_direction_x, float a0_direction_y, float a0_direction_z, int a1, float a2_m0, float a2_m4, float a2_m8, float a2_m12, float a2_m1, float a2_m5, float a2_m9, float a2_m13, float a2_m2, float a2_m6, float a2_m10, float a2_m14, float a2_m3, float a2_m7, float a2_m11, float a2_m15) -> int { return nativeRaylib.getRayCollisionMesh(a0_position_x, a0_position_y, a0_position_z, a0_direction_x, a0_direction_y, a0_direction_z, a1, a2_m0, a2_m4, a2_m8, a2_m12, a2_m1, a2_m5, a2_m9, a2_m13, a2_m2, a2_m6, a2_m10, a2_m14, a2_m3, a2_m7, a2_m11, a2_m15); }
+fn getRayCollisionTriangle(float a0_position_x, float a0_position_y, float a0_position_z, float a0_direction_x, float a0_direction_y, float a0_direction_z, float a1_x, float a1_y, float a1_z, float a2_x, float a2_y, float a2_z, float a3_x, float a3_y, float a3_z) -> int { return nativeRaylib.getRayCollisionTriangle(a0_position_x, a0_position_y, a0_position_z, a0_direction_x, a0_direction_y, a0_direction_z, a1_x, a1_y, a1_z, a2_x, a2_y, a2_z, a3_x, a3_y, a3_z); }
+fn getRayCollisionQuad(float a0_position_x, float a0_position_y, float a0_position_z, float a0_direction_x, float a0_direction_y, float a0_direction_z, float a1_x, float a1_y, float a1_z, float a2_x, float a2_y, float a2_z, float a3_x, float a3_y, float a3_z, float a4_x, float a4_y, float a4_z) -> int { return nativeRaylib.getRayCollisionQuad(a0_position_x, a0_position_y, a0_position_z, a0_direction_x, a0_direction_y, a0_direction_z, a1_x, a1_y, a1_z, a2_x, a2_y, a2_z, a3_x, a3_y, a3_z, a4_x, a4_y, a4_z); }
+fn initAudioDevice() { nativeRaylib.initAudioDevice(); }
+fn closeAudioDevice() { nativeRaylib.closeAudioDevice(); }
+fn isAudioDeviceReady() -> int { return nativeRaylib.isAudioDeviceReady(); }
+fn setMasterVolume(float a0) { nativeRaylib.setMasterVolume(a0); }
+fn getMasterVolume() -> float { return nativeRaylib.getMasterVolume(); }
+fn loadWave(str a0) -> int { return nativeRaylib.loadWave(a0); }
+fn loadWaveFromMemory(str a0, int a1, int a2) -> int { return nativeRaylib.loadWaveFromMemory(a0, a1, a2); }
+fn isWaveValid(int a0) -> int { return nativeRaylib.isWaveValid(a0); }
+fn loadSound(str a0) -> int { return nativeRaylib.loadSound(a0); }
+fn loadSoundFromWave(int a0) -> int { return nativeRaylib.loadSoundFromWave(a0); }
+fn loadSoundAlias(int a0) -> int { return nativeRaylib.loadSoundAlias(a0); }
+fn isSoundValid(int a0) -> int { return nativeRaylib.isSoundValid(a0); }
+fn updateSound(int a0, int a1, int a2) { nativeRaylib.updateSound(a0, a1, a2); }
+fn unloadWave(int a0) { nativeRaylib.unloadWave(a0); }
+fn unloadSound(int a0) { nativeRaylib.unloadSound(a0); }
+fn unloadSoundAlias(int a0) { nativeRaylib.unloadSoundAlias(a0); }
+fn exportWave(int a0, str a1) -> int { return nativeRaylib.exportWave(a0, a1); }
+fn exportWaveAsCode(int a0, str a1) -> int { return nativeRaylib.exportWaveAsCode(a0, a1); }
+fn playSound(int a0) { nativeRaylib.playSound(a0); }
+fn stopSound(int a0) { nativeRaylib.stopSound(a0); }
+fn pauseSound(int a0) { nativeRaylib.pauseSound(a0); }
+fn resumeSound(int a0) { nativeRaylib.resumeSound(a0); }
+fn isSoundPlaying(int a0) -> int { return nativeRaylib.isSoundPlaying(a0); }
+fn setSoundVolume(int a0, float a1) { nativeRaylib.setSoundVolume(a0, a1); }
+fn setSoundPitch(int a0, float a1) { nativeRaylib.setSoundPitch(a0, a1); }
+fn setSoundPan(int a0, float a1) { nativeRaylib.setSoundPan(a0, a1); }
+fn waveCopy(int a0) -> int { return nativeRaylib.waveCopy(a0); }
+fn waveCrop(int a0, int a1, int a2) { nativeRaylib.waveCrop(a0, a1, a2); }
+fn waveFormat(int a0, int a1, int a2, int a3) { nativeRaylib.waveFormat(a0, a1, a2, a3); }
+fn loadWaveSamples(int a0) -> int { return nativeRaylib.loadWaveSamples(a0); }
+fn unloadWaveSamples(int a0) { nativeRaylib.unloadWaveSamples(a0); }
+fn loadMusicStream(str a0) -> int { return nativeRaylib.loadMusicStream(a0); }
+fn loadMusicStreamFromMemory(str a0, int a1, int a2) -> int { return nativeRaylib.loadMusicStreamFromMemory(a0, a1, a2); }
+fn isMusicValid(int a0) -> int { return nativeRaylib.isMusicValid(a0); }
+fn unloadMusicStream(int a0) { nativeRaylib.unloadMusicStream(a0); }
+fn playMusicStream(int a0) { nativeRaylib.playMusicStream(a0); }
+fn isMusicStreamPlaying(int a0) -> int { return nativeRaylib.isMusicStreamPlaying(a0); }
+fn updateMusicStream(int a0) { nativeRaylib.updateMusicStream(a0); }
+fn stopMusicStream(int a0) { nativeRaylib.stopMusicStream(a0); }
+fn pauseMusicStream(int a0) { nativeRaylib.pauseMusicStream(a0); }
+fn resumeMusicStream(int a0) { nativeRaylib.resumeMusicStream(a0); }
+fn seekMusicStream(int a0, float a1) { nativeRaylib.seekMusicStream(a0, a1); }
+fn setMusicVolume(int a0, float a1) { nativeRaylib.setMusicVolume(a0, a1); }
+fn setMusicPitch(int a0, float a1) { nativeRaylib.setMusicPitch(a0, a1); }
+fn setMusicPan(int a0, float a1) { nativeRaylib.setMusicPan(a0, a1); }
+fn getMusicTimeLength(int a0) -> float { return nativeRaylib.getMusicTimeLength(a0); }
+fn getMusicTimePlayed(int a0) -> float { return nativeRaylib.getMusicTimePlayed(a0); }
+fn loadAudioStream(int a0, int a1, int a2) -> int { return nativeRaylib.loadAudioStream(a0, a1, a2); }
+fn isAudioStreamValid(int a0) -> int { return nativeRaylib.isAudioStreamValid(a0); }
+fn unloadAudioStream(int a0) { nativeRaylib.unloadAudioStream(a0); }
+fn updateAudioStream(int a0, int a1, int a2) { nativeRaylib.updateAudioStream(a0, a1, a2); }
+fn isAudioStreamProcessed(int a0) -> int { return nativeRaylib.isAudioStreamProcessed(a0); }
+fn playAudioStream(int a0) { nativeRaylib.playAudioStream(a0); }
+fn pauseAudioStream(int a0) { nativeRaylib.pauseAudioStream(a0); }
+fn resumeAudioStream(int a0) { nativeRaylib.resumeAudioStream(a0); }
+fn isAudioStreamPlaying(int a0) -> int { return nativeRaylib.isAudioStreamPlaying(a0); }
+fn stopAudioStream(int a0) { nativeRaylib.stopAudioStream(a0); }
+fn setAudioStreamVolume(int a0, float a1) { nativeRaylib.setAudioStreamVolume(a0, a1); }
+fn setAudioStreamPitch(int a0, float a1) { nativeRaylib.setAudioStreamPitch(a0, a1); }
+fn setAudioStreamPan(int a0, float a1) { nativeRaylib.setAudioStreamPan(a0, a1); }
+fn setAudioStreamBufferSizeDefault(int a0) { nativeRaylib.setAudioStreamBufferSizeDefault(a0); }
+fn vector2New(float x, float y) -> int { return nativeRaylib.vector2New(x, y); }
+fn vector2Free(int handle) { nativeRaylib.vector2Free(handle); }
+fn vector2GetX(int handle) -> float { return nativeRaylib.vector2GetX(handle); }
+fn vector2SetX(int handle, float value) { nativeRaylib.vector2SetX(handle, value); }
+fn vector2GetY(int handle) -> float { return nativeRaylib.vector2GetY(handle); }
+fn vector2SetY(int handle, float value) { nativeRaylib.vector2SetY(handle, value); }
+fn vector3New(float x, float y, float z) -> int { return nativeRaylib.vector3New(x, y, z); }
+fn vector3Free(int handle) { nativeRaylib.vector3Free(handle); }
+fn vector3GetX(int handle) -> float { return nativeRaylib.vector3GetX(handle); }
+fn vector3SetX(int handle, float value) { nativeRaylib.vector3SetX(handle, value); }
+fn vector3GetY(int handle) -> float { return nativeRaylib.vector3GetY(handle); }
+fn vector3SetY(int handle, float value) { nativeRaylib.vector3SetY(handle, value); }
+fn vector3GetZ(int handle) -> float { return nativeRaylib.vector3GetZ(handle); }
+fn vector3SetZ(int handle, float value) { nativeRaylib.vector3SetZ(handle, value); }
+fn vector4New(float x, float y, float z, float w) -> int { return nativeRaylib.vector4New(x, y, z, w); }
+fn vector4Free(int handle) { nativeRaylib.vector4Free(handle); }
+fn vector4GetX(int handle) -> float { return nativeRaylib.vector4GetX(handle); }
+fn vector4SetX(int handle, float value) { nativeRaylib.vector4SetX(handle, value); }
+fn vector4GetY(int handle) -> float { return nativeRaylib.vector4GetY(handle); }
+fn vector4SetY(int handle, float value) { nativeRaylib.vector4SetY(handle, value); }
+fn vector4GetZ(int handle) -> float { return nativeRaylib.vector4GetZ(handle); }
+fn vector4SetZ(int handle, float value) { nativeRaylib.vector4SetZ(handle, value); }
+fn vector4GetW(int handle) -> float { return nativeRaylib.vector4GetW(handle); }
+fn vector4SetW(int handle, float value) { nativeRaylib.vector4SetW(handle, value); }
+fn matrixNew(float m0, float m4, float m8, float m12, float m1, float m5, float m9, float m13, float m2, float m6, float m10, float m14, float m3, float m7, float m11, float m15) -> int { return nativeRaylib.matrixNew(m0, m4, m8, m12, m1, m5, m9, m13, m2, m6, m10, m14, m3, m7, m11, m15); }
+fn matrixFree(int handle) { nativeRaylib.matrixFree(handle); }
+fn matrixGetM0(int handle) -> float { return nativeRaylib.matrixGetM0(handle); }
+fn matrixSetM0(int handle, float value) { nativeRaylib.matrixSetM0(handle, value); }
+fn matrixGetM4(int handle) -> float { return nativeRaylib.matrixGetM4(handle); }
+fn matrixSetM4(int handle, float value) { nativeRaylib.matrixSetM4(handle, value); }
+fn matrixGetM8(int handle) -> float { return nativeRaylib.matrixGetM8(handle); }
+fn matrixSetM8(int handle, float value) { nativeRaylib.matrixSetM8(handle, value); }
+fn matrixGetM12(int handle) -> float { return nativeRaylib.matrixGetM12(handle); }
+fn matrixSetM12(int handle, float value) { nativeRaylib.matrixSetM12(handle, value); }
+fn matrixGetM1(int handle) -> float { return nativeRaylib.matrixGetM1(handle); }
+fn matrixSetM1(int handle, float value) { nativeRaylib.matrixSetM1(handle, value); }
+fn matrixGetM5(int handle) -> float { return nativeRaylib.matrixGetM5(handle); }
+fn matrixSetM5(int handle, float value) { nativeRaylib.matrixSetM5(handle, value); }
+fn matrixGetM9(int handle) -> float { return nativeRaylib.matrixGetM9(handle); }
+fn matrixSetM9(int handle, float value) { nativeRaylib.matrixSetM9(handle, value); }
+fn matrixGetM13(int handle) -> float { return nativeRaylib.matrixGetM13(handle); }
+fn matrixSetM13(int handle, float value) { nativeRaylib.matrixSetM13(handle, value); }
+fn matrixGetM2(int handle) -> float { return nativeRaylib.matrixGetM2(handle); }
+fn matrixSetM2(int handle, float value) { nativeRaylib.matrixSetM2(handle, value); }
+fn matrixGetM6(int handle) -> float { return nativeRaylib.matrixGetM6(handle); }
+fn matrixSetM6(int handle, float value) { nativeRaylib.matrixSetM6(handle, value); }
+fn matrixGetM10(int handle) -> float { return nativeRaylib.matrixGetM10(handle); }
+fn matrixSetM10(int handle, float value) { nativeRaylib.matrixSetM10(handle, value); }
+fn matrixGetM14(int handle) -> float { return nativeRaylib.matrixGetM14(handle); }
+fn matrixSetM14(int handle, float value) { nativeRaylib.matrixSetM14(handle, value); }
+fn matrixGetM3(int handle) -> float { return nativeRaylib.matrixGetM3(handle); }
+fn matrixSetM3(int handle, float value) { nativeRaylib.matrixSetM3(handle, value); }
+fn matrixGetM7(int handle) -> float { return nativeRaylib.matrixGetM7(handle); }
+fn matrixSetM7(int handle, float value) { nativeRaylib.matrixSetM7(handle, value); }
+fn matrixGetM11(int handle) -> float { return nativeRaylib.matrixGetM11(handle); }
+fn matrixSetM11(int handle, float value) { nativeRaylib.matrixSetM11(handle, value); }
+fn matrixGetM15(int handle) -> float { return nativeRaylib.matrixGetM15(handle); }
+fn matrixSetM15(int handle, float value) { nativeRaylib.matrixSetM15(handle, value); }
+fn colorNew(int r, int g, int b, int a) -> int { return nativeRaylib.colorNew(r, g, b, a); }
+fn colorFree(int handle) { nativeRaylib.colorFree(handle); }
+fn colorGetR(int handle) -> float { return nativeRaylib.colorGetR(handle); }
+fn colorSetR(int handle, float value) { nativeRaylib.colorSetR(handle, value); }
+fn colorGetG(int handle) -> float { return nativeRaylib.colorGetG(handle); }
+fn colorSetG(int handle, float value) { nativeRaylib.colorSetG(handle, value); }
+fn colorGetB(int handle) -> float { return nativeRaylib.colorGetB(handle); }
+fn colorSetB(int handle, float value) { nativeRaylib.colorSetB(handle, value); }
+fn colorGetA(int handle) -> float { return nativeRaylib.colorGetA(handle); }
+fn colorSetA(int handle, float value) { nativeRaylib.colorSetA(handle, value); }
+fn rectangleNew(float x, float y, float width, float height) -> int { return nativeRaylib.rectangleNew(x, y, width, height); }
+fn rectangleFree(int handle) { nativeRaylib.rectangleFree(handle); }
+fn rectangleGetX(int handle) -> float { return nativeRaylib.rectangleGetX(handle); }
+fn rectangleSetX(int handle, float value) { nativeRaylib.rectangleSetX(handle, value); }
+fn rectangleGetY(int handle) -> float { return nativeRaylib.rectangleGetY(handle); }
+fn rectangleSetY(int handle, float value) { nativeRaylib.rectangleSetY(handle, value); }
+fn rectangleGetWidth(int handle) -> float { return nativeRaylib.rectangleGetWidth(handle); }
+fn rectangleSetWidth(int handle, float value) { nativeRaylib.rectangleSetWidth(handle, value); }
+fn rectangleGetHeight(int handle) -> float { return nativeRaylib.rectangleGetHeight(handle); }
+fn rectangleSetHeight(int handle, float value) { nativeRaylib.rectangleSetHeight(handle, value); }
+fn imageNew(int width, int height, int mipmaps, int format) -> int { return nativeRaylib.imageNew(width, height, mipmaps, format); }
+fn imageFree(int handle) { nativeRaylib.imageFree(handle); }
+fn imageGetWidth(int handle) -> float { return nativeRaylib.imageGetWidth(handle); }
+fn imageSetWidth(int handle, float value) { nativeRaylib.imageSetWidth(handle, value); }
+fn imageGetHeight(int handle) -> float { return nativeRaylib.imageGetHeight(handle); }
+fn imageSetHeight(int handle, float value) { nativeRaylib.imageSetHeight(handle, value); }
+fn imageGetMipmaps(int handle) -> float { return nativeRaylib.imageGetMipmaps(handle); }
+fn imageSetMipmaps(int handle, float value) { nativeRaylib.imageSetMipmaps(handle, value); }
+fn imageGetFormat(int handle) -> float { return nativeRaylib.imageGetFormat(handle); }
+fn imageSetFormat(int handle, float value) { nativeRaylib.imageSetFormat(handle, value); }
+fn textureNew(int id, int width, int height, int mipmaps, int format) -> int { return nativeRaylib.textureNew(id, width, height, mipmaps, format); }
+fn textureFree(int handle) { nativeRaylib.textureFree(handle); }
+fn textureGetId(int handle) -> float { return nativeRaylib.textureGetId(handle); }
+fn textureSetId(int handle, float value) { nativeRaylib.textureSetId(handle, value); }
+fn textureGetWidth(int handle) -> float { return nativeRaylib.textureGetWidth(handle); }
+fn textureSetWidth(int handle, float value) { nativeRaylib.textureSetWidth(handle, value); }
+fn textureGetHeight(int handle) -> float { return nativeRaylib.textureGetHeight(handle); }
+fn textureSetHeight(int handle, float value) { nativeRaylib.textureSetHeight(handle, value); }
+fn textureGetMipmaps(int handle) -> float { return nativeRaylib.textureGetMipmaps(handle); }
+fn textureSetMipmaps(int handle, float value) { nativeRaylib.textureSetMipmaps(handle, value); }
+fn textureGetFormat(int handle) -> float { return nativeRaylib.textureGetFormat(handle); }
+fn textureSetFormat(int handle, float value) { nativeRaylib.textureSetFormat(handle, value); }
+fn renderTextureNew(int id, int texture_id, int texture_width, int texture_height, int texture_mipmaps, int texture_format, int depth_id, int depth_width, int depth_height, int depth_mipmaps, int depth_format) -> int { return nativeRaylib.renderTextureNew(id, texture_id, texture_width, texture_height, texture_mipmaps, texture_format, depth_id, depth_width, depth_height, depth_mipmaps, depth_format); }
+fn renderTextureFree(int handle) { nativeRaylib.renderTextureFree(handle); }
+fn renderTextureGetId(int handle) -> float { return nativeRaylib.renderTextureGetId(handle); }
+fn renderTextureSetId(int handle, float value) { nativeRaylib.renderTextureSetId(handle, value); }
+fn renderTextureGetTextureId(int handle) -> float { return nativeRaylib.renderTextureGetTextureId(handle); }
+fn renderTextureSetTextureId(int handle, float value) { nativeRaylib.renderTextureSetTextureId(handle, value); }
+fn renderTextureGetTextureWidth(int handle) -> float { return nativeRaylib.renderTextureGetTextureWidth(handle); }
+fn renderTextureSetTextureWidth(int handle, float value) { nativeRaylib.renderTextureSetTextureWidth(handle, value); }
+fn renderTextureGetTextureHeight(int handle) -> float { return nativeRaylib.renderTextureGetTextureHeight(handle); }
+fn renderTextureSetTextureHeight(int handle, float value) { nativeRaylib.renderTextureSetTextureHeight(handle, value); }
+fn renderTextureGetTextureMipmaps(int handle) -> float { return nativeRaylib.renderTextureGetTextureMipmaps(handle); }
+fn renderTextureSetTextureMipmaps(int handle, float value) { nativeRaylib.renderTextureSetTextureMipmaps(handle, value); }
+fn renderTextureGetTextureFormat(int handle) -> float { return nativeRaylib.renderTextureGetTextureFormat(handle); }
+fn renderTextureSetTextureFormat(int handle, float value) { nativeRaylib.renderTextureSetTextureFormat(handle, value); }
+fn renderTextureGetDepthId(int handle) -> float { return nativeRaylib.renderTextureGetDepthId(handle); }
+fn renderTextureSetDepthId(int handle, float value) { nativeRaylib.renderTextureSetDepthId(handle, value); }
+fn renderTextureGetDepthWidth(int handle) -> float { return nativeRaylib.renderTextureGetDepthWidth(handle); }
+fn renderTextureSetDepthWidth(int handle, float value) { nativeRaylib.renderTextureSetDepthWidth(handle, value); }
+fn renderTextureGetDepthHeight(int handle) -> float { return nativeRaylib.renderTextureGetDepthHeight(handle); }
+fn renderTextureSetDepthHeight(int handle, float value) { nativeRaylib.renderTextureSetDepthHeight(handle, value); }
+fn renderTextureGetDepthMipmaps(int handle) -> float { return nativeRaylib.renderTextureGetDepthMipmaps(handle); }
+fn renderTextureSetDepthMipmaps(int handle, float value) { nativeRaylib.renderTextureSetDepthMipmaps(handle, value); }
+fn renderTextureGetDepthFormat(int handle) -> float { return nativeRaylib.renderTextureGetDepthFormat(handle); }
+fn renderTextureSetDepthFormat(int handle, float value) { nativeRaylib.renderTextureSetDepthFormat(handle, value); }
+fn nPatchInfoNew(float source_x, float source_y, float source_width, float source_height, int left, int top, int right, int bottom, int layout) -> int { return nativeRaylib.nPatchInfoNew(source_x, source_y, source_width, source_height, left, top, right, bottom, layout); }
+fn nPatchInfoFree(int handle) { nativeRaylib.nPatchInfoFree(handle); }
+fn nPatchInfoGetSourceX(int handle) -> float { return nativeRaylib.nPatchInfoGetSourceX(handle); }
+fn nPatchInfoSetSourceX(int handle, float value) { nativeRaylib.nPatchInfoSetSourceX(handle, value); }
+fn nPatchInfoGetSourceY(int handle) -> float { return nativeRaylib.nPatchInfoGetSourceY(handle); }
+fn nPatchInfoSetSourceY(int handle, float value) { nativeRaylib.nPatchInfoSetSourceY(handle, value); }
+fn nPatchInfoGetSourceWidth(int handle) -> float { return nativeRaylib.nPatchInfoGetSourceWidth(handle); }
+fn nPatchInfoSetSourceWidth(int handle, float value) { nativeRaylib.nPatchInfoSetSourceWidth(handle, value); }
+fn nPatchInfoGetSourceHeight(int handle) -> float { return nativeRaylib.nPatchInfoGetSourceHeight(handle); }
+fn nPatchInfoSetSourceHeight(int handle, float value) { nativeRaylib.nPatchInfoSetSourceHeight(handle, value); }
+fn nPatchInfoGetLeft(int handle) -> float { return nativeRaylib.nPatchInfoGetLeft(handle); }
+fn nPatchInfoSetLeft(int handle, float value) { nativeRaylib.nPatchInfoSetLeft(handle, value); }
+fn nPatchInfoGetTop(int handle) -> float { return nativeRaylib.nPatchInfoGetTop(handle); }
+fn nPatchInfoSetTop(int handle, float value) { nativeRaylib.nPatchInfoSetTop(handle, value); }
+fn nPatchInfoGetRight(int handle) -> float { return nativeRaylib.nPatchInfoGetRight(handle); }
+fn nPatchInfoSetRight(int handle, float value) { nativeRaylib.nPatchInfoSetRight(handle, value); }
+fn nPatchInfoGetBottom(int handle) -> float { return nativeRaylib.nPatchInfoGetBottom(handle); }
+fn nPatchInfoSetBottom(int handle, float value) { nativeRaylib.nPatchInfoSetBottom(handle, value); }
+fn nPatchInfoGetLayout(int handle) -> float { return nativeRaylib.nPatchInfoGetLayout(handle); }
+fn nPatchInfoSetLayout(int handle, float value) { nativeRaylib.nPatchInfoSetLayout(handle, value); }
+fn glyphInfoNew(int value, int offsetX, int offsetY, int advanceX) -> int { return nativeRaylib.glyphInfoNew(value, offsetX, offsetY, advanceX); }
+fn glyphInfoFree(int handle) { nativeRaylib.glyphInfoFree(handle); }
+fn glyphInfoGetValue(int handle) -> float { return nativeRaylib.glyphInfoGetValue(handle); }
+fn glyphInfoSetValue(int handle, float value) { nativeRaylib.glyphInfoSetValue(handle, value); }
+fn glyphInfoGetOffsetX(int handle) -> float { return nativeRaylib.glyphInfoGetOffsetX(handle); }
+fn glyphInfoSetOffsetX(int handle, float value) { nativeRaylib.glyphInfoSetOffsetX(handle, value); }
+fn glyphInfoGetOffsetY(int handle) -> float { return nativeRaylib.glyphInfoGetOffsetY(handle); }
+fn glyphInfoSetOffsetY(int handle, float value) { nativeRaylib.glyphInfoSetOffsetY(handle, value); }
+fn glyphInfoGetAdvanceX(int handle) -> float { return nativeRaylib.glyphInfoGetAdvanceX(handle); }
+fn glyphInfoSetAdvanceX(int handle, float value) { nativeRaylib.glyphInfoSetAdvanceX(handle, value); }
+fn fontNew(int baseSize, int glyphCount, int glyphPadding, int texture_id, int texture_width, int texture_height, int texture_mipmaps, int texture_format) -> int { return nativeRaylib.fontNew(baseSize, glyphCount, glyphPadding, texture_id, texture_width, texture_height, texture_mipmaps, texture_format); }
+fn fontFree(int handle) { nativeRaylib.fontFree(handle); }
+fn fontGetBaseSize(int handle) -> float { return nativeRaylib.fontGetBaseSize(handle); }
+fn fontSetBaseSize(int handle, float value) { nativeRaylib.fontSetBaseSize(handle, value); }
+fn fontGetGlyphCount(int handle) -> float { return nativeRaylib.fontGetGlyphCount(handle); }
+fn fontSetGlyphCount(int handle, float value) { nativeRaylib.fontSetGlyphCount(handle, value); }
+fn fontGetGlyphPadding(int handle) -> float { return nativeRaylib.fontGetGlyphPadding(handle); }
+fn fontSetGlyphPadding(int handle, float value) { nativeRaylib.fontSetGlyphPadding(handle, value); }
+fn fontGetTextureId(int handle) -> float { return nativeRaylib.fontGetTextureId(handle); }
+fn fontSetTextureId(int handle, float value) { nativeRaylib.fontSetTextureId(handle, value); }
+fn fontGetTextureWidth(int handle) -> float { return nativeRaylib.fontGetTextureWidth(handle); }
+fn fontSetTextureWidth(int handle, float value) { nativeRaylib.fontSetTextureWidth(handle, value); }
+fn fontGetTextureHeight(int handle) -> float { return nativeRaylib.fontGetTextureHeight(handle); }
+fn fontSetTextureHeight(int handle, float value) { nativeRaylib.fontSetTextureHeight(handle, value); }
+fn fontGetTextureMipmaps(int handle) -> float { return nativeRaylib.fontGetTextureMipmaps(handle); }
+fn fontSetTextureMipmaps(int handle, float value) { nativeRaylib.fontSetTextureMipmaps(handle, value); }
+fn fontGetTextureFormat(int handle) -> float { return nativeRaylib.fontGetTextureFormat(handle); }
+fn fontSetTextureFormat(int handle, float value) { nativeRaylib.fontSetTextureFormat(handle, value); }
+fn camera3DNew(float position_x, float position_y, float position_z, float target_x, float target_y, float target_z, float up_x, float up_y, float up_z, float fovy, int projection) -> int { return nativeRaylib.camera3DNew(position_x, position_y, position_z, target_x, target_y, target_z, up_x, up_y, up_z, fovy, projection); }
+fn camera3DFree(int handle) { nativeRaylib.camera3DFree(handle); }
+fn camera3DGetPositionX(int handle) -> float { return nativeRaylib.camera3DGetPositionX(handle); }
+fn camera3DSetPositionX(int handle, float value) { nativeRaylib.camera3DSetPositionX(handle, value); }
+fn camera3DGetPositionY(int handle) -> float { return nativeRaylib.camera3DGetPositionY(handle); }
+fn camera3DSetPositionY(int handle, float value) { nativeRaylib.camera3DSetPositionY(handle, value); }
+fn camera3DGetPositionZ(int handle) -> float { return nativeRaylib.camera3DGetPositionZ(handle); }
+fn camera3DSetPositionZ(int handle, float value) { nativeRaylib.camera3DSetPositionZ(handle, value); }
+fn camera3DGetTargetX(int handle) -> float { return nativeRaylib.camera3DGetTargetX(handle); }
+fn camera3DSetTargetX(int handle, float value) { nativeRaylib.camera3DSetTargetX(handle, value); }
+fn camera3DGetTargetY(int handle) -> float { return nativeRaylib.camera3DGetTargetY(handle); }
+fn camera3DSetTargetY(int handle, float value) { nativeRaylib.camera3DSetTargetY(handle, value); }
+fn camera3DGetTargetZ(int handle) -> float { return nativeRaylib.camera3DGetTargetZ(handle); }
+fn camera3DSetTargetZ(int handle, float value) { nativeRaylib.camera3DSetTargetZ(handle, value); }
+fn camera3DGetUpX(int handle) -> float { return nativeRaylib.camera3DGetUpX(handle); }
+fn camera3DSetUpX(int handle, float value) { nativeRaylib.camera3DSetUpX(handle, value); }
+fn camera3DGetUpY(int handle) -> float { return nativeRaylib.camera3DGetUpY(handle); }
+fn camera3DSetUpY(int handle, float value) { nativeRaylib.camera3DSetUpY(handle, value); }
+fn camera3DGetUpZ(int handle) -> float { return nativeRaylib.camera3DGetUpZ(handle); }
+fn camera3DSetUpZ(int handle, float value) { nativeRaylib.camera3DSetUpZ(handle, value); }
+fn camera3DGetFovy(int handle) -> float { return nativeRaylib.camera3DGetFovy(handle); }
+fn camera3DSetFovy(int handle, float value) { nativeRaylib.camera3DSetFovy(handle, value); }
+fn camera3DGetProjection(int handle) -> float { return nativeRaylib.camera3DGetProjection(handle); }
+fn camera3DSetProjection(int handle, float value) { nativeRaylib.camera3DSetProjection(handle, value); }
+fn camera2DNew(float offset_x, float offset_y, float target_x, float target_y, float rotation, float zoom) -> int { return nativeRaylib.camera2DNew(offset_x, offset_y, target_x, target_y, rotation, zoom); }
+fn camera2DFree(int handle) { nativeRaylib.camera2DFree(handle); }
+fn camera2DGetOffsetX(int handle) -> float { return nativeRaylib.camera2DGetOffsetX(handle); }
+fn camera2DSetOffsetX(int handle, float value) { nativeRaylib.camera2DSetOffsetX(handle, value); }
+fn camera2DGetOffsetY(int handle) -> float { return nativeRaylib.camera2DGetOffsetY(handle); }
+fn camera2DSetOffsetY(int handle, float value) { nativeRaylib.camera2DSetOffsetY(handle, value); }
+fn camera2DGetTargetX(int handle) -> float { return nativeRaylib.camera2DGetTargetX(handle); }
+fn camera2DSetTargetX(int handle, float value) { nativeRaylib.camera2DSetTargetX(handle, value); }
+fn camera2DGetTargetY(int handle) -> float { return nativeRaylib.camera2DGetTargetY(handle); }
+fn camera2DSetTargetY(int handle, float value) { nativeRaylib.camera2DSetTargetY(handle, value); }
+fn camera2DGetRotation(int handle) -> float { return nativeRaylib.camera2DGetRotation(handle); }
+fn camera2DSetRotation(int handle, float value) { nativeRaylib.camera2DSetRotation(handle, value); }
+fn camera2DGetZoom(int handle) -> float { return nativeRaylib.camera2DGetZoom(handle); }
+fn camera2DSetZoom(int handle, float value) { nativeRaylib.camera2DSetZoom(handle, value); }
+fn meshNew(int vertexCount, int triangleCount, int boneCount, int vaoId) -> int { return nativeRaylib.meshNew(vertexCount, triangleCount, boneCount, vaoId); }
+fn meshFree(int handle) { nativeRaylib.meshFree(handle); }
+fn meshGetVertexCount(int handle) -> float { return nativeRaylib.meshGetVertexCount(handle); }
+fn meshSetVertexCount(int handle, float value) { nativeRaylib.meshSetVertexCount(handle, value); }
+fn meshGetTriangleCount(int handle) -> float { return nativeRaylib.meshGetTriangleCount(handle); }
+fn meshSetTriangleCount(int handle, float value) { nativeRaylib.meshSetTriangleCount(handle, value); }
+fn meshGetBoneCount(int handle) -> float { return nativeRaylib.meshGetBoneCount(handle); }
+fn meshSetBoneCount(int handle, float value) { nativeRaylib.meshSetBoneCount(handle, value); }
+fn meshGetVaoId(int handle) -> float { return nativeRaylib.meshGetVaoId(handle); }
+fn meshSetVaoId(int handle, float value) { nativeRaylib.meshSetVaoId(handle, value); }
+fn shaderNew(int id) -> int { return nativeRaylib.shaderNew(id); }
+fn shaderFree(int handle) { nativeRaylib.shaderFree(handle); }
+fn shaderGetId(int handle) -> float { return nativeRaylib.shaderGetId(handle); }
+fn shaderSetId(int handle, float value) { nativeRaylib.shaderSetId(handle, value); }
+fn materialMapNew(int texture_id, int texture_width, int texture_height, int texture_mipmaps, int texture_format, int color_r, int color_g, int color_b, int color_a, float value) -> int { return nativeRaylib.materialMapNew(texture_id, texture_width, texture_height, texture_mipmaps, texture_format, color_r, color_g, color_b, color_a, value); }
+fn materialMapFree(int handle) { nativeRaylib.materialMapFree(handle); }
+fn materialMapGetTextureId(int handle) -> float { return nativeRaylib.materialMapGetTextureId(handle); }
+fn materialMapSetTextureId(int handle, float value) { nativeRaylib.materialMapSetTextureId(handle, value); }
+fn materialMapGetTextureWidth(int handle) -> float { return nativeRaylib.materialMapGetTextureWidth(handle); }
+fn materialMapSetTextureWidth(int handle, float value) { nativeRaylib.materialMapSetTextureWidth(handle, value); }
+fn materialMapGetTextureHeight(int handle) -> float { return nativeRaylib.materialMapGetTextureHeight(handle); }
+fn materialMapSetTextureHeight(int handle, float value) { nativeRaylib.materialMapSetTextureHeight(handle, value); }
+fn materialMapGetTextureMipmaps(int handle) -> float { return nativeRaylib.materialMapGetTextureMipmaps(handle); }
+fn materialMapSetTextureMipmaps(int handle, float value) { nativeRaylib.materialMapSetTextureMipmaps(handle, value); }
+fn materialMapGetTextureFormat(int handle) -> float { return nativeRaylib.materialMapGetTextureFormat(handle); }
+fn materialMapSetTextureFormat(int handle, float value) { nativeRaylib.materialMapSetTextureFormat(handle, value); }
+fn materialMapGetColorR(int handle) -> float { return nativeRaylib.materialMapGetColorR(handle); }
+fn materialMapSetColorR(int handle, float value) { nativeRaylib.materialMapSetColorR(handle, value); }
+fn materialMapGetColorG(int handle) -> float { return nativeRaylib.materialMapGetColorG(handle); }
+fn materialMapSetColorG(int handle, float value) { nativeRaylib.materialMapSetColorG(handle, value); }
+fn materialMapGetColorB(int handle) -> float { return nativeRaylib.materialMapGetColorB(handle); }
+fn materialMapSetColorB(int handle, float value) { nativeRaylib.materialMapSetColorB(handle, value); }
+fn materialMapGetColorA(int handle) -> float { return nativeRaylib.materialMapGetColorA(handle); }
+fn materialMapSetColorA(int handle, float value) { nativeRaylib.materialMapSetColorA(handle, value); }
+fn materialMapGetValue(int handle) -> float { return nativeRaylib.materialMapGetValue(handle); }
+fn materialMapSetValue(int handle, float value) { nativeRaylib.materialMapSetValue(handle, value); }
+fn materialNew() -> int { return nativeRaylib.materialNew(); }
+fn materialFree(int handle) { nativeRaylib.materialFree(handle); }
+fn transformNew(float translation_x, float translation_y, float translation_z, float rotation_x, float rotation_y, float rotation_z, float rotation_w, float scale_x, float scale_y, float scale_z) -> int { return nativeRaylib.transformNew(translation_x, translation_y, translation_z, rotation_x, rotation_y, rotation_z, rotation_w, scale_x, scale_y, scale_z); }
+fn transformFree(int handle) { nativeRaylib.transformFree(handle); }
+fn transformGetTranslationX(int handle) -> float { return nativeRaylib.transformGetTranslationX(handle); }
+fn transformSetTranslationX(int handle, float value) { nativeRaylib.transformSetTranslationX(handle, value); }
+fn transformGetTranslationY(int handle) -> float { return nativeRaylib.transformGetTranslationY(handle); }
+fn transformSetTranslationY(int handle, float value) { nativeRaylib.transformSetTranslationY(handle, value); }
+fn transformGetTranslationZ(int handle) -> float { return nativeRaylib.transformGetTranslationZ(handle); }
+fn transformSetTranslationZ(int handle, float value) { nativeRaylib.transformSetTranslationZ(handle, value); }
+fn transformGetRotationX(int handle) -> float { return nativeRaylib.transformGetRotationX(handle); }
+fn transformSetRotationX(int handle, float value) { nativeRaylib.transformSetRotationX(handle, value); }
+fn transformGetRotationY(int handle) -> float { return nativeRaylib.transformGetRotationY(handle); }
+fn transformSetRotationY(int handle, float value) { nativeRaylib.transformSetRotationY(handle, value); }
+fn transformGetRotationZ(int handle) -> float { return nativeRaylib.transformGetRotationZ(handle); }
+fn transformSetRotationZ(int handle, float value) { nativeRaylib.transformSetRotationZ(handle, value); }
+fn transformGetRotationW(int handle) -> float { return nativeRaylib.transformGetRotationW(handle); }
+fn transformSetRotationW(int handle, float value) { nativeRaylib.transformSetRotationW(handle, value); }
+fn transformGetScaleX(int handle) -> float { return nativeRaylib.transformGetScaleX(handle); }
+fn transformSetScaleX(int handle, float value) { nativeRaylib.transformSetScaleX(handle, value); }
+fn transformGetScaleY(int handle) -> float { return nativeRaylib.transformGetScaleY(handle); }
+fn transformSetScaleY(int handle, float value) { nativeRaylib.transformSetScaleY(handle, value); }
+fn transformGetScaleZ(int handle) -> float { return nativeRaylib.transformGetScaleZ(handle); }
+fn transformSetScaleZ(int handle, float value) { nativeRaylib.transformSetScaleZ(handle, value); }
+fn boneInfoNew(int parent) -> int { return nativeRaylib.boneInfoNew(parent); }
+fn boneInfoFree(int handle) { nativeRaylib.boneInfoFree(handle); }
+fn boneInfoGetParent(int handle) -> float { return nativeRaylib.boneInfoGetParent(handle); }
+fn boneInfoSetParent(int handle, float value) { nativeRaylib.boneInfoSetParent(handle, value); }
+fn modelSkeletonNew(int boneCount) -> int { return nativeRaylib.modelSkeletonNew(boneCount); }
+fn modelSkeletonFree(int handle) { nativeRaylib.modelSkeletonFree(handle); }
+fn modelSkeletonGetBoneCount(int handle) -> float { return nativeRaylib.modelSkeletonGetBoneCount(handle); }
+fn modelSkeletonSetBoneCount(int handle, float value) { nativeRaylib.modelSkeletonSetBoneCount(handle, value); }
+fn modelNew(float transform_m0, float transform_m4, float transform_m8, float transform_m12, float transform_m1, float transform_m5, float transform_m9, float transform_m13, float transform_m2, float transform_m6, float transform_m10, float transform_m14, float transform_m3, float transform_m7, float transform_m11, float transform_m15, int meshCount, int materialCount) -> int { return nativeRaylib.modelNew(transform_m0, transform_m4, transform_m8, transform_m12, transform_m1, transform_m5, transform_m9, transform_m13, transform_m2, transform_m6, transform_m10, transform_m14, transform_m3, transform_m7, transform_m11, transform_m15, meshCount, materialCount); }
+fn modelFree(int handle) { nativeRaylib.modelFree(handle); }
+fn modelGetTransformM0(int handle) -> float { return nativeRaylib.modelGetTransformM0(handle); }
+fn modelSetTransformM0(int handle, float value) { nativeRaylib.modelSetTransformM0(handle, value); }
+fn modelGetTransformM4(int handle) -> float { return nativeRaylib.modelGetTransformM4(handle); }
+fn modelSetTransformM4(int handle, float value) { nativeRaylib.modelSetTransformM4(handle, value); }
+fn modelGetTransformM8(int handle) -> float { return nativeRaylib.modelGetTransformM8(handle); }
+fn modelSetTransformM8(int handle, float value) { nativeRaylib.modelSetTransformM8(handle, value); }
+fn modelGetTransformM12(int handle) -> float { return nativeRaylib.modelGetTransformM12(handle); }
+fn modelSetTransformM12(int handle, float value) { nativeRaylib.modelSetTransformM12(handle, value); }
+fn modelGetTransformM1(int handle) -> float { return nativeRaylib.modelGetTransformM1(handle); }
+fn modelSetTransformM1(int handle, float value) { nativeRaylib.modelSetTransformM1(handle, value); }
+fn modelGetTransformM5(int handle) -> float { return nativeRaylib.modelGetTransformM5(handle); }
+fn modelSetTransformM5(int handle, float value) { nativeRaylib.modelSetTransformM5(handle, value); }
+fn modelGetTransformM9(int handle) -> float { return nativeRaylib.modelGetTransformM9(handle); }
+fn modelSetTransformM9(int handle, float value) { nativeRaylib.modelSetTransformM9(handle, value); }
+fn modelGetTransformM13(int handle) -> float { return nativeRaylib.modelGetTransformM13(handle); }
+fn modelSetTransformM13(int handle, float value) { nativeRaylib.modelSetTransformM13(handle, value); }
+fn modelGetTransformM2(int handle) -> float { return nativeRaylib.modelGetTransformM2(handle); }
+fn modelSetTransformM2(int handle, float value) { nativeRaylib.modelSetTransformM2(handle, value); }
+fn modelGetTransformM6(int handle) -> float { return nativeRaylib.modelGetTransformM6(handle); }
+fn modelSetTransformM6(int handle, float value) { nativeRaylib.modelSetTransformM6(handle, value); }
+fn modelGetTransformM10(int handle) -> float { return nativeRaylib.modelGetTransformM10(handle); }
+fn modelSetTransformM10(int handle, float value) { nativeRaylib.modelSetTransformM10(handle, value); }
+fn modelGetTransformM14(int handle) -> float { return nativeRaylib.modelGetTransformM14(handle); }
+fn modelSetTransformM14(int handle, float value) { nativeRaylib.modelSetTransformM14(handle, value); }
+fn modelGetTransformM3(int handle) -> float { return nativeRaylib.modelGetTransformM3(handle); }
+fn modelSetTransformM3(int handle, float value) { nativeRaylib.modelSetTransformM3(handle, value); }
+fn modelGetTransformM7(int handle) -> float { return nativeRaylib.modelGetTransformM7(handle); }
+fn modelSetTransformM7(int handle, float value) { nativeRaylib.modelSetTransformM7(handle, value); }
+fn modelGetTransformM11(int handle) -> float { return nativeRaylib.modelGetTransformM11(handle); }
+fn modelSetTransformM11(int handle, float value) { nativeRaylib.modelSetTransformM11(handle, value); }
+fn modelGetTransformM15(int handle) -> float { return nativeRaylib.modelGetTransformM15(handle); }
+fn modelSetTransformM15(int handle, float value) { nativeRaylib.modelSetTransformM15(handle, value); }
+fn modelGetMeshCount(int handle) -> float { return nativeRaylib.modelGetMeshCount(handle); }
+fn modelSetMeshCount(int handle, float value) { nativeRaylib.modelSetMeshCount(handle, value); }
+fn modelGetMaterialCount(int handle) -> float { return nativeRaylib.modelGetMaterialCount(handle); }
+fn modelSetMaterialCount(int handle, float value) { nativeRaylib.modelSetMaterialCount(handle, value); }
+fn modelAnimationNew(int boneCount, int keyframeCount) -> int { return nativeRaylib.modelAnimationNew(boneCount, keyframeCount); }
+fn modelAnimationFree(int handle) { nativeRaylib.modelAnimationFree(handle); }
+fn modelAnimationGetBoneCount(int handle) -> float { return nativeRaylib.modelAnimationGetBoneCount(handle); }
+fn modelAnimationSetBoneCount(int handle, float value) { nativeRaylib.modelAnimationSetBoneCount(handle, value); }
+fn modelAnimationGetKeyframeCount(int handle) -> float { return nativeRaylib.modelAnimationGetKeyframeCount(handle); }
+fn modelAnimationSetKeyframeCount(int handle, float value) { nativeRaylib.modelAnimationSetKeyframeCount(handle, value); }
+fn rayNew(float position_x, float position_y, float position_z, float direction_x, float direction_y, float direction_z) -> int { return nativeRaylib.rayNew(position_x, position_y, position_z, direction_x, direction_y, direction_z); }
+fn rayFree(int handle) { nativeRaylib.rayFree(handle); }
+fn rayGetPositionX(int handle) -> float { return nativeRaylib.rayGetPositionX(handle); }
+fn raySetPositionX(int handle, float value) { nativeRaylib.raySetPositionX(handle, value); }
+fn rayGetPositionY(int handle) -> float { return nativeRaylib.rayGetPositionY(handle); }
+fn raySetPositionY(int handle, float value) { nativeRaylib.raySetPositionY(handle, value); }
+fn rayGetPositionZ(int handle) -> float { return nativeRaylib.rayGetPositionZ(handle); }
+fn raySetPositionZ(int handle, float value) { nativeRaylib.raySetPositionZ(handle, value); }
+fn rayGetDirectionX(int handle) -> float { return nativeRaylib.rayGetDirectionX(handle); }
+fn raySetDirectionX(int handle, float value) { nativeRaylib.raySetDirectionX(handle, value); }
+fn rayGetDirectionY(int handle) -> float { return nativeRaylib.rayGetDirectionY(handle); }
+fn raySetDirectionY(int handle, float value) { nativeRaylib.raySetDirectionY(handle, value); }
+fn rayGetDirectionZ(int handle) -> float { return nativeRaylib.rayGetDirectionZ(handle); }
+fn raySetDirectionZ(int handle, float value) { nativeRaylib.raySetDirectionZ(handle, value); }
+fn rayCollisionNew(int hit, float distance, float point_x, float point_y, float point_z, float normal_x, float normal_y, float normal_z) -> int { return nativeRaylib.rayCollisionNew(hit, distance, point_x, point_y, point_z, normal_x, normal_y, normal_z); }
+fn rayCollisionFree(int handle) { nativeRaylib.rayCollisionFree(handle); }
+fn rayCollisionGetHit(int handle) -> float { return nativeRaylib.rayCollisionGetHit(handle); }
+fn rayCollisionSetHit(int handle, float value) { nativeRaylib.rayCollisionSetHit(handle, value); }
+fn rayCollisionGetDistance(int handle) -> float { return nativeRaylib.rayCollisionGetDistance(handle); }
+fn rayCollisionSetDistance(int handle, float value) { nativeRaylib.rayCollisionSetDistance(handle, value); }
+fn rayCollisionGetPointX(int handle) -> float { return nativeRaylib.rayCollisionGetPointX(handle); }
+fn rayCollisionSetPointX(int handle, float value) { nativeRaylib.rayCollisionSetPointX(handle, value); }
+fn rayCollisionGetPointY(int handle) -> float { return nativeRaylib.rayCollisionGetPointY(handle); }
+fn rayCollisionSetPointY(int handle, float value) { nativeRaylib.rayCollisionSetPointY(handle, value); }
+fn rayCollisionGetPointZ(int handle) -> float { return nativeRaylib.rayCollisionGetPointZ(handle); }
+fn rayCollisionSetPointZ(int handle, float value) { nativeRaylib.rayCollisionSetPointZ(handle, value); }
+fn rayCollisionGetNormalX(int handle) -> float { return nativeRaylib.rayCollisionGetNormalX(handle); }
+fn rayCollisionSetNormalX(int handle, float value) { nativeRaylib.rayCollisionSetNormalX(handle, value); }
+fn rayCollisionGetNormalY(int handle) -> float { return nativeRaylib.rayCollisionGetNormalY(handle); }
+fn rayCollisionSetNormalY(int handle, float value) { nativeRaylib.rayCollisionSetNormalY(handle, value); }
+fn rayCollisionGetNormalZ(int handle) -> float { return nativeRaylib.rayCollisionGetNormalZ(handle); }
+fn rayCollisionSetNormalZ(int handle, float value) { nativeRaylib.rayCollisionSetNormalZ(handle, value); }
+fn boundingBoxNew(float min_x, float min_y, float min_z, float max_x, float max_y, float max_z) -> int { return nativeRaylib.boundingBoxNew(min_x, min_y, min_z, max_x, max_y, max_z); }
+fn boundingBoxFree(int handle) { nativeRaylib.boundingBoxFree(handle); }
+fn boundingBoxGetMinX(int handle) -> float { return nativeRaylib.boundingBoxGetMinX(handle); }
+fn boundingBoxSetMinX(int handle, float value) { nativeRaylib.boundingBoxSetMinX(handle, value); }
+fn boundingBoxGetMinY(int handle) -> float { return nativeRaylib.boundingBoxGetMinY(handle); }
+fn boundingBoxSetMinY(int handle, float value) { nativeRaylib.boundingBoxSetMinY(handle, value); }
+fn boundingBoxGetMinZ(int handle) -> float { return nativeRaylib.boundingBoxGetMinZ(handle); }
+fn boundingBoxSetMinZ(int handle, float value) { nativeRaylib.boundingBoxSetMinZ(handle, value); }
+fn boundingBoxGetMaxX(int handle) -> float { return nativeRaylib.boundingBoxGetMaxX(handle); }
+fn boundingBoxSetMaxX(int handle, float value) { nativeRaylib.boundingBoxSetMaxX(handle, value); }
+fn boundingBoxGetMaxY(int handle) -> float { return nativeRaylib.boundingBoxGetMaxY(handle); }
+fn boundingBoxSetMaxY(int handle, float value) { nativeRaylib.boundingBoxSetMaxY(handle, value); }
+fn boundingBoxGetMaxZ(int handle) -> float { return nativeRaylib.boundingBoxGetMaxZ(handle); }
+fn boundingBoxSetMaxZ(int handle, float value) { nativeRaylib.boundingBoxSetMaxZ(handle, value); }
+fn waveNew(int frameCount, int sampleRate, int sampleSize, int channels) -> int { return nativeRaylib.waveNew(frameCount, sampleRate, sampleSize, channels); }
+fn waveFree(int handle) { nativeRaylib.waveFree(handle); }
+fn waveGetFrameCount(int handle) -> float { return nativeRaylib.waveGetFrameCount(handle); }
+fn waveSetFrameCount(int handle, float value) { nativeRaylib.waveSetFrameCount(handle, value); }
+fn waveGetSampleRate(int handle) -> float { return nativeRaylib.waveGetSampleRate(handle); }
+fn waveSetSampleRate(int handle, float value) { nativeRaylib.waveSetSampleRate(handle, value); }
+fn waveGetSampleSize(int handle) -> float { return nativeRaylib.waveGetSampleSize(handle); }
+fn waveSetSampleSize(int handle, float value) { nativeRaylib.waveSetSampleSize(handle, value); }
+fn waveGetChannels(int handle) -> float { return nativeRaylib.waveGetChannels(handle); }
+fn waveSetChannels(int handle, float value) { nativeRaylib.waveSetChannels(handle, value); }
+fn audioStreamNew(int sampleRate, int sampleSize, int channels) -> int { return nativeRaylib.audioStreamNew(sampleRate, sampleSize, channels); }
+fn audioStreamFree(int handle) { nativeRaylib.audioStreamFree(handle); }
+fn audioStreamGetSampleRate(int handle) -> float { return nativeRaylib.audioStreamGetSampleRate(handle); }
+fn audioStreamSetSampleRate(int handle, float value) { nativeRaylib.audioStreamSetSampleRate(handle, value); }
+fn audioStreamGetSampleSize(int handle) -> float { return nativeRaylib.audioStreamGetSampleSize(handle); }
+fn audioStreamSetSampleSize(int handle, float value) { nativeRaylib.audioStreamSetSampleSize(handle, value); }
+fn audioStreamGetChannels(int handle) -> float { return nativeRaylib.audioStreamGetChannels(handle); }
+fn audioStreamSetChannels(int handle, float value) { nativeRaylib.audioStreamSetChannels(handle, value); }
+fn soundNew(int frameCount) -> int { return nativeRaylib.soundNew(frameCount); }
+fn soundFree(int handle) { nativeRaylib.soundFree(handle); }
+fn soundGetFrameCount(int handle) -> float { return nativeRaylib.soundGetFrameCount(handle); }
+fn soundSetFrameCount(int handle, float value) { nativeRaylib.soundSetFrameCount(handle, value); }
+fn musicNew(int frameCount, int looping, int ctxType) -> int { return nativeRaylib.musicNew(frameCount, looping, ctxType); }
+fn musicFree(int handle) { nativeRaylib.musicFree(handle); }
+fn musicGetFrameCount(int handle) -> float { return nativeRaylib.musicGetFrameCount(handle); }
+fn musicSetFrameCount(int handle, float value) { nativeRaylib.musicSetFrameCount(handle, value); }
+fn musicGetLooping(int handle) -> float { return nativeRaylib.musicGetLooping(handle); }
+fn musicSetLooping(int handle, float value) { nativeRaylib.musicSetLooping(handle, value); }
+fn musicGetCtxType(int handle) -> float { return nativeRaylib.musicGetCtxType(handle); }
+fn musicSetCtxType(int handle, float value) { nativeRaylib.musicSetCtxType(handle, value); }
+fn vrDeviceInfoNew(int hResolution, int vResolution, float hScreenSize, float vScreenSize, float eyeToScreenDistance, float lensSeparationDistance, float interpupillaryDistance) -> int { return nativeRaylib.vrDeviceInfoNew(hResolution, vResolution, hScreenSize, vScreenSize, eyeToScreenDistance, lensSeparationDistance, interpupillaryDistance); }
+fn vrDeviceInfoFree(int handle) { nativeRaylib.vrDeviceInfoFree(handle); }
+fn vrDeviceInfoGetHResolution(int handle) -> float { return nativeRaylib.vrDeviceInfoGetHResolution(handle); }
+fn vrDeviceInfoSetHResolution(int handle, float value) { nativeRaylib.vrDeviceInfoSetHResolution(handle, value); }
+fn vrDeviceInfoGetVResolution(int handle) -> float { return nativeRaylib.vrDeviceInfoGetVResolution(handle); }
+fn vrDeviceInfoSetVResolution(int handle, float value) { nativeRaylib.vrDeviceInfoSetVResolution(handle, value); }
+fn vrDeviceInfoGetHScreenSize(int handle) -> float { return nativeRaylib.vrDeviceInfoGetHScreenSize(handle); }
+fn vrDeviceInfoSetHScreenSize(int handle, float value) { nativeRaylib.vrDeviceInfoSetHScreenSize(handle, value); }
+fn vrDeviceInfoGetVScreenSize(int handle) -> float { return nativeRaylib.vrDeviceInfoGetVScreenSize(handle); }
+fn vrDeviceInfoSetVScreenSize(int handle, float value) { nativeRaylib.vrDeviceInfoSetVScreenSize(handle, value); }
+fn vrDeviceInfoGetEyeToScreenDistance(int handle) -> float { return nativeRaylib.vrDeviceInfoGetEyeToScreenDistance(handle); }
+fn vrDeviceInfoSetEyeToScreenDistance(int handle, float value) { nativeRaylib.vrDeviceInfoSetEyeToScreenDistance(handle, value); }
+fn vrDeviceInfoGetLensSeparationDistance(int handle) -> float { return nativeRaylib.vrDeviceInfoGetLensSeparationDistance(handle); }
+fn vrDeviceInfoSetLensSeparationDistance(int handle, float value) { nativeRaylib.vrDeviceInfoSetLensSeparationDistance(handle, value); }
+fn vrDeviceInfoGetInterpupillaryDistance(int handle) -> float { return nativeRaylib.vrDeviceInfoGetInterpupillaryDistance(handle); }
+fn vrDeviceInfoSetInterpupillaryDistance(int handle, float value) { nativeRaylib.vrDeviceInfoSetInterpupillaryDistance(handle, value); }
+fn vrStereoConfigNew() -> int { return nativeRaylib.vrStereoConfigNew(); }
+fn vrStereoConfigFree(int handle) { nativeRaylib.vrStereoConfigFree(handle); }
+fn filePathListNew(int count) -> int { return nativeRaylib.filePathListNew(count); }
+fn filePathListFree(int handle) { nativeRaylib.filePathListFree(handle); }
+fn filePathListGetCount(int handle) -> float { return nativeRaylib.filePathListGetCount(handle); }
+fn filePathListSetCount(int handle, float value) { nativeRaylib.filePathListSetCount(handle, value); }
+fn automationEventNew(int frame, int type) -> int { return nativeRaylib.automationEventNew(frame, type); }
+fn automationEventFree(int handle) { nativeRaylib.automationEventFree(handle); }
+fn automationEventGetFrame(int handle) -> float { return nativeRaylib.automationEventGetFrame(handle); }
+fn automationEventSetFrame(int handle, float value) { nativeRaylib.automationEventSetFrame(handle, value); }
+fn automationEventGetType(int handle) -> float { return nativeRaylib.automationEventGetType(handle); }
+fn automationEventSetType(int handle, float value) { nativeRaylib.automationEventSetType(handle, value); }
+fn automationEventListNew(int capacity, int count) -> int { return nativeRaylib.automationEventListNew(capacity, count); }
+fn automationEventListFree(int handle) { nativeRaylib.automationEventListFree(handle); }
+fn automationEventListGetCapacity(int handle) -> float { return nativeRaylib.automationEventListGetCapacity(handle); }
+fn automationEventListSetCapacity(int handle, float value) { nativeRaylib.automationEventListSetCapacity(handle, value); }
+fn automationEventListGetCount(int handle) -> float { return nativeRaylib.automationEventListGetCount(handle); }
+fn automationEventListSetCount(int handle, float value) { nativeRaylib.automationEventListSetCount(handle, value); }
+fn flagVsyncHint() -> int { return nativeRaylib.flagVsyncHint(); }
+fn flagFullscreenMode() -> int { return nativeRaylib.flagFullscreenMode(); }
+fn flagWindowResizable() -> int { return nativeRaylib.flagWindowResizable(); }
+fn flagWindowUndecorated() -> int { return nativeRaylib.flagWindowUndecorated(); }
+fn flagWindowHidden() -> int { return nativeRaylib.flagWindowHidden(); }
+fn flagWindowMinimized() -> int { return nativeRaylib.flagWindowMinimized(); }
+fn flagWindowMaximized() -> int { return nativeRaylib.flagWindowMaximized(); }
+fn flagWindowUnfocused() -> int { return nativeRaylib.flagWindowUnfocused(); }
+fn flagWindowTopmost() -> int { return nativeRaylib.flagWindowTopmost(); }
+fn flagWindowAlwaysRun() -> int { return nativeRaylib.flagWindowAlwaysRun(); }
+fn flagWindowTransparent() -> int { return nativeRaylib.flagWindowTransparent(); }
+fn flagWindowHighdpi() -> int { return nativeRaylib.flagWindowHighdpi(); }
+fn flagWindowMousePassthrough() -> int { return nativeRaylib.flagWindowMousePassthrough(); }
+fn flagBorderlessWindowedMode() -> int { return nativeRaylib.flagBorderlessWindowedMode(); }
+fn flagMsaa4xHint() -> int { return nativeRaylib.flagMsaa4xHint(); }
+fn flagInterlacedHint() -> int { return nativeRaylib.flagInterlacedHint(); }
+fn logAll() -> int { return nativeRaylib.logAll(); }
+fn logTrace() -> int { return nativeRaylib.logTrace(); }
+fn logDebug() -> int { return nativeRaylib.logDebug(); }
+fn logInfo() -> int { return nativeRaylib.logInfo(); }
+fn logWarning() -> int { return nativeRaylib.logWarning(); }
+fn logError() -> int { return nativeRaylib.logError(); }
+fn logFatal() -> int { return nativeRaylib.logFatal(); }
+fn logNone() -> int { return nativeRaylib.logNone(); }
+fn keyNull() -> int { return nativeRaylib.keyNull(); }
+fn keyApostrophe() -> int { return nativeRaylib.keyApostrophe(); }
+fn keyComma() -> int { return nativeRaylib.keyComma(); }
+fn keyMinus() -> int { return nativeRaylib.keyMinus(); }
+fn keyPeriod() -> int { return nativeRaylib.keyPeriod(); }
+fn keySlash() -> int { return nativeRaylib.keySlash(); }
+fn keyZero() -> int { return nativeRaylib.keyZero(); }
+fn keyOne() -> int { return nativeRaylib.keyOne(); }
+fn keyTwo() -> int { return nativeRaylib.keyTwo(); }
+fn keyThree() -> int { return nativeRaylib.keyThree(); }
+fn keyFour() -> int { return nativeRaylib.keyFour(); }
+fn keyFive() -> int { return nativeRaylib.keyFive(); }
+fn keySix() -> int { return nativeRaylib.keySix(); }
+fn keySeven() -> int { return nativeRaylib.keySeven(); }
+fn keyEight() -> int { return nativeRaylib.keyEight(); }
+fn keyNine() -> int { return nativeRaylib.keyNine(); }
+fn keySemicolon() -> int { return nativeRaylib.keySemicolon(); }
+fn keyEqual() -> int { return nativeRaylib.keyEqual(); }
+fn keyA() -> int { return nativeRaylib.keyA(); }
+fn keyB() -> int { return nativeRaylib.keyB(); }
+fn keyC() -> int { return nativeRaylib.keyC(); }
+fn keyD() -> int { return nativeRaylib.keyD(); }
+fn keyE() -> int { return nativeRaylib.keyE(); }
+fn keyF() -> int { return nativeRaylib.keyF(); }
+fn keyG() -> int { return nativeRaylib.keyG(); }
+fn keyH() -> int { return nativeRaylib.keyH(); }
+fn keyI() -> int { return nativeRaylib.keyI(); }
+fn keyJ() -> int { return nativeRaylib.keyJ(); }
+fn keyK() -> int { return nativeRaylib.keyK(); }
+fn keyL() -> int { return nativeRaylib.keyL(); }
+fn keyM() -> int { return nativeRaylib.keyM(); }
+fn keyN() -> int { return nativeRaylib.keyN(); }
+fn keyO() -> int { return nativeRaylib.keyO(); }
+fn keyP() -> int { return nativeRaylib.keyP(); }
+fn keyQ() -> int { return nativeRaylib.keyQ(); }
+fn keyR() -> int { return nativeRaylib.keyR(); }
+fn keyS() -> int { return nativeRaylib.keyS(); }
+fn keyT() -> int { return nativeRaylib.keyT(); }
+fn keyU() -> int { return nativeRaylib.keyU(); }
+fn keyV() -> int { return nativeRaylib.keyV(); }
+fn keyW() -> int { return nativeRaylib.keyW(); }
+fn keyX() -> int { return nativeRaylib.keyX(); }
+fn keyY() -> int { return nativeRaylib.keyY(); }
+fn keyZ() -> int { return nativeRaylib.keyZ(); }
+fn keyLeftBracket() -> int { return nativeRaylib.keyLeftBracket(); }
+fn keyBackslash() -> int { return nativeRaylib.keyBackslash(); }
+fn keyRightBracket() -> int { return nativeRaylib.keyRightBracket(); }
+fn keyGrave() -> int { return nativeRaylib.keyGrave(); }
+fn keySpace() -> int { return nativeRaylib.keySpace(); }
+fn keyEscape() -> int { return nativeRaylib.keyEscape(); }
+fn keyEnter() -> int { return nativeRaylib.keyEnter(); }
+fn keyTab() -> int { return nativeRaylib.keyTab(); }
+fn keyBackspace() -> int { return nativeRaylib.keyBackspace(); }
+fn keyInsert() -> int { return nativeRaylib.keyInsert(); }
+fn keyDelete() -> int { return nativeRaylib.keyDelete(); }
+fn keyRight() -> int { return nativeRaylib.keyRight(); }
+fn keyLeft() -> int { return nativeRaylib.keyLeft(); }
+fn keyDown() -> int { return nativeRaylib.keyDown(); }
+fn keyUp() -> int { return nativeRaylib.keyUp(); }
+fn keyPageUp() -> int { return nativeRaylib.keyPageUp(); }
+fn keyPageDown() -> int { return nativeRaylib.keyPageDown(); }
+fn keyHome() -> int { return nativeRaylib.keyHome(); }
+fn keyEnd() -> int { return nativeRaylib.keyEnd(); }
+fn keyCapsLock() -> int { return nativeRaylib.keyCapsLock(); }
+fn keyScrollLock() -> int { return nativeRaylib.keyScrollLock(); }
+fn keyNumLock() -> int { return nativeRaylib.keyNumLock(); }
+fn keyPrintScreen() -> int { return nativeRaylib.keyPrintScreen(); }
+fn keyPause() -> int { return nativeRaylib.keyPause(); }
+fn keyF1() -> int { return nativeRaylib.keyF1(); }
+fn keyF2() -> int { return nativeRaylib.keyF2(); }
+fn keyF3() -> int { return nativeRaylib.keyF3(); }
+fn keyF4() -> int { return nativeRaylib.keyF4(); }
+fn keyF5() -> int { return nativeRaylib.keyF5(); }
+fn keyF6() -> int { return nativeRaylib.keyF6(); }
+fn keyF7() -> int { return nativeRaylib.keyF7(); }
+fn keyF8() -> int { return nativeRaylib.keyF8(); }
+fn keyF9() -> int { return nativeRaylib.keyF9(); }
+fn keyF10() -> int { return nativeRaylib.keyF10(); }
+fn keyF11() -> int { return nativeRaylib.keyF11(); }
+fn keyF12() -> int { return nativeRaylib.keyF12(); }
+fn keyLeftShift() -> int { return nativeRaylib.keyLeftShift(); }
+fn keyLeftControl() -> int { return nativeRaylib.keyLeftControl(); }
+fn keyLeftAlt() -> int { return nativeRaylib.keyLeftAlt(); }
+fn keyLeftSuper() -> int { return nativeRaylib.keyLeftSuper(); }
+fn keyRightShift() -> int { return nativeRaylib.keyRightShift(); }
+fn keyRightControl() -> int { return nativeRaylib.keyRightControl(); }
+fn keyRightAlt() -> int { return nativeRaylib.keyRightAlt(); }
+fn keyRightSuper() -> int { return nativeRaylib.keyRightSuper(); }
+fn keyKbMenu() -> int { return nativeRaylib.keyKbMenu(); }
+fn keyKp0() -> int { return nativeRaylib.keyKp0(); }
+fn keyKp1() -> int { return nativeRaylib.keyKp1(); }
+fn keyKp2() -> int { return nativeRaylib.keyKp2(); }
+fn keyKp3() -> int { return nativeRaylib.keyKp3(); }
+fn keyKp4() -> int { return nativeRaylib.keyKp4(); }
+fn keyKp5() -> int { return nativeRaylib.keyKp5(); }
+fn keyKp6() -> int { return nativeRaylib.keyKp6(); }
+fn keyKp7() -> int { return nativeRaylib.keyKp7(); }
+fn keyKp8() -> int { return nativeRaylib.keyKp8(); }
+fn keyKp9() -> int { return nativeRaylib.keyKp9(); }
+fn keyKpDecimal() -> int { return nativeRaylib.keyKpDecimal(); }
+fn keyKpDivide() -> int { return nativeRaylib.keyKpDivide(); }
+fn keyKpMultiply() -> int { return nativeRaylib.keyKpMultiply(); }
+fn keyKpSubtract() -> int { return nativeRaylib.keyKpSubtract(); }
+fn keyKpAdd() -> int { return nativeRaylib.keyKpAdd(); }
+fn keyKpEnter() -> int { return nativeRaylib.keyKpEnter(); }
+fn keyKpEqual() -> int { return nativeRaylib.keyKpEqual(); }
+fn keyBack() -> int { return nativeRaylib.keyBack(); }
+fn keyMenu() -> int { return nativeRaylib.keyMenu(); }
+fn keyVolumeUp() -> int { return nativeRaylib.keyVolumeUp(); }
+fn keyVolumeDown() -> int { return nativeRaylib.keyVolumeDown(); }
+fn mouseButtonLeft() -> int { return nativeRaylib.mouseButtonLeft(); }
+fn mouseButtonRight() -> int { return nativeRaylib.mouseButtonRight(); }
+fn mouseButtonMiddle() -> int { return nativeRaylib.mouseButtonMiddle(); }
+fn mouseButtonSide() -> int { return nativeRaylib.mouseButtonSide(); }
+fn mouseButtonExtra() -> int { return nativeRaylib.mouseButtonExtra(); }
+fn mouseButtonForward() -> int { return nativeRaylib.mouseButtonForward(); }
+fn mouseButtonBack() -> int { return nativeRaylib.mouseButtonBack(); }
+fn mouseCursorDefault() -> int { return nativeRaylib.mouseCursorDefault(); }
+fn mouseCursorArrow() -> int { return nativeRaylib.mouseCursorArrow(); }
+fn mouseCursorIbeam() -> int { return nativeRaylib.mouseCursorIbeam(); }
+fn mouseCursorCrosshair() -> int { return nativeRaylib.mouseCursorCrosshair(); }
+fn mouseCursorPointingHand() -> int { return nativeRaylib.mouseCursorPointingHand(); }
+fn mouseCursorResizeEw() -> int { return nativeRaylib.mouseCursorResizeEw(); }
+fn mouseCursorResizeNs() -> int { return nativeRaylib.mouseCursorResizeNs(); }
+fn mouseCursorResizeNwse() -> int { return nativeRaylib.mouseCursorResizeNwse(); }
+fn mouseCursorResizeNesw() -> int { return nativeRaylib.mouseCursorResizeNesw(); }
+fn mouseCursorResizeAll() -> int { return nativeRaylib.mouseCursorResizeAll(); }
+fn mouseCursorNotAllowed() -> int { return nativeRaylib.mouseCursorNotAllowed(); }
+fn gamepadButtonUnknown() -> int { return nativeRaylib.gamepadButtonUnknown(); }
+fn gamepadButtonLeftFaceUp() -> int { return nativeRaylib.gamepadButtonLeftFaceUp(); }
+fn gamepadButtonLeftFaceRight() -> int { return nativeRaylib.gamepadButtonLeftFaceRight(); }
+fn gamepadButtonLeftFaceDown() -> int { return nativeRaylib.gamepadButtonLeftFaceDown(); }
+fn gamepadButtonLeftFaceLeft() -> int { return nativeRaylib.gamepadButtonLeftFaceLeft(); }
+fn gamepadButtonRightFaceUp() -> int { return nativeRaylib.gamepadButtonRightFaceUp(); }
+fn gamepadButtonRightFaceRight() -> int { return nativeRaylib.gamepadButtonRightFaceRight(); }
+fn gamepadButtonRightFaceDown() -> int { return nativeRaylib.gamepadButtonRightFaceDown(); }
+fn gamepadButtonRightFaceLeft() -> int { return nativeRaylib.gamepadButtonRightFaceLeft(); }
+fn gamepadButtonLeftTrigger1() -> int { return nativeRaylib.gamepadButtonLeftTrigger1(); }
+fn gamepadButtonLeftTrigger2() -> int { return nativeRaylib.gamepadButtonLeftTrigger2(); }
+fn gamepadButtonRightTrigger1() -> int { return nativeRaylib.gamepadButtonRightTrigger1(); }
+fn gamepadButtonRightTrigger2() -> int { return nativeRaylib.gamepadButtonRightTrigger2(); }
+fn gamepadButtonMiddleLeft() -> int { return nativeRaylib.gamepadButtonMiddleLeft(); }
+fn gamepadButtonMiddle() -> int { return nativeRaylib.gamepadButtonMiddle(); }
+fn gamepadButtonMiddleRight() -> int { return nativeRaylib.gamepadButtonMiddleRight(); }
+fn gamepadButtonLeftThumb() -> int { return nativeRaylib.gamepadButtonLeftThumb(); }
+fn gamepadButtonRightThumb() -> int { return nativeRaylib.gamepadButtonRightThumb(); }
+fn gamepadAxisLeftX() -> int { return nativeRaylib.gamepadAxisLeftX(); }
+fn gamepadAxisLeftY() -> int { return nativeRaylib.gamepadAxisLeftY(); }
+fn gamepadAxisRightX() -> int { return nativeRaylib.gamepadAxisRightX(); }
+fn gamepadAxisRightY() -> int { return nativeRaylib.gamepadAxisRightY(); }
+fn gamepadAxisLeftTrigger() -> int { return nativeRaylib.gamepadAxisLeftTrigger(); }
+fn gamepadAxisRightTrigger() -> int { return nativeRaylib.gamepadAxisRightTrigger(); }
+fn materialMapAlbedo() -> int { return nativeRaylib.materialMapAlbedo(); }
+fn materialMapMetalness() -> int { return nativeRaylib.materialMapMetalness(); }
+fn materialMapNormal() -> int { return nativeRaylib.materialMapNormal(); }
+fn materialMapRoughness() -> int { return nativeRaylib.materialMapRoughness(); }
+fn materialMapOcclusion() -> int { return nativeRaylib.materialMapOcclusion(); }
+fn materialMapEmission() -> int { return nativeRaylib.materialMapEmission(); }
+fn materialMapHeight() -> int { return nativeRaylib.materialMapHeight(); }
+fn materialMapCubemap() -> int { return nativeRaylib.materialMapCubemap(); }
+fn materialMapIrradiance() -> int { return nativeRaylib.materialMapIrradiance(); }
+fn materialMapPrefilter() -> int { return nativeRaylib.materialMapPrefilter(); }
+fn materialMapBrdf() -> int { return nativeRaylib.materialMapBrdf(); }
+fn shaderLocVertexPosition() -> int { return nativeRaylib.shaderLocVertexPosition(); }
+fn shaderLocVertexTexcoord01() -> int { return nativeRaylib.shaderLocVertexTexcoord01(); }
+fn shaderLocVertexTexcoord02() -> int { return nativeRaylib.shaderLocVertexTexcoord02(); }
+fn shaderLocVertexNormal() -> int { return nativeRaylib.shaderLocVertexNormal(); }
+fn shaderLocVertexTangent() -> int { return nativeRaylib.shaderLocVertexTangent(); }
+fn shaderLocVertexColor() -> int { return nativeRaylib.shaderLocVertexColor(); }
+fn shaderLocMatrixMvp() -> int { return nativeRaylib.shaderLocMatrixMvp(); }
+fn shaderLocMatrixView() -> int { return nativeRaylib.shaderLocMatrixView(); }
+fn shaderLocMatrixProjection() -> int { return nativeRaylib.shaderLocMatrixProjection(); }
+fn shaderLocMatrixModel() -> int { return nativeRaylib.shaderLocMatrixModel(); }
+fn shaderLocMatrixNormal() -> int { return nativeRaylib.shaderLocMatrixNormal(); }
+fn shaderLocVectorView() -> int { return nativeRaylib.shaderLocVectorView(); }
+fn shaderLocColorDiffuse() -> int { return nativeRaylib.shaderLocColorDiffuse(); }
+fn shaderLocColorSpecular() -> int { return nativeRaylib.shaderLocColorSpecular(); }
+fn shaderLocColorAmbient() -> int { return nativeRaylib.shaderLocColorAmbient(); }
+fn shaderLocMapAlbedo() -> int { return nativeRaylib.shaderLocMapAlbedo(); }
+fn shaderLocMapMetalness() -> int { return nativeRaylib.shaderLocMapMetalness(); }
+fn shaderLocMapNormal() -> int { return nativeRaylib.shaderLocMapNormal(); }
+fn shaderLocMapRoughness() -> int { return nativeRaylib.shaderLocMapRoughness(); }
+fn shaderLocMapOcclusion() -> int { return nativeRaylib.shaderLocMapOcclusion(); }
+fn shaderLocMapEmission() -> int { return nativeRaylib.shaderLocMapEmission(); }
+fn shaderLocMapHeight() -> int { return nativeRaylib.shaderLocMapHeight(); }
+fn shaderLocMapCubemap() -> int { return nativeRaylib.shaderLocMapCubemap(); }
+fn shaderLocMapIrradiance() -> int { return nativeRaylib.shaderLocMapIrradiance(); }
+fn shaderLocMapPrefilter() -> int { return nativeRaylib.shaderLocMapPrefilter(); }
+fn shaderLocMapBrdf() -> int { return nativeRaylib.shaderLocMapBrdf(); }
+fn shaderLocVertexBoneids() -> int { return nativeRaylib.shaderLocVertexBoneids(); }
+fn shaderLocVertexBoneweights() -> int { return nativeRaylib.shaderLocVertexBoneweights(); }
+fn shaderLocMatrixBonetransforms() -> int { return nativeRaylib.shaderLocMatrixBonetransforms(); }
+fn shaderLocVertexInstancetransform() -> int { return nativeRaylib.shaderLocVertexInstancetransform(); }
+fn shaderUniformFloat() -> int { return nativeRaylib.shaderUniformFloat(); }
+fn shaderUniformVec2() -> int { return nativeRaylib.shaderUniformVec2(); }
+fn shaderUniformVec3() -> int { return nativeRaylib.shaderUniformVec3(); }
+fn shaderUniformVec4() -> int { return nativeRaylib.shaderUniformVec4(); }
+fn shaderUniformInt() -> int { return nativeRaylib.shaderUniformInt(); }
+fn shaderUniformIvec2() -> int { return nativeRaylib.shaderUniformIvec2(); }
+fn shaderUniformIvec3() -> int { return nativeRaylib.shaderUniformIvec3(); }
+fn shaderUniformIvec4() -> int { return nativeRaylib.shaderUniformIvec4(); }
+fn shaderUniformUint() -> int { return nativeRaylib.shaderUniformUint(); }
+fn shaderUniformUivec2() -> int { return nativeRaylib.shaderUniformUivec2(); }
+fn shaderUniformUivec3() -> int { return nativeRaylib.shaderUniformUivec3(); }
+fn shaderUniformUivec4() -> int { return nativeRaylib.shaderUniformUivec4(); }
+fn shaderUniformSampler2d() -> int { return nativeRaylib.shaderUniformSampler2d(); }
+fn shaderAttribFloat() -> int { return nativeRaylib.shaderAttribFloat(); }
+fn shaderAttribVec2() -> int { return nativeRaylib.shaderAttribVec2(); }
+fn shaderAttribVec3() -> int { return nativeRaylib.shaderAttribVec3(); }
+fn shaderAttribVec4() -> int { return nativeRaylib.shaderAttribVec4(); }
+fn pixelformatUncompressedGrayscale() -> int { return nativeRaylib.pixelformatUncompressedGrayscale(); }
+fn pixelformatUncompressedGrayAlpha() -> int { return nativeRaylib.pixelformatUncompressedGrayAlpha(); }
+fn pixelformatUncompressedR5g6b5() -> int { return nativeRaylib.pixelformatUncompressedR5g6b5(); }
+fn pixelformatUncompressedR8g8b8() -> int { return nativeRaylib.pixelformatUncompressedR8g8b8(); }
+fn pixelformatUncompressedR5g5b5a1() -> int { return nativeRaylib.pixelformatUncompressedR5g5b5a1(); }
+fn pixelformatUncompressedR4g4b4a4() -> int { return nativeRaylib.pixelformatUncompressedR4g4b4a4(); }
+fn pixelformatUncompressedR8g8b8a8() -> int { return nativeRaylib.pixelformatUncompressedR8g8b8a8(); }
+fn pixelformatUncompressedR32() -> int { return nativeRaylib.pixelformatUncompressedR32(); }
+fn pixelformatUncompressedR32g32b32() -> int { return nativeRaylib.pixelformatUncompressedR32g32b32(); }
+fn pixelformatUncompressedR32g32b32a32() -> int { return nativeRaylib.pixelformatUncompressedR32g32b32a32(); }
+fn pixelformatUncompressedR16() -> int { return nativeRaylib.pixelformatUncompressedR16(); }
+fn pixelformatUncompressedR16g16b16() -> int { return nativeRaylib.pixelformatUncompressedR16g16b16(); }
+fn pixelformatUncompressedR16g16b16a16() -> int { return nativeRaylib.pixelformatUncompressedR16g16b16a16(); }
+fn pixelformatCompressedDxt1Rgb() -> int { return nativeRaylib.pixelformatCompressedDxt1Rgb(); }
+fn pixelformatCompressedDxt1Rgba() -> int { return nativeRaylib.pixelformatCompressedDxt1Rgba(); }
+fn pixelformatCompressedDxt3Rgba() -> int { return nativeRaylib.pixelformatCompressedDxt3Rgba(); }
+fn pixelformatCompressedDxt5Rgba() -> int { return nativeRaylib.pixelformatCompressedDxt5Rgba(); }
+fn pixelformatCompressedEtc1Rgb() -> int { return nativeRaylib.pixelformatCompressedEtc1Rgb(); }
+fn pixelformatCompressedEtc2Rgb() -> int { return nativeRaylib.pixelformatCompressedEtc2Rgb(); }
+fn pixelformatCompressedEtc2EacRgba() -> int { return nativeRaylib.pixelformatCompressedEtc2EacRgba(); }
+fn pixelformatCompressedPvrtRgb() -> int { return nativeRaylib.pixelformatCompressedPvrtRgb(); }
+fn pixelformatCompressedPvrtRgba() -> int { return nativeRaylib.pixelformatCompressedPvrtRgba(); }
+fn pixelformatCompressedAstc4x4Rgba() -> int { return nativeRaylib.pixelformatCompressedAstc4x4Rgba(); }
+fn pixelformatCompressedAstc8x8Rgba() -> int { return nativeRaylib.pixelformatCompressedAstc8x8Rgba(); }
+fn textureFilterPoint() -> int { return nativeRaylib.textureFilterPoint(); }
+fn textureFilterBilinear() -> int { return nativeRaylib.textureFilterBilinear(); }
+fn textureFilterTrilinear() -> int { return nativeRaylib.textureFilterTrilinear(); }
+fn textureFilterAnisotropic4x() -> int { return nativeRaylib.textureFilterAnisotropic4x(); }
+fn textureFilterAnisotropic8x() -> int { return nativeRaylib.textureFilterAnisotropic8x(); }
+fn textureFilterAnisotropic16x() -> int { return nativeRaylib.textureFilterAnisotropic16x(); }
+fn textureWrapRepeat() -> int { return nativeRaylib.textureWrapRepeat(); }
+fn textureWrapClamp() -> int { return nativeRaylib.textureWrapClamp(); }
+fn textureWrapMirrorRepeat() -> int { return nativeRaylib.textureWrapMirrorRepeat(); }
+fn textureWrapMirrorClamp() -> int { return nativeRaylib.textureWrapMirrorClamp(); }
+fn cubemapLayoutAutoDetect() -> int { return nativeRaylib.cubemapLayoutAutoDetect(); }
+fn cubemapLayoutLineVertical() -> int { return nativeRaylib.cubemapLayoutLineVertical(); }
+fn cubemapLayoutLineHorizontal() -> int { return nativeRaylib.cubemapLayoutLineHorizontal(); }
+fn cubemapLayoutCrossThreeByFour() -> int { return nativeRaylib.cubemapLayoutCrossThreeByFour(); }
+fn cubemapLayoutCrossFourByThree() -> int { return nativeRaylib.cubemapLayoutCrossFourByThree(); }
+fn fontDefault() -> int { return nativeRaylib.fontDefault(); }
+fn fontBitmap() -> int { return nativeRaylib.fontBitmap(); }
+fn fontSdf() -> int { return nativeRaylib.fontSdf(); }
+fn blendAlpha() -> int { return nativeRaylib.blendAlpha(); }
+fn blendAdditive() -> int { return nativeRaylib.blendAdditive(); }
+fn blendMultiplied() -> int { return nativeRaylib.blendMultiplied(); }
+fn blendAddColors() -> int { return nativeRaylib.blendAddColors(); }
+fn blendSubtractColors() -> int { return nativeRaylib.blendSubtractColors(); }
+fn blendAlphaPremultiply() -> int { return nativeRaylib.blendAlphaPremultiply(); }
+fn blendCustom() -> int { return nativeRaylib.blendCustom(); }
+fn blendCustomSeparate() -> int { return nativeRaylib.blendCustomSeparate(); }
+fn gestureNone() -> int { return nativeRaylib.gestureNone(); }
+fn gestureTap() -> int { return nativeRaylib.gestureTap(); }
+fn gestureDoubletap() -> int { return nativeRaylib.gestureDoubletap(); }
+fn gestureHold() -> int { return nativeRaylib.gestureHold(); }
+fn gestureDrag() -> int { return nativeRaylib.gestureDrag(); }
+fn gestureSwipeRight() -> int { return nativeRaylib.gestureSwipeRight(); }
+fn gestureSwipeLeft() -> int { return nativeRaylib.gestureSwipeLeft(); }
+fn gestureSwipeUp() -> int { return nativeRaylib.gestureSwipeUp(); }
+fn gestureSwipeDown() -> int { return nativeRaylib.gestureSwipeDown(); }
+fn gesturePinchIn() -> int { return nativeRaylib.gesturePinchIn(); }
+fn gesturePinchOut() -> int { return nativeRaylib.gesturePinchOut(); }
+fn cameraCustom() -> int { return nativeRaylib.cameraCustom(); }
+fn cameraFree() -> int { return nativeRaylib.cameraFree(); }
+fn cameraOrbital() -> int { return nativeRaylib.cameraOrbital(); }
+fn cameraFirstPerson() -> int { return nativeRaylib.cameraFirstPerson(); }
+fn cameraThirdPerson() -> int { return nativeRaylib.cameraThirdPerson(); }
+fn cameraPerspective() -> int { return nativeRaylib.cameraPerspective(); }
+fn cameraOrthographic() -> int { return nativeRaylib.cameraOrthographic(); }
+fn npatchNinePatch() -> int { return nativeRaylib.npatchNinePatch(); }
+fn npatchThreePatchVertical() -> int { return nativeRaylib.npatchThreePatchVertical(); }
+fn npatchThreePatchHorizontal() -> int { return nativeRaylib.npatchThreePatchHorizontal(); }
+fn raylibVersionMajor() -> int { return nativeRaylib.raylibVersionMajor(); }
+fn raylibVersionMinor() -> int { return nativeRaylib.raylibVersionMinor(); }
+fn raylibVersionPatch() -> int { return nativeRaylib.raylibVersionPatch(); }

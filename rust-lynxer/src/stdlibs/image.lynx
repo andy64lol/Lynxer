@@ -1,0 +1,203 @@
+////
+Lynxer standard library: image.
+Image loading, creation, transforms, pixels and encoding backed by Rust's
+`image` crate. Image values are integer handles owned by the native module.
+
+The backend supports PNG, JPEG, GIF, BMP, TIFF, WebP, ICO, QOI, TGA, PNM, HDR,
+OpenEXR, and farbfeld through the enabled Rust codecs, and rasterises SVG
+(`openSvg`). Transform functions return new handles unless documented as
+mutating (`setPixel`, `setPixelA`, `fill`, `paste`, and `pasteWithAlpha`).
+////
+fn setup(){ importAs("image.so", "nativeImage"); }
+
+fn open(str path) -> int { return nativeImage.open(path); }
+
+// Rasterise an SVG (or SVGZ) at its intrinsic size.
+fn openSvg(str path) -> int { return nativeImage.openSvg(path, 0, 0); }
+// Rasterise an SVG scaled to fit inside width x height, preserving aspect ratio.
+fn openSvgSize(str path, int width, int height) -> int {
+    return nativeImage.openSvg(path, width, height);
+}
+fn create(int width, int height, str mode, int r, int g, int b) -> int {
+    return nativeImage.create(width, height, mode, r, g, b);
+}
+fn save(int idx, str path) -> bool { return nativeImage.save(idx, path) is 0; }
+fn saveQuality(int idx, str path, int quality) -> bool {
+    return nativeImage.saveQuality(idx, path, quality) is 0;
+}
+fn copy(int idx) -> int { return nativeImage.copy(idx); }
+fn close(int idx) -> bool { return nativeImage.close(idx) is 0; }
+fn getWidth(int idx) -> int { return nativeImage.getWidth(idx); }
+fn getHeight(int idx) -> int { return nativeImage.getHeight(idx); }
+fn getMode(int idx) -> str { return nativeImage.getMode(idx); }
+fn getFormat(int idx) -> str { return nativeImage.getFormat(idx); }
+fn info(int idx) -> str { return nativeImage.info(idx); }
+
+fn resize(int idx, int width, int height) -> int {
+    return nativeImage.resize(idx, width, height);
+}
+fn thumbnail(int idx, int width, int height) -> int {
+    return nativeImage.thumbnail(idx, width, height);
+}
+fn scale(int idx, float factor) -> int {
+    return nativeImage.scale(idx, factor);
+}
+fn crop(int idx, int x1, int y1, int x2, int y2) -> int {
+    return nativeImage.crop(idx, x1, y1, x2, y2);
+}
+fn rotate(int idx, float angle, bool expand) -> int {
+    return nativeImage.rotate(idx, angle, expand);
+}
+fn flipH(int idx) -> int { return nativeImage.flipH(idx); }
+fn flipV(int idx) -> int { return nativeImage.flipV(idx); }
+fn pad(int idx, int top, int right, int bottom, int left, int r, int g, int b) -> int {
+    return nativeImage.pad(idx, top, right, bottom, left, r, g, b);
+}
+
+fn convert(int idx, str mode) -> int { return nativeImage.convert(idx, mode); }
+fn grayscale(int idx) -> int { return nativeImage.grayscale(idx); }
+fn toRGB(int idx) -> int { return nativeImage.toRGB(idx); }
+fn toRGBA(int idx) -> int { return nativeImage.toRGBA(idx); }
+fn toBinary(int idx, int threshold) -> int {
+    return nativeImage.toBinary(idx, threshold);
+}
+fn brightness(int idx, float factor) -> int {
+    return nativeImage.brightness(idx, factor);
+}
+fn contrast(int idx, float factor) -> int {
+    return nativeImage.contrast(idx, factor);
+}
+fn invert(int idx) -> int { return nativeImage.invert(idx); }
+fn blur(int idx, float radius) -> int { return nativeImage.blur(idx, radius); }
+fn boxBlur(int idx, float radius) -> int {
+    return nativeImage.boxBlur(idx, radius);
+}
+fn unsharpMask(int idx, float radius, int percent, int threshold) -> int {
+    return nativeImage.unsharpMask(idx, radius, percent, threshold);
+}
+fn sharpen(int idx) -> int { return nativeImage.sharpen(idx); }
+
+fn getPixel(int idx, int x, int y) -> str {
+    return nativeImage.getPixel(idx, x, y);
+}
+fn setPixel(int idx, int x, int y, int r, int g, int b) -> bool {
+    return nativeImage.setPixel(idx, x, y, r, g, b) is 0;
+}
+fn setPixelA(int idx, int x, int y, int r, int g, int b, int a) -> bool {
+    return nativeImage.setPixelA(idx, x, y, r, g, b, a) is 0;
+}
+fn fill(int idx, int r, int g, int b) -> bool {
+    return nativeImage.fill(idx, r, g, b) is 0;
+}
+fn paste(int dstIdx, int srcIdx, int x, int y) -> bool {
+    return nativeImage.paste(dstIdx, srcIdx, x, y) is 0;
+}
+fn pasteWithAlpha(int dstIdx, int srcIdx, int x, int y) -> bool {
+    return nativeImage.pasteWithAlpha(dstIdx, srcIdx, x, y) is 0;
+}
+fn blend(int idx1, int idx2, float alpha) -> int {
+    return nativeImage.blend(idx1, idx2, alpha);
+}
+fn addAlpha(int idx) -> int { return nativeImage.addAlpha(idx); }
+fn setAlpha(int idx, int alpha) -> int {
+    return nativeImage.setAlpha(idx, alpha);
+}
+fn removeAlpha(int idx) -> int { return nativeImage.removeAlpha(idx); }
+
+fn getAverageColor(int idx) -> str {
+    return nativeImage.getAverageColor(idx);
+}
+fn getDominantColor(int idx) -> str {
+    return nativeImage.getDominantColor(idx);
+}
+fn getHistogram(int idx) -> str {
+    return nativeImage.getHistogram(idx);
+}
+fn tile(int idx, int cols, int rows) -> int {
+    return nativeImage.tile(idx, cols, rows);
+}
+fn toBase64(int idx, str format) -> str {
+    return nativeImage.toBase64(idx, format);
+}
+fn fromBase64(str value) -> int {
+    return nativeImage.fromBase64(value);
+}
+fn toDataUrl(int idx, str format) -> str {
+    return nativeImage.toDataUrl(idx, format);
+}
+
+fn fit(int idx, int width, int height) -> int {
+    return nativeImage.fit(idx, width, height);
+}
+fn contain(int idx, int width, int height, int r, int g, int b) -> int {
+    return nativeImage.contain(idx, width, height, r, g, b);
+}
+fn color(int idx, float factor) -> int {
+    return nativeImage.color(idx, factor);
+}
+fn sharpness(int idx, float factor) -> int {
+    return nativeImage.sharpness(idx, factor);
+}
+fn smooth(int idx) -> int { return nativeImage.smooth(idx); }
+fn detail(int idx) -> int { return nativeImage.detail(idx); }
+fn edgeEnhance(int idx) -> int { return nativeImage.edgeEnhance(idx); }
+fn emboss(int idx) -> int { return nativeImage.emboss(idx); }
+fn findEdges(int idx) -> int { return nativeImage.findEdges(idx); }
+fn contour(int idx) -> int { return nativeImage.contour(idx); }
+fn medianFilter(int idx, int size) -> int {
+    return nativeImage.medianFilter(idx, size);
+}
+fn minFilter(int idx, int size) -> int {
+    return nativeImage.minFilter(idx, size);
+}
+fn maxFilter(int idx, int size) -> int {
+    return nativeImage.maxFilter(idx, size);
+}
+fn composite(int baseIdx, int overlayIdx, int maskIdx) -> int {
+    return nativeImage.composite(baseIdx, overlayIdx, maskIdx);
+}
+fn autoContrast(int idx) -> int { return nativeImage.autoContrast(idx); }
+fn equalize(int idx) -> int { return nativeImage.equalize(idx); }
+fn solarize(int idx, int threshold) -> int {
+    return nativeImage.solarize(idx, threshold);
+}
+fn posterize(int idx, int bits) -> int {
+    return nativeImage.posterize(idx, bits);
+}
+fn quantize(int idx, int colors) -> int {
+    return nativeImage.quantize(idx, colors);
+}
+fn splitChannels(int idx) -> str { return nativeImage.splitChannels(idx); }
+fn mergeChannels(int idxR, int idxG, int idxB, int idxA) -> int {
+    return nativeImage.mergeChannels(idxR, idxG, idxB, idxA);
+}
+fn drawLine(int idx, int x1, int y1, int x2, int y2, int r, int g, int b, int lineWidth) -> bool {
+    return nativeImage.drawLine(idx, x1, y1, x2, y2, r, g, b, lineWidth) is 0;
+}
+fn drawRect(int idx, int x1, int y1, int x2, int y2, int r, int g, int b, bool fill) -> bool {
+    return nativeImage.drawRect(idx, x1, y1, x2, y2, r, g, b, fill) is 0;
+}
+fn drawRoundedRect(int idx, int x1, int y1, int x2, int y2, int r, int g, int b, bool fill, int radius) -> bool {
+    return nativeImage.drawRoundedRect(idx, x1, y1, x2, y2, r, g, b, fill, radius) is 0;
+}
+fn drawCircle(int idx, int cx, int cy, int radius, int r, int g, int b, bool fill) -> bool {
+    return nativeImage.drawCircle(idx, cx, cy, radius, r, g, b, fill) is 0;
+}
+fn drawEllipse(int idx, int x1, int y1, int x2, int y2, int r, int g, int b, bool fill) -> bool {
+    return nativeImage.drawEllipse(idx, x1, y1, x2, y2, r, g, b, fill) is 0;
+}
+fn drawPolygon(int idx, str coordsJson, int r, int g, int b) -> bool {
+    return nativeImage.drawPolygon(idx, coordsJson, r, g, b) is 0;
+}
+fn drawText(int idx, int x, int y, str text, int r, int g, int b, int size) -> bool {
+    return nativeImage.drawText(idx, x, y, text, r, g, b, size) is 0;
+}
+fn drawTextFont(int idx, int x, int y, str text, int r, int g, int b, int size, str fontPath) -> bool {
+    return nativeImage.drawTextFont(idx, x, y, text, r, g, b, size, fontPath) is 0;
+}
+fn floodFill(int idx, int x, int y, int r, int g, int b) -> bool {
+    return nativeImage.floodFill(idx, x, y, r, g, b) is 0;
+}
+fn show(int idx) -> bool { return nativeImage.show(idx) is 0; }
+
+fn main(){}

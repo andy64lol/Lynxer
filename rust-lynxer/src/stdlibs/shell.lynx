@@ -1,0 +1,40 @@
+////
+Shell command helpers backed by the native C++ process API.
+////
+fn setup(){ importAs("shell.so", "nativeShell"); }
+fn runShell(str command) -> int {
+    return nativeShell.runShell(command);
+}
+fn runShellCapture(str command) -> str {
+    return nativeShell.runShellCapture(command);
+}
+fn runShellSilent(str command) -> int {
+    return nativeShell.runShellSilent(command);
+}
+fn commandExists(str command) -> bool {
+    return nativeShell.commandExists(command) isnt 0;
+}
+fn checkShell(str shell) -> bool {
+    return nativeShell.checkShell(shell) isnt 0;
+}
+fn runShellCode(str command) -> int {
+    return nativeShell.runShellCode(command);
+}
+fn runShellAs(str shell, str command) -> int {
+    return nativeShell.runShellAs(shell, command);
+}
+fn runShellCaptureAs(str shell, str command) -> str {
+    return nativeShell.runShellCaptureAs(shell, command);
+}
+fn currentShell() -> str { return nativeShell.currentShell(); }
+fn shellPath(str command) -> str {
+    return nativeShell.shellPath(command);
+}
+fn runShellErr(str command) -> str {
+    return nativeShell.runShellErr(command);
+}
+fn shellVersion(str shell) -> str {
+    return nativeShell.shellVersion(shell);
+}
+fn availableShells() -> str { return nativeShell.availableShells(); }
+fn main(){}

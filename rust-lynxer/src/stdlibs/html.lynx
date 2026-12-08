@@ -1,0 +1,7 @@
+//// HTML parsing and CSS selector queries, backed by scraper. Documents return JSON trees and selected elements. ////
+fn setup(){ importAs("html.so", "nativeHtml"); }
+fn htmlParse(str source) -> str { return nativeHtml.htmlParse(source); }
+fn htmlSelect(str source, str selector) -> str { return nativeHtml.htmlSelect(source, selector); }
+fn htmlText(str source, str selector) -> str { return nativeHtml.htmlText(source, selector); }
+fn htmlAttr(str source, str selector, str name) -> str { return nativeHtml.htmlAttr(source, selector, name); }
+fn main(){}

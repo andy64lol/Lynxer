@@ -1,0 +1,80 @@
+////
+Lynxer standard library: fileIO.
+File and text input/output helpers backed by the native C++ module
+`stdlib/fileIO.so`.
+
+Functions return "" / false / -1 on error; check return values in calling code.
+`readLines` splits the file content on newlines, matching the Python reference.
+////
+fn setup(){ importAs("fileIO.so", "nativeFileIO"); }
+
+// Read the entire contents of path. Returns "" on error.
+fn readFile(str path) -> str { return nativeFileIO.readFile(path); }
+// Write content to path (overwrites). Returns true on success.
+fn writeFile(str path, str content) -> bool {
+    return nativeFileIO.writeFile(path, content) isnt 0;
+}
+// Append content to path. Returns true on success.
+fn appendFile(str path, str content) -> bool {
+    return nativeFileIO.appendFile(path, content) isnt 0;
+}
+// Returns true if path refers to an existing file.
+fn fileExists(str path) -> bool {
+    return nativeFileIO.fileExists(path) isnt 0;
+}
+// Delete path. Returns true on success.
+fn deleteFile(str path) -> bool {
+    return nativeFileIO.deleteFile(path) isnt 0;
+}
+// Read path and return a list of lines (newlines stripped).
+fn readLines(str path) -> list {
+    str raw = nativeFileIO.readFile(path);
+    if(raw is ""){ return seqFromTo(0, 0, 1); }
+    return splitStr(raw, "\n");
+}
+// Copy src to dst (overwriting dst). Returns true on success.
+fn copyFile(str src, str dst) -> bool {
+    return nativeFileIO.copyFile(src, dst) isnt 0;
+}
+// Return the size of path in bytes, or -1 on error.
+fn fileSize(str path) -> int { return nativeFileIO.fileSize(path); }
+// Move (rename) a file from src to dst. Returns true on success.
+fn moveFile(str src, str dst) -> bool {
+    return nativeFileIO.moveFile(src, dst) isnt 0;
+}
+// Return the number of lines in a file, or -1 on error.
+fn countLines(str path) -> int {
+    return nativeFileIO.countLines(path);
+}
+// Return the nth line (0-based) of path, or "" on error.
+fn readLine(str path, int n) -> str {
+    return nativeFileIO.readLine(path, n);
+}
+// Return the last-modified timestamp as "YYYY-MM-DD HH:MM:SS", or "".
+fn fileModTime(str path) -> str {
+    return nativeFileIO.fileModTime(path);
+}
+// Return the file extension including the dot, or "".
+fn fileExtension(str path) -> str {
+    return nativeFileIO.fileExtension(path);
+}
+// Return true if path is a file and its size is 0 bytes.
+fn fileIsEmpty(str path) -> bool {
+    return nativeFileIO.fileIsEmpty(path) isnt 0;
+}
+// Create a temporary file with the given suffix and return its path.
+fn tempFile(str suffix) -> str {
+    return nativeFileIO.tempFile(suffix);
+}
+// Create a temporary directory and return its path.
+fn tempDir() -> str { return nativeFileIO.tempDir(); }
+// Return the file name without directory or extension.
+fn stemName(str path) -> str {
+    return nativeFileIO.stemName(path);
+}
+// Read path, split into lines, and join them with sep.
+fn readFileLines(str path, str sep) -> str {
+    return nativeFileIO.readFileLines(path, sep);
+}
+
+fn main(){}

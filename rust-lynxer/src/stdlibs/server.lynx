@@ -1,0 +1,133 @@
+////
+Lynxer standard library: server.
+HTTP and WebSocket server backed by Rust (`axum` on `tokio`), exposed through
+the native module `stdlib/server.so`. Register routes, then start/stop a
+listener on 127.0.0.1.
+
+Requires a Rust toolchain to build (see `rust/server`); the module is skipped
+when `cargo` is unavailable.
+////
+fn setup(){ importAs("server.so", "nativeServer"); }
+
+fn routeGet(str path, str body) -> str {
+    return nativeServer.routeGet(path, body);
+}
+fn routePost(str path, str body) -> str {
+    return nativeServer.routePost(path, body);
+}
+fn routeGetCallback(str path, str handlerName) -> str {
+    return nativeServer.routeGetCallback(path, handlerName);
+}
+fn routePostCallback(str path, str handlerName) -> str {
+    return nativeServer.routePostCallback(path, handlerName);
+}
+fn routeCallback(str path, str handlerName) -> str {
+    return nativeServer.routeCallback(path, handlerName);
+}
+fn respond(int status, str contentType, str body) -> str {
+    return nativeServer.respond(status, contentType, body);
+}
+// Register fixed HTML responses. These aliases match the higher-level server
+// API while routeGet/routePost remain available for existing Lynxer programs.
+fn get(str path, str html) -> str {
+    return routeGet(path, html);
+}
+fn post(str path, str html) -> str {
+    return routePost(path, html);
+}
+fn htmlGet(str path, str html) -> str {
+    return routeGet(path, html);
+}
+fn htmlPost(str path, str html) -> str {
+    return routePost(path, html);
+}
+fn routeEcho(str path) -> str { return nativeServer.routeEcho(path); }
+fn wsEcho(str path) -> str { return nativeServer.wsEcho(path); }
+fn clearRoutes() -> str { return nativeServer.clearRoutes(); }
+fn start(int port) -> str { return nativeServer.start(port); }
+fn stop() -> str { return nativeServer.stop(); }
+fn running() -> bool { return nativeServer.running() isnt 0; }
+fn port() -> int { return nativeServer.port(); }
+
+// Additional HTTP verbs and JSON/template/file route kinds.
+fn put(str path, str body) -> str { return nativeServer.put(path, body); }
+fn delete(str path, str body) -> str { return nativeServer.delete(path, body); }
+fn patch(str path, str body) -> str { return nativeServer.patch(path, body); }
+fn anyHttp(str path, str body) -> str { return nativeServer.anyHttp(path, body); }
+fn getStatus(str path, str body, int status) -> str {
+    return nativeServer.getStatus(path, body, status);
+}
+fn jsonGet(str path, str json) -> str {
+    return nativeServer.jsonGet(path, json);
+}
+fn jsonPost(str path, str json) -> str {
+    return nativeServer.jsonPost(path, json);
+}
+fn jsonRoute(str path, str json) -> str {
+    return nativeServer.jsonRoute(path, json);
+}
+fn jsonStatus(str path, str json, int status) -> str {
+    return nativeServer.jsonStatus(path, json, status);
+}
+fn redirect(str path, str target) -> str {
+    return nativeServer.redirect(path, target);
+}
+fn redirect301(str path, str target) -> str {
+    return nativeServer.redirect301(path, target);
+}
+fn template(str path, str file, str dataJson) -> str {
+    return nativeServer.template(path, file, dataJson);
+}
+fn templatePost(str path, str file, str dataJson) -> str {
+    return nativeServer.templatePost(path, file, dataJson);
+}
+fn templateString(str path, str source, str dataJson) -> str {
+    return nativeServer.templateString(path, source, dataJson);
+}
+fn serveFile(str path, str filepath) -> str {
+    return nativeServer.serveFile(path, filepath);
+}
+fn staticFiles(str prefix, str directory) -> str {
+    return nativeServer.staticFiles(prefix, directory);
+}
+fn staticSite(str directory) -> str {
+    return nativeServer.staticSite(directory);
+}
+fn setTemplateFolder(str folder) -> str {
+    return nativeServer.setTemplateFolder(folder);
+}
+// Custom error bodies.
+fn notFound(str body) -> str { return nativeServer.notFound(body); }
+fn serverError(str body) -> str { return nativeServer.serverError(body); }
+fn forbidden(str body) -> str { return nativeServer.forbidden(body); }
+fn methodNotAllowed(str body) -> str {
+    return nativeServer.methodNotAllowed(body);
+}
+// Middleware.
+fn cors() -> str { return nativeServer.cors(); }
+fn corsOrigin(str origin) -> str { return nativeServer.corsOrigin(origin); }
+fn addGlobalHeader(str key, str value) -> str {
+    return nativeServer.addGlobalHeader(key, value);
+}
+fn enableRequestLog() -> str { return nativeServer.enableRequestLog(); }
+fn setDebug(bool enabled) -> str { return nativeServer.setDebug(enabled); }
+// Readers for the most recently handled request.
+fn getMethod() -> str { return nativeServer.getMethod(); }
+fn getPath() -> str { return nativeServer.getPath(); }
+fn getUrl() -> str { return nativeServer.getUrl(); }
+fn getBody() -> str { return nativeServer.getBody(); }
+fn getContentType() -> str { return nativeServer.getContentType(); }
+fn getRemoteAddr() -> str { return nativeServer.getRemoteAddr(); }
+fn getHeader(str name) -> str { return nativeServer.getHeader(name); }
+fn getCookie(str name) -> str { return nativeServer.getCookie(name); }
+fn getArg(str name) -> str { return nativeServer.getArg(name); }
+fn getForm(str name) -> str { return nativeServer.getForm(name); }
+// Lifecycle.
+fn init(str host, int port) -> str { return nativeServer.init(host, port); }
+fn run() -> str { return nativeServer.run(); }
+fn runHTTPS(str cert, str key) -> str {
+    return nativeServer.runHTTPS(cert, key);
+}
+fn runSSLAdhoc() -> str { return nativeServer.runSSLAdhoc(); }
+
+fn main(){}

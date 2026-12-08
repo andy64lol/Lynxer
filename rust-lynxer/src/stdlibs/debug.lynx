@@ -1,0 +1,131 @@
+////
+Lynxer standard library: debug.
+Debugging, logging, and inspection helpers backed by the native C++ module
+`stdlib/debug.so` (timers, timestamps, environment, memory).
+
+Divergence: `typeOf` reports Lynxer's own type names ("none" is mapped to
+"null" for parity with the Python reference), and `dump`/`pp` print Lynxer's
+`strOf` rendering instead of Python's `repr`.
+////
+fn setup(){
+    import("json");
+    importAs("debug.so", "nativeDebug");
+}
+
+// ── Assertions ──
+// Raise a runtime error with msg if condition is false.
+fn assert(bool cond, str msg) {
+    assert(cond, msg);
+}
+// Raise a runtime error if a and b are not equal.
+fn assertEq(str a, str b, str msg) {
+    if(a isnt b){ assert(false, msg); }
+}
+// Raise a runtime error if a and b are equal.
+fn assertNotEq(str a, str b, str msg) {
+    if(a is b){ assert(false, msg); }
+}
+// Raise a runtime error if a is not greater than b.
+fn assertGt(float a, float b, str msg) {
+    if(a <= b){ assert(false, msg); }
+}
+// Raise a runtime error if a is not less than b.
+fn assertLt(float a, float b, str msg) {
+    if(a >= b){ assert(false, msg); }
+}
+// Raise a runtime error if needle is not a substring of haystack.
+fn assertContains(str haystack, str needle, str msg) {
+    bool found = false;
+    if(needle is ""){
+        found = true;
+    } else {
+        int index = 0;
+        while(index <= returnLength(haystack) - returnLength(needle)){
+            if(substring(haystack, index, index + returnLength(needle)) is needle){
+                found = true;
+                break;
+            }
+            index = index + 1;
+        }
+    }
+    if(found is false){ assert(false, msg); }
+}
+
+// ── Type inspection ──
+// Return the type name of a value: int, float, str, bool, list, tuple or null.
+fn typeOf(any val) -> str {
+    str name = returnType(val);
+    if(name is "none"){ return "null"; }
+    return name;
+}
+// Print the type and value of val to stdout.
+fn dump(any val) {
+    println("[debug.dump] type=" + typeOf(val) + "  value=" + strOf(val));
+}
+// Return a JSON string describing val: {"type": "...", "value": "..."}.
+fn inspect(any val) -> str {
+    list pairs = listRepeat("", 0);
+    pairs = listPush(pairs, "type");
+    pairs = listPush(pairs, typeOf(val));
+    pairs = listPush(pairs, "value");
+    pairs = listPush(pairs, strOf(val));
+    return listJsonObject(pairs);
+}
+// Pretty-print val to stdout (indented JSON for lists).
+fn pp(any val) {
+    if(returnType(val) is "list"){
+        println(json.jsonPretty(listJsonArray(val)));
+        return;
+    }
+    println(strOf(val));
+}
+
+// ── Structured logging ──
+// Emit a timestamped log line: [LEVEL timestamp] message.
+fn log(str level, str msg) {
+    println("[" + upper(level) + " " + nativeDebug.timestamp() + "] " + msg);
+}
+fn info(str msg) {
+    println("[INFO  " + nativeDebug.timestamp() + "] " + msg);
+}
+fn warn(str msg) {
+    println("[WARN  " + nativeDebug.timestamp() + "] " + msg);
+}
+fn error(str msg) {
+    println("[ERROR " + nativeDebug.timestamp() + "] " + msg);
+}
+fn debug(str msg) {
+    println("[DEBUG " + nativeDebug.timestamp() + "] " + msg);
+}
+
+// ── Timers ──
+// Start a named timer.
+fn startTimer(str label) { nativeDebug.startTimer(label); }
+// Stop the named timer and return elapsed milliseconds (-1 if unknown).
+fn stopTimer(str label) -> float { return nativeDebug.stopTimer(label); }
+// Read elapsed milliseconds without stopping the timer (-1 if unknown).
+fn elapsed(str label) -> float { return nativeDebug.elapsed(label); }
+// Return the current high-resolution timestamp in milliseconds.
+fn clock() -> float { return nativeDebug.clock(); }
+
+// ── Crash diagnostics ──
+// The path used for crash traces: %LOCALAPPDATA%\Lynxer\crash.log on Windows,
+// $XDG_STATE_HOME/lynxer/crash.log (or ~/.local/state/...) elsewhere. The
+// LYNXER_CRASH_LOG environment variable overrides it.
+fn crashLogPath() -> str { return nativeDebug.crashLogPath(); }
+// Append a timestamped crash trace and return whether it was written.
+fn recordCrash(str message) -> bool {
+    return nativeDebug.recordCrash(message) isnt 0;
+}
+
+// ── Environment ──
+// Get the value of an environment variable, or "" if not set.
+fn envGet(str key) -> str { return nativeDebug.envGet(key); }
+// Return all environment variables as a JSON object.
+fn envAll() -> str { return nativeDebug.envAll(); }
+
+// ── Memory ──
+// Return the process peak resident set size in megabytes, or -1.0.
+fn getMemory() -> float { return nativeDebug.getMemory(); }
+
+fn main(){}

@@ -1,0 +1,55 @@
+////
+Lynxer standard library: watch.
+Filesystem change events over inotify (Linux), kqueue `EVFILT_VNODE` (macOS and
+the BSDs) or `ReadDirectoryChangesW` (Windows), backed by the Rust crate under
+`rust/watch` and exposed through the native module `stdlib/watch.so`.
+
+Each watch is an integer handle. On POSIX, `watchFd` returns the backend
+descriptor, so a program can wait on it with the interpreter's own poll set
+(`asyncPollRegister` / `asyncPollWait`); `watchWait` blocks on the same
+descriptor for you, releasing the interpreter lock while it waits so it does not
+wedge every other Lynxer thread. Windows has no pollable descriptor for a
+directory watch: `watchFd` returns `-1` there, and `watchWait` blocks on the
+backend's condition variable instead. After either, `watchDrain` reads the
+pending events as a JSON array of `{"path", "kind"}`.
+
+A failure is the scalar sentinel: `watchAdd`/`watchFd`/`watchWait` return `-1`,
+`watchDrain` returns `""` for an unknown handle, and the predicates return
+`false`.
+
+Requires a Rust toolchain to build (see `rust/watch`).
+////
+fn setup(){ importAs("watch.so", "nativeWatch"); }
+
+// Watch a path, recursing into subdirectories when `recursive` is true. Returns
+// a handle, or -1 when the path cannot be watched.
+fn watchAdd(str path, bool recursive) -> int {
+    return nativeWatch.add(path, recursive);
+}
+// The backend descriptor for the poll set, or -1 for an unknown handle. On
+// Windows this is always -1; use `watchWait`.
+fn watchFd(int handle) -> int { return nativeWatch.fd(handle); }
+// The pending events as a JSON array of {"path", "kind"}, or "" for an unknown
+// handle. Does not block.
+fn watchDrain(int handle) -> str { return nativeWatch.drain(handle); }
+// Block until the descriptor is readable or `timeoutMs` elapses (a negative
+// timeout waits without a limit). Returns 1 when readable, 0 on timeout, -1 for
+// an unknown handle. The interpreter lock is released while it blocks.
+fn watchWait(int handle, int timeoutMs) -> int {
+    return nativeWatch.wait(handle, timeoutMs);
+}
+// Coalesce repeated events for the same path within `milliseconds` in a later
+// `watchDrain`, keeping the most recent kind. 0 disables coalescing.
+fn watchSetDebounce(int handle, int milliseconds) -> bool {
+    return nativeWatch.setDebounce(handle, milliseconds) isnt 0;
+}
+// Stop watching and release the handle.
+fn watchRemove(int handle) -> bool {
+    return nativeWatch.remove(handle) isnt 0;
+}
+// An alias for `watchRemove`.
+fn watchClose(int handle) -> bool {
+    return nativeWatch.remove(handle) isnt 0;
+}
+
+fn main(){}

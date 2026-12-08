@@ -1,0 +1,646 @@
+////
+Lynxer standard library: typing.
+Pure Lynxer type inspection, conversion, range, string and sequence helpers.
+
+The interpreter's strings hold UTF-8, and `returnLength`, `charAt`, `substring`
+and the `charCode`/`charOf` builtins work on **code points**, so a character is
+one Unicode scalar value rather than one byte.
+////
+
+fn setup(){}
+
+//// Local helpers ////
+// The interpreter has no `min`/`max`/`clamp` builtins, so the module carries
+// its own. Keep calls to builtins prefixed with `` — the module owns
+// `contains`, `charAt`, `trim`, `upper` and `lower` as well.
+fn typingMin(int left, int right) -> int {
+    if (left <= right) { return left; }
+    return right;
+}
+fn typingMax(int left, int right) -> int {
+    if (left >= right) { return left; }
+    return right;
+}
+fn typingClampInt(int value, int low, int high) -> int {
+    if (value < low) { return low; }
+    if (value > high) { return high; }
+    return value;
+}
+fn typingIsSpace(str value) -> bool {
+    if (returnLength(value) isnt 1) { return false; }
+    return value is " " or value is "\t" or value is "\n" or value is "\r";
+}
+
+//// Type checks ////
+fn isNum(any val) -> bool { return returnType(val) is "int" or returnType(val) is "float"; }
+fn isInt(any val) -> bool { return returnType(val) is "int"; }
+fn isFloat(any val) -> bool { return returnType(val) is "float"; }
+fn isStr(any val) -> bool { return returnType(val) is "str"; }
+fn isBool(any val) -> bool { return returnType(val) is "bool"; }
+fn isList(any val) -> bool { return returnType(val) is "list"; }
+fn isTuple(any val) -> bool { return returnType(val) is "tuple"; }
+fn isChar(any val) -> bool { return returnType(val) is "char"; }
+fn isNone(any val) -> bool { return val is none; }
+fn isSequence(any val) -> bool { return isList(val) or isTuple(val); }
+
+//// Integer and float range checks ////
+fn isNumBool(any value) -> bool {
+    return returnType(value) is "int" and (value is 0 or value is 1);
+}
+fn isBit(any value) -> bool { return isNumBool(value); }
+fn isInt8(any value) -> bool {
+    return returnType(value) is "int" and value >= -128 and value <= 127;
+}
+fn isInt16(any value) -> bool {
+    return returnType(value) is "int" and value >= -32768 and value <= 32767;
+}
+fn isInt32(any value) -> bool {
+    return returnType(value) is "int" and value >= -2147483648 and value <= 2147483647;
+}
+fn isInt64(any value) -> bool { return returnType(value) is "int"; }
+fn isByte(any value) -> bool {
+    return returnType(value) is "int" and value >= 0 and value <= 255;
+}
+fn isUInt8(any value) -> bool { return isByte(value); }
+fn isUInt16(any value) -> bool {
+    return returnType(value) is "int" and value >= 0 and value <= 65535;
+}
+fn isUInt32(any value) -> bool {
+    return returnType(value) is "int" and value >= 0 and value <= 4294967295;
+}
+fn isUInt64(any value) -> bool {
+    return returnType(value) is "int" and value >= 0;
+}
+fn isFloat32(any value) -> bool {
+    if (not isNum(value)) { return false; }
+    float bound = 340282346638528859811704183484516925440.0;
+    float number = floatOf(value);
+    return number >= -bound and number <= bound;
+}
+fn isFloat64(any value) -> bool { return isNum(value); }
+
+//// String-content predicates ////
+fn isAlpha(str value) -> bool {
+    if (returnLength(value) is 0) { return false; }
+    int index = 0;
+    while (index < returnLength(value)) {
+        str character = charAt(value, index);
+        if (upper(character) is lower(character)) { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+fn isDigit(str value) -> bool {
+    if (returnLength(value) is 0) { return false; }
+    int index = 0;
+    while (index < returnLength(value)) {
+        str character = charAt(value, index);
+        if (character < "0" or character > "9") { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+fn isAlphaNum(str value) -> bool {
+    if (returnLength(value) is 0) { return false; }
+    int index = 0;
+    while (index < returnLength(value)) {
+        str character = charAt(value, index);
+        if (not isAlpha(character) and not isDigit(character)) { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+fn isSpace(str value) -> bool {
+    if (returnLength(value) is 0) { return false; }
+    int index = 0;
+    while (index < returnLength(value)) {
+        if (not typingIsSpace(charAt(value, index))) { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+// `isNumeric` keeps its Lynxer meaning — "is an int or a float" — rather than
+// the legacy "string parses as a number". Use isDigit for digit-only strings.
+fn isNumeric(any value) -> bool {
+    return returnType(value) is "int" or returnType(value) is "float";
+}
+
+//// Type conversions ////
+fn typeOf(any value) -> str { return returnType(value); }
+fn toStr(any value) -> str { return strOf(value); }
+fn toInt(any value) -> int { return intOf(value); }
+fn toFloat(any value) -> float { return floatOf(value); }
+fn toFloat32(any value) -> float { return floatOf(value); }
+fn toFloat64(any value) -> float { return floatOf(value); }
+fn toBool(any value) -> bool { return value isnt 0; }
+fn toNumBool(any value) -> numBool {
+    if (value isnt 0) { return 1; }
+    return 0;
+}
+fn toBit(any value) -> bit { return toNumBool(value); }
+fn toByte(any value) -> byte { return typingClampInt(intOf(value), 0, 255); }
+fn toString(any val) -> str { return strOf(val); }
+fn toNumber(any val) -> float {
+    if (isNumeric(val)) { return floatOf(val); }
+    return 0.0;
+}
+
+//// Char functions ////
+// A character is a Unicode code point (see the header), so convert through the
+// charCode/charOf builtins rather than comparing a char and a str directly.
+fn charCodeOf(any val) -> int {
+    if (isChar(val) or isStr(val)) { return charCode(val); }
+    return -1;
+}
+fn charCode(str value) -> int { return charCode(value); }
+fn charOf(int code) -> char {
+    if (code < 0 or code > 1114111 or (code >= 55296 and code <= 57343)) {
+        return charOf(0);
+    }
+    return charOf(code);
+}
+fn charAt(str value, int index) -> any {
+    if (index < 0 or index >= returnLength(value)) { return none; }
+    return charOf(charCode(charAt(value, index)));
+}
+fn toChar(any val) -> char {
+    if (returnType(val) is "str" and returnLength(val) is 1) {
+        return charOf(charCode(val));
+    } elif (returnType(val) is "int") {
+        int code = intOf(val);
+        if (code < 0 or code > 255) { return charOf(0); }
+        return charOf(code);
+    }
+    return charOf(0);
+}
+
+//// String functions ////
+fn lenStr(str value) -> int { return returnLength(value); }
+fn trim(str value) -> str { return trim(value); }
+fn stripLeft(str value) -> str {
+    int index = 0;
+    while (index < returnLength(value) and typingIsSpace(charAt(value, index))) {
+        index = index + 1;
+    }
+    return substring(value, index, returnLength(value));
+}
+fn stripRight(str value) -> str {
+    int end = returnLength(value);
+    while (end > 0 and typingIsSpace(charAt(value, end - 1))) {
+        end = end - 1;
+    }
+    return substring(value, 0, end);
+}
+fn upper(str value) -> str { return upper(value); }
+fn lower(str value) -> str { return lower(value); }
+fn titleCase(str value) -> str {
+    str result = "";
+    bool boundary = true;
+    int index = 0;
+    while (index < returnLength(value)) {
+        str character = charAt(value, index);
+        if (typingIsSpace(character)) {
+            result = result + character;
+            boundary = true;
+        } elif (boundary) {
+            result = result + upper(lower(character));
+            boundary = false;
+        } else {
+            result = result + lower(character);
+        }
+        index = index + 1;
+    }
+    return result;
+}
+fn swapCase(str value) -> str {
+    str result = "";
+    int index = 0;
+    while (index < returnLength(value)) {
+        str character = charAt(value, index);
+        if (lower(character) isnt character) {
+            result = result + lower(character);
+        } elif (upper(character) isnt character) {
+            result = result + upper(character);
+        } else {
+            result = result + character;
+        }
+        index = index + 1;
+    }
+    return result;
+}
+fn repeat(str value, int count) -> str {
+    str result = "";
+    int index = 0;
+    while (index < count) { result = result + value; index = index + 1; }
+    return result;
+}
+fn repeatStr(str value, int count) -> str { return repeat(value, count); }
+fn contains(str value, str needle) -> bool {
+    if (returnLength(needle) is 0) { return true; }
+    int index = 0;
+    while (index <= returnLength(value) - returnLength(needle)) {
+        if (substring(value, index, index + returnLength(needle)) is needle) {
+            return true;
+        }
+        index = index + 1;
+    }
+    return false;
+}
+fn startsWith(str value, str prefix) -> bool {
+    if (returnLength(prefix) > returnLength(value)) { return false; }
+    return substring(value, 0, returnLength(prefix)) is prefix;
+}
+fn endsWith(str value, str suffix) -> bool {
+    int start = returnLength(value) - returnLength(suffix);
+    if (start < 0) { return false; }
+    return substring(value, start, returnLength(value)) is suffix;
+}
+fn replace(str value, str oldValue, str newValue) -> str {
+    return replace(value, oldValue, newValue);
+}
+fn indexOf(str value, str needle) -> int {
+    if (returnLength(needle) is 0) { return 0; }
+    int index = 0;
+    while (index <= returnLength(value) - returnLength(needle)) {
+        if (substring(value, index, index + returnLength(needle)) is needle) {
+            return index;
+        }
+        index = index + 1;
+    }
+    return -1;
+}
+fn countOccurrences(str value, str needle) -> int {
+    if (returnLength(needle) is 0) { return 0; }
+    int total = 0;
+    int index = 0;
+    while (index <= returnLength(value) - returnLength(needle)) {
+        if (substring(value, index, index + returnLength(needle)) is needle) {
+            total = total + 1;
+            index = index + returnLength(needle);
+        } else {
+            index = index + 1;
+        }
+    }
+    return total;
+}
+fn substr(str value, int start, int end) -> str {
+    int length = returnLength(value);
+    int from = start;
+    int to = end;
+    if (from < 0) { from = from + length; }
+    if (to < 0) { to = to + length; }
+    if (from < 0) { from = 0; }
+    if (to > length) { to = length; }
+    if (from > length) { from = length; }
+    if (to < from) { to = from; }
+    return substring(value, from, to);
+}
+fn padLeft(str value, int width, str fill) -> str {
+    int missing = width - returnLength(value);
+    if (missing <= 0 or returnLength(fill) is 0) { return value; }
+    str padding = repeat(fill, missing /% returnLength(fill) + 1);
+    return substring(padding, 0, missing) + value;
+}
+fn padRight(str value, int width, str fill) -> str {
+    int missing = width - returnLength(value);
+    if (missing <= 0 or returnLength(fill) is 0) { return value; }
+    str padding = repeat(fill, missing /% returnLength(fill) + 1);
+    return value + substring(padding, 0, missing);
+}
+fn center(str value, int width, str fill) -> str {
+    int margin = width - returnLength(value);
+    if (margin <= 0 or returnLength(fill) is 0) { return value; }
+    int left = margin /% 2 + (margin % 2) * (width % 2);
+    return padLeft("", left, fill) + value + padLeft("", margin - left, fill);
+}
+fn zfill(str value, int width) -> str {
+    if (returnLength(value) >= width) { return value; }
+    str sign = "";
+    str digits = value;
+    if (returnLength(value) > 0) {
+        str first = charAt(value, 0);
+        if (first is "-" or first is "+") {
+            sign = first;
+            digits = substring(value, 1, returnLength(value));
+        }
+    }
+    return sign + padLeft(digits, width - returnLength(sign), "0");
+}
+fn strReverse(str value) -> str {
+    str result = "";
+    int index = returnLength(value) - 1;
+    while (index >= 0) {
+        result = result + charAt(value, index);
+        index = index - 1;
+    }
+    return result;
+}
+fn spaces(int count) -> str { return repeat(" ", count); }
+fn wordWrap(str value, int width) -> str {
+    if (width <= 0) { return value; }
+    list words = splitStr(value, " ");
+    str line = "";
+    str result = "";
+    int index = 0;
+    while (index < returnLength(words)) {
+        str word = listGet(words, index);
+        if (returnLength(line) is 0) {
+            line = word;
+        } elif (returnLength(line) + 1 + returnLength(word) <= width) {
+            line = line + " " + word;
+        } else {
+            result = result + line + "\n";
+            line = word;
+        }
+        index = index + 1;
+    }
+    if (returnLength(line) > 0) { result = result + line; }
+    return result;
+}
+fn expandTabs(str value, int tabSize) -> str {
+    if (tabSize <= 0) { return value; }
+    str result = "";
+    int column = 0;
+    int index = 0;
+    while (index < returnLength(value)) {
+        str character = charAt(value, index);
+        if (character is "\t") {
+            int needed = tabSize - (column % tabSize);
+            result = result + spaces(needed);
+            column = column + needed;
+        } elif (character is "\n") {
+            result = result + character;
+            column = 0;
+        } else {
+            result = result + character;
+            column = column + 1;
+        }
+        index = index + 1;
+    }
+    return result;
+}
+fn splitFirst(str value, str separator) -> list {
+    if (returnLength(separator) is 0) { return ["", value]; }
+    int at = indexOf(value, separator);
+    if (at < 0) { return [value, ""]; }
+    return [substring(value, 0, at),
+            substring(value, at + returnLength(separator), returnLength(value))];
+}
+fn splitToList(str value, str separator) -> list {
+    return splitStr(value, separator);
+}
+fn linesOf(str value) -> list {
+    if (returnLength(value) is 0) { return []; }
+    return splitStr(value, "\n");
+}
+
+//// Number functions ////
+fn abs(num value) -> num {
+    if (value < 0) { return -value; }
+    return value;
+}
+fn sign(num value) -> int {
+    if (value > 0) { return 1; }
+    if (value < 0) { return -1; }
+    return 0;
+}
+fn maxOf(num left, num right) -> num {
+    if (left >= right) { return left; }
+    return right;
+}
+fn minOf(num left, num right) -> num {
+    if (left <= right) { return left; }
+    return right;
+}
+fn clamp(float value, float low, float high) -> float {
+    if (value < low) { return low; }
+    if (value > high) { return high; }
+    return value;
+}
+fn between(num value, num low, num high) -> bool {
+    return value >= low and value <= high;
+}
+fn roundTo(float value, int digits) -> float {
+    int places = digits;
+    if (places < 0) { places = 0; }
+    float scale = 1.0;
+    int index = 0;
+    while (index < places) { scale = scale * 10.0; index = index + 1; }
+    if (value >= 0.0) { return floatOf(intOf(value * scale + 0.5)) / scale; }
+    return floatOf(intOf(value * scale - 0.5)) / scale;
+}
+
+//// List functions ////
+fn lenList(list lst) -> int { return returnLength(lst); }
+fn listFirst(list lst) -> any {
+    assert(returnLength(lst) > 0, "listFirst: empty list");
+    return listGet(lst, 0);
+}
+fn listLast(list lst) -> any {
+    assert(returnLength(lst) > 0, "listLast: empty list");
+    return listGet(lst, returnLength(lst) - 1);
+}
+fn listHead(list lst, int count) -> list {
+    if (count <= 0) { return []; }
+    return listSlice(lst, 0, typingMin(count, returnLength(lst)));
+}
+fn listTail(list lst, int count) -> list {
+    if (count <= 0) { return []; }
+    int length = returnLength(lst);
+    if (length is 0) { return []; }
+    return listSlice(lst, typingMax(0, length - count), length);
+}
+fn listSum(list lst) -> float {
+    float total = 0.0;
+    int index = 0;
+    while (index < returnLength(lst)) {
+        any value = listGet(lst, index);
+        if (isNum(value)) { total = total + floatOf(value); }
+        index = index + 1;
+    }
+    return total;
+}
+fn listAvg(list lst) -> float {
+    if (returnLength(lst) is 0) { return 0.0; }
+    return listSum(lst) / returnLength(lst);
+}
+fn listCount(list lst, any value) -> int {
+    int total = 0;
+    int index = 0;
+    while (index < returnLength(lst)) {
+        if (listGet(lst, index) is value) { total = total + 1; }
+        index = index + 1;
+    }
+    return total;
+}
+fn listRepeat(any value, int count) -> list {
+    list result = [];
+    int index = 0;
+    while (index < count) {
+        result = listPush(result, value);
+        index = index + 1;
+    }
+    return result;
+}
+fn listZip(list first, list second) -> list {
+    list result = [];
+    int length = typingMin(returnLength(first), returnLength(second));
+    int index = 0;
+    while (index < length) {
+        any a = listGet(first, index);
+        any b = listGet(second, index);
+        result = listPush(result, "{\"a\":\"" + strOf(a) + "\",\"b\":\"" + strOf(b) + "\"}");
+        index = index + 1;
+    }
+    return result;
+}
+fn flatten(list lst) -> list {
+    list result = [];
+    int index = 0;
+    while (index < returnLength(lst)) {
+        any item = listGet(lst, index);
+        if (isList(item)) {
+            result = listExtend(result, item);
+        } else {
+            result = listPush(result, item);
+        }
+        index = index + 1;
+    }
+    return result;
+}
+fn unique(list lst) -> list {
+    list result = [];
+    int index = 0;
+    while (index < returnLength(lst)) {
+        any item = listGet(lst, index);
+        if (not listContains(result, item)) { result = listPush(result, item); }
+        index = index + 1;
+    }
+    return result;
+}
+fn listChunk(list lst, int size) -> list {
+    if (size <= 0) { return []; }
+    list result = [];
+    int length = returnLength(lst);
+    int index = 0;
+    while (index < length) {
+        int end = typingMin(index + size, length);
+        result = listPush(result, listJsonArray(listSlice(lst, index, end)));
+        index = index + size;
+    }
+    return result;
+}
+
+//// Tuple functions ////
+fn tupleReverse(any value) -> tuple {
+    if (not isTuple(value)) { return (); }
+    return listToTuple(reverseList(tupleToList(value)));
+}
+fn tupleSort(any value) -> tuple {
+    if (not isTuple(value)) { return (); }
+    return listToTuple(sortList(tupleToList(value)));
+}
+fn tupleSortDesc(any value) -> tuple {
+    if (not isTuple(value)) { return (); }
+    return listToTuple(sortList(tupleToList(value), true));
+}
+fn tupleMin(any value) -> any {
+    if (not isTuple(value) or returnLength(value) is 0) { return none; }
+    return listMin(tupleToList(value));
+}
+fn tupleMax(any value) -> any {
+    if (not isTuple(value) or returnLength(value) is 0) { return none; }
+    return listMax(tupleToList(value));
+}
+fn tupleSum(any value) -> float {
+    if (not isTuple(value)) { return 0.0; }
+    return listSum(tupleToList(value));
+}
+fn tupleAny(any value) -> bool {
+    if (not isTuple(value)) { return false; }
+    list items = tupleToList(value);
+    int index = 0;
+    while (index < returnLength(items)) {
+        any item = listGet(items, index);
+        if (item isnt 0 and item isnt none) { return true; }
+        index = index + 1;
+    }
+    return false;
+}
+fn tupleAll(any value) -> bool {
+    if (not isTuple(value)) { return true; }
+    list items = tupleToList(value);
+    int index = 0;
+    while (index < returnLength(items)) {
+        any item = listGet(items, index);
+        if (item is 0 or item is none) { return false; }
+        index = index + 1;
+    }
+    return true;
+}
+fn tupleUnique(any value) -> tuple {
+    if (not isTuple(value)) { return (); }
+    return listToTuple(unique(tupleToList(value)));
+}
+fn tupleMean(any value) -> float {
+    if (not isTuple(value) or returnLength(value) is 0) { return 0.0; }
+    return tupleSum(value) / returnLength(value);
+}
+fn tupleFlatten(any value) -> tuple {
+    if (not isTuple(value)) { return (); }
+    list result = [];
+    int index = 0;
+    while (index < returnLength(value)) {
+        any item = tupleGet(value, index);
+        if (isTuple(item)) {
+            result = listExtend(result, tupleToList(item));
+        } else {
+            result = listPush(result, item);
+        }
+        index = index + 1;
+    }
+    return listToTuple(result);
+}
+fn tupleZip(any first, any second) -> list {
+    if (not isTuple(first) or not isTuple(second)) { return []; }
+    list result = [];
+    int length = typingMin(returnLength(first), returnLength(second));
+    int index = 0;
+    while (index < length) {
+        any a = tupleGet(first, index);
+        any b = tupleGet(second, index);
+        result = listPush(result, "{\"a\":\"" + strOf(a) + "\",\"b\":\"" + strOf(b) + "\"}");
+        index = index + 1;
+    }
+    return result;
+}
+fn tupleJoin(any value, str separator) -> str {
+    if (not isTuple(value)) { return ""; }
+    list items = tupleToList(value);
+    str result = "";
+    int index = 0;
+    while (index < returnLength(items)) {
+        if (index > 0) { result = result + separator; }
+        result = result + strOf(listGet(items, index));
+        index = index + 1;
+    }
+    return result;
+}
+
+//// Sequence conversion ////
+fn toList(any val) -> list {
+    if (isTuple(val)) { return tupleToList(val); }
+    if (isList(val)) { return val; }
+    return [];
+}
+fn toTuple(any val) -> tuple {
+    if (isList(val)) { return listToTuple(val); }
+    if (isTuple(val)) { return val; }
+    return ();
+}
+fn lenSequence(any val) -> int {
+    if (isSequence(val)) { return returnLength(val); }
+    return 0;
+}
+
+fn main(){}

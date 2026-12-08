@@ -1,0 +1,37 @@
+////
+Time and calendar helpers backed by the native C++ chrono/time backend.
+////
+fn setup(){ importAs("time.so", "nativeTime"); }
+fn now() -> str { return nativeTime.now(); }
+fn getTime() -> str { return nativeTime.getTime(); }
+fn getDate() -> str { return nativeTime.getDate(); }
+fn isoNow() -> str { return nativeTime.isoNow(); }
+fn format(str pattern) -> str { return nativeTime.format(pattern); }
+fn fromTimestamp(float value) -> str {
+    return nativeTime.fromTimestamp(value);
+}
+fn toTimestamp(str value) -> float {
+    return nativeTime.toTimestamp(value);
+}
+fn addDays(str date, int days) -> str {
+    return nativeTime.addDays(date, days);
+}
+fn diffDays(str left, str right) -> int {
+    return nativeTime.diffDays(left, right);
+}
+fn getYear() -> int { return nativeTime.getYear(); }
+fn getMonth() -> int { return nativeTime.getMonth(); }
+fn getDay() -> int { return nativeTime.getDay(); }
+fn getHour() -> int { return nativeTime.getHour(); }
+fn getMinute() -> int { return nativeTime.getMinute(); }
+fn getSecond() -> int { return nativeTime.getSecond(); }
+fn getWeekdayNum() -> int { return nativeTime.getWeekdayNum(); }
+fn getWeekday() -> str { return nativeTime.getWeekday(); }
+fn timestamp() -> float { return nativeTime.timestamp(); }
+fn isLeapYear(int year) -> bool {
+    return nativeTime.isLeapYear(year) isnt 0;
+}
+fn daysInMonth(int year, int month) -> int {
+    return nativeTime.daysInMonth(year, month);
+}
+fn main(){}
