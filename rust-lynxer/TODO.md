@@ -423,7 +423,9 @@ are not currently captured by the fixture harness (or are by-design):
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
 - [ ] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
-- [ ] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
-      tests/hosts embedding `lynxer-rust`.
+- [~] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
+      tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
+      (`execute_source_captured` / `execute_source_captured_from`) returning
+      captured stdout/stderr; still needs stdin hooks and a polished API.
 - [ ] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
       differential runs on real programs, platform-specific fixture coverage).

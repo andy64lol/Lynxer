@@ -705,6 +705,73 @@ pub extern "C" fn lynxer_embed_reset_error() {
     clear_embed_error();
 }
 
+#[cfg(unix)]
+#[derive(Debug)]
+pub struct CapturedOutput {
+    pub stdout: String,
+    pub stderr: String,
+    pub warnings: Vec<Warning>,
+    pub result: Result<(), Diagnostic>,
+}
+
+/// Run source and capture stdout/stderr (Unix fd-level redirect). Useful for embedding/tests.
+#[cfg(unix)]
+pub fn execute_source_captured(source: &str) -> CapturedOutput {
+    execute_source_captured_from(source, std::path::Path::new("."))
+}
+
+#[cfg(unix)]
+pub fn execute_source_captured_from(source: &str, source_directory: &std::path::Path) -> CapturedOutput {
+    use std::io::Read;
+    let tmp = std::env::temp_dir();
+    let pid = std::process::id();
+    let out_path = tmp.join(format!("lynxer-cap-out-{pid}.txt"));
+    let err_path = tmp.join(format!("lynxer-cap-err-{pid}.txt"));
+    let out_file = match std::fs::File::create(&out_path) {
+        Ok(f) => f,
+        Err(e) => return CapturedOutput { stdout: String::new(), stderr: String::new(), warnings: Vec::new(), result: Err(Diagnostic::new(format!("capture failed: {e}"),0,0)) },
+    };
+    let err_file = match std::fs::File::create(&err_path) {
+        Ok(f) => f,
+        Err(e) => return CapturedOutput { stdout: String::new(), stderr: String::new(), warnings: Vec::new(), result: Err(Diagnostic::new(format!("capture failed: {e}"),0,0)) },
+    };
+    use std::os::unix::io::AsRawFd;
+    unsafe {
+        let saved_out = libc::dup(libc::STDOUT_FILENO);
+        let saved_err = libc::dup(libc::STDERR_FILENO);
+        libc::dup2(out_file.as_raw_fd(), libc::STDOUT_FILENO);
+        libc::dup2(err_file.as_raw_fd(), libc::STDERR_FILENO);
+
+        let (warnings, result) = match parse_source_from(source, &source_directory.join("<captured>.lynx")) {
+            Ok(report) => {
+                let warnings = report.warnings.clone();
+                let res = execute_program_from(&report.program, source_directory);
+                (warnings, res)
+            }
+            Err(err) => (Vec::new(), Err(err)),
+        };
+
+        use std::io::Write;
+        let _ = std::io::stdout().flush();
+        let _ = std::io::stderr().flush();
+        libc::fflush(std::ptr::null_mut());
+        libc::dup2(saved_out, libc::STDOUT_FILENO);
+        libc::dup2(saved_err, libc::STDERR_FILENO);
+        libc::close(saved_out);
+        libc::close(saved_err);
+        drop(out_file);
+        drop(err_file);
+
+        let mut out_buf = String::new();
+        let mut err_buf = String::new();
+        if let Ok(mut f) = std::fs::File::open(&out_path) { let _ = f.read_to_string(&mut out_buf); }
+        if let Ok(mut f) = std::fs::File::open(&err_path) { let _ = f.read_to_string(&mut err_buf); }
+        let _ = std::fs::remove_file(&out_path);
+        let _ = std::fs::remove_file(&err_path);
+        CapturedOutput { stdout: out_buf, stderr: err_buf, warnings, result }
+    }
+}
+
 #[cfg(test)]
 mod embedding_tests {
     use super::*;
