@@ -843,7 +843,7 @@ fn emit_library(
         Err(error) => { eprintln!("{}", render_error(display, &source, &error)); return 1; }
     };
     if report.program.exports.is_empty() {
-        eprintln!("lynxer: emit-library failed: the program declares no exports");
+        eprintln!("{}", config.get("error.emit_no_exports", "lynxer: emit-library failed: the program declares no exports"));
         return 1;
     }
 
@@ -868,14 +868,14 @@ fn emit_library(
                     modules.push(ArchiveModule { name: extra.clone(), source: extra_source, library: Vec::new(), asset: Vec::new() });
                 }
             } else {
-                eprintln!("lynxer: emit-library failed: cannot read included file '{extra}'");
+                eprintln!("{}", config.format("error.emit_include_read", "lynxer: emit-library failed: cannot read included file '{0}'", "{0}", extra));
                 return 1;
             }
         } else if let Ok(bytes) = std::fs::read(extra_path) {
             let is_native = [".so", ".dylib", ".dll"].iter().any(|s| extra.ends_with(s));
             modules.push(ArchiveModule { name: extra.clone(), source: String::new(), library: if is_native { bytes.clone() } else { Vec::new() }, asset: if is_native { Vec::new() } else { bytes } });
         } else {
-            eprintln!("lynxer: emit-library failed: cannot read included file '{extra}'");
+            eprintln!("{}", config.format("error.emit_include_read", "lynxer: emit-library failed: cannot read included file '{0}'", "{0}", extra));
             return 1;
         }
     }
@@ -892,7 +892,7 @@ fn emit_library(
     let header_path = out_dir.join("lynxer_export.h");
     let temp_dir = std::env::temp_dir().join(format!("lynxer-rust-emit-{}", std::process::id()));
     if let Err(error) = std::fs::create_dir_all(&temp_dir) {
-        eprintln!("lynxer: emit-library failed: {}", error);
+        eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string()));
         return 1;
     }
     let cpp_path = temp_dir.join("lynxer_export.cpp");
@@ -900,11 +900,11 @@ fn emit_library(
     let map_path = temp_dir.join("lynxer_export.map");
 
     if let Err(error) = std::fs::write(&header_path, generate_export_header(&exports)) {
-        eprintln!("lynxer: emit-library failed: {}", error);
+        eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string()));
         return 1;
     }
     if let Err(error) = std::fs::write(&cpp_path, generate_export_shim(&exports, &archive_bytes)) {
-        eprintln!("lynxer: emit-library failed: {}", error);
+        eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string()));
         return 1;
     }
     let _ = std::fs::write(&def_path, generate_export_def(&exports));
@@ -913,7 +913,7 @@ fn emit_library(
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| std::path::PathBuf::from("."));
     let runtime_path = find_runtime(runtime, &exe_dir);
     let Some(runtime_path) = runtime_path else {
-        eprintln!("lynxer: emit-library failed: cannot find {}; build Rust Lynxer first or pass --runtime <path>", runtime_library_name());
+        eprintln!("{}", config.format("error.emit_runtime_missing", "lynxer: emit-library failed: cannot find {0}; build Rust Lynxer first or pass --runtime <path>", "{0}", runtime_library_name()));
         return 1;
     };
 
@@ -946,8 +946,8 @@ fn emit_library(
             let _ = std::fs::remove_dir(&temp_dir);
             0
         }
-        Ok(_) => { eprintln!("lynxer: emit-library failed: compiler invocation failed"); 1 }
-        Err(error) => { eprintln!("lynxer: emit-library failed: {}", error); 1 }
+        Ok(_) => { eprintln!("{}", config.get("error.emit_compiler_failed", "lynxer: emit-library failed: compiler invocation failed")); 1 }
+        Err(error) => { eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string())); 1 }
     }
 }
 
@@ -1137,20 +1137,20 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         match try_link(rt) {
             Ok(true) => { linked = true; }
             Ok(false) => {
-                eprintln!("lynxer: note: static link with {} failed, falling back to shared runtime", rt.display());
+                eprintln!("{}", config.format("status.static_link_fallback", "lynxer: note: static link with {0} failed, falling back to shared runtime", "{0}", &rt.display().to_string()));
                 let _ = std::fs::remove_file(&out);
             }
-            Err(e) => { eprintln!("lynxer: compile failed: {e}"); return 1; }
+            Err(e) => { eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &e.to_string())); return 1; }
         }
     }
     if !linked {
         let Some(runtime_path) = shared_runtime else {
-            eprintln!("lynxer: compile failed: cannot find {}; build Rust Lynxer first", runtime_library_name());
+            eprintln!("{}", config.format("error.compile_runtime_missing", "lynxer: compile failed: cannot find {0}; build Rust Lynxer first", "{0}", runtime_library_name()));
             return 1;
         };
         match try_link(&runtime_path) {
             Ok(true) => { linked = true; }
-            Ok(false) => { eprintln!("lynxer: compile failed: compiler invocation failed"); return 1; }
+            Ok(false) => { eprintln!("{}", config.get("error.compile_compiler_failed", "lynxer: compile failed: compiler invocation failed")); return 1; }
             Err(error) => { eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &error.to_string())); return 1; }
         }
     }
@@ -1161,7 +1161,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         println!("Compiled {main} -> {out}");
         0
     } else {
-        eprintln!("lynxer: compile failed: compiler invocation failed");
+        eprintln!("{}", config.get("error.compile_compiler_failed", "lynxer: compile failed: compiler invocation failed"));
         1
     }
 }
@@ -1177,8 +1177,8 @@ fn init_project(name: Option<&str>, config: &Config) -> i32 {
     }
     let main_source = "fn setup(){\n}\n\nfn main(){\n    println(\"Hello from Lynxer\");\n}\n";
     let toml = format!("[project]\nname = \"{project_name}\"\nversion = \"0.1.0\"\nentry = \"main.lynx\"\n");
-    if let Err(e) = std::fs::write(&main_path, main_source) { eprintln!("lynxer: cannot write '{}': {e}", main_path.display()); return 1; }
-    if let Err(e) = std::fs::write(&config_path, toml) { eprintln!("lynxer: cannot write '{}': {e}", config_path.display()); return 1; }
+    if let Err(e) = std::fs::write(&main_path, main_source) { eprintln!("{}", config.get("error.cannot_write", &format!("lynxer: cannot write '{}': {e}", main_path.display()))); return 1; }
+    if let Err(e) = std::fs::write(&config_path, toml) { eprintln!("{}", config.get("error.cannot_write", &format!("lynxer: cannot write '{}': {e}", config_path.display()))); return 1; }
     println!("Initialized Lynxer project '{project_name}'");
     0
 }
@@ -1215,7 +1215,7 @@ fn run_project(_arguments: &[String], config: &Config) -> i32 {
 }
 
 fn install_binary(uninstall: bool, config: &Config) -> i32 {
-    let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("lynxer: cannot locate current executable: {e}"); return 1; } };
+    let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("{}", config.get("error.cannot_locate_exe", &format!("lynxer: cannot locate current executable: {e}"))); return 1; } };
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
     let bin_dir = std::path::PathBuf::from(home).join(".local/bin");
     let target = bin_dir.join("lynxer-rust");
@@ -1306,7 +1306,7 @@ fn main() -> ExitCode {
     }
     if arguments[0] == "--list-stdlibs" {
         if arguments.len() != 1 {
-            eprintln!("lynxer: --list-stdlibs does not take arguments");
+            eprintln!("{}", config.get("error.list_stdlibs_args", "lynxer: --list-stdlibs does not take arguments"));
             return ExitCode::FAILURE;
         }
         return if list_stdlibs() == 0 {
@@ -1333,7 +1333,7 @@ fn main() -> ExitCode {
         // Minimal: run project build by compiling entry from lynxer.toml.
         let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
         let manifest = dir.join("lynxer.toml");
-        if !manifest.exists() { eprintln!("lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"); return ExitCode::FAILURE; }
+        if !manifest.exists() { eprintln!("{}", config.get("error.no_lynxer_toml", "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)")); return ExitCode::FAILURE; }
         let text = std::fs::read_to_string(&manifest).unwrap_or_default();
         let mut entry = String::from("main.lynx");
         let mut in_project = false;
@@ -1421,7 +1421,7 @@ fn main() -> ExitCode {
                 "--include" => {
                     index += 1;
                     let Some(value) = arguments.get(index) else {
-                        eprintln!("lynxer: --include requires a file path");
+                        eprintln!("{}", config.get("error.include_requires_path", "lynxer: --include requires a file path"));
                         return ExitCode::FAILURE;
                     };
                     extra_inputs.push(value.clone());
@@ -1435,7 +1435,7 @@ fn main() -> ExitCode {
                     } else if output.is_none() {
                         output = Some(value.to_string());
                     } else {
-                        eprintln!("lynxer: unexpected argument '{value}'");
+                        eprintln!("{}", config.format("error.unexpected_argument", "lynxer: unexpected argument '{0}'", "{0}", value));
                         return ExitCode::FAILURE;
                     }
                 }
@@ -1443,7 +1443,7 @@ fn main() -> ExitCode {
             index += 1;
         }
         let Some(source) = source else {
-            eprintln!("lynxer: --emit-library requires a source file");
+            eprintln!("{}", config.get("error.emit_requires_source", "lynxer: --emit-library requires a source file"));
             return ExitCode::FAILURE;
         };
         return if emit_library(&source, &extra_inputs, output.as_deref(), runtime.as_deref(), compiler.as_deref(), &config) == 0 {
@@ -1523,8 +1523,8 @@ fn main() -> ExitCode {
     };
     let Some(display) = display else {
         eprintln!(
-            "lynxer: {} requires exactly one file argument",
-            arguments[0]
+            "{}",
+            config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", &arguments[0])
         );
         return ExitCode::FAILURE;
     };
