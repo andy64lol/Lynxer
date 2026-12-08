@@ -134,6 +134,32 @@ fn lsp_json_get_int(json: &str, key: &str) -> Option<i64> {
     num.parse().ok()
 }
 
+fn lsp_word_at(text: &str, line: usize, character: usize) -> String {
+    let Some(line_text) = text.lines().nth(line) else { return String::new(); };
+    let chars: Vec<char> = line_text.chars().collect();
+    if character > chars.len() { return String::new(); }
+    let mut start = character.min(chars.len());
+    let mut end = start;
+    while start > 0 && (chars[start - 1].is_alphanumeric() || chars[start - 1] == '_') { start -= 1; }
+    while end < chars.len() && (chars[end].is_alphanumeric() || chars[end] == '_') { end += 1; }
+    chars[start..end].iter().collect()
+}
+
+fn lsp_find_definition_line(text: &str, name: &str) -> Option<i32> {
+    if name.is_empty() { return None; }
+    for (i, line) in text.lines().enumerate() {
+        let t = line.trim_start();
+        for kw in ["fn", "template", "enum", "struct"] {
+            let prefix = format!("{kw} {name}");
+            if t.starts_with(&prefix) {
+                let next = t[prefix.len()..].chars().next().unwrap_or(' ');
+                if !next.is_alphanumeric() && next != '_' { return Some(i as i32); }
+            }
+        }
+    }
+    None
+}
+
 fn lsp_publish_diagnostics(uri: &str, source_text: &str) {
     let (warnings, result) = parse_source_with_warnings(source_text, std::path::Path::new(uri.trim_start_matches("file://")));
     let mut diags = Vec::new();
@@ -160,7 +186,7 @@ fn lsp_server(_config: &Config) -> i32 {
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
-                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"documentSymbolProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
+                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"documentSymbolProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
             }
             "initialized" => {}
@@ -191,8 +217,51 @@ fn lsp_server(_config: &Config) -> i32 {
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{\"contents\":{{\"kind\":\"plaintext\",\"value\":\"{}\"}}}}}}", id, contents)); }
             }
             "textDocument/definition" => {
-                // Minimal: return null (no symbol index yet).
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id)); }
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                // crude position extraction
+                let pos_idx = msg.find("\"position\"").unwrap_or(0);
+                let pos_slice = &msg[pos_idx..];
+                let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
+                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let name = lsp_word_at(&text, line, character);
+                let result = if let Some(def_line) = lsp_find_definition_line(&text, &name) {
+                    format!("{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}", json_escape(&uri), def_line, def_line)
+                } else {
+                    "null".to_string()
+                };
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+            }
+            "textDocument/references" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let pos_idx = msg.find("\"position\"").unwrap_or(0);
+                let pos_slice = &msg[pos_idx..];
+                let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
+                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let name = lsp_word_at(&text, line, character);
+                let mut refs: Vec<String> = Vec::new();
+                if !name.is_empty() {
+                    for (i, l) in text.lines().enumerate() {
+                        let mut search = l;
+                        let mut offset = 0usize;
+                        while let Some(pos) = search.find(&name) {
+                            let abs = offset + pos;
+                            let before = l.chars().nth(abs.saturating_sub(1)).unwrap_or(' ');
+                            let after = l.chars().nth(abs + name.chars().count()).unwrap_or(' ');
+                            let is_ident_before = before.is_alphanumeric() || before == '_';
+                            let is_ident_after = after.is_alphanumeric() || after == '_';
+                            if !is_ident_before && !is_ident_after {
+                                refs.push(format!("{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}}}}", json_escape(&uri), i, abs, i, abs + name.len()));
+                            }
+                            let advance = pos + name.len();
+                            if advance >= search.len() { break; }
+                            offset += advance;
+                            search = &search[advance..];
+                        }
+                    }
+                }
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, refs.join(","))); }
             }
             "textDocument/completion" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
