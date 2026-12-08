@@ -1271,7 +1271,7 @@ fn main() -> ExitCode {
         match parse_source_from(&source, std::path::Path::new(&display)) {
             Ok(report) => {
                 lynxer_rust::report_optimization();
-                match lynxer_rust::execute_program_debug(&report.program, std::path::Path::new(&display).parent().unwrap_or(std::path::Path::new(".")), breakpoints) {
+                match lynxer_rust::execute_program_debug_with_source(&report.program, std::path::Path::new(&display).parent().unwrap_or(std::path::Path::new(".")), breakpoints, &source) {
                     Ok(()) => return ExitCode::SUCCESS,
                     Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); return ExitCode::FAILURE; }
                 }

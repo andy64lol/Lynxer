@@ -255,9 +255,20 @@ pub fn execute_program_debug(
     source_directory: &std::path::Path,
     breakpoints: std::collections::BTreeSet<i32>,
 ) -> Result<(), Diagnostic> {
+    execute_program_debug_with_source(program, source_directory, breakpoints, "")
+}
+
+/// Run a program in debug mode with source text for listing.
+pub fn execute_program_debug_with_source(
+    program: &ast::Program,
+    source_directory: &std::path::Path,
+    breakpoints: std::collections::BTreeSet<i32>,
+    source: &str,
+) -> Result<(), Diagnostic> {
     let program = maybe_optimized(program);
     let mut interpreter = interp::Interpreter::new(&program).with_source_directory(source_directory);
     interpreter.enable_debug(breakpoints);
+    interpreter.set_debug_source(source);
     interpreter.run()
 }
 

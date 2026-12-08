@@ -111,6 +111,7 @@ pub struct Interpreter<'a> {
     debug_breakpoints: std::collections::BTreeSet<i32>,
     debug_step: bool,
     debug_next_depth: Option<usize>,
+    debug_source: Vec<String>,
     program_frames: Vec<HashMap<String, Variable>>,
     in_module_call: usize,
     suspended_modules: Vec<(String, Module)>,
@@ -252,6 +253,7 @@ impl<'a> Interpreter<'a> {
             debug_breakpoints: std::collections::BTreeSet::new(),
             debug_step: false,
             debug_next_depth: None,
+            debug_source: Vec::new(),
             program_frames: Vec::new(),
             in_module_call: 0,
             suspended_modules: Vec::new(),
@@ -552,6 +554,10 @@ impl<'a> Interpreter<'a> {
         self.debug_next_depth = None;
     }
 
+    pub fn set_debug_source(&mut self, source: &str) {
+        self.debug_source = source.lines().map(|s| s.to_string()).collect();
+    }
+
     fn debug_pause(&mut self, line: i32, column: i32) {
         if !self.debug_mode { return; }
         let at_break = line > 0 && self.debug_breakpoints.contains(&line);
@@ -560,6 +566,11 @@ impl<'a> Interpreter<'a> {
         self.debug_step = false;
         self.debug_next_depth = None;
         eprintln!("(debug) stopped at line {line}:{column}");
+        if line > 0 {
+            if let Some(src) = self.debug_source.get((line - 1) as usize) {
+                eprintln!("> {line}: {src}");
+            }
+        }
         loop {
             use std::io::Write;
             eprint!("(dbg) ");
@@ -572,15 +583,13 @@ impl<'a> Interpreter<'a> {
                 ["c"] | ["continue"] => { return; }
                 ["s"] | ["step"] => { self.debug_step = true; return; }
                 ["n"] | ["next"] => { self.debug_next_depth = Some(self.frames.len()); return; }
+                ["out"] | ["finish"] => { let d = self.frames.len().saturating_sub(1); self.debug_next_depth = Some(d); return; }
                 ["bt"] | ["backtrace"] | ["where"] => {
-                    for (i, _frame) in self.frames.iter().enumerate() {
-                        eprintln!("  frame {i}");
-                    }
-                    if let Some(frame) = self.frames.last() {
-                        eprintln!("  (current frame has {} local(s))", frame.len());
+                    for (i, frame) in self.frames.iter().enumerate() {
+                        eprintln!("  frame {i} ({} local(s))", frame.len());
                     }
                 }
-                ["locals"] | ["vars"] => {
+                ["locals"] | ["vars"] | ["info", "locals"] => {
                     if let Some(frame) = self.frames.last() {
                         let mut names: Vec<_> = frame.keys().cloned().collect();
                         names.sort();
@@ -589,6 +598,15 @@ impl<'a> Interpreter<'a> {
                                 eprintln!("  {}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
                             }
                         }
+                    }
+                }
+                ["l"] | ["list"] => {
+                    let center = if line > 0 { line as usize } else { 1usize };
+                    let start = center.saturating_sub(3);
+                    let end = (center + 3).min(self.debug_source.len());
+                    for i in start..end {
+                        let mark = if (i as i32 + 1) == line { ">" } else { " " };
+                        eprintln!("{mark} {:>4}: {}", i + 1, self.debug_source[i]);
                     }
                 }
                 ["p", name] | ["print", name] => {
@@ -603,7 +621,7 @@ impl<'a> Interpreter<'a> {
                     if !found { eprintln!("no local named '{name}'"); }
                 }
                 ["break", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.insert(n); eprintln!("breakpoint set at {n}"); } }
-                ["delete", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.remove(&n); eprintln!("breakpoint removed at {n}"); } }
+                ["delete", n] | ["clear", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.remove(&n); eprintln!("breakpoint removed at {n}"); } }
                 ["breaks"] => { for b in &self.debug_breakpoints { eprintln!("  {b}"); } }
                 ["q"] | ["quit"] | ["exit"] => { self.debug_mode = false; std::process::exit(0); }
                 ["help"] | ["?"] => {
@@ -611,9 +629,11 @@ impl<'a> Interpreter<'a> {
                     eprintln!("  c/continue         continue execution");
                     eprintln!("  s/step             step to next statement");
                     eprintln!("  n/next             step over calls");
+                    eprintln!("  out/finish         run until current frame returns");
                     eprintln!("  bt/backtrace/where show frames");
                     eprintln!("  locals/vars        show locals in current frame");
                     eprintln!("  p/print <name>     print a local variable");
+                    eprintln!("  l/list             show source around current line");
                     eprintln!("  break <line>       set breakpoint");
                     eprintln!("  delete <line>      remove breakpoint");
                     eprintln!("  breaks             list breakpoints");

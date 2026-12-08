@@ -406,8 +406,10 @@ are not currently captured by the fixture harness (or are by-design):
       coverage across statement/expression forms, parity tests). Rust now folds
       across all statement kinds and more expression forms, and prunes dead
       `while false`; still missing full C++ pass structure/propagation/DCE.
-- [ ] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
+- [~] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
       supports it, better breakpoint/source mapping, stable behavior tests).
+      Added `list`/source display, `out`/`finish`, `info locals`, `clear` alias,
+      and debug source plumbing; still missing expr eval/watchpoints/full C++ UX.
 - [ ] Full `--lsp` parity (references/rename/document symbols/workspace features
       as applicable, richer completion/hover, robust incremental sync/framing).
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
