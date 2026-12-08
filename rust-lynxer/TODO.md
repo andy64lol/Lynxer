@@ -29,11 +29,13 @@ cargo run -- --ast <file>      # port tooling: syntax tree
 | Diagnostics | `src/error.rs` | Same message → code mapping, `LE###` table read from `lynxer/errorcodes.txt`, `help:` tips |
 | CLI | `src/main.rs` | Subset of the C++ shell |
 
-Parity is enforced by `parity.py`: 87 of the 104 `.expected` fixtures are
-byte-identical (stdout, stderr and exit status) against `lynxer/lynxer`; the
-remaining 17 are listed in `allowlist.json`. A fixture that starts passing is
-reported so its entry can be removed, and an unlisted failure fails the
-harness. Run `make checkRustLynxer` to build both interpreters and run it.
+Parity is enforced by `parity.py`: the `.expected` fixtures are compared
+byte-for-byte (stdout, stderr and exit status) against `lynxer/lynxer`.
+`allowlist.json` is for known divergences only (currently empty). A fixture
+that starts passing is reported so its entry can be removed, and an unlisted
+failure fails the harness. Arch-specific wrong-arch syscall fixtures are
+handled automatically by the harness. Run `make checkRustLynxer` to build both
+interpreters and run it.
 
 ## What runs today
 
@@ -293,17 +295,24 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] Linter (`lint.cpp`): unused variables/parameters, unreachable code,
       type mismatch hints, conversion warnings
 - [x] Formatter (`formatter.cpp`): canonical layout, idempotence, one-line mode
-- [x] Optimizer: integrate `lynxer/rust/optimizer` (it only folds literals
+- [~] Optimizer: integrate `lynxer/rust/optimizer` (it only folds literals
       today); the full pass must stay semantically neutral
-      (wired into Rust execution path with `--no-opt`/`LYNXER_OPT_REPORT`; pass
-      is currently a safe no-op placeholder pending full AST fold port)
-- [x] Debugger: breakpoints, step, frames, locals
+      (wired into Rust execution path with `--no-opt`/`LYNXER_OPT_REPORT`; Rust
+      now has a conservative constant-fold + dead-`if` pruning pass. Still not
+      full C++ optimizer parity: no full AST walk over all statement/expression
+      forms, no DCE beyond obvious dead `if` branches, no C++ optimizer-pass
+      structure/diagnostic parity).
+- [~] Debugger: breakpoints, step, frames, locals
       (`--debug <file> [--break <line>]` starts an interactive debugger with
       step/next/continue/backtrace/locals/break commands; line-level breakpoint
-      metadata is still limited by statement line coverage)
-- [x] LSP: diagnostics, completion, hover, definition, references
+      metadata is still limited by statement line coverage). Missing full C++
+      debugger parity (richer command set/UX, expression eval/watchpoints where
+      supported, fuller source/stack navigation, parity-tested behavior).
+- [~] LSP: diagnostics, completion, hover, definition, references
       (minimal `--lsp` stdio server: initialize/shutdown, didOpen/didChange/didSave
-      diagnostics, hover, completion, definition response)
+      diagnostics, hover, definition, completion). Missing full C++ LSP parity
+      (references/rename/symbols as applicable, richer completion/hover context,
+      incremental sync/robust framing edge cases, workspace behavior).
 - [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
 - [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
@@ -367,21 +376,45 @@ behavior (or by proving a divergence is intentional and documented).
 - [x] Remove stale allowlist entries as fixtures pass and keep parity green
       (allowlist is now empty: 104 identical, 0 known-different, 0 unexpected)
 
-## Known divergences
+## Known divergences / intentional limitations
 
-These are deliberate until the corresponding item lands; none of them silently
-change the meaning of a program the port accepts. The current fixture-level
-list is `allowlist.json` (see the file for the current count). The broad
-categories are:
+Fixture-level parity is currently clean (`allowlist.json` is empty). The items
+below are remaining limitations or intentional implementation differences that
+are not currently captured by the fixture harness (or are by-design):
 
-- `stdlib_graphics.lynx` still differs (headless graphics/game output ordering/values).
 - Real host page protection is not applied to Vec-backed managed allocations;
   `memoryProtect` modes are enforced at the managed-access layer instead.
 - Cooperative threads use deterministic interpreter-lock scheduling: callbacks
-  run at a join/await point rather than on a concurrently executing OS thread.
-- `exceptionInfo()` always names the program `<program>`; module-attributed
-  errors will carry their source once diagnostics are attributed.
-- `program_args` differs: the port sees argv including the interpreter path,
-  while the C++ build strips it.
-- The library API (`execute_source`) always uses process stdin/stdout; an
-  output sink for embedding/tests is part of the embedding work.
+  run at a join/await point rather than on a concurrently executing OS thread
+  (not preemptive OS-thread parity).
+- Native `--compile` produces a real native executable, but it links dynamically
+  against `liblynxer_rust` (runtime library dependency). C++/packaging parity
+  for fully self-contained distribution is not finished.
+- The library API (`execute_source`/embedding helpers) always uses process
+  stdin/stdout; an output/input sink for embedding/tests is not implemented.
+- `--debug` and `--lsp` are minimal functional implementations, not full C++
+  feature/behavior parity.
+- The optimizer is a conservative constant-fold + dead-`if` pruning pass, not
+  full C++ optimizer parity.
+
+## Missing features / remaining work
+
+- [ ] Full optimizer parity with C++ (broader AST fold/propagation, dead-code
+      elimination beyond obvious dead `if` branches, semantics-preserving
+      coverage across statement/expression forms, parity tests).
+- [ ] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
+      supports it, better breakpoint/source mapping, stable behavior tests).
+- [ ] Full `--lsp` parity (references/rename/document symbols/workspace features
+      as applicable, richer completion/hover, robust incremental sync/framing).
+- [ ] Native `--compile` packaging/runtime parity (reduce runtime deps, static or
+      bundled runtime strategy, Windows packaging/runtime behavior parity).
+- [ ] Full config/message parity for every remaining Rust-only literal CLI/error
+      message through `lynxer.config`.
+- [ ] Signal/interrupt parity with C++ (Ctrl+C/exit behavior across platforms).
+- [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
+- [ ] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
+      Setup, Homebrew/Scoop manifests, artifact naming/install layout).
+- [ ] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
+      tests/hosts embedding `lynxer-rust`.
+- [ ] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
+      differential runs on real programs, platform-specific fixture coverage).
