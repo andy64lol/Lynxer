@@ -926,18 +926,45 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     if let Some(err) = err { eprintln!("lynxer: compile failed: {err}"); return 1; }
     let archive = ProgramArchive { main_path: main.clone(), main_source: source, modules };
     let body = make_bundle_payload(&archive);
-    let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("lynxer: cannot locate current executable: {e}"); return 1; } };
-    let mut bytes = match std::fs::read(&exe) { Ok(b)=>b, Err(e)=>{ eprintln!("lynxer: cannot read current executable: {e}"); return 1; } };
-    append_bundle_trailer(&mut bytes, &body);
     let out = output_name.unwrap_or_else(|| std::path::Path::new(main).file_stem().and_then(|s| s.to_str()).unwrap_or("a.out").to_string());
-    if let Err(e) = std::fs::write(&out, &bytes) { eprintln!("lynxer: cannot write '{out}': {e}"); return 1; }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o755));
+
+    let temp_dir = std::env::temp_dir().join(format!("lynxer-compile-{}", std::process::id()));
+    if let Err(error) = std::fs::create_dir_all(&temp_dir) {
+        eprintln!("lynxer: compile failed: {error}");
+        return 1;
     }
-    println!("Compiled {main} -> {out}");
-    0
+    let cpp_path = temp_dir.join("lynxer_main.cpp");
+    // embed archive bytes as C array
+    let mut shim = String::new();
+    shim.push_str("#include <stdint.h>\n#include <stddef.h>\nextern \"C\" int lynxer_run_embedded_archive(const uint8_t* data, size_t len);\nstatic const uint8_t LYNXER_ARCHIVE[] = {");
+    for (i,b) in body.iter().enumerate() { if i % 16 == 0 { shim.push_str("\n  "); } shim.push_str(&format!("{b},")); }
+    shim.push_str("\n};\nint main(void){ return lynxer_run_embedded_archive(LYNXER_ARCHIVE, (size_t)sizeof(LYNXER_ARCHIVE)); }\n");
+    if let Err(error) = std::fs::write(&cpp_path, shim) {
+        eprintln!("lynxer: compile failed: {error}");
+        return 1;
+    }
+    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| std::path::PathBuf::from("."));
+    let runtime_path = find_runtime(None, &exe_dir);
+    let Some(runtime_path) = runtime_path else {
+        eprintln!("lynxer: compile failed: cannot find {}; build Rust Lynxer first", runtime_library_name());
+        return 1;
+    };
+    let mut command = std::process::Command::new("c++");
+    command.arg("-std=c++17").arg("-O2").arg(&cpp_path).arg("-o").arg(&out).arg(&runtime_path);
+    if let Some(dir) = runtime_path.parent() {
+        command.arg(format!("-Wl,-rpath,{}", dir.display()));
+        command.arg(format!("-Wl,-rpath,$ORIGIN"));
+    }
+    match command.status() {
+        Ok(status) if status.success() => {
+            let _ = std::fs::remove_file(&cpp_path);
+            let _ = std::fs::remove_dir(&temp_dir);
+            println!("Compiled {main} -> {out}");
+            0
+        }
+        Ok(_) => { eprintln!("lynxer: compile failed: compiler invocation failed"); 1 }
+        Err(error) => { eprintln!("lynxer: compile failed: {error}"); 1 }
+    }
 }
 
 fn init_project(name: Option<&str>, _config: &Config) -> i32 {

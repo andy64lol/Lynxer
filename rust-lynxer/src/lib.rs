@@ -335,7 +335,29 @@ fn read_blob(data: &[u8], position: &mut usize) -> Option<String> {
     String::from_utf8(bytes.to_vec()).ok()
 }
 
-fn read_archive(data: &[u8]) -> Option<(String, String)> {
+fn read_blob_bytes(data: &[u8], position: &mut usize) -> Option<Vec<u8>> {
+    let size = read_u64(data, position)? as usize;
+    let end = position.checked_add(size)?;
+    let bytes = data.get(*position..end)?.to_vec();
+    *position = end;
+    Some(bytes)
+}
+
+#[derive(Clone)]
+struct EmbeddedModule {
+    name: String,
+    source: String,
+    library: Vec<u8>,
+    asset: Vec<u8>,
+}
+
+struct EmbeddedArchive {
+    main_path: String,
+    main_source: String,
+    modules: Vec<EmbeddedModule>,
+}
+
+fn read_archive_full(data: &[u8]) -> Option<EmbeddedArchive> {
     let mut position = 0;
     if read_u64(data, &mut position)? != 2 {
         return None;
@@ -343,17 +365,20 @@ fn read_archive(data: &[u8]) -> Option<(String, String)> {
     let main_path = read_blob(data, &mut position)?;
     let main_source = read_blob(data, &mut position)?;
     let count = read_u64(data, &mut position)? as usize;
+    let mut modules = Vec::new();
     for _ in 0..count {
-        let _name = read_blob(data, &mut position)?;
-        let _source = read_blob(data, &mut position)?;
-        let library_size = read_u64(data, &mut position)? as usize;
-        let end = position.checked_add(library_size)?;
-        position = end;
-        let asset_size = read_u64(data, &mut position)? as usize;
-        let end = position.checked_add(asset_size)?;
-        position = end;
+        let name = read_blob(data, &mut position)?;
+        let source = read_blob(data, &mut position)?;
+        let library = read_blob_bytes(data, &mut position)?;
+        let asset = read_blob_bytes(data, &mut position)?;
+        modules.push(EmbeddedModule { name, source, library, asset });
     }
-    (position == data.len()).then_some((main_path, main_source))
+    (position == data.len()).then_some(EmbeddedArchive { main_path, main_source, modules })
+}
+
+fn read_archive(data: &[u8]) -> Option<(String, String)> {
+    let archive = read_archive_full(data)?;
+    Some((archive.main_path, archive.main_source))
 }
 
 #[no_mangle]
@@ -603,6 +628,47 @@ pub extern "C" fn lynxer_embed_call(
 #[no_mangle]
 pub extern "C" fn lynxer_embed_last_error() -> *const c_char {
     EMBED_LAST_ERROR.with(|slot| slot.borrow().as_ptr())
+}
+
+/// Run a compiled/embedded Lynxer archive (C ABI). Returns 0 on success.
+#[no_mangle]
+pub extern "C" fn lynxer_run_embedded_archive(data: *const u8, len: usize) -> c_int {
+    if data.is_null() || len == 0 {
+        set_embed_error("lynxer_run_embedded_archive: empty archive");
+        return 1;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(data, len) };
+    let Some(archive) = read_archive_full(bytes) else {
+        set_embed_error("not a bundled lynxer executable");
+        return 1;
+    };
+    let temp = std::env::temp_dir().join(format!("lynxer-compiled-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&temp);
+    for module in &archive.modules {
+        let out = temp.join(&module.name);
+        if let Some(parent) = out.parent() { let _ = std::fs::create_dir_all(parent); }
+        if !module.library.is_empty() {
+            let _ = std::fs::write(&out, &module.library);
+        } else if !module.asset.is_empty() {
+            let _ = std::fs::write(&out, &module.asset);
+        } else {
+            let _ = std::fs::write(&out, &module.source);
+        }
+    }
+    let main_path_buf = temp.join(std::path::Path::new(&archive.main_path).file_name().unwrap_or_else(|| std::ffi::OsStr::new("main.lynx")));
+    let _ = std::fs::write(&main_path_buf, &archive.main_source);
+    interp::set_program_args(vec![main_path_buf.display().to_string()]);
+    let main_source = &archive.main_source;
+    match parse_source_from(main_source, &main_path_buf) {
+        Ok(report) => {
+            let dir = main_path_buf.parent().unwrap_or(std::path::Path::new(".")).to_path_buf();
+            match execute_program_from(&report.program, &dir) {
+                Ok(()) => { let _ = std::fs::remove_dir_all(&temp); 0 }
+                Err(error) => { eprintln!("{}", render_error(&main_path_buf.display().to_string(), main_source, &error)); let _ = std::fs::remove_dir_all(&temp); 1 }
+            }
+        }
+        Err(error) => { eprintln!("{}", render_error(&main_path_buf.display().to_string(), main_source, &error)); let _ = std::fs::remove_dir_all(&temp); 1 }
+    }
 }
 
 #[no_mangle]
