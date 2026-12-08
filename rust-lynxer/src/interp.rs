@@ -566,17 +566,21 @@ impl<'a> Interpreter<'a> {
             let _ = std::io::stderr().flush();
             let mut input = String::new();
             if std::io::stdin().read_line(&mut input).is_err() { self.debug_mode = false; return; }
-            let parts: Vec<&str> = input.trim().split_whitespace().collect();
+            let trimmed = input.trim();
+            let parts: Vec<&str> = trimmed.split_whitespace().collect();
             match parts.as_slice() {
                 ["c"] | ["continue"] => { return; }
                 ["s"] | ["step"] => { self.debug_step = true; return; }
                 ["n"] | ["next"] => { self.debug_next_depth = Some(self.frames.len()); return; }
-                ["bt"] | ["backtrace"] => {
+                ["bt"] | ["backtrace"] | ["where"] => {
                     for (i, _frame) in self.frames.iter().enumerate() {
                         eprintln!("  frame {i}");
                     }
+                    if let Some(frame) = self.frames.last() {
+                        eprintln!("  (current frame has {} local(s))", frame.len());
+                    }
                 }
-                ["locals"] => {
+                ["locals"] | ["vars"] => {
                     if let Some(frame) = self.frames.last() {
                         let mut names: Vec<_> = frame.keys().cloned().collect();
                         names.sort();
@@ -587,20 +591,43 @@ impl<'a> Interpreter<'a> {
                         }
                     }
                 }
+                ["p", name] | ["print", name] => {
+                    let mut found = false;
+                    for frame in self.frames.iter().rev() {
+                        if let Some(var) = frame.get(*name) {
+                            eprintln!("{}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
+                            found = true;
+                            break;
+                        }
+                    }
+                    if !found { eprintln!("no local named '{name}'"); }
+                }
                 ["break", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.insert(n); eprintln!("breakpoint set at {n}"); } }
+                ["delete", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.remove(&n); eprintln!("breakpoint removed at {n}"); } }
                 ["breaks"] => { for b in &self.debug_breakpoints { eprintln!("  {b}"); } }
-                ["q"] | ["quit"] => { self.debug_mode = false; std::process::exit(0); }
-                ["help"] => { eprintln!("commands: c/continue, s/step, n/next, bt, locals, break <line>, breaks, q/quit"); }
+                ["q"] | ["quit"] | ["exit"] => { self.debug_mode = false; std::process::exit(0); }
+                ["help"] | ["?"] => {
+                    eprintln!("commands:");
+                    eprintln!("  c/continue         continue execution");
+                    eprintln!("  s/step             step to next statement");
+                    eprintln!("  n/next             step over calls");
+                    eprintln!("  bt/backtrace/where show frames");
+                    eprintln!("  locals/vars        show locals in current frame");
+                    eprintln!("  p/print <name>     print a local variable");
+                    eprintln!("  break <line>       set breakpoint");
+                    eprintln!("  delete <line>      remove breakpoint");
+                    eprintln!("  breaks             list breakpoints");
+                    eprintln!("  q/quit             exit debugger");
+                }
                 [] => {}
-                _ => { eprintln!("unknown debug command; try 'help'"); }
+                _ => { eprintln!("unknown debug command '{trimmed}'; try 'help'"); }
             }
         }
     }
 
     fn execute_statement(&mut self, statement: &Statement) -> Result<Flow, Diagnostic> {
-        if self.debug_mode {
-            let line = 0i32; // line metadata not carried on all statements
-            if line > 0 { self.debug_pause(line, 0); }
+        if self.debug_mode && statement.line > 0 {
+            self.debug_pause(statement.line, statement.column);
         }
         let (line, column) = (statement.line, statement.column);
         match &statement.kind {

@@ -23,4 +23,4 @@ path = "src/main.rs"
 [lib]
 name = "lynxer_rust"
 path = "src/lib.rs"
-crate-type = ["rlib", "cdylib"]
+crate-type = ["rlib", "cdylib", "staticlib"]

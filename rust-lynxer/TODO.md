@@ -304,15 +304,15 @@ handles are also implemented. The managed `sound*` family bridges to
       structure/diagnostic parity).
 - [~] Debugger: breakpoints, step, frames, locals
       (`--debug <file> [--break <line>]` starts an interactive debugger with
-      step/next/continue/backtrace/locals/break commands; line-level breakpoint
-      metadata is still limited by statement line coverage). Missing full C++
-      debugger parity (richer command set/UX, expression eval/watchpoints where
-      supported, fuller source/stack navigation, parity-tested behavior).
+      step/next/continue/backtrace/locals/break/delete/print/help commands;
+      pauses on statement lines when stepping/breakpoints hit). Missing full C++
+      debugger parity (expression eval/watchpoints where supported, richer source
+      listing/stack navigation, parity-tested behavior).
 - [~] LSP: diagnostics, completion, hover, definition, references
       (minimal `--lsp` stdio server: initialize/shutdown, didOpen/didChange/didSave
-      diagnostics, hover, definition, completion). Missing full C++ LSP parity
-      (references/rename/symbols as applicable, richer completion/hover context,
-      incremental sync/robust framing edge cases, workspace behavior).
+      diagnostics, hover, definition, completion, document symbols). Missing full
+      C++ LSP parity (references/rename/workspace symbols as applicable, richer
+      completion/hover context, incremental sync/robust framing edge cases).
 - [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
 - [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
@@ -387,9 +387,11 @@ are not currently captured by the fixture harness (or are by-design):
 - Cooperative threads use deterministic interpreter-lock scheduling: callbacks
   run at a join/await point rather than on a concurrently executing OS thread
   (not preemptive OS-thread parity).
-- Native `--compile` produces a real native executable, but it links dynamically
-  against `liblynxer_rust` (runtime library dependency). C++/packaging parity
-  for fully self-contained distribution is not finished.
+- Native `--compile` produces a real native executable, but by default links
+  dynamically against `liblynxer_rust` (runtime library dependency). Static
+  `liblynxer_rust.a` is also built (`rlib+cdylib+staticlib`) but static linking
+  requires system deps (e.g. libffi) to be provided manually; packaging/self-contained
+  distribution parity is not finished.
 - The library API (`execute_source`/embedding helpers) always uses process
   stdin/stdout; an output/input sink for embedding/tests is not implemented.
 - `--debug` and `--lsp` are minimal functional implementations, not full C++
@@ -407,7 +409,8 @@ are not currently captured by the fixture harness (or are by-design):
 - [ ] Full `--lsp` parity (references/rename/document symbols/workspace features
       as applicable, richer completion/hover, robust incremental sync/framing).
 - [ ] Native `--compile` packaging/runtime parity (reduce runtime deps, static or
-      bundled runtime strategy, Windows packaging/runtime behavior parity).
+      bundled runtime strategy, Windows packaging/runtime behavior parity; staticlib
+      artifact exists but full static link needs system-dep handling).
 - [ ] Full config/message parity for every remaining Rust-only literal CLI/error
       message through `lynxer.config`.
 - [ ] Signal/interrupt parity with C++ (Ctrl+C/exit behavior across platforms).

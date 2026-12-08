@@ -160,7 +160,7 @@ fn lsp_server(_config: &Config) -> i32 {
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
-                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
+                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"documentSymbolProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
             }
             "initialized" => {}
@@ -195,9 +195,42 @@ fn lsp_server(_config: &Config) -> i32 {
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id)); }
             }
             "textDocument/completion" => {
-                let items = ["print","println","printlnf","readInput","length","str","int","float","typeOf","returnType","append","push","pop","range","map","filter","keys","values","assert","exit"];
-                let list: Vec<String> = items.iter().map(|k| format!("{{\"label\":\"{}\",\"kind\":3}}", k)).collect();
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, list.join(","))); }
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let mut items: Vec<String> = ["print","println","printlnf","readInput","length","str","int","float","typeOf","returnType","append","push","pop","range","map","filter","keys","values","assert","exit"]
+                    .iter().map(|k| format!("{{\"label\":\"{}\",\"kind\":3}}", k)).collect();
+                if let Ok(report) = parse_source_with_warnings(&text, std::path::Path::new(uri.trim_start_matches("file://"))).1 {
+                    for name in report.program.functions.keys() {
+                        items.push(format!("{{\"label\":\"{}\",\"kind\":3}}", json_escape(name)));
+                    }
+                    for name in report.program.templates.keys() {
+                        items.push(format!("{{\"label\":\"{}\",\"kind\":7}}", json_escape(name)));
+                    }
+                    for name in report.program.enums.keys() {
+                        items.push(format!("{{\"label\":\"{}\",\"kind\":13}}", json_escape(name)));
+                    }
+                }
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, items.join(","))); }
+            }
+            "textDocument/documentSymbol" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let mut symbols: Vec<String> = Vec::new();
+                if let Ok(report) = parse_source_with_warnings(&text, std::path::Path::new(uri.trim_start_matches("file://"))).1 {
+                    for (name, func) in &report.program.functions {
+                        let line = func.statements.first().map(|s| (s.line - 1).max(0)).unwrap_or(0);
+                        symbols.push(format!("{{\"name\":\"{}\",\"kind\":12,\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), json_escape(&uri), line, line));
+                    }
+                    for (name, t) in &report.program.templates {
+                        let line = t.methods.first().and_then(|m| m.statements.first()).map(|s| (s.line - 1).max(0)).unwrap_or(0);
+                        symbols.push(format!("{{\"name\":\"{}\",\"kind\":5,\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), json_escape(&uri), line, line));
+                    }
+                    for (name, _e) in &report.program.enums {
+                        let line = 0i32;
+                        symbols.push(format!("{{\"name\":\"{}\",\"kind\":10,\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), json_escape(&uri), line, line));
+                    }
+                }
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, symbols.join(","))); }
             }
             _ => {
                 if let Some(id) = id {
@@ -497,7 +530,15 @@ fn runtime_library_name() -> &'static str {
     if cfg!(windows) { "lynxer_rust.dll" } else { "liblynxer_rust.so" }
 }
 
+fn runtime_static_library_name() -> &'static str {
+    if cfg!(windows) { "lynxer_rust.lib" } else { "liblynxer_rust.a" }
+}
+
 fn find_runtime(runtime: Option<&str>, exe_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    find_runtime_named(runtime, exe_dir, runtime_library_name())
+}
+
+fn find_runtime_prefer_static(runtime: Option<&str>, exe_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     if let Some(runtime) = runtime {
         let path = std::path::PathBuf::from(runtime);
         if path.exists() {
@@ -505,7 +546,31 @@ fn find_runtime(runtime: Option<&str>, exe_dir: &std::path::Path) -> Option<std:
         }
         return None;
     }
-    let name = runtime_library_name();
+    let static_name = runtime_static_library_name();
+    let shared_name = runtime_library_name();
+    let candidates = [
+        exe_dir.join(static_name),
+        exe_dir.join("../lib").join(static_name),
+        exe_dir.join("../lib/lynxer").join(static_name),
+        std::path::PathBuf::from("rust-lynxer/target/release").join(static_name),
+        std::path::PathBuf::from("target/release").join(static_name),
+        exe_dir.join(shared_name),
+        exe_dir.join("../lib").join(shared_name),
+        exe_dir.join("../lib/lynxer").join(shared_name),
+        std::path::PathBuf::from("rust-lynxer/target/release").join(shared_name),
+        std::path::PathBuf::from("target/release").join(shared_name),
+    ];
+    candidates.into_iter().find(|path| path.exists())
+}
+
+fn find_runtime_named(runtime: Option<&str>, exe_dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+    if let Some(runtime) = runtime {
+        let path = std::path::PathBuf::from(runtime);
+        if path.exists() {
+            return Some(path);
+        }
+        return None;
+    }
     let candidates = [
         exe_dir.join(name),
         exe_dir.join("../lib").join(name),
@@ -951,7 +1016,13 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     };
     let mut command = std::process::Command::new("c++");
     command.arg("-std=c++17").arg("-O2").arg(&cpp_path).arg("-o").arg(&out).arg(&runtime_path);
-    if let Some(dir) = runtime_path.parent() {
+    let is_static = runtime_path.extension().and_then(|s| s.to_str()) == Some("a") || runtime_path.extension().and_then(|s| s.to_str()) == Some("lib");
+    if is_static {
+        #[cfg(not(windows))]
+        {
+            command.arg("-ldl").arg("-lpthread").arg("-lm").arg("-lffi");
+        }
+    } else if let Some(dir) = runtime_path.parent() {
         command.arg(format!("-Wl,-rpath,{}", dir.display()));
         command.arg(format!("-Wl,-rpath,$ORIGIN"));
     }
