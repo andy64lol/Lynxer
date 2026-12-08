@@ -4,7 +4,78 @@
 //! working directory, a `modules/<name>/` project module (with a `module.toml`
 //! entry or `index.lynx`/`main.lynx`), and the standard library.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+/// Source modules carried by a compiled/embedded archive. The reference
+/// interpreter registers them in memory (`setEmbeddedModuleSources`) so
+/// `import` resolves them by the name written in the program, independent of
+/// where the archive's main file happens to live. Keep the same shape here.
+static EMBEDDED_SOURCES: Mutex<Option<BTreeMap<String, String>>> = Mutex::new(None);
+static EMBEDDED_LIBRARIES: Mutex<Option<BTreeMap<String, PathBuf>>> = Mutex::new(None);
+
+pub fn set_embedded_sources(sources: BTreeMap<String, String>) {
+    if let Ok(mut slot) = EMBEDDED_SOURCES.lock() {
+        *slot = Some(sources);
+    }
+}
+
+pub fn set_embedded_libraries(libraries: BTreeMap<String, PathBuf>) {
+    if let Ok(mut slot) = EMBEDDED_LIBRARIES.lock() {
+        *slot = Some(libraries);
+    }
+}
+
+/// The name variants `import("name")` may use for an embedded module: the
+/// requested spelling, its file name, and the `.lynx`/stem pair. Mirrors the
+/// alias registration in C++ `runCompiledPayload`.
+fn embedded_source_keys(requested: &str) -> Vec<String> {
+    let bare = Path::new(requested)
+        .file_name()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| requested.to_string());
+    let mut keys = vec![requested.to_string()];
+    if bare != requested {
+        keys.push(bare.clone());
+    }
+    if let Some(stem) = bare.strip_suffix(".lynx") {
+        keys.push(stem.to_string());
+    } else {
+        keys.push(format!("{bare}.lynx"));
+    }
+    keys
+}
+
+fn embedded_source_lookup(requested: &str) -> Option<String> {
+    let guard = EMBEDDED_SOURCES.lock().ok()?;
+    let sources = guard.as_ref()?;
+    for key in embedded_source_keys(requested) {
+        if let Some(source) = sources.get(&key) {
+            return Some(source.clone());
+        }
+    }
+    None
+}
+
+/// Read a source module, preferring the in-memory archive registry.
+pub fn read_source(path: &Path) -> std::io::Result<String> {
+    if let Some(source) = embedded_source_lookup(&path.to_string_lossy()) {
+        return Ok(source);
+    }
+    std::fs::read_to_string(path)
+}
+
+fn embedded_library_lookup(requested: &str) -> Option<PathBuf> {
+    let guard = EMBEDDED_LIBRARIES.lock().ok()?;
+    let libraries = guard.as_ref()?;
+    for key in embedded_source_keys(requested) {
+        if let Some(path) = libraries.get(&key) {
+            return Some(path.clone());
+        }
+    }
+    None
+}
 
 /// The namespace name derived from a source or shared-library path, with the
 /// suffix removed. Matches `moduleNameFromPath` in `lynxer/native_name.hpp`.
@@ -74,6 +145,10 @@ fn module_manifest_entry(directory: &Path) -> Option<String> {
 
 /// Resolve a module reference to a readable file.
 pub fn resolve_module_path(source_directory: &Path, requested: &str) -> Option<PathBuf> {
+    // Compiled/embedded archives carry their modules in memory.
+    if embedded_source_lookup(requested).is_some() {
+        return Some(PathBuf::from(requested));
+    }
     let names = candidate_names(requested);
 
     for name in &names {
@@ -133,16 +208,7 @@ pub fn resolve_module_path(source_directory: &Path, requested: &str) -> Option<P
     }
 
     // Standard library: project layout first, then installed layout.
-    let stdlib_roots = [
-        PathBuf::from("stdlib"),
-        PathBuf::from("lynxer/stdlib"),
-        PathBuf::from("rust-lynxer/src/stdlibs"),
-        PathBuf::from("../lynxer/stdlib"),
-        PathBuf::from("../rust-lynxer/src/stdlibs"),
-        PathBuf::from("../../lynxer/stdlib"),
-        PathBuf::from("../../rust-lynxer/src/stdlibs"),
-    ];
-    for root in stdlib_roots {
+    for root in stdlib_roots() {
         for name in &names {
             let file = Path::new(name)
                 .file_name()
@@ -154,28 +220,70 @@ pub fn resolve_module_path(source_directory: &Path, requested: &str) -> Option<P
             }
         }
     }
-    // Installed next to the executable (POSIX symlink / Windows copy layout).
+    None
+}
+
+/// Standard-library search roots: the source tree layouts (working directory
+/// and its parents), the installed layouts next to the executable, and the
+/// development tree above a `target/<profile>` build directory.
+fn stdlib_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    let mut add = |path: PathBuf| {
+        if !roots.contains(&path) {
+            roots.push(path);
+        }
+    };
+    for prefix in ["", "../", "../../"] {
+        add(PathBuf::from(format!("{prefix}stdlib")));
+        add(PathBuf::from(format!("{prefix}lynxer/stdlib")));
+        add(PathBuf::from(format!("{prefix}rust-lynxer/src/stdlibs")));
+    }
     if let Ok(executable) = std::env::current_exe() {
         if let Some(parent) = executable.parent() {
-            for root in [parent.join("stdlib"), parent.join("lib/lynxer/stdlib")] {
-                for name in &names {
-                    let file = Path::new(name)
-                        .file_name()
-                        .map(PathBuf::from)
-                        .unwrap_or_else(|| PathBuf::from(name));
-                    let candidate = root.join(file);
-                    if candidate.is_file() {
-                        return Some(candidate);
-                    }
-                }
+            add(parent.join("stdlib"));
+            add(parent.join("lib/lynxer/stdlib"));
+            // `rust-lynxer/target/<profile>/lynxer-rust` in the source tree.
+            let mut ancestor = Some(parent);
+            for _ in 0..4 {
+                let Some(directory) = ancestor else { break };
+                add(directory.join("lynxer/stdlib"));
+                add(directory.join("rust-lynxer/src/stdlibs"));
+                ancestor = directory.parent();
             }
         }
     }
-    None
+    roots
+}
+
+/// Import paths named by `import(...)`, `importAs(...)` and `importAll(...)`.
+///
+/// Mirrors `collectImports` in `lynxer/ast.cpp`: the compiled-archive collector
+/// needs the requested module names, not the parsed import statements. A token
+/// scan is enough because the three forms all take a literal string first.
+pub fn collect_import_paths(source: &str) -> Result<Vec<String>, crate::error::Diagnostic> {
+    let tokens = lynxer_lexer::Lexer::new(source)
+        .scan()
+        .map_err(|error| crate::error::Diagnostic::new(error.message, error.line, error.column))?;
+    let mut paths = Vec::new();
+    let mut index = 0usize;
+    while index + 2 < tokens.len() {
+        let keyword = tokens[index].text.as_str();
+        if matches!(keyword, "import" | "importAs" | "importAll")
+            && tokens[index + 1].text == "("
+            && tokens[index + 2].kind == lynxer_lexer::TokenKind::String
+        {
+            paths.push(tokens[index + 2].text.clone());
+        }
+        index += 1;
+    }
+    Ok(paths)
 }
 
 /// Resolve a native library reference. Bare `.so` names come from the stdlib.
 pub fn resolve_native_path(source_directory: &Path, requested: &str) -> Option<PathBuf> {
+    if let Some(path) = embedded_library_lookup(requested) {
+        return Some(path);
+    }
     let direct = source_directory.join(requested);
     if direct.is_file() {
         return Some(direct);
@@ -185,28 +293,10 @@ pub fn resolve_native_path(source_directory: &Path, requested: &str) -> Option<P
         return Some(direct.to_path_buf());
     }
     let file = Path::new(requested).file_name()?;
-    for root in [
-        PathBuf::from("stdlib"),
-        PathBuf::from("lynxer/stdlib"),
-        PathBuf::from("rust-lynxer/src/stdlibs"),
-        PathBuf::from("../lynxer/stdlib"),
-        PathBuf::from("../rust-lynxer/src/stdlibs"),
-        PathBuf::from("../../lynxer/stdlib"),
-        PathBuf::from("../../rust-lynxer/src/stdlibs"),
-    ] {
+    for root in stdlib_roots() {
         let candidate = root.join(file);
         if candidate.is_file() {
             return Some(candidate);
-        }
-    }
-    if let Ok(executable) = std::env::current_exe() {
-        if let Some(parent) = executable.parent() {
-            for root in [parent.join("stdlib"), parent.join("lib/lynxer/stdlib")] {
-                let candidate = root.join(file);
-                if candidate.is_file() {
-                    return Some(candidate);
-                }
-            }
         }
     }
     None
@@ -221,6 +311,22 @@ mod tests {
         assert_eq!(module_name("foo.lynx"), "foo");
         assert_eq!(module_name("dir/math.so"), "math");
         assert_eq!(module_name("winAPI-amd64"), "winAPI-amd64");
+    }
+
+    #[test]
+    fn import_paths_are_collected() {
+        let source = r#"
+            fn setup(){
+                import("alpha");
+                importAs("beta.so", "nativeBeta");
+                importAll("gamma");
+                println("import(\"not-a-module\")");
+            }
+        "#;
+        assert_eq!(
+            collect_import_paths(source).unwrap(),
+            vec!["alpha", "beta.so", "gamma"]
+        );
     }
 
     #[test]

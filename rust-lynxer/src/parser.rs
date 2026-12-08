@@ -2561,7 +2561,7 @@ fn imported_public_macros(
         if !seen.insert(resolved.clone()) {
             continue;
         }
-        let source = std::fs::read_to_string(&resolved).map_err(|error| {
+        let source = crate::module::read_source(&resolved).map_err(|error| {
             Diagnostic::new(
                 format!("could not read module '{requested}': {error}"),
                 tokens[index + 2].line,

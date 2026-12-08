@@ -405,9 +405,93 @@ fn read_archive_full(data: &[u8]) -> Option<EmbeddedArchive> {
     (position == data.len()).then_some(EmbeddedArchive { main_path, main_source, modules })
 }
 
+#[allow(dead_code)]
 fn read_archive(data: &[u8]) -> Option<(String, String)> {
     let archive = read_archive_full(data)?;
     Some((archive.main_path, archive.main_source))
+}
+
+fn archive_base_name(name: &str) -> String {
+    std::path::Path::new(name)
+        .file_name()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| name.to_string())
+}
+
+/// Register an archive's modules with the interpreter, mirroring C++
+/// `runCompiledPayload`/`lynxer_embed_init`: source files go into the
+/// in-memory module registry under their import name and file-name aliases,
+/// while native libraries and data assets are materialized in a temporary
+/// directory (only those need a real path). Returns that directory when one
+/// was created.
+fn materialize_archive(archive: &EmbeddedArchive) -> Result<Option<std::path::PathBuf>, String> {
+    let needs_directory = archive
+        .modules
+        .iter()
+        .any(|module| !module.library.is_empty() || !module.asset.is_empty());
+
+    let mut directory = None;
+    if needs_directory {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|value| value.as_nanos())
+            .unwrap_or(0);
+        let path = std::env::temp_dir().join(format!(
+            "lynxer-bundle-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&path)
+            .map_err(|error| format!("cannot create a temporary directory for bundled files: {error}"))?;
+        directory = Some(path);
+    }
+
+    let mut sources = std::collections::BTreeMap::new();
+    let mut libraries = std::collections::BTreeMap::new();
+    let mut assets = std::collections::BTreeMap::new();
+
+    for module in &archive.modules {
+        if module.library.is_empty() {
+            let bare = archive_base_name(&module.name);
+            sources.insert(module.name.clone(), module.source.clone());
+            sources.insert(bare.clone(), module.source.clone());
+            if let Some(stem) = bare.strip_suffix(".lynx") {
+                sources.insert(stem.to_string(), module.source.clone());
+            } else {
+                sources.insert(format!("{bare}.lynx"), module.source.clone());
+            }
+            continue;
+        }
+        let Some(directory) = directory.as_ref() else {
+            continue;
+        };
+        let bare = archive_base_name(&module.name);
+        let path = directory.join(&bare);
+        std::fs::write(&path, &module.library)
+            .map_err(|error| format!("cannot write bundled file '{bare}': {error}"))?;
+        libraries.insert(module.name.clone(), path.clone());
+        libraries.insert(bare, path);
+    }
+
+    for module in &archive.modules {
+        if module.asset.is_empty() {
+            continue;
+        }
+        let Some(directory) = directory.as_ref() else {
+            continue;
+        };
+        let bare = archive_base_name(&module.name);
+        let path = directory.join(&bare);
+        std::fs::write(&path, &module.asset)
+            .map_err(|error| format!("cannot write bundled file '{bare}': {error}"))?;
+        let path = path.to_string_lossy().into_owned();
+        assets.insert(module.name.clone(), path.clone());
+        assets.insert(bare, path);
+    }
+
+    module::set_embedded_sources(sources);
+    module::set_embedded_libraries(libraries);
+    builtins::set_bundled_assets(assets);
+    Ok(directory)
 }
 
 #[no_mangle]
@@ -433,10 +517,20 @@ pub extern "C" fn lynxer_embed_init(
     }
 
     let data = unsafe { std::slice::from_raw_parts(archive, length as usize) };
-    let Some((main_path, main_source)) = read_archive(data) else {
+    let Some(program_archive) = read_archive_full(data) else {
         EMBED_ACTIVE.store(false, Ordering::SeqCst);
         set_embed_error("lynxer_embed_init: invalid program archive");
         return std::ptr::null_mut();
+    };
+    let main_path = program_archive.main_path.clone();
+    let main_source = program_archive.main_source.clone();
+    let bundle_directory = match materialize_archive(&program_archive) {
+        Ok(directory) => directory,
+        Err(error) => {
+            EMBED_ACTIVE.store(false, Ordering::SeqCst);
+            set_embed_error(format!("lynxer_embed_init: {error}"));
+            return std::ptr::null_mut();
+        }
     };
     let source_path = std::path::Path::new(&main_path);
     let report = match parse_library_from(&main_source, source_path) {
@@ -454,7 +548,10 @@ pub extern "C" fn lynxer_embed_init(
     }
 
     let program = Box::new(report.program);
-    let source_directory = source_path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let source_directory = bundle_directory
+        .as_deref()
+        .or_else(|| source_path.parent())
+        .unwrap_or_else(|| std::path::Path::new("."));
     let program_ptr = Box::into_raw(program);
     let program_ref = unsafe { &mut *program_ptr };
     let interpreter = interp::Interpreter::new(program_ref)
@@ -671,33 +768,38 @@ pub extern "C" fn lynxer_run_embedded_archive(data: *const u8, len: usize) -> c_
         set_embed_error("not a bundled lynxer executable");
         return 1;
     };
-    let temp = std::env::temp_dir().join(format!("lynxer-compiled-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&temp);
-    for module in &archive.modules {
-        let out = temp.join(&module.name);
-        if let Some(parent) = out.parent() { let _ = std::fs::create_dir_all(parent); }
-        if !module.library.is_empty() {
-            let _ = std::fs::write(&out, &module.library);
-        } else if !module.asset.is_empty() {
-            let _ = std::fs::write(&out, &module.asset);
-        } else {
-            let _ = std::fs::write(&out, &module.source);
+    let bundle_directory = match materialize_archive(&archive) {
+        Ok(directory) => directory,
+        Err(error) => {
+            eprintln!("lynxer: compile failed: {error}");
+            return 1;
         }
-    }
-    let main_path_buf = temp.join(std::path::Path::new(&archive.main_path).file_name().unwrap_or_else(|| std::ffi::OsStr::new("main.lynx")));
-    let _ = std::fs::write(&main_path_buf, &archive.main_source);
-    interp::set_program_args(vec![main_path_buf.display().to_string()]);
+    };
+    let main_path = std::path::Path::new(&archive.main_path);
+    let source_directory = bundle_directory
+        .as_deref()
+        .or_else(|| main_path.parent())
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .to_path_buf();
+    interp::set_program_args(vec![archive.main_path.clone()]);
     let main_source = &archive.main_source;
-    match parse_source_from(main_source, &main_path_buf) {
-        Ok(report) => {
-            let dir = main_path_buf.parent().unwrap_or(std::path::Path::new(".")).to_path_buf();
-            match execute_program_from(&report.program, &dir) {
-                Ok(()) => { let _ = std::fs::remove_dir_all(&temp); 0 }
-                Err(error) => { eprintln!("{}", render_error(&main_path_buf.display().to_string(), main_source, &error)); let _ = std::fs::remove_dir_all(&temp); 1 }
+    let code = match parse_source_from(main_source, main_path) {
+        Ok(report) => match execute_program_from(&report.program, &source_directory) {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("{}", render_error(&archive.main_path, main_source, &error));
+                1
             }
+        },
+        Err(error) => {
+            eprintln!("{}", render_error(&archive.main_path, main_source, &error));
+            1
         }
-        Err(error) => { eprintln!("{}", render_error(&main_path_buf.display().to_string(), main_source, &error)); let _ = std::fs::remove_dir_all(&temp); 1 }
+    };
+    if let Some(directory) = bundle_directory {
+        let _ = std::fs::remove_dir_all(directory);
     }
+    code
 }
 
 #[no_mangle]

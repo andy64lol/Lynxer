@@ -735,6 +735,29 @@ fn find_runtime(runtime: Option<&str>, exe_dir: &std::path::Path) -> Option<std:
     find_runtime_named(runtime, exe_dir, runtime_library_name())
 }
 
+/// Directory containing `lynxer.h` for `--emit-library` shims: installed
+/// layouts beside the executable, then the source tree above a `target`
+/// build directory.
+fn find_lynxer_include(exe_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let mut candidates = vec![
+        exe_dir.join("../include/lynxer"),
+        exe_dir.join("../lib/lynxer"),
+        exe_dir.join("../lib/lynxer/include"),
+        std::path::PathBuf::from("lynxer"),
+        std::path::PathBuf::from("../lynxer"),
+        std::path::PathBuf::from("../../lynxer"),
+    ];
+    let mut ancestor = Some(exe_dir);
+    for _ in 0..5 {
+        let Some(directory) = ancestor else { break };
+        candidates.push(directory.join("lynxer"));
+        ancestor = directory.parent();
+    }
+    candidates
+        .into_iter()
+        .find(|directory| directory.join("lynxer.h").is_file())
+}
+
 fn find_runtime_named(runtime: Option<&str>, exe_dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
     if let Some(runtime) = runtime {
         let path = std::path::PathBuf::from(runtime);
@@ -753,14 +776,187 @@ fn find_runtime_named(runtime: Option<&str>, exe_dir: &std::path::Path, name: &s
     candidates.into_iter().find(|path| path.exists())
 }
 
-fn collect_imported_sources(
-    _path: &std::path::Path,
-    _source: &str,
-    _seen: &mut std::collections::BTreeSet<String>,
-    _modules: &mut Vec<ArchiveModule>,
-) {
-    // TODO: recursively collect imported source/native modules like C++ collectArchive.
-    // The Rust port currently embeds the main source and explicit --include inputs.
+fn archive_base_name(path: &str) -> String {
+    std::path::Path::new(path)
+        .file_name()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Resolve a file named directly on the command line: the path as written when
+/// it exists, otherwise the same search `import` uses. Mirrors C++
+/// `resolveExplicitPath`.
+fn resolve_explicit_path(given: &str) -> Option<String> {
+    if std::path::Path::new(given).is_file() {
+        return Some(given.to_string());
+    }
+    lynxer_rust::module::resolve_module_path(std::path::Path::new(""), given)
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+/// Print a message with its derived `[LE### name]` prefix, matching C++
+/// `failWith` in `lynxer/shell.cpp`.
+fn fail_with(config: &Config, key: &str, fallback: &str, value: &str) {
+    let message = config.format(key, fallback, "{0}", value);
+    let code = lynxer_rust::error::code_name(&message);
+    eprintln!("[{}] {}", lynxer_rust::error::display_code(&code), message);
+}
+
+/// Recursively collect `main_source` and every module it imports, then embed
+/// each file named explicitly on the command line. Mirrors C++
+/// `collectArchive` in `lynxer/shell.cpp`: source modules are embedded as text,
+/// native modules as library bytes, and other inputs as data assets.
+///
+/// `Err(None)` means a source-located error was already printed.
+fn collect_archive(
+    main_path: &str,
+    main_source: &str,
+    extra_inputs: &[String],
+    require_entry_points: bool,
+) -> Result<Vec<ArchiveModule>, Option<String>> {
+    let mut modules = Vec::new();
+    let mut collected_sources = std::collections::BTreeSet::new();
+    let mut collected_libraries = std::collections::BTreeSet::new();
+    let mut collected_assets = std::collections::BTreeSet::new();
+    let mut queue: Vec<(String, String, bool)> =
+        vec![(main_path.to_string(), main_source.to_string(), require_entry_points)];
+    collected_sources.insert(main_path.to_string());
+
+    let mut extra_keys = std::collections::BTreeSet::new();
+    let mut record_extra_keys = |given: &str| {
+        let bare = archive_base_name(given);
+        extra_keys.insert(given.to_string());
+        extra_keys.insert(bare.clone());
+        if let Some(stem) = bare.strip_suffix(".lynx") {
+            extra_keys.insert(stem.to_string());
+        }
+    };
+
+    for given in extra_inputs {
+        let native = lynxer_rust::module::is_native_library(given);
+        let source_module = given.ends_with(".lynx");
+        let Some(resolved) = resolve_explicit_path(given) else {
+            return Err(Some(format!("input file '{given}' was not found")));
+        };
+        if native || source_module {
+            record_extra_keys(given);
+            record_extra_keys(&resolved);
+        }
+        if native {
+            if !collected_libraries.insert(resolved.clone()) {
+                continue;
+            }
+            let bytes = std::fs::read(&resolved)
+                .map_err(|_| Some(format!("cannot read native module '{resolved}'")))?;
+            modules.push(ArchiveModule {
+                name: given.clone(),
+                source: String::new(),
+                library: bytes,
+                asset: Vec::new(),
+            });
+            continue;
+        }
+        if !source_module {
+            if !collected_assets.insert(resolved.clone()) {
+                continue;
+            }
+            let bytes = std::fs::read(&resolved)
+                .map_err(|_| Some(format!("cannot read included file '{resolved}'")))?;
+            modules.push(ArchiveModule {
+                name: given.clone(),
+                source: String::new(),
+                library: Vec::new(),
+                asset: bytes,
+            });
+            continue;
+        }
+        if !collected_sources.insert(resolved.clone()) {
+            continue;
+        }
+        let content = std::fs::read_to_string(&resolved)
+            .map_err(|_| Some(format!("cannot read module '{resolved}'")))?;
+        modules.push(ArchiveModule {
+            name: given.clone(),
+            source: content.clone(),
+            library: Vec::new(),
+            asset: Vec::new(),
+        });
+        queue.push((resolved, content, false));
+    }
+
+    while let Some((path, source, require_entry)) = queue.pop() {
+        // The reference collector parses each module, so a syntax error fails
+        // the build here instead of producing a broken executable.
+        let parsed = if require_entry {
+            lynxer_rust::parse_source_with_warnings(&source, std::path::Path::new(&path)).1
+        } else {
+            lynxer_rust::parse_library_with_warnings(&source, std::path::Path::new(&path)).1
+        };
+        if let Err(error) = parsed {
+            eprintln!(
+                "lynxer: {path}:{}:{}: [{}] {}",
+                error.line,
+                error.column,
+                lynxer_rust::error::display_code(&error.code()),
+                error.message
+            );
+            return Err(None);
+        }
+        let imports = lynxer_rust::module::collect_import_paths(&source).map_err(|error| {
+            eprintln!(
+                "lynxer: {path}:{}:{}: [{}] {}",
+                error.line,
+                error.column,
+                lynxer_rust::error::display_code(&error.code()),
+                error.message
+            );
+            None
+        })?;
+        let directory = std::path::Path::new(&path)
+            .parent()
+            .filter(|directory| !directory.as_os_str().is_empty())
+            .unwrap_or_else(|| std::path::Path::new("."));
+        for import in imports {
+            // An explicitly supplied input already satisfies the import.
+            if extra_keys.contains(&import) {
+                continue;
+            }
+            let native = lynxer_rust::module::is_native_library(&import);
+            let Some(resolved) =
+                lynxer_rust::module::resolve_module_path(directory, &import)
+            else {
+                return Err(Some(format!("module '{import}' was not found")));
+            };
+            let resolved = resolved.to_string_lossy().into_owned();
+            if native {
+                if !collected_libraries.insert(resolved.clone()) {
+                    continue;
+                }
+                let bytes = std::fs::read(&resolved)
+                    .map_err(|_| Some(format!("cannot read native module '{resolved}'")))?;
+                modules.push(ArchiveModule {
+                    name: import,
+                    source: String::new(),
+                    library: bytes,
+                    asset: Vec::new(),
+                });
+                continue;
+            }
+            if !collected_sources.insert(resolved.clone()) {
+                continue;
+            }
+            let content = std::fs::read_to_string(&resolved)
+                .map_err(|_| Some(format!("cannot read module '{resolved}'")))?;
+            modules.push(ArchiveModule {
+                name: import,
+                source: content.clone(),
+                library: Vec::new(),
+                asset: Vec::new(),
+            });
+            queue.push((resolved, content, false));
+        }
+    }
+    Ok(modules)
 }
 
 fn generate_export_shim(exports: &[(String, lynxer_rust::ast::ExportSignature)], archive: &[u8]) -> String {
@@ -910,7 +1106,7 @@ fn emit_library(
         Err(message) => { eprintln!("{message}"); return 1; }
     };
     let path = std::path::Path::new(display);
-    let report = match parse_source_from(&source, path) {
+    let report = match lynxer_rust::parse_library_from(&source, path) {
         Ok(report) => report,
         Err(error) => { eprintln!("{}", render_error(display, &source, &error)); return 1; }
     };
@@ -927,30 +1123,19 @@ fn emit_library(
         .collect();
     exports.sort_by(|a, b| a.0.cmp(&b.0));
 
-    let mut modules = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
-    collect_imported_sources(path, &source, &mut seen, &mut modules);
-    for extra in extra_inputs {
-        let extra_path = std::path::Path::new(extra);
-        if extra.ends_with(".lynx") {
-            if let Ok(extra_source) = std::fs::read_to_string(extra_path) {
-                let key = std::fs::canonicalize(extra_path).unwrap_or_else(|_| extra_path.to_path_buf()).to_string_lossy().to_string();
-                if seen.insert(key) {
-                    collect_imported_sources(extra_path, &extra_source, &mut seen, &mut modules);
-                    modules.push(ArchiveModule { name: extra.clone(), source: extra_source, library: Vec::new(), asset: Vec::new() });
-                }
-            } else {
-                eprintln!("{}", config.format("error.emit_include_read", "lynxer: emit-library failed: cannot read included file '{0}'", "{0}", extra));
-                return 1;
-            }
-        } else if let Ok(bytes) = std::fs::read(extra_path) {
-            let is_native = [".so", ".dylib", ".dll"].iter().any(|s| extra.ends_with(s));
-            modules.push(ArchiveModule { name: extra.clone(), source: String::new(), library: if is_native { bytes.clone() } else { Vec::new() }, asset: if is_native { Vec::new() } else { bytes } });
-        } else {
-            eprintln!("{}", config.format("error.emit_include_read", "lynxer: emit-library failed: cannot read included file '{0}'", "{0}", extra));
+    let modules = match collect_archive(display, &source, extra_inputs, false) {
+        Ok(modules) => modules,
+        Err(Some(err)) => {
+            fail_with(
+                config,
+                "error.emit_library_failed",
+                "lynxer: emit-library failed: {0}",
+                &err,
+            );
             return 1;
         }
-    }
+        Err(None) => return 1,
+    };
 
     let archive = ProgramArchive { main_path: display.to_string(), main_source: source, modules };
     let archive_bytes = make_bundle_body(&archive);
@@ -992,10 +1177,9 @@ fn emit_library(
     let compiler = compiler.unwrap_or("c++");
     let mut command = std::process::Command::new(compiler);
     command.arg("-std=c++17").arg("-O2");
-    let include_dir = exe_dir.join("../include/lynxer");
-    if include_dir.exists() { command.arg("-I").arg(&include_dir); }
-    let lynxer_include = std::path::PathBuf::from("lynxer");
-    if lynxer_include.exists() { command.arg("-I").arg(&lynxer_include); }
+    if let Some(include_dir) = find_lynxer_include(&exe_dir) {
+        command.arg("-I").arg(&include_dir);
+    }
     let source_dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     command.arg("-I").arg(source_dir);
     command.arg("-I").arg(out_dir);
@@ -1099,36 +1283,7 @@ fn format_file(display: &str, source: &str, oneline: bool, config: &Config) -> i
     0
 }
 
-fn collect_modules_for_archive(display: &str, source: &str, extra_inputs: &[String]) -> (Vec<ArchiveModule>, Option<String>) {
-    let mut modules = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
-    let path = std::path::Path::new(display);
-    collect_imported_sources(path, source, &mut seen, &mut modules);
-    for extra in extra_inputs {
-        let extra_path = std::path::Path::new(extra);
-        if extra.ends_with(".lynx") {
-            match std::fs::read_to_string(extra_path) {
-                Ok(extra_source) => {
-                    let key = std::fs::canonicalize(extra_path).unwrap_or_else(|_| extra_path.to_path_buf()).to_string_lossy().to_string();
-                    if seen.insert(key) {
-                        collect_imported_sources(extra_path, &extra_source, &mut seen, &mut modules);
-                        modules.push(ArchiveModule { name: extra.clone(), source: extra_source, library: Vec::new(), asset: Vec::new() });
-                    }
-                }
-                Err(_) => return (modules, Some(format!("cannot read included file '{extra}'"))),
-            }
-        } else {
-            match std::fs::read(extra_path) {
-                Ok(bytes) => {
-                    let is_native = [".so", ".dylib", ".dll"].iter().any(|s| extra.ends_with(s));
-                    modules.push(ArchiveModule { name: extra.clone(), source: String::new(), library: if is_native { bytes.clone() } else { Vec::new() }, asset: if is_native { Vec::new() } else { bytes } });
-                }
-                Err(_) => return (modules, Some(format!("cannot read included file '{extra}'"))),
-            }
-        }
-    }
-    (modules, None)
-}
+
 
 fn compile_program(arguments: &[String], config: &Config) -> i32 {
     let mut inputs: Vec<String> = Vec::new();
@@ -1159,8 +1314,14 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     let main = &inputs[0];
     let source = match read_source(main, config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return 1; } };
     let extras: Vec<String> = inputs.iter().skip(1).cloned().collect();
-    let (modules, err) = collect_modules_for_archive(main, &source, &extras);
-    if let Some(err) = err { eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &err)); return 1; }
+    let modules = match collect_archive(main, &source, &extras, true) {
+        Ok(modules) => modules,
+        Err(Some(err)) => {
+            fail_with(config, "error.compile_failed", "lynxer: compile failed: {0}", &err);
+            return 1;
+        }
+        Err(None) => return 1,
+    };
     let archive = ProgramArchive { main_path: main.clone(), main_source: source, modules };
     let body = make_bundle_payload(&archive);
     let out = output_name.unwrap_or_else(|| std::path::Path::new(main).file_stem().and_then(|s| s.to_str()).unwrap_or("a.out").to_string());
@@ -1470,6 +1631,22 @@ fn main() -> ExitCode {
         while index < arguments.len() {
             let arg = arguments[index].as_str();
             match arg {
+                "-o" | "--output" => {
+                    index += 1;
+                    let Some(value) = arguments.get(index) else {
+                        eprintln!("{}", config.format(
+                            "error.requires_name",
+                            "lynxer: {0} requires a name",
+                            "{0}", arg,
+                        ));
+                        return ExitCode::FAILURE;
+                    };
+                    if output.is_some() {
+                        eprintln!("{}", config.get("error.output_given_twice", "lynxer: the output name was given twice"));
+                        return ExitCode::FAILURE;
+                    }
+                    output = Some(value.clone());
+                }
                 "--runtime" => {
                     index += 1;
                     let Some(value) = arguments.get(index) else {
@@ -1505,8 +1682,10 @@ fn main() -> ExitCode {
                 value => {
                     if source.is_none() {
                         source = Some(value.to_string());
-                    } else if value.ends_with(".lynx") {
-                        // Extra source module input (C++: positional .lynx after main).
+                    } else if value.ends_with(".lynx")
+                        || lynxer_rust::module::is_native_library(value)
+                    {
+                        // Extra module input (C++: positional .lynx/.so after main).
                         extra_inputs.push(value.to_string());
                     } else if output.is_none() {
                         output = Some(value.to_string());

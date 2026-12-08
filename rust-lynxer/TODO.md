@@ -264,9 +264,11 @@ handles are also implemented. The managed `sound*` family bridges to
       callbacks, thread safety/interpreter lock
 - [x] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
       (Rust emits a C++ shim + `lynxer_export.h`, bundles the program archive,
-      links against `liblynxer_rust`, and the embedding runtime calls exports;
-      recursive import/module bundling still follows the C++ collector more
-      completely than the Rust collector)
+      links against `liblynxer_rust`, and the embedding runtime calls exports.
+      The collector now walks imports recursively like C++ `collectArchive`,
+      and `lynxer_embed_init` registers archived source modules in memory and
+      materializes native libraries/data assets, so exported programs with
+      imports or bundled files work)
 - [x] `export` declarations wired to the embedding ABI
 
 ## 6. CLI parity (`src/main.rs` vs `shell.cpp`)
@@ -274,9 +276,13 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] `--version`/`-v`, `--help`/`-h`, `--tokens`, `--ast`, `--list-stdlibs`
 - [x] `--lint`, `--format`, `--format-oneline`, `--validate-executeable`
 - [x] `--compile` / bundled executables / `--include` assets
-      (Rust appends a Lynxer archive payload to a copy of the running binary;
-      single-file bundles run; recursive import/module bundling is still less
-      complete than C++ `collectArchive`)
+      (Rust appends a Lynxer archive payload to a copy of the running binary.
+      The collector recursively bundles imported source modules, native
+      libraries and explicit `--include` files like C++ `collectArchive`;
+      compiled executables resolve archived modules from an in-memory registry,
+      with native libraries and data assets materialized to a temp directory.
+      Nested relative imports and `bundledFile` assets are covered by manual
+      compile checks)
 - [x] `--run-project`/`-run`, `--build`, `--init`, `--install`/`--uninstall`,
       basic `lynxer.toml` project config (entry/name scaffold + run/build)
 - [x] Language server mode, debugger (`--debug`), REPL if present

@@ -3462,7 +3462,7 @@ impl<'a> Interpreter<'a> {
                     .unwrap_or(std::path::Path::new("."))
                     .to_path_buf(),
             );
-            let source = std::fs::read_to_string(&resolved).map_err(|error| {
+            let source = crate::module::read_source(&resolved).map_err(|error| {
                 self.module_loading.remove(&resolved);
                 self.source_directory = saved_source_directory.clone();
                 Diagnostic::new(
