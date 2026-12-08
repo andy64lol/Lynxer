@@ -84,3 +84,22 @@ The C++ paths remain authoritative by default. Set `LYNXER_RUST_CONFIG=1` or
 `LYNXER_RUST_LEXER=1` to route through the Rust slices. `make checkRustSlices`
 runs both against the C++ implementation on every example fixture: currently
 **160 match, 0 mismatch, 3 timeout** (the timeouts are server fixtures).
+
+## The standalone Rust port
+
+`rust-lynxer/` is the independent Rust interpreter and toolchain. Its status
+and remaining work live in [`rust-lynxer/TODO.md`](../rust-lynxer/TODO.md).
+Harnesses:
+
+- `make checkRustLynxer` — `rust-lynxer/parity.py`, replaying every checked-in
+  fixture through both binaries.
+- `make diffRustLynxer` — `rust-lynxer/differential.py`, generating random
+  valid programs and comparing stdout/stderr/exit against C++.
+- `make fuzzRustLynxer` — `rust-lynxer/fuzz_parser.py`, mutating inputs for the
+  interpreter, `--lint`, and `--format`.
+- `make benchRustLynxer` — `rust-lynxer/bench.py`, startup/loop timings.
+
+When a C++ `lynxer` binary is on the search path the Rust CLI delegates the
+tooling commands (`--debug`, `--lsp`, `--lint`, `--format`,
+`--validate-executeable`) to it. Set `LYNXER_RUST_NO_DELEGATE=1` to force the
+built-in Rust implementations, which is what the fuzz/differential harnesses do.
