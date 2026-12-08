@@ -1214,23 +1214,23 @@ fn run_project(_arguments: &[String], config: &Config) -> i32 {
     }
 }
 
-fn install_binary(uninstall: bool, _config: &Config) -> i32 {
+fn install_binary(uninstall: bool, config: &Config) -> i32 {
     let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("lynxer: cannot locate current executable: {e}"); return 1; } };
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
     let bin_dir = std::path::PathBuf::from(home).join(".local/bin");
     let target = bin_dir.join("lynxer-rust");
     if uninstall {
         if target.exists() {
-            if let Err(e) = std::fs::remove_file(&target) { eprintln!("lynxer: cannot remove '{}': {e}", target.display()); return 1; }
+            if let Err(e) = std::fs::remove_file(&target) { eprintln!("{}", config.format("error.cannot_remove", "lynxer: cannot remove '{0}': {1}", "{0}", &target.display().to_string()).replace("{1}", &e.to_string())); return 1; }
             println!("Uninstalled {}", target.display());
             0
         } else {
-            eprintln!("lynxer: {} is not installed", target.display());
+            eprintln!("{}", config.format("error.not_installed", "lynxer: {0} is not installed", "{0}", &target.display().to_string()));
             1
         }
     } else {
-        if let Err(e) = std::fs::create_dir_all(&bin_dir) { eprintln!("lynxer: cannot create '{}': {e}", bin_dir.display()); return 1; }
-        if let Err(e) = std::fs::copy(&exe, &target) { eprintln!("lynxer: cannot install to '{}': {e}", target.display()); return 1; }
+        if let Err(e) = std::fs::create_dir_all(&bin_dir) { eprintln!("{}", config.format("error.cannot_create_dir", "lynxer: cannot create '{0}': {1}", "{0}", &bin_dir.display().to_string()).replace("{1}", &e.to_string())); return 1; }
+        if let Err(e) = std::fs::copy(&exe, &target) { eprintln!("{}", config.format("error.cannot_install", "lynxer: cannot install to '{0}': {1}", "{0}", &target.display().to_string()).replace("{1}", &e.to_string())); return 1; }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
