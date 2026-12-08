@@ -1067,13 +1067,13 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         match arg.as_str() {
             "-o" | "--output" | "-name" | "--name" => {
                 index += 1;
-                let Some(name) = arguments.get(index) else { eprintln!("lynxer: {arg} requires a name"); return 1; };
-                if output_name.is_some() { eprintln!("lynxer: the output name was given twice"); return 1; }
+                let Some(name) = arguments.get(index) else { eprintln!("{}", config.format("error.option_requires_value", "lynxer: {0} requires a value", "{0}", arg)); return 1; };
+                if output_name.is_some() { eprintln!("{}", config.get("error.output_name_twice", "lynxer: the output name was given twice")); return 1; }
                 output_name = Some(name.clone());
             }
             "--include" | "-i" => {
                 index += 1;
-                let Some(file) = arguments.get(index) else { eprintln!("lynxer: {arg} requires a file"); return 1; };
+                let Some(file) = arguments.get(index) else { eprintln!("{}", config.format("error.option_requires_file", "lynxer: {0} requires a file", "{0}", arg)); return 1; };
                 inputs.push(file.clone()); // treated as extra; main is first .lynx
             }
             _ => inputs.push(arg.clone()),
@@ -1088,14 +1088,14 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     let source = match read_source(main, config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return 1; } };
     let extras: Vec<String> = inputs.iter().skip(1).cloned().collect();
     let (modules, err) = collect_modules_for_archive(main, &source, &extras);
-    if let Some(err) = err { eprintln!("lynxer: compile failed: {err}"); return 1; }
+    if let Some(err) = err { eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &err)); return 1; }
     let archive = ProgramArchive { main_path: main.clone(), main_source: source, modules };
     let body = make_bundle_payload(&archive);
     let out = output_name.unwrap_or_else(|| std::path::Path::new(main).file_stem().and_then(|s| s.to_str()).unwrap_or("a.out").to_string());
 
     let temp_dir = std::env::temp_dir().join(format!("lynxer-compile-{}", std::process::id()));
     if let Err(error) = std::fs::create_dir_all(&temp_dir) {
-        eprintln!("lynxer: compile failed: {error}");
+        eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &error.to_string()));
         return 1;
     }
     let cpp_path = temp_dir.join("lynxer_main.cpp");
@@ -1105,7 +1105,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     for (i,b) in body.iter().enumerate() { if i % 16 == 0 { shim.push_str("\n  "); } shim.push_str(&format!("{b},")); }
     shim.push_str("\n};\nint main(void){ return lynxer_run_embedded_archive(LYNXER_ARCHIVE, (size_t)sizeof(LYNXER_ARCHIVE)); }\n");
     if let Err(error) = std::fs::write(&cpp_path, shim) {
-        eprintln!("lynxer: compile failed: {error}");
+        eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &error.to_string()));
         return 1;
     }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| std::path::PathBuf::from("."));
@@ -1151,7 +1151,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         match try_link(&runtime_path) {
             Ok(true) => { linked = true; }
             Ok(false) => { eprintln!("lynxer: compile failed: compiler invocation failed"); return 1; }
-            Err(error) => { eprintln!("lynxer: compile failed: {error}"); return 1; }
+            Err(error) => { eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &error.to_string())); return 1; }
         }
     }
 
@@ -1323,7 +1323,7 @@ fn main() -> ExitCode {
     }
     if arguments[0] == "--init" {
         let name = arguments.get(1).map(|s| s.as_str());
-        if arguments.len() > 2 { eprintln!("lynxer: --init takes at most one project name"); return ExitCode::FAILURE; }
+        if arguments.len() > 2 { eprintln!("{}", config.get("error.init_too_many_args", "lynxer: --init takes at most one project name")); return ExitCode::FAILURE; }
         return if init_project(name, &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if arguments[0] == "--run-project" || arguments[0] == "-run" {
