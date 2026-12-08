@@ -1441,6 +1441,7 @@ fn main() -> ExitCode {
     }
 
     if arguments[0] == "--validate-executeable" || arguments[0] == "--validate-executable" {
+        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
         return if validate::validate_interpreter() == 0 {
             ExitCode::SUCCESS
         } else {
@@ -1451,6 +1452,7 @@ fn main() -> ExitCode {
         arguments[0].as_str(),
         "--lint" | "--format" | "--format-oneline"
     ) {
+        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
         if arguments.len() != 2 {
             eprintln!(
                 "{}",
