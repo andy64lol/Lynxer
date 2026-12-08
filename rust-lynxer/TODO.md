@@ -413,7 +413,8 @@ are not currently captured by the fixture harness (or are by-design):
       artifact exists but full static link needs system-dep handling).
 - [ ] Full config/message parity for every remaining Rust-only literal CLI/error
       message through `lynxer.config`.
-- [ ] Signal/interrupt parity with C++ (Ctrl+C/exit behavior across platforms).
+- [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during
+      statement execution; not full C++ signal/exit parity across platforms).
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
 - [ ] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).

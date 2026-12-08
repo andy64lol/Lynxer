@@ -626,6 +626,9 @@ impl<'a> Interpreter<'a> {
     }
 
     fn execute_statement(&mut self, statement: &Statement) -> Result<Flow, Diagnostic> {
+        if crate::was_interrupted() {
+            return Err(Diagnostic::new("interrupted", statement.line, statement.column));
+        }
         if self.debug_mode && statement.line > 0 {
             self.debug_pause(statement.line, statement.column);
         }

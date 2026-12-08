@@ -1453,6 +1453,7 @@ fn main() -> ExitCode {
                 .filter(|directory| !directory.as_os_str().is_empty())
                 .unwrap_or_else(|| std::path::Path::new("."));
             lynxer_rust::set_optimizer_enabled(!optimizer_disabled);
+            lynxer_rust::install_interrupt_handler();
             let mut pargs = vec![display.to_string()];
             // pass through any args after the script name
             let raw: Vec<String> = std::env::args().collect();

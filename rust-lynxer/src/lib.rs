@@ -41,6 +41,24 @@ use lynxer_lexer::Lexer;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
 
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+
+pub fn was_interrupted() -> bool { INTERRUPTED.load(Ordering::SeqCst) }
+pub fn clear_interrupted() { INTERRUPTED.store(false, Ordering::SeqCst); }
+
+#[cfg(unix)]
+extern "C" fn handle_sigint(_: libc::c_int) {
+    INTERRUPTED.store(true, Ordering::SeqCst);
+}
+
+pub fn install_interrupt_handler() {
+    clear_interrupted();
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGINT, handle_sigint as usize);
+    }
+}
+
 pub use error::{render_error, render_warning, Diagnostic, Warning};
 
 pub struct ParseReport {
