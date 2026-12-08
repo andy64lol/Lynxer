@@ -177,6 +177,67 @@ fn lsp_occurrences(text: &str, name: &str) -> Vec<(usize, usize, usize)> {
     out
 }
 
+fn lsp_function_signature(function: &lynxer_rust::ast::Function) -> String {
+    let parameters: Vec<String> = function
+        .parameters
+        .iter()
+        .map(|parameter| format!("{} {}", parameter.type_name, parameter.name))
+        .collect();
+    let return_type = function
+        .return_type
+        .as_deref()
+        .map(|type_name| format!(" -> {type_name}"))
+        .unwrap_or_default();
+    format!(
+        "fn {}({}){}",
+        function.name,
+        parameters.join(", "),
+        return_type
+    )
+}
+
+fn lsp_hover_for(program: &lynxer_rust::ast::Program, name: &str) -> Option<String> {
+    if let Some(function) = program.functions.get(name) {
+        return Some(lsp_function_signature(function));
+    }
+    if let Some(template) = program.templates.get(name) {
+        let fields: Vec<String> = template
+            .fields
+            .iter()
+            .map(|field| format!("{} {}", field.type_name, field.name))
+            .collect();
+        return Some(format!("template {name} {{ {} }}", fields.join("; ")));
+    }
+    if let Some(struct_) = program.structs.get(name) {
+        let fields: Vec<String> = struct_
+            .fields
+            .iter()
+            .map(|field| format!("{} {}", field.type_name, field.name))
+            .collect();
+        return Some(format!("struct {name} {{ {} }}", fields.join("; ")));
+    }
+    if let Some(enum_) = program.enums.get(name) {
+        let variants: Vec<String> = enum_
+            .variants
+            .iter()
+            .map(|variant| {
+                let fields: Vec<String> = variant
+                    .fields
+                    .iter()
+                    .map(|field| field.type_name.clone())
+                    .collect();
+                if fields.is_empty() {
+                    variant.name.clone()
+                } else {
+                    format!("{}({})", variant.name, fields.join(", "))
+                }
+            })
+            .collect();
+        return Some(format!("enum {name} = [{}]", variants.join(", ")));
+    }
+    None
+}
+
 fn lsp_find_definition_line(text: &str, name: &str) -> Option<i32> {
     if name.is_empty() { return None; }
     for (i, line) in text.lines().enumerate() {
@@ -281,12 +342,19 @@ fn lsp_server(_config: &Config) -> i32 {
             "exit" => break,
             "textDocument/didOpen" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = lsp_json_get_string(&msg, "text").unwrap_or_default();
+                let Some(text) = lsp_json_get_string(&msg, "text") else {
+                    continue;
+                };
                 if !uri.is_empty() { lsp_publish_diagnostics(&uri, &text); open_docs.insert(uri, text); }
             }
             "textDocument/didChange" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = lsp_json_get_string(&msg, "text").unwrap_or_default();
+                // The server advertises full sync, so a change carries the
+                // whole document. Ignore a payload without `text` rather than
+                // replacing the buffer with an empty string.
+                let Some(text) = lsp_json_get_string(&msg, "text") else {
+                    continue;
+                };
                 if !uri.is_empty() { lsp_publish_diagnostics(&uri, &text); open_docs.insert(uri, text); }
             }
             "textDocument/didSave" => {
@@ -296,10 +364,28 @@ fn lsp_server(_config: &Config) -> i32 {
             "textDocument/hover" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
                 let text = open_docs.get(&uri).cloned().unwrap_or_default();
-                // Best-effort: show parse status.
-                let (warnings, result) = parse_source_with_warnings(&text, std::path::Path::new(uri.trim_start_matches("file://")));
-                let contents = if let Err(err) = result { format!("Error: {}", json_escape(&err.message)) } else { format!("Lynxer source ({} warning(s))", warnings.len()) };
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{\"contents\":{{\"kind\":\"plaintext\",\"value\":\"{}\"}}}}}}", id, contents)); }
+                let pos_idx = msg.find("\"position\"").unwrap_or(0);
+                let pos_slice = &msg[pos_idx..];
+                let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
+                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let name = lsp_word_at(&text, line, character);
+                let (warnings, result) = parse_source_with_warnings(
+                    &text,
+                    std::path::Path::new(uri.trim_start_matches("file://")),
+                );
+                let contents = match result {
+                    Err(error) => format!("Error: {}", error.message),
+                    Ok(report) => lsp_hover_for(&report.program, &name).unwrap_or_else(|| {
+                        format!("Lynxer source ({} warning(s))", warnings.len())
+                    }),
+                };
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{\"contents\":{{\"kind\":\"plaintext\",\"value\":\"{}\"}}}}}}",
+                        id,
+                        json_escape(&contents)
+                    ));
+                }
             }
             "textDocument/definition" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();

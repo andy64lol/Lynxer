@@ -1431,7 +1431,8 @@ fn lsp_supports_rename_and_workspace_symbols() {
         frame(r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/references","params":{"textDocument":{"uri":"file:///tmp/lsp_rename.lynx"},"position":{"line":1,"character":20}}}"#),
         frame(r#"{"jsonrpc":"2.0","id":3,"method":"textDocument/rename","params":{"textDocument":{"uri":"file:///tmp/lsp_rename.lynx"},"position":{"line":1,"character":20},"newName":"helper2"}}"#),
         frame(r#"{"jsonrpc":"2.0","id":4,"method":"workspace/symbol","params":{"query":"help"}}"#),
-        frame(r#"{"jsonrpc":"2.0","id":5,"method":"shutdown","params":{}}"#),
+        frame(r#"{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///tmp/lsp_rename.lynx"},"position":{"line":1,"character":20}}}"#),
+        frame(r#"{"jsonrpc":"2.0","id":6,"method":"shutdown","params":{}}"#),
         frame(r#"{"jsonrpc":"2.0","method":"exit","params":{}}"#),
     ]
     .concat();
@@ -1458,6 +1459,11 @@ fn lsp_supports_rename_and_workspace_symbols() {
     // References and rename should both cover the declaration and the call.
     assert_eq!(text.matches("\"newText\":\"helper2\"").count(), 2, "stdout: {text}");
     assert!(text.contains("\"name\":\"helper\""), "stdout: {text}");
+    // Hover should report the declared function signature, not just source text.
+    assert!(
+        text.contains("fn helper(int x) -> int"),
+        "stdout: {text}"
+    );
 }
 
 #[test]

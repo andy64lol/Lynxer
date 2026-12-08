@@ -320,9 +320,12 @@ handles are also implemented. The managed `sound*` family bridges to
       selection and detach; richer C++ prompt formatting remains fallback-only).
 - [~] LSP: diagnostics, completion, hover, definition, references
       (Rust fallback `--lsp` server supports initialize/shutdown, diagnostics,
-      hover, definition, references (text scan), document symbols, completion;
-      when a C++ `lynxer` binary is available Rust delegates `--lsp` to C++ via
-      the C ABI bridge for full C++ LSP behavior).
+      hover, definition, references (text scan), document symbols, completion,
+      `textDocument/rename` and `workspace/symbol`, and hover reporting
+      declared function/template/struct/enum signatures (covered by a CLI
+      test); when a C++ `lynxer` binary is available Rust delegates `--lsp` to C++
+      via the C ABI bridge for full C++ LSP behavior). Incremental sync
+      robustness and cross-file references remain incomplete.
 - [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
 - [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
