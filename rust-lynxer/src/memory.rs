@@ -7,8 +7,6 @@ use crate::value::Value;
 
 // Vec-backed regions are eagerly initialized, so bound script-controlled allocations.
 const MAX_ALLOCATION_SIZE: usize = 256 * 1024 * 1024;
-const FIRST_ADDRESS: i64 = 0x1_0000;
-const ADDRESS_STRIDE: i64 = 0x1_000;
 
 struct Allocation {
     size: usize,
@@ -187,10 +185,6 @@ fn write_allocation_bytes(memory: &mut MemoryState, address: i64, start: usize, 
     let end = start + data.len();
     alloc.bytes[start..end].copy_from_slice(data);
     unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), (address as usize as *mut u8).add(start), data.len()); }
-}
-
-fn read_allocation_bytes(memory: &MemoryState, address: i64, start: usize, end: usize) -> &[u8] {
-    &memory.live.get(&address).expect("validated allocation must remain registered").bytes[start..end]
 }
 
 fn check_access(

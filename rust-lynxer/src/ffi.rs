@@ -74,14 +74,13 @@ struct FfiValue { tag: u32, value: FfiValueUnion }
 
 struct FfiValueArena {
     values: Vec<Box<FfiValue>>,
-    fields: Vec<Box<FfiValueField>>,
     strings: Vec<Box<[u8]>>,
     arrays: Vec<Box<[FfiValue]>>,
     field_arrays: Vec<Box<[FfiValueField]>>,
 }
 
 impl FfiValueArena {
-    fn new() -> Self { Self { values: Vec::new(), fields: Vec::new(), strings: Vec::new(), arrays: Vec::new(), field_arrays: Vec::new() } }
+    fn new() -> Self { Self { values: Vec::new(), strings: Vec::new(), arrays: Vec::new(), field_arrays: Vec::new() } }
     fn bytes(&mut self, s: &[u8]) -> (*const u8, i64) {
         let b = s.to_vec().into_boxed_slice();
         let ptr = b.as_ptr();

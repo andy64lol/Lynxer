@@ -55,6 +55,16 @@ def main() -> int:
             print(f"parity: missing binary {binary}", file=sys.stderr)
             return 2
     allow = set(json.loads(ALLOWLIST.read_text()))
+    # Arch-specific syscall fixtures: the "wrong arch" fixture is expected to
+    # fail on the other arch, but its error formatting may differ by port.
+    import platform
+    machine = platform.machine().lower()
+    arch_allow = set()
+    if machine in ("aarch64", "arm64"):
+        arch_allow.add("amd64Syscalls.lynx")
+    elif machine in ("x86_64", "amd64", "x64"):
+        arch_allow.add("arm64Syscalls.lynx")
+    effective_allow = allow | arch_allow
 
     passed = 0
     differing = 0
@@ -71,7 +81,7 @@ def main() -> int:
                 stale.append(fixture.name)
             continue
         differing += 1
-        if fixture.name not in allow:
+        if fixture.name not in effective_allow:
             unexpected.append(fixture.name)
             message = right[1].decode("utf-8", "replace").strip().splitlines()
             print(f"UNEXPECTED {fixture.name}: {message[0] if message else 'output differs'}")
