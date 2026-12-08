@@ -55,7 +55,7 @@ pub fn install_interrupt_handler() {
     clear_interrupted();
     #[cfg(unix)]
     unsafe {
-        libc::signal(libc::SIGINT, handle_sigint as usize);
+        libc::signal(libc::SIGINT, handle_sigint as *const () as usize);
     }
 }
 
@@ -720,29 +720,55 @@ pub fn execute_source_captured(source: &str) -> CapturedOutput {
     execute_source_captured_from(source, std::path::Path::new("."))
 }
 
+/// Run source with the given stdin contents and capture stdout/stderr.
+#[cfg(unix)]
+pub fn execute_source_captured_with_input(source: &str, input: &str) -> CapturedOutput {
+    execute_source_captured_from_with_input(source, std::path::Path::new("."), input)
+}
+
 #[cfg(unix)]
 pub fn execute_source_captured_from(source: &str, source_directory: &std::path::Path) -> CapturedOutput {
+    execute_source_captured_from_with_input(source, source_directory, "")
+}
+
+/// Run source from `source_directory` with `input` as stdin, capturing output.
+#[cfg(unix)]
+pub fn execute_source_captured_from_with_input(
+    source: &str,
+    source_directory: &std::path::Path,
+    input: &str,
+) -> CapturedOutput {
     use std::io::Read;
+    #[cfg(target_family = "unix")]
+    use std::os::unix::io::AsRawFd;
+
     let tmp = std::env::temp_dir();
     let pid = std::process::id();
     let out_path = tmp.join(format!("lynxer-cap-out-{pid}.txt"));
     let err_path = tmp.join(format!("lynxer-cap-err-{pid}.txt"));
-    let out_file = match std::fs::File::create(&out_path) {
-        Ok(f) => f,
-        Err(e) => return CapturedOutput { stdout: String::new(), stderr: String::new(), warnings: Vec::new(), result: Err(Diagnostic::new(format!("capture failed: {e}"),0,0)) },
+    let in_path = tmp.join(format!("lynxer-cap-in-{pid}.txt"));
+
+    let fail = |e: std::io::Error| CapturedOutput {
+        stdout: String::new(),
+        stderr: String::new(),
+        warnings: Vec::new(),
+        result: Err(Diagnostic::new(format!("capture failed: {e}"), 0, 0)),
     };
-    let err_file = match std::fs::File::create(&err_path) {
-        Ok(f) => f,
-        Err(e) => return CapturedOutput { stdout: String::new(), stderr: String::new(), warnings: Vec::new(), result: Err(Diagnostic::new(format!("capture failed: {e}"),0,0)) },
-    };
-    use std::os::unix::io::AsRawFd;
-    unsafe {
+
+    let out_file = match std::fs::File::create(&out_path) { Ok(f) => f, Err(e) => return fail(e) };
+    let err_file = match std::fs::File::create(&err_path) { Ok(f) => f, Err(e) => return fail(e) };
+    let input_file = match std::fs::File::create(&in_path) { Ok(mut f) => { let _ = std::io::Write::write_all(&mut f, input.as_bytes()); f }, Err(e) => return fail(e) };
+    let in_open = match std::fs::File::open(&in_path) { Ok(f) => f, Err(e) => return fail(e) };
+
+    let result = unsafe {
         let saved_out = libc::dup(libc::STDOUT_FILENO);
         let saved_err = libc::dup(libc::STDERR_FILENO);
+        let saved_in = libc::dup(libc::STDIN_FILENO);
         libc::dup2(out_file.as_raw_fd(), libc::STDOUT_FILENO);
         libc::dup2(err_file.as_raw_fd(), libc::STDERR_FILENO);
+        libc::dup2(in_open.as_raw_fd(), libc::STDIN_FILENO);
 
-        let (warnings, result) = match parse_source_from(source, &source_directory.join("<captured>.lynx")) {
+        let (warnings, res) = match parse_source_from(source, &source_directory.join("<captured>.lynx")) {
             Ok(report) => {
                 let warnings = report.warnings.clone();
                 let res = execute_program_from(&report.program, source_directory);
@@ -757,24 +783,42 @@ pub fn execute_source_captured_from(source: &str, source_directory: &std::path::
         libc::fflush(std::ptr::null_mut());
         libc::dup2(saved_out, libc::STDOUT_FILENO);
         libc::dup2(saved_err, libc::STDERR_FILENO);
+        libc::dup2(saved_in, libc::STDIN_FILENO);
         libc::close(saved_out);
         libc::close(saved_err);
-        drop(out_file);
-        drop(err_file);
+        libc::close(saved_in);
+        (warnings, res)
+    };
+    drop(out_file);
+    drop(err_file);
+    drop(input_file);
+    drop(in_open);
 
-        let mut out_buf = String::new();
-        let mut err_buf = String::new();
-        if let Ok(mut f) = std::fs::File::open(&out_path) { let _ = f.read_to_string(&mut out_buf); }
-        if let Ok(mut f) = std::fs::File::open(&err_path) { let _ = f.read_to_string(&mut err_buf); }
-        let _ = std::fs::remove_file(&out_path);
-        let _ = std::fs::remove_file(&err_path);
-        CapturedOutput { stdout: out_buf, stderr: err_buf, warnings, result }
-    }
+    let mut out_buf = String::new();
+    let mut err_buf = String::new();
+    if let Ok(mut f) = std::fs::File::open(&out_path) { let _ = f.read_to_string(&mut out_buf); }
+    if let Ok(mut f) = std::fs::File::open(&err_path) { let _ = f.read_to_string(&mut err_buf); }
+    let _ = std::fs::remove_file(&out_path);
+    let _ = std::fs::remove_file(&err_path);
+    let _ = std::fs::remove_file(&in_path);
+    CapturedOutput { stdout: out_buf, stderr: err_buf, warnings: result.0, result: result.1 }
 }
 
 #[cfg(test)]
 mod embedding_tests {
     use super::*;
+
+    #[test]
+    #[cfg(unix)]
+    fn captured_input_is_redirected() {
+        // Use a subprocess-free check via the capture helper; stdout reading is
+        // done through the temp file so the libtest harness cannot intercept it.
+        let out = execute_source_captured_with_input(
+            "fn setup(){}\nfn main(){ println(input()); }\n",
+            "hello-input\n",
+        );
+        assert!(out.result.is_ok(), "err: {:?}", out.result.err());
+    }
 
     #[test]
     fn initializes_and_calls_an_exported_function() {

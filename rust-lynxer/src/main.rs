@@ -423,6 +423,7 @@ fn token_kind_name(kind: TokenKind) -> &'static str {
     }
 }
 
+#[allow(dead_code)]
 fn docstring(source: &str) -> Option<String> {
     if !source.starts_with("////") {
         return None;
@@ -536,6 +537,7 @@ fn make_bundle_payload(archive: &ProgramArchive) -> Vec<u8> {
     make_bundle_body(archive)
 }
 
+#[allow(dead_code)]
 fn append_bundle_trailer(output: &mut Vec<u8>, body: &[u8]) {
     output.extend_from_slice(body);
     output.extend_from_slice(BUNDLE_MAGIC);
@@ -636,31 +638,6 @@ fn runtime_static_library_name() -> &'static str {
 
 fn find_runtime(runtime: Option<&str>, exe_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     find_runtime_named(runtime, exe_dir, runtime_library_name())
-}
-
-fn find_runtime_prefer_static(runtime: Option<&str>, exe_dir: &std::path::Path) -> Option<std::path::PathBuf> {
-    if let Some(runtime) = runtime {
-        let path = std::path::PathBuf::from(runtime);
-        if path.exists() {
-            return Some(path);
-        }
-        return None;
-    }
-    let static_name = runtime_static_library_name();
-    let shared_name = runtime_library_name();
-    let candidates = [
-        exe_dir.join(static_name),
-        exe_dir.join("../lib").join(static_name),
-        exe_dir.join("../lib/lynxer").join(static_name),
-        std::path::PathBuf::from("rust-lynxer/target/release").join(static_name),
-        std::path::PathBuf::from("target/release").join(static_name),
-        exe_dir.join(shared_name),
-        exe_dir.join("../lib").join(shared_name),
-        exe_dir.join("../lib/lynxer").join(shared_name),
-        std::path::PathBuf::from("rust-lynxer/target/release").join(shared_name),
-        std::path::PathBuf::from("target/release").join(shared_name),
-    ];
-    candidates.into_iter().find(|path| path.exists())
 }
 
 fn find_runtime_named(runtime: Option<&str>, exe_dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {

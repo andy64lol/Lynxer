@@ -418,9 +418,9 @@ are not currently captured by the fixture harness (or are by-design):
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
       still required. Windows packaging/runtime bundling still incomplete).
 - [~] Full config/message parity for every remaining Rust-only literal CLI/error
-      message through `lynxer.config`. Key paths use config; many Rust-only
-      literals remain (and format/lint/validate/debug/lsp may use C++ when
-      delegated).
+      message through `lynxer.config`. Most CLI literals in `main.rs` now go
+      through `config.get`/`config.format` (with unchanged defaults); a few
+      Rust-only error strings elsewhere remain.
 - [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during
       statement execution; not full C++ signal/exit parity across platforms).
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
@@ -428,7 +428,8 @@ are not currently captured by the fixture harness (or are by-design):
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
 - [~] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
       tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
-      (`execute_source_captured` / `execute_source_captured_from`) returning
-      captured stdout/stderr; still needs stdin hooks and a polished API.
+      (`execute_source_captured`, `execute_source_captured_with_input`,
+      `execute_source_captured_from`, `execute_source_captured_from_with_input`)
+      with stdin/stdout/stderr redirection; still needs a non-Unix/portable path.
 - [ ] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
       differential runs on real programs, platform-specific fixture coverage).
