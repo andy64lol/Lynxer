@@ -1166,13 +1166,13 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     }
 }
 
-fn init_project(name: Option<&str>, _config: &Config) -> i32 {
+fn init_project(name: Option<&str>, config: &Config) -> i32 {
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let project_name = name.map(|s| s.to_string()).unwrap_or_else(|| dir.file_name().and_then(|s| s.to_str()).unwrap_or("lynxer_project").to_string());
     let main_path = dir.join("main.lynx");
     let config_path = dir.join("lynxer.toml");
     if main_path.exists() || config_path.exists() {
-        eprintln!("lynxer: '{}' already exists; --init will not overwrite files", main_path.display());
+        eprintln!("{}", config.format("error.init_exists", "lynxer: '{0}' already exists; --init will not overwrite files", "{0}", &main_path.display().to_string()));
         return 1;
     }
     let main_source = "fn setup(){\n}\n\nfn main(){\n    println(\"Hello from Lynxer\");\n}\n";
@@ -1187,7 +1187,7 @@ fn run_project(_arguments: &[String], config: &Config) -> i32 {
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let manifest = dir.join("lynxer.toml");
     if !manifest.exists() {
-        eprintln!("lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)");
+        eprintln!("{}", config.get("error.no_lynxer_toml", "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"));
         return 1;
     }
     let text = std::fs::read_to_string(&manifest).unwrap_or_default();
@@ -1367,7 +1367,7 @@ fn main() -> ExitCode {
             }
             i += 1;
         }
-        let Some(display) = display else { eprintln!("lynxer: --debug requires a file"); return ExitCode::FAILURE; };
+        let Some(display) = display else { eprintln!("{}", config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", "--debug")); return ExitCode::FAILURE; };
         let source = match read_source(&display, &config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return ExitCode::FAILURE; } };
         match parse_source_from(&source, std::path::Path::new(&display)) {
             Ok(report) => {
