@@ -309,7 +309,9 @@ handles are also implemented. The managed `sound*` family bridges to
       Rust delegates `--debug` to C++ via the C ABI bridge
       `cpp/lynxer_bridge.cpp` for full C++ debugger behavior; the built-in Rust
       fallback supports step/next/continue/backtrace/locals/break/delete/print/
-      list/out/finish).
+      list/out/finish plus `frame <n>` selection, `detach` (continue instead of
+      exiting), and clearing all breakpoints. A CLI test drives frame
+      selection and detach; richer C++ prompt formatting remains fallback-only).
 - [~] LSP: diagnostics, completion, hover, definition, references
       (Rust fallback `--lsp` server supports initialize/shutdown, diagnostics,
       hover, definition, references (text scan), document symbols, completion;

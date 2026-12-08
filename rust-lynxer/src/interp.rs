@@ -111,6 +111,7 @@ pub struct Interpreter<'a> {
     debug_breakpoints: std::collections::BTreeSet<i32>,
     debug_step: bool,
     debug_next_depth: Option<usize>,
+    debug_selected_frame: usize,
     debug_source: Vec<String>,
     program_frames: Vec<HashMap<String, Variable>>,
     in_module_call: usize,
@@ -253,6 +254,7 @@ impl<'a> Interpreter<'a> {
             debug_breakpoints: std::collections::BTreeSet::new(),
             debug_step: false,
             debug_next_depth: None,
+            debug_selected_frame: 0,
             debug_source: Vec::new(),
             program_frames: Vec::new(),
             in_module_call: 0,
@@ -571,6 +573,7 @@ impl<'a> Interpreter<'a> {
                 eprintln!("> {line}: {src}");
             }
         }
+        self.debug_selected_frame = 0;
         loop {
             use std::io::Write;
             eprint!("(dbg) ");
@@ -579,20 +582,41 @@ impl<'a> Interpreter<'a> {
             if std::io::stdin().read_line(&mut input).is_err() { self.debug_mode = false; return; }
             let trimmed = input.trim();
             let parts: Vec<&str> = trimmed.split_whitespace().collect();
+            // Newest frame is index 0, matching the C++ debugger's `frame n`.
+            let selected = if self.frames.is_empty() {
+                None
+            } else {
+                Some(self.frames.len() - 1 - self.debug_selected_frame.min(self.frames.len() - 1))
+            };
             match parts.as_slice() {
                 ["c"] | ["continue"] => { return; }
                 ["s"] | ["step"] => { self.debug_step = true; return; }
                 ["n"] | ["next"] => { self.debug_next_depth = Some(self.frames.len()); return; }
                 ["out"] | ["finish"] => { let d = self.frames.len().saturating_sub(1); self.debug_next_depth = Some(d); return; }
                 ["bt"] | ["backtrace"] | ["where"] => {
-                    for (i, frame) in self.frames.iter().enumerate() {
-                        eprintln!("  frame {i} ({} local(s))", frame.len());
+                    for (i, frame) in self.frames.iter().enumerate().rev() {
+                        let depth = self.frames.len() - 1 - i;
+                        let mark = if depth == self.debug_selected_frame { ">" } else { " " };
+                        eprintln!("{mark} frame {depth} ({} local(s))", frame.len());
+                    }
+                }
+                ["frame", n] => {
+                    match n.parse::<usize>() {
+                        Ok(index) if index < self.frames.len() => {
+                            self.debug_selected_frame = index;
+                            eprintln!("selected frame {index}");
+                        }
+                        _ => {
+                            let max = self.frames.len().saturating_sub(1);
+                            eprintln!("frame index must be between 0 and {max}");
+                        }
                     }
                 }
                 ["locals"] | ["vars"] | ["info", "locals"] => {
-                    if let Some(frame) = self.frames.last() {
+                    if let Some(frame) = selected.and_then(|i| self.frames.get(i)) {
                         let mut names: Vec<_> = frame.keys().cloned().collect();
                         names.sort();
+                        if names.is_empty() { eprintln!("(no visible variables)"); }
                         for name in names {
                             if let Some(var) = frame.get(&name) {
                                 eprintln!("  {}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
@@ -611,19 +635,32 @@ impl<'a> Interpreter<'a> {
                 }
                 ["p", name] | ["print", name] => {
                     let mut found = false;
-                    for frame in self.frames.iter().rev() {
-                        if let Some(var) = frame.get(*name) {
-                            eprintln!("{}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
-                            found = true;
-                            break;
+                    // Search the selected frame first, then outer frames.
+                    let start = selected.unwrap_or(0);
+                    for index in (0..=start).rev() {
+                        if let Some(frame) = self.frames.get(index) {
+                            if let Some(var) = frame.get(*name) {
+                                eprintln!("{}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
+                                found = true;
+                                break;
+                            }
                         }
                     }
                     if !found { eprintln!("no local named '{name}'"); }
                 }
-                ["break", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.insert(n); eprintln!("breakpoint set at {n}"); } }
+                ["break", _] => { if let Ok(n)=parts[1].parse::<i32>() { self.debug_breakpoints.insert(n); eprintln!("breakpoint set at {n}"); } else { eprintln!("usage: break <line>"); } }
+                ["break"] => { eprintln!("usage: break <line>"); }
+                ["delete"] | ["clear"] => { self.debug_breakpoints.clear(); eprintln!("all breakpoints cleared"); }
                 ["delete", n] | ["clear", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.remove(&n); eprintln!("breakpoint removed at {n}"); } }
-                ["breaks"] => { for b in &self.debug_breakpoints { eprintln!("  {b}"); } }
-                ["q"] | ["quit"] | ["exit"] => { self.debug_mode = false; std::process::exit(0); }
+                ["breaks"] => {
+                    if self.debug_breakpoints.is_empty() { eprintln!("(no breakpoints)"); }
+                    for b in &self.debug_breakpoints { eprintln!("  {b}"); }
+                }
+                ["q"] | ["quit"] | ["detach"] => {
+                    self.debug_mode = false;
+                    eprintln!("debugger detached; program continues");
+                    return;
+                }
                 ["help"] | ["?"] => {
                     eprintln!("commands:");
                     eprintln!("  c/continue         continue execution");
@@ -631,13 +668,14 @@ impl<'a> Interpreter<'a> {
                     eprintln!("  n/next             step over calls");
                     eprintln!("  out/finish         run until current frame returns");
                     eprintln!("  bt/backtrace/where show frames");
-                    eprintln!("  locals/vars        show locals in current frame");
+                    eprintln!("  frame <n>          select a stack frame");
+                    eprintln!("  locals/vars        show locals in selected frame");
                     eprintln!("  p/print <name>     print a local variable");
                     eprintln!("  l/list             show source around current line");
                     eprintln!("  break <line>       set breakpoint");
-                    eprintln!("  delete <line>      remove breakpoint");
+                    eprintln!("  delete/clear [n]   remove one or all breakpoints");
                     eprintln!("  breaks             list breakpoints");
-                    eprintln!("  q/quit             exit debugger");
+                    eprintln!("  q/quit/detach      detach and continue");
                 }
                 [] => {}
                 _ => { eprintln!("unknown debug command '{trimmed}'; try 'help'"); }

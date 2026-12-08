@@ -1459,3 +1459,42 @@ fn lsp_supports_rename_and_workspace_symbols() {
     assert_eq!(text.matches("\"newText\":\"helper2\"").count(), 2, "stdout: {text}");
     assert!(text.contains("\"name\":\"helper\""), "stdout: {text}");
 }
+
+#[test]
+fn debugger_supports_frame_selection_and_detach() {
+    let path = std::env::temp_dir().join(format!(
+        "lynxer-rust-debug-{}-{}.lynx",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::write(
+        &path,
+        "fn setup(){}\nfn main(){ int a = 1; int b = a + 1; println(b); }\n",
+    )
+    .expect("write debug fixture");
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--debug")
+        .arg(&path)
+        .env("LYNXER_RUST_NO_DELEGATE", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn debugger");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(b"bt\nframe 0\nlocals\ndetach\n")
+        .expect("write debug commands");
+    let output = child.wait_with_output().expect("debugger output");
+    let _ = std::fs::remove_file(&path);
+
+    let err = stderr(&output);
+    assert!(output.status.success(), "stderr: {err}");
+    assert!(err.contains("frame 0"), "stderr: {err}");
+    assert!(err.contains("selected frame 0"), "stderr: {err}");
+    assert!(err.contains("debugger detached; program continues"), "stderr: {err}");
+    assert!(stdout(&output).contains('2'), "stdout: {}", stdout(&output));
+}
