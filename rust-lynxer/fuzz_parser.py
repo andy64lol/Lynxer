@@ -94,9 +94,15 @@ def main() -> int:
         except OSError:
             pass
 
-    targets: list[tuple[str, list[str]]] = [("rust", [str(RUST_BIN), "--lint"])]
+    targets: list[tuple[str, list[str]]] = [
+        ("rust-lint", [str(RUST_BIN), "--lint"]),
+        ("rust-format", [str(RUST_BIN), "--format"]),
+    ]
     if args.cpp and CPP_BIN.exists():
-        targets.append(("cpp", [str(CPP_BIN), "--lint"]))
+        targets.extend([
+            ("cpp-lint", [str(CPP_BIN), "--lint"]),
+            ("cpp-format", [str(CPP_BIN), "--format"]),
+        ])
 
     failures = 0
     for name, cmd in targets:
