@@ -119,8 +119,20 @@ fn validation_cases() -> &'static [ValidationCase] {
 pub fn validate_interpreter() -> i32 {
     let mut failures = 0usize;
     for case in validation_cases() {
-        let outcome = crate::parse_source(case.source)
-            .and_then(|report| crate::execute_program(&report.program));
+        let parsed = crate::parse_source(case.source);
+        let outcome = match &parsed {
+            Ok(report) => {
+                for warning in &report.warnings {
+                    let code = warning.code();
+                    if code.starts_with("deprecated") {
+                        continue;
+                    }
+                    eprintln!("{}", crate::render_warning(case.name, warning));
+                }
+                crate::execute_program(&report.program)
+            }
+            Err(error) => Err(error.clone()),
+        };
         match outcome {
             Ok(()) => {
                 if case.error.is_empty() {

@@ -41,6 +41,7 @@ fn repl(_config: &Config) -> i32 {
             }
         }
     }
+    println!();
     0
 }
 
@@ -205,32 +206,40 @@ fn lsp_server(_config: &Config) -> i32 {
             }
         }
     }
+    println!();
     0
 }
 
 fn usage() {
-    println!(
-        "lynxer-rust — Rust port of the Lynxer interpreter (work in progress)\n\
-         \n\
-         Usage:\n\
-           lynxer-rust <file.lynx>      run a program\n\
-           lynxer-rust --no-opt <file.lynx>                 Run without the AST optimizer\n\
-           lynxer-rust --emit-library <file.lynx> [out.so] [--runtime <lib>] [--cc <compiler>] emit an embedding library\n\
-           lynxer-rust --compile <file.lynx> [--include <file> ...] [-o name] compile a bundled executable\n\
-           lynxer-rust --run-project [args...]              Run the current Lynxer project\n\
-           lynxer-rust --init [name]                        Scaffold a Lynxer project\n\
-           lynxer-rust --install|--uninstall                Install or remove the interpreter\n\
-           lynxer-rust --lint <file.lynx>   check syntax and run static analysis\n\
-           lynxer-rust --format <file.lynx> rewrite a file with canonical spacing\n\
-           lynxer-rust --format-oneline <file.lynx> collapse a file onto one physical line\n\
-           lynxer-rust --validate-executeable run the interpreter self-check\n\
-           lynxer-rust --tokens <file>  print the token stream (port tooling)\n\
-           lynxer-rust --ast <file>     print the syntax tree (port tooling)\n\
-           lynxer-rust --list-stdlibs   list stdlib modules and docstrings\n\
-           lynxer-rust --version        print the Lynxer version\n\
-         \n\
-         See rust-lynxer/TODO.md for the implemented language subset."
-    );
+    print!(r###"
+Usage:
+  lynxer <file.lynx>                          Run a Lynxer source file
+  lynxer --no-opt <file.lynx>                 Run without the AST optimizer
+  lynxer --init [name]                        Scaffold a Lynxer project in the current directory
+  lynxer --build                              Compile the project entry into build/
+  lynxer --run                                Build the project, then run the result
+  lynxer --lint <file.lynx>                   Check syntax and run static analysis
+  lynxer --debug <file.lynx> [args...]         Run with the source debugger
+  lynxer --ast <file.lynx>                    Parse and print the abstract syntax tree
+  lynxer --format <file.lynx>                 Rewrite a file with canonical spacing
+  lynxer --format-oneline <file.lynx>         Collapse a file onto one physical line
+  lynxer --compile <a.lynx> [options] [name]  Compile input files into one executable
+      --include <file>                         Embed a module, native library or data file
+      -o, --output <name>                      Name the output executable
+  lynxer --emit-library <a.lynx> [options] [out.so]
+                                              Build a .so exporting the program's `export`s, plus a matching .h
+      --include <file>                         Embed a module, native library or data file
+      --runtime <liblynxer.so>                 Use an explicit embedding runtime
+      --cc <compiler>                          C++ compiler used to build the library
+  lynxer --validate-executeable               Run the interpreter self-check
+  lynxer --version                            Print version
+  lynxer --gui-ide                            Launch the Bobcat native GUI IDE
+  lynxer --cli-ide [file.lynx]                Launch the Bobcat terminal IDE
+  lynxer --list-stdlibs                       List available Lynxer stdlib modules
+  lynxer --install                            Install under /usr (override with LYNXER_PREFIX)
+  lynxer --uninstall                          Remove the installed interpreter
+
+"###);
 }
 
 fn removed_flag(flag: &str, replacement: &str, config: &Config) -> i32 {
@@ -325,9 +334,12 @@ fn list_stdlibs() -> i32 {
                 let s = source.trim_start();
                 if !s.starts_with("////") { return None; }
                 let rest = &s[4..];
+                // Match C++: only multiline doc blocks (content starts on next line)
+                if !rest.starts_with('\n') && !rest.starts_with('\r') { return None; }
                 let end = rest.find("////")?;
                 let mut body = rest[..end].to_string();
-                if body.starts_with('\n') { body.remove(0); }
+                if body.starts_with("\r\n") { body = body[2..].to_string(); }
+                else if body.starts_with('\n') { body.remove(0); }
                 if body.ends_with('\n') { body.pop(); }
                 if body.ends_with('\r') { body.pop(); }
                 Some(body)
@@ -350,6 +362,7 @@ fn list_stdlibs() -> i32 {
             }
         }
     }
+    println!();
     0
 }
 
