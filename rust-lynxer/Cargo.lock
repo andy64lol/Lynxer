@@ -63,6 +63,7 @@ dependencies = [
 name = "lynxer-rust"
 version = "0.1.9"
 dependencies = [
+ "cc",
  "libc",
  "libloading",
  "lynxer_config",
