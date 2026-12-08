@@ -36,6 +36,16 @@ GARBAGE = [
     "(((((((((((((((((((((",
     "}}}}}}}}}}}}}}}}}}}}",
     "fn setup(){} fn main(){ switch(1){ case(1){ println(1); } }",
+    "fn setup(){} fn main(){ if (true) { println(1); } elif",
+    "fn setup(){} fn main(){ for (int i = 0; i < ; i = i + 1) {} }",
+    "fn setup(){} fn main(){ int x = ; }",
+    "fn setup(){} fn main(){ return",
+    "fn setup(){} fn main(){ doWhile () { } }",
+    "fn setup(){} fn main(){ switch (1) { case () { } } }",
+    "struct { int x; }",
+    "fn setup(){} fn main(){ println(1 2 3); }",
+    "inter\"{unterminated",
+    "fn setup(){} fn main(){ \"\\q\"; }",
 ]
 
 

@@ -436,7 +436,7 @@ SYSCALL_ARCH := $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/
 endif
 SYSCALL_OTHER_ARCH := $(if $(filter amd64,$(SYSCALL_ARCH)),arm64,amd64)
 
-.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer testRustLynxer checkRustLynxer fuzzRustLynxer benchRustLynxer lintRustLynxer cleanRustLynxer help
+.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer testRustLynxer checkRustLynxer fuzzRustLynxer diffRustLynxer benchRustLynxer lintRustLynxer cleanRustLynxer help
 .PHONY: buildStdlib dist sdk benchLynxer testLynxerEmit where checkAur srcinfo
 .PHONY: buildWynxer testWynxer checkWynxer cleanWynxer buildBobcat testBobcat checkBobcat cleanBobcat
 .PHONY: lint lintWynxer lintBobcat lintPython
@@ -603,6 +603,9 @@ checkRustLynxer: buildRustLynxer buildLynxer buildStdlib
 
 fuzzRustLynxer: buildRustLynxer buildLynxer
 	@python3 $(RUST_LYNXER_DIR)/fuzz_parser.py --iterations 200 --seed 1 --cpp
+
+diffRustLynxer: buildRustLynxer buildLynxer
+	@python3 $(RUST_LYNXER_DIR)/differential.py --count 100 --seed 1
 
 benchRustLynxer: buildRustLynxer buildLynxer
 	@python3 $(RUST_LYNXER_DIR)/bench.py --cpp "$(CLYX)" --rust "$(RUST_LYNXER_BIN)" 
@@ -1686,6 +1689,7 @@ help:
 	@echo "  make buildRustLynxer                   Build the Rust interpreter port"
 	@echo "  make testRustLynxer                    Run the Rust port's tests"
 	@echo "  make checkRustLynxer                   Build both interpreters and run the parity harness"
+	@echo "  make diffRustLynxer                    Differential-test generated programs against C++"
 	@echo "  make buildBobcat                       Build the unified Bobcat IDE (terminal + GUI)"
 	@echo "  make buildAll                          Everything (same as build)"
 	@echo ""

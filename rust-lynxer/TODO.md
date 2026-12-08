@@ -350,6 +350,11 @@ handles are also implemented. The managed `sound*` family bridges to
       a source-located error, never panic
       (`rust-lynxer/fuzz_parser.py` covers `--lint` and `--format`,
       `make fuzzRustLynxer`)
+- [x] Differential-test generated valid programs against C++
+      (`rust-lynxer/differential.py` emits random programs covering
+      declarations, arithmetic, floats, strings, `if`/`elif`/`else`, loops,
+      `switch`, and helper functions, then compares stdout/stderr/exit;
+      `make diffRustLynxer`)
 - [x] Benchmark interpreter startup and loops against the C++ build
       (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/bench.py`,
       `make benchRustLynxer`)
@@ -442,5 +447,9 @@ are not currently captured by the fixture harness (or are by-design):
       (`execute_source_captured`, `execute_source_captured_with_input`,
       `execute_source_captured_from`, `execute_source_captured_from_with_input`)
       with stdin/stdout/stderr redirection; still needs a non-Unix/portable path.
-- [ ] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
+- [~] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
       differential runs on real programs, platform-specific fixture coverage).
+      Added `rust-lynxer/differential.py` (generated-program differential runs,
+      `make diffRustLynxer`) which already caught and fixed an optimizer bug
+      where a literal-`true` `elif` discarded preceding branches. Still needs
+      larger/real-program corpora and arm64/platform-specific coverage.

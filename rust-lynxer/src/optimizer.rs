@@ -36,25 +36,41 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
         match &mut stmt.kind {
             StatementKind::If { branches, else_body } => {
                 let mut new_branches = Vec::new();
-                let mut became_else: Option<Vec<Statement>> = None;
+                let mut always_taken: Option<Vec<Statement>> = None;
                 for (cond, body) in branches.drain(..) {
                     match &cond {
-                        Expression::Bool(true) => { stats.dead_branches += 1; became_else = Some(body); break; }
-                        Expression::Bool(false) => { stats.dead_branches += 1; continue; }
+                        // A literal `true` branch always executes when control
+                        // reaches it, so the branches before it fall through to
+                        // this body as their `else`. If it is the first branch
+                        // the whole `if` collapses into the body below.
+                        Expression::Bool(true) => {
+                            stats.dead_branches += 1;
+                            always_taken = Some(body);
+                            break;
+                        }
+                        Expression::Bool(false) => {
+                            stats.dead_branches += 1;
+                            continue;
+                        }
                         _ => new_branches.push((cond, body)),
                     }
                 }
-                if let Some(mut body) = became_else {
-                    optimize_statements(&mut body, stats);
-                    for s in body { out.push(s); }
-                    continue;
+                if let Some(body) = always_taken {
+                    // A literal `true` makes any original `else` unreachable.
+                    *else_body = Some(body);
                 }
-                *branches = new_branches;
-                if branches.is_empty() {
-                    if let Some(mut body) = else_body.take() { optimize_statements(&mut body, stats); for s in body { out.push(s); } continue; }
+                if new_branches.is_empty() {
+                    if let Some(mut body) = else_body.take() {
+                        optimize_statements(&mut body, stats);
+                        for s in body {
+                            out.push(s);
+                        }
+                        continue;
+                    }
                     // empty if, drop
                     continue;
                 }
+                *branches = new_branches;
             }
             StatementKind::While { condition, body } => {
                 if matches!(condition, Expression::Bool(false)) {
@@ -185,5 +201,98 @@ fn fold_binary(op: &str, left: &Expression, right: &Expression) -> Option<Expres
             _ => None,
         },
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ast::Function;
+    use std::collections::HashMap;
+
+    fn expr_stmt(value: i64) -> Statement {
+        Statement {
+            kind: StatementKind::Expression(Expression::Int(value)),
+            line: 1,
+            column: 1,
+        }
+    }
+
+    fn if_stmt(branches: Vec<(Expression, Vec<Statement>)>) -> Statement {
+        Statement {
+            kind: StatementKind::If {
+                branches,
+                else_body: None,
+            },
+            line: 1,
+            column: 1,
+        }
+    }
+
+    fn program_with(statements: Vec<Statement>) -> Program {
+        let mut functions = HashMap::new();
+        functions.insert(
+            "main".to_string(),
+            Function {
+                name: "main".to_string(),
+                parameters: Vec::new(),
+                codeblock_parameters: Vec::new(),
+                return_type: None,
+                export_signature: None,
+                statements,
+                line: 1,
+                column: 1,
+            },
+        );
+        Program {
+            functions,
+            exports: HashMap::new(),
+            enums: HashMap::new(),
+            structs: HashMap::new(),
+            templates: HashMap::new(),
+            classes: HashMap::new(),
+        }
+    }
+
+    fn variable(name: &str) -> Expression {
+        Expression::Variable {
+            name: name.to_string(),
+            line: 1,
+            column: 1,
+        }
+    }
+
+    #[test]
+    fn literal_true_elif_becomes_else_without_dropping_earlier_branches() {
+        // `if (c) {1} elif (true) {2}` must keep the `c` branch and use the
+        // always-true branch as its else, rather than discarding `c`.
+        let mut program = program_with(vec![if_stmt(vec![
+            (variable("c"), vec![expr_stmt(1)]),
+            (Expression::Bool(true), vec![expr_stmt(2)]),
+        ])]);
+        optimize_program(&mut program);
+        let statements = &program.functions["main"].statements;
+        assert_eq!(statements.len(), 1, "if should be retained");
+        match &statements[0].kind {
+            StatementKind::If { branches, else_body } => {
+                assert_eq!(branches.len(), 1);
+                assert!(matches!(branches[0].0, Expression::Variable { .. }));
+                let body = else_body.as_ref().expect("true branch should become else");
+                assert!(matches!(body[0].kind, StatementKind::Expression(Expression::Int(2))));
+            }
+            other => panic!("expected if, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn leading_literal_true_collapses_to_body() {
+        let mut program = program_with(vec![if_stmt(vec![
+            (Expression::Bool(true), vec![expr_stmt(7)]),
+            (variable("c"), vec![expr_stmt(8)]),
+        ])]);
+        optimize_program(&mut program);
+        let statements = &program.functions["main"].statements;
+        assert_eq!(statements.len(), 1);
+        assert!(matches!(statements[0].kind, StatementKind::Expression(Expression::Int(7))));
     }
 }
