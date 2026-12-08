@@ -44,6 +44,7 @@ class ProgramGenerator:
         self.int_vars: list[str] = []
         self.float_vars: list[str] = []
         self.helper: str | None = None
+        self.local_helper: str | None = None
         self.counter = 0
 
     def fresh(self, prefix: str) -> str:
@@ -58,6 +59,8 @@ class ProgramGenerator:
         if depth >= 2 or rng.random() < 0.35:
             if depth < 2 and self.helper is not None and rng.random() < 0.15:
                 return f"{self.helper}({self.int_expr(depth + 1)}, {self.int_expr(depth + 1)})"
+            if depth < 2 and self.local_helper is not None and rng.random() < 0.15:
+                return f"{self.local_helper}({self.int_expr(depth + 1)})"
             if self.int_vars and rng.random() < 0.5:
                 return rng.choice(self.int_vars)
             return str(self.int_literal())
@@ -156,7 +159,7 @@ class ProgramGenerator:
                 lines.append(f"    case ({value}) {{")
                 lines += ["        " + s for s in self.statement(depth + 1)]
                 lines.append("    }")
-            lines.append("    default {")
+            lines.append("    default() {")
             lines += ["        " + s for s in self.statement(depth + 1)]
             lines.append("    }")
             lines.append("}")
@@ -164,7 +167,8 @@ class ProgramGenerator:
         if choice < 0.55:
             name = self.fresh("v")
             self.int_vars.append(name)
-            return [f"int {name} = {self.int_expr()};"]
+            keyword = "const int" if rng.random() < 0.2 else "int"
+            return [f"{keyword} {name} = {self.int_expr()};"]
         if choice < 0.62:
             name = self.fresh("f")
             self.float_vars.append(name)
@@ -173,14 +177,18 @@ class ProgramGenerator:
             return [f"println({self.int_expr()});"]
         if choice < 0.82:
             return [f"println({self.float_expr()});"]
-        if choice < 0.92:
+        if choice < 0.9:
             return [f"println({self.string_expr()});"]
+        if choice < 0.94:
+            op = rng.choice(["is", "isnt"])
+            return [f'println("s{rng.randint(0, 9)}" {op} "s{rng.randint(0, 9)}");']
         return [f"println({self.bool_expr()});"]
 
     def program(self) -> str:
         self.int_vars = []
         self.float_vars = []
         self.helper = None
+        self.local_helper = None
         self.counter = 0
         rng = self.rng
         lines = ["fn setup(){}"]
@@ -191,6 +199,13 @@ class ProgramGenerator:
                 f"fn {self.helper}(int p0, int p1) -> int {{ return (p0 {op} p1); }}"
             )
         lines.append("fn main(){")
+        if rng.random() < 0.5:
+            self.local_helper = "l1"
+            op = rng.choice(["+", "-", "*", "bitxor"])
+            delta = rng.randint(-5, 5)
+            lines.append(
+                f"    fn {self.local_helper}(int p0) -> int {{ return (p0 {op} {delta}); }}"
+            )
         for _ in range(rng.randint(3, 9)):
             lines += ["    " + s for s in self.statement(0)]
         lines.append("}")

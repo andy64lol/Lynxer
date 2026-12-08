@@ -353,8 +353,11 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] Differential-test generated valid programs against C++
       (`rust-lynxer/differential.py` emits random programs covering
       declarations, arithmetic, floats, strings, `if`/`elif`/`else`, loops,
-      `switch`, and helper functions, then compares stdout/stderr/exit;
-      `make diffRustLynxer`)
+      `switch`, and top-level/nested helper functions, then compares
+      stdout/stderr/exit; `make diffRustLynxer`)
+- [x] Fuzz/lint/format harnesses force the built-in Rust paths via
+      `LYNXER_RUST_NO_DELEGATE=1`, so they exercise the Rust parser even when a
+      C++ `lynxer` binary is present for the real CLI.
 - [x] Benchmark interpreter startup and loops against the C++ build
       (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/bench.py`,
       `make benchRustLynxer`)

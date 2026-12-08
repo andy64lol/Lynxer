@@ -58,11 +58,15 @@ def is_source_located(text: str) -> bool:
 
 
 def run_parser(cmd: list[str], source: bytes) -> subprocess.CompletedProcess[bytes]:
+    env = dict(os.environ)
+    if Path(cmd[0]).resolve() == RUST_BIN.resolve():
+        # Exercise the Rust fallback instead of delegating to a C++ binary.
+        env["LYNXER_RUST_NO_DELEGATE"] = "1"
     with tempfile.NamedTemporaryFile(suffix=".lynx", delete=False) as handle:
         handle.write(source)
         name = handle.name
     try:
-        return subprocess.run(cmd + [name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+        return subprocess.run(cmd + [name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10, env=env)
     finally:
         try:
             os.unlink(name)

@@ -178,7 +178,20 @@ fn lsp_publish_diagnostics(uri: &str, source_text: &str) {
     lsp_send(&msg);
 }
 
+fn delegation_disabled() -> bool {
+    // Set `LYNXER_RUST_NO_DELEGATE=1` to force the built-in Rust
+    // implementations even when a C++ `lynxer` binary is available. The fuzz
+    // and differential harnesses use this to exercise the Rust code paths.
+    match std::env::var("LYNXER_RUST_NO_DELEGATE") {
+        Ok(value) => !value.is_empty() && value != "0",
+        Err(_) => false,
+    }
+}
+
 fn find_cpp_lynxer() -> Option<std::path::PathBuf> {
+    if delegation_disabled() {
+        return None;
+    }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
     let mut candidates: Vec<std::path::PathBuf> = Vec::new();
     if let Some(dir) = &exe_dir {
