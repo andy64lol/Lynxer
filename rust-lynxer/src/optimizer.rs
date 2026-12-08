@@ -1,4 +1,6 @@
 use crate::ast::{Expression, Program, Statement, StatementKind};
+use crate::ops::apply_binary;
+use crate::value::Value;
 
 #[derive(Debug, Clone, Default)]
 pub struct Stats {
@@ -79,6 +81,16 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
                 }
                 let _ = body;
             }
+            StatementKind::Iterate { count, body } => {
+                // `iterate (n)` with a non-positive literal count never runs.
+                if let Expression::Int(value) = count {
+                    if *value <= 0 {
+                        stats.dead_branches += 1;
+                        let _ = body;
+                        continue;
+                    }
+                }
+            }
             _ => {}
         }
         out.push(stmt);
@@ -139,7 +151,10 @@ fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
     }
     let replacement = match expr {
         Expression::Unary { operation, operand, .. } => match (operation.as_str(), &**operand) {
-            ("-", Expression::Int(n)) => Some(Expression::Int(n.wrapping_neg())),
+            // Negating i64::MIN overflows; leave it to the runtime to raise.
+            ("-", Expression::Int(n)) if *n != i64::MIN => {
+                Some(Expression::Int(n.wrapping_neg()))
+            }
             ("-", Expression::Float(n)) => Some(Expression::Float(-*n)),
             ("not" | "!", Expression::Bool(b)) => Some(Expression::Bool(!*b)),
             _ => None,
@@ -153,54 +168,81 @@ fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
     }
 }
 
+/// Deprecated spellings must reach the runtime so it still emits the LE012
+/// warning; folding them here would silently drop that warning. Mirrors
+/// `warn_deprecated_operator` in `interp.rs`.
+fn is_deprecated_binary(op: &str) -> bool {
+    matches!(
+        op,
+        "==" | "!=" | "not is" | "&&" | "||" | "!&&" | "!||" | "&" | "|" | "^" | "!&"
+            | "!|" | "!^" | "<<" | ">>"
+    )
+}
+
+fn literal_value(expr: &Expression) -> Option<Value> {
+    match expr {
+        Expression::Int(value) => Some(Value::Int(*value)),
+        Expression::Float(value) => Some(Value::Float(*value)),
+        Expression::Bool(value) => Some(Value::Bool(*value)),
+        Expression::Str(value) => Some(Value::Str(value.clone())),
+        Expression::Char(value) => Some(Value::Char(value.clone())),
+        Expression::None => Some(Value::None),
+        // UInt64 literals are intentionally excluded: the runtime's unary
+        // handling treats them specially, matching the C++ `foldableLiteral`.
+        _ => None,
+    }
+}
+
+fn value_to_expr(value: &Value) -> Option<Expression> {
+    match value {
+        Value::Int(value) => Some(Expression::Int(*value)),
+        Value::Float(value) => Some(Expression::Float(*value)),
+        Value::Bool(value) => Some(Expression::Bool(*value)),
+        Value::Str(value) => Some(Expression::Str(value.clone())),
+        Value::Char(value) => Some(Expression::Char(value.clone())),
+        Value::None => Some(Expression::None),
+        _ => None,
+    }
+}
+
 fn fold_binary(op: &str, left: &Expression, right: &Expression) -> Option<Expression> {
-    // Don't fold deprecated operators; the runtime emits deprecation warnings for them.
-    if matches!(op, "==" | "!=" | "not is" | "is not") {
+    // Don't fold deprecated operators; the runtime emits deprecation warnings.
+    if is_deprecated_binary(op) {
         return None;
     }
-    match (left, right) {
-        (Expression::Int(a), Expression::Int(b)) => match op {
-            "+" => Some(Expression::Int(a.wrapping_add(*b))),
-            "-" => Some(Expression::Int(a.wrapping_sub(*b))),
-            "*" => Some(Expression::Int(a.wrapping_mul(*b))),
-            "/" if *b != 0 => Some(Expression::Float((*a as f64) / (*b as f64))),
-            "/%" if *b != 0 && !(*a == i64::MIN && *b == -1) => Some(Expression::Int(if (a.wrapping_rem(*b)) != 0 && ((*a ^ *b) < 0) { a.wrapping_div(*b) - 1 } else { a.wrapping_div(*b) })),
-            "%" if *b != 0 && !(*a == i64::MIN && *b == -1) => Some(Expression::Int(a.wrapping_rem(*b))),
-            "is" => Some(Expression::Bool(a == b)),
-            "isnt" => Some(Expression::Bool(a != b)),
-            "<" => Some(Expression::Bool(a < b)),
-            "<=" => Some(Expression::Bool(a <= b)),
-            ">" => Some(Expression::Bool(a > b)),
-            ">=" => Some(Expression::Bool(a >= b)),
-            _ => None,
-        },
-        (Expression::Float(a), Expression::Float(b)) => match op {
-            "+" => Some(Expression::Float(a + b)),
-            "-" => Some(Expression::Float(a - b)),
-            "*" => Some(Expression::Float(a * b)),
-            "/" if *b != 0.0 => Some(Expression::Float(a / b)),
-            "is" => Some(Expression::Bool((*a - *b).abs() == 0.0 && a.is_sign_positive() == b.is_sign_positive())),
-            "isnt" => Some(Expression::Bool(!((*a - *b).abs() == 0.0 && a.is_sign_positive() == b.is_sign_positive()))),
-            "<" => Some(Expression::Bool(a < b)),
-            "<=" => Some(Expression::Bool(a <= b)),
-            ">" => Some(Expression::Bool(a > b)),
-            ">=" => Some(Expression::Bool(a >= b)),
-            _ => None,
-        },
-        (Expression::Bool(a), Expression::Bool(b)) => match op {
-            "and" | "&&" => Some(Expression::Bool(*a && *b)),
-            "or" | "||" => Some(Expression::Bool(*a || *b)),
-            "is" => Some(Expression::Bool(a == b)),
-            "isnt" => Some(Expression::Bool(a != b)),
-            _ => None,
-        },
-        (Expression::Str(a), Expression::Str(b)) => match op {
-            "+" => Some(Expression::Str(format!("{a}{b}"))),
-            "is" => Some(Expression::Bool(a == b)),
-            "isnt" => Some(Expression::Bool(a != b)),
-            _ => None,
-        },
-        _ => None,
+
+    // `and`/`or` short-circuit in the runtime, so a literal left operand that
+    // decides the result can be folded even when the right side is dynamic.
+    if matches!(op, "and" | "or") {
+        let left_value = literal_value(left)?;
+        let decides = (op == "and" && !left_value.is_truthy())
+            || (op == "or" && left_value.is_truthy());
+        if decides {
+            return Some(Expression::Bool(op == "or"));
+        }
+        // With both literals the result is the truthiness of the right side,
+        // exactly like `applyBinary`'s `and`/`or` handling.
+        let right_value = literal_value(right)?;
+        return Some(Expression::Bool(right_value.is_truthy()));
+    }
+
+    // Integer exponentiation can overflow (signed UB) or loop for a very long
+    // time; leave it to the runtime, matching the C++ pass.
+    if op == "**"
+        && matches!(left, Expression::Int(_))
+        && matches!(right, Expression::Int(_))
+    {
+        return None;
+    }
+
+    // Use the runtime's own operator implementation so folding agrees with
+    // evaluation for every literal type (mixed int/float, strings, bitwise).
+    let left_value = literal_value(left)?;
+    let right_value = literal_value(right)?;
+    match apply_binary(op, left_value, right_value, 0, 0) {
+        Ok(value) => value_to_expr(&value),
+        // A literal-only operation that raises stays a runtime error.
+        Err(_) => None,
     }
 }
 
@@ -281,6 +323,44 @@ mod tests {
                 assert!(matches!(body[0].kind, StatementKind::Expression(Expression::Int(2))));
             }
             other => panic!("expected if, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn float_negative_zero_equality_matches_runtime() {
+        // `0.0 is -0.0` is true at runtime (numeric equality), so the fold must
+        // agree instead of comparing sign bits.
+        let mut stats = Stats::default();
+        let mut expr = Expression::Binary {
+            operation: "is".to_string(),
+            left: Box::new(Expression::Float(0.0)),
+            right: Box::new(Expression::Float(-0.0)),
+            line: 1,
+            column: 1,
+        };
+        fold_expr(&mut expr, &mut stats);
+        assert!(
+            matches!(expr, Expression::Bool(true)),
+            "expected folded true, got {expr:?}"
+        );
+    }
+
+    #[test]
+    fn non_positive_iterate_is_dropped() {
+        for count in [0, -1, -5] {
+            let mut program = program_with(vec![Statement {
+                kind: StatementKind::Iterate {
+                    count: Expression::Int(count),
+                    body: vec![expr_stmt(1)],
+                },
+                line: 1,
+                column: 1,
+            }]);
+            optimize_program(&mut program);
+            assert!(
+                program.functions["main"].statements.is_empty(),
+                "iterate({count}) should be removed"
+            );
         }
     }
 

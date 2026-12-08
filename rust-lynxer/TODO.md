@@ -352,10 +352,10 @@ handles are also implemented. The managed `sound*` family bridges to
       `make fuzzRustLynxer`)
 - [x] Differential-test generated valid programs against C++
       (`rust-lynxer/differential.py` emits random programs covering
-      declarations, arithmetic, floats, strings/interpolation, lists, tuples,
-      `if`/`elif`/`else`, loops, `switch`, `try`/`catch`, and top-level/nested
-      helper functions, then compares stdout/stderr/exit;
-      `make diffRustLynxer`)
+      declarations, arithmetic/bitwise ops, floats (including signed zero),
+      strings/interpolation, lists, tuples, `if`/`elif`/`else`, loops,
+      `iterate`, `switch`, `try`/`catch`, and top-level/nested helper
+      functions, then compares stdout/stderr/exit; `make diffRustLynxer`)
 - [x] Fuzz/lint/format harnesses force the built-in Rust paths via
       `LYNXER_RUST_NO_DELEGATE=1`, so they exercise the Rust parser even when a
       C++ `lynxer` binary is present for the real CLI.
@@ -419,10 +419,13 @@ are not currently captured by the fixture harness (or are by-design):
 ## Missing features / remaining work
 
 - [~] Full optimizer parity with C++ (broader AST fold/propagation, dead-code
-      elimination beyond obvious dead `if` branches, semantics-preserving
-      coverage across statement/expression forms, parity tests). Rust now folds
-      across all statement kinds and more expression forms, and prunes dead
-      `while false`; still missing full C++ pass structure/propagation/DCE.
+      elimination beyond obvious dead `if`/loop branches, semantics-preserving
+      coverage across statement/expression forms, parity tests). Folding now
+      reuses the runtime's own `apply_binary`, so literal folds (mixed
+      int/float, strings, bitwise) agree with evaluation; `and`/`or` short
+      circuits fold, non-positive `iterate` is dropped, deprecated spellings
+      are left for runtime warnings, and `-i64::MIN`/integer `**` are not
+      folded. Still missing full C++ pass structure/propagation and DCE.
 - [~] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
       supports it, better breakpoint/source mapping, stable behavior tests).
       Rust fallback debugger improved (`list`, source display, `out/finish`,

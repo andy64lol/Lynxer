@@ -64,13 +64,19 @@ class ProgramGenerator:
             if self.int_vars and rng.random() < 0.5:
                 return rng.choice(self.int_vars)
             return str(self.int_literal())
-        op = rng.choice(["+", "-", "*", "/%", "bitxor"])
+        op = rng.choice(
+            ["+", "-", "*", "/%", "bitxor", "bitand", "bitor", "bitleft", "bitright"]
+        )
         left = self.int_expr(depth + 1)
         right = self.int_expr(depth + 1)
         if op == "/%":
             right = str(rng.choice([1, 2, 3, 4, 5, -2]))
-        elif op == "bitxor":
-            right = str(rng.randint(0, 3))
+        elif op in ("bitxor", "bitand", "bitor"):
+            right = str(rng.randint(0, 7))
+        elif op == "bitleft":
+            right = str(rng.randint(0, 5))
+        elif op == "bitright":
+            right = str(rng.randint(0, 5))
         elif op == "*":
             # Keep magnitudes bounded so outputs stay short and fast.
             return f"({left} * {rng.randint(-3, 3)})"
@@ -81,6 +87,8 @@ class ProgramGenerator:
         if depth >= 2 or rng.random() < 0.4:
             if self.float_vars and rng.random() < 0.5:
                 return rng.choice(self.float_vars)
+            if rng.random() < 0.1:
+                return rng.choice(["0.00", "-0.00"])
             return f"{rng.uniform(-5.0, 10.0):.2f}"
         op = rng.choice(["+", "-", "*", "/"])
         left = self.float_expr(depth + 1)
@@ -154,6 +162,12 @@ class ProgramGenerator:
             lines.append("}")
             self.int_vars.append(v)
             return lines
+        if depth < 2 and choice < 0.5:
+            count = rng.randint(-1, 4)
+            lines = [f"iterate ({count}) {{"]
+            lines += ["    " + s for s in self.statement(depth + 1)]
+            lines.append("}")
+            return lines
         if depth < 2 and choice < 0.53:
             cases = sorted(rng.sample(range(0, 6), rng.randint(1, 3)))
             lines = [f"switch ({self.int_expr(1)}) {{"]
@@ -189,10 +203,13 @@ class ProgramGenerator:
             return [f"println({self.float_expr()});"]
         if choice < 0.88:
             return [f"println({self.string_expr()});"]
-        if choice < 0.92:
+        if choice < 0.91:
             op = rng.choice(["is", "isnt"])
             return [f'println("s{rng.randint(0, 9)}" {op} "s{rng.randint(0, 9)}");']
-        if choice < 0.96:
+        if choice < 0.94:
+            op = rng.choice(["is", "isnt"])
+            return [f"println({self.float_expr(1)} {op} {self.float_expr(1)});"]
+        if choice < 0.97:
             z = self.fresh("z")
             err = self.fresh("err")
             return [
