@@ -387,11 +387,11 @@ are not currently captured by the fixture harness (or are by-design):
 - Cooperative threads use deterministic interpreter-lock scheduling: callbacks
   run at a join/await point rather than on a concurrently executing OS thread
   (not preemptive OS-thread parity).
-- Native `--compile` produces a real native executable, but by default links
-  dynamically against `liblynxer_rust` (runtime library dependency). Static
-  `liblynxer_rust.a` is also built (`rlib+cdylib+staticlib`) but static linking
-  requires system deps (e.g. libffi) to be provided manually; packaging/self-contained
-  distribution parity is not finished.
+- Native `--compile` produces a real native executable. It now tries static
+  `liblynxer_rust.a` first and falls back to shared `liblynxer_rust.so` if static
+  link fails. On this Linux host static link succeeded (no `liblynxer_rust.so`
+  runtime dep), but system libs (e.g. libffi/libc) remain; full packaging
+  parity is still unfinished.
 - The library API (`execute_source`/embedding helpers) always uses process
   stdin/stdout; an output/input sink for embedding/tests is not implemented.
 - `--debug` and `--lsp` are minimal functional implementations, not full C++
@@ -408,9 +408,10 @@ are not currently captured by the fixture harness (or are by-design):
       supports it, better breakpoint/source mapping, stable behavior tests).
 - [ ] Full `--lsp` parity (references/rename/document symbols/workspace features
       as applicable, richer completion/hover, robust incremental sync/framing).
-- [ ] Native `--compile` packaging/runtime parity (reduce runtime deps, static or
-      bundled runtime strategy, Windows packaging/runtime behavior parity; staticlib
-      artifact exists but full static link needs system-dep handling).
+- [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
+      first and falls back to shared runtime; on this Linux host static link works and
+      removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
+      still required. Windows packaging/runtime bundling still incomplete).
 - [ ] Full config/message parity for every remaining Rust-only literal CLI/error
       message through `lynxer.config`.
 - [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during

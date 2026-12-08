@@ -1009,32 +1009,60 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         return 1;
     }
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| std::path::PathBuf::from("."));
-    let runtime_path = find_runtime(None, &exe_dir);
-    let Some(runtime_path) = runtime_path else {
-        eprintln!("lynxer: compile failed: cannot find {}; build Rust Lynxer first", runtime_library_name());
-        return 1;
+
+    let try_link = |runtime_path: &std::path::Path| -> Result<bool, String> {
+        let mut command = std::process::Command::new("c++");
+        command.arg("-std=c++17").arg("-O2").arg(&cpp_path).arg("-o").arg(&out).arg(runtime_path);
+        let is_static = runtime_path.extension().and_then(|s| s.to_str()) == Some("a") || runtime_path.extension().and_then(|s| s.to_str()) == Some("lib");
+        if is_static {
+            #[cfg(not(windows))]
+            {
+                command.arg("-ldl").arg("-lpthread").arg("-lm").arg("-lffi");
+            }
+        } else if let Some(dir) = runtime_path.parent() {
+            command.arg(format!("-Wl,-rpath,{}", dir.display()));
+            command.arg(format!("-Wl,-rpath,$ORIGIN"));
+        }
+        match command.status() {
+            Ok(status) => Ok(status.success()),
+            Err(error) => Err(error.to_string()),
+        }
     };
-    let mut command = std::process::Command::new("c++");
-    command.arg("-std=c++17").arg("-O2").arg(&cpp_path).arg("-o").arg(&out).arg(&runtime_path);
-    let is_static = runtime_path.extension().and_then(|s| s.to_str()) == Some("a") || runtime_path.extension().and_then(|s| s.to_str()) == Some("lib");
-    if is_static {
-        #[cfg(not(windows))]
-        {
-            command.arg("-ldl").arg("-lpthread").arg("-lm").arg("-lffi");
+
+    let static_runtime = find_runtime_named(None, &exe_dir, runtime_static_library_name());
+    let shared_runtime = find_runtime(None, &exe_dir);
+
+    let mut linked = false;
+    if let Some(rt) = static_runtime.as_ref() {
+        match try_link(rt) {
+            Ok(true) => { linked = true; }
+            Ok(false) => {
+                eprintln!("lynxer: note: static link with {} failed, falling back to shared runtime", rt.display());
+                let _ = std::fs::remove_file(&out);
+            }
+            Err(e) => { eprintln!("lynxer: compile failed: {e}"); return 1; }
         }
-    } else if let Some(dir) = runtime_path.parent() {
-        command.arg(format!("-Wl,-rpath,{}", dir.display()));
-        command.arg(format!("-Wl,-rpath,$ORIGIN"));
     }
-    match command.status() {
-        Ok(status) if status.success() => {
-            let _ = std::fs::remove_file(&cpp_path);
-            let _ = std::fs::remove_dir(&temp_dir);
-            println!("Compiled {main} -> {out}");
-            0
+    if !linked {
+        let Some(runtime_path) = shared_runtime else {
+            eprintln!("lynxer: compile failed: cannot find {}; build Rust Lynxer first", runtime_library_name());
+            return 1;
+        };
+        match try_link(&runtime_path) {
+            Ok(true) => { linked = true; }
+            Ok(false) => { eprintln!("lynxer: compile failed: compiler invocation failed"); return 1; }
+            Err(error) => { eprintln!("lynxer: compile failed: {error}"); return 1; }
         }
-        Ok(_) => { eprintln!("lynxer: compile failed: compiler invocation failed"); 1 }
-        Err(error) => { eprintln!("lynxer: compile failed: {error}"); 1 }
+    }
+
+    if linked {
+        let _ = std::fs::remove_file(&cpp_path);
+        let _ = std::fs::remove_dir(&temp_dir);
+        println!("Compiled {main} -> {out}");
+        0
+    } else {
+        eprintln!("lynxer: compile failed: compiler invocation failed");
+        1
     }
 }
 
