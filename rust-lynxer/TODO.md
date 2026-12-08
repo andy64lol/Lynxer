@@ -285,7 +285,9 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`) (diagnostic report; optimizer pass integration remains in section 7)
 - [x] Bytecode flag rejection parity (`--compile` replaced bytecode)
 - [x] Every usage/status/error message through `lynxer.config`
-      (key CLI messages use config; some Rust-only messages remain literal)
+      (nearly all CLI/error literals in `main.rs` now go through
+      `config.get`/`config.format` with unchanged defaults; a few Rust-only
+      error strings elsewhere remain)
 - [x] Exit-code parity (including `exit` requests and interrupts)
       (success/failure codes and exit-request diagnostics handled; signal/interrupt
       parity is minimal)
@@ -303,16 +305,16 @@ handles are also implemented. The managed `sound*` family bridges to
       forms, no DCE beyond obvious dead `if` branches, no C++ optimizer-pass
       structure/diagnostic parity).
 - [~] Debugger: breakpoints, step, frames, locals
-      (`--debug <file> [--break <line>]` starts an interactive debugger with
-      step/next/continue/backtrace/locals/break/delete/print/help commands;
-      pauses on statement lines when stepping/breakpoints hit). Missing full C++
-      debugger parity (expression eval/watchpoints where supported, richer source
-      listing/stack navigation, parity-tested behavior).
+      (interactive `--debug` exists; when a C++ `lynxer` binary is available,
+      Rust delegates `--debug` to C++ via the C ABI bridge
+      `cpp/lynxer_bridge.cpp` for full C++ debugger behavior; the built-in Rust
+      fallback supports step/next/continue/backtrace/locals/break/delete/print/
+      list/out/finish).
 - [~] LSP: diagnostics, completion, hover, definition, references
-      (minimal `--lsp` stdio server: initialize/shutdown, didOpen/didChange/didSave
-      diagnostics, hover, definition, completion, document symbols). Missing full
-      C++ LSP parity (references/rename/workspace symbols as applicable, richer
-      completion/hover context, incremental sync/robust framing edge cases).
+      (Rust fallback `--lsp` server supports initialize/shutdown, diagnostics,
+      hover, definition, references (text scan), document symbols, completion;
+      when a C++ `lynxer` binary is available Rust delegates `--lsp` to C++ via
+      the C ABI bridge for full C++ LSP behavior).
 - [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
 - [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
@@ -346,7 +348,8 @@ handles are also implemented. The managed `sound*` family bridges to
       (`LYNXER_RUST=1`) so both implementations can be exercised together
 - [x] Fuzz the parser with truncated/garbage input; both must reject with
       a source-located error, never panic
-      (`rust-lynxer/fuzz_parser.py`, `make fuzzRustLynxer`)
+      (`rust-lynxer/fuzz_parser.py` covers `--lint` and `--format`,
+      `make fuzzRustLynxer`)
 - [x] Benchmark interpreter startup and loops against the C++ build
       (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/bench.py`,
       `make benchRustLynxer`)
@@ -392,10 +395,15 @@ are not currently captured by the fixture harness (or are by-design):
   link fails. On this Linux host static link succeeded (no `liblynxer_rust.so`
   runtime dep), but system libs (e.g. libffi/libc) remain; full packaging
   parity is still unfinished.
-- The library API (`execute_source`/embedding helpers) always uses process
-  stdin/stdout; an output/input sink for embedding/tests is not implemented.
-- `--debug` and `--lsp` delegate to C++ via C ABI when a C++ `lynxer` binary
-  is available; the built-in Rust fallback implementations are still minimal.
+- The library API (`execute_source`/embedding helpers) uses process
+  stdin/stdout; Unix hosts have fd-level capture helpers
+  (`execute_source_captured*`) for stdin/stdout/stderr, but there is no portable
+  non-Unix capture path or custom sink callback yet.
+- `--debug` and `--lsp`, plus `--lint`/`--format`/`--validate-executeable`,
+  delegate to C++ via the C ABI bridge (`rust-lynxer/cpp/lynxer_bridge.cpp`,
+  built by `build.rs`) when a C++ `lynxer` binary is available. The bridge uses
+  POSIX `fork`/`execv`, so Windows uses a Rust `Command` fallback. Built-in Rust
+  fallback implementations for debug/LSP remain lighter than C++.
 - The optimizer is a conservative constant-fold + dead-`if` pruning pass, not
   full C++ optimizer parity.
 
@@ -411,8 +419,11 @@ are not currently captured by the fixture harness (or are by-design):
       Rust fallback debugger improved (`list`, source display, `out/finish`,
       `info locals`, `clear`, print/break helpers). C++ debugger is used via C
       ABI delegation when available; standalone Rust parity still incomplete.
-- [ ] Full `--lsp` parity (references/rename/document symbols/workspace features
+- [~] Full `--lsp` parity (references/rename/document symbols/workspace features
       as applicable, richer completion/hover, robust incremental sync/framing).
+      Rust fallback has definition/references/document symbols/completion; C++
+      LSP is used via C ABI delegation when available. Rename/workspace features
+      and incremental-sync robustness remain incomplete in the Rust fallback.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
