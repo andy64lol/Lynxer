@@ -401,9 +401,11 @@ are not currently captured by the fixture harness (or are by-design):
 
 ## Missing features / remaining work
 
-- [ ] Full optimizer parity with C++ (broader AST fold/propagation, dead-code
+- [~] Full optimizer parity with C++ (broader AST fold/propagation, dead-code
       elimination beyond obvious dead `if` branches, semantics-preserving
-      coverage across statement/expression forms, parity tests).
+      coverage across statement/expression forms, parity tests). Rust now folds
+      across all statement kinds and more expression forms, and prunes dead
+      `while false`; still missing full C++ pass structure/propagation/DCE.
 - [ ] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
       supports it, better breakpoint/source mapping, stable behavior tests).
 - [ ] Full `--lsp` parity (references/rename/document symbols/workspace features

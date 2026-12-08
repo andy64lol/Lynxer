@@ -8,7 +8,7 @@ pub struct Stats {
 }
 
 /// Conservative optimizer pass: constant-folds literal expressions and prunes
-/// obvious dead `if` branches. Semantics-preserving for supported cases.
+/// obvious dead branches. Semantics-preserving for supported cases.
 pub fn optimize_program(program: &mut Program) -> Stats {
     let mut stats = Stats::default();
     for function in program.functions.values_mut() {
@@ -16,9 +16,15 @@ pub fn optimize_program(program: &mut Program) -> Stats {
     }
     for class in program.classes.values_mut() {
         for method in &mut class.methods { optimize_statements(&mut method.statements, &mut stats); }
+        for field in &mut class.fields {
+            if let Some(init) = &mut field.initializer { fold_expr(init, &mut stats); }
+        }
     }
     for template in program.templates.values_mut() {
         for method in &mut template.methods { optimize_statements(&mut method.statements, &mut stats); }
+        for field in &mut template.fields {
+            if let Some(init) = &mut field.initializer { fold_expr(init, &mut stats); }
+        }
     }
     stats
 }
@@ -27,27 +33,37 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
     let mut out = Vec::with_capacity(statements.len());
     for mut stmt in statements.drain(..) {
         optimize_stmt(&mut stmt, stats);
-        // dead branch pruning for if
-        if let StatementKind::If { branches, else_body } = &mut stmt.kind {
-            let mut new_branches = Vec::new();
-            let mut became_else = None;
-            for (cond, body) in branches.drain(..) {
-                match &cond {
-                    Expression::Bool(true) => { stats.dead_branches += 1; became_else = Some(body); break; }
-                    Expression::Bool(false) => { stats.dead_branches += 1; continue; }
-                    _ => new_branches.push((cond, body)),
+        match &mut stmt.kind {
+            StatementKind::If { branches, else_body } => {
+                let mut new_branches = Vec::new();
+                let mut became_else: Option<Vec<Statement>> = None;
+                for (cond, body) in branches.drain(..) {
+                    match &cond {
+                        Expression::Bool(true) => { stats.dead_branches += 1; became_else = Some(body); break; }
+                        Expression::Bool(false) => { stats.dead_branches += 1; continue; }
+                        _ => new_branches.push((cond, body)),
+                    }
+                }
+                if let Some(mut body) = became_else {
+                    optimize_statements(&mut body, stats);
+                    for s in body { out.push(s); }
+                    continue;
+                }
+                *branches = new_branches;
+                if branches.is_empty() {
+                    if let Some(mut body) = else_body.take() { optimize_statements(&mut body, stats); for s in body { out.push(s); } continue; }
+                    // empty if, drop
+                    continue;
                 }
             }
-            if let Some(mut body) = became_else {
-                // replace whole if with its body
-                optimize_statements(&mut body, stats);
-                for s in body { out.push(s); }
-                continue;
+            StatementKind::While { condition, body } => {
+                if matches!(condition, Expression::Bool(false)) {
+                    stats.dead_branches += 1;
+                    continue; // dead loop
+                }
+                let _ = body;
             }
-            *branches = new_branches;
-            if branches.is_empty() {
-                if let Some(mut body) = else_body.take() { optimize_statements(&mut body, stats); for s in body { out.push(s); } continue; }
-            }
+            _ => {}
         }
         out.push(stmt);
     }
@@ -56,21 +72,42 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
 
 fn optimize_stmt(stmt: &mut Statement, stats: &mut Stats) {
     match &mut stmt.kind {
-        StatementKind::Return(Some(expr)) => fold_expr(expr, stats),
+        StatementKind::Declare { value, .. } => fold_expr(value, stats),
+        StatementKind::SharedDeclare { .. } => {}
+        StatementKind::Assign { value, .. } => fold_expr(value, stats),
+        StatementKind::FieldAssign { value, .. } => fold_expr(value, stats),
         StatementKind::Expression(expr) => fold_expr(expr, stats),
+        StatementKind::CallWithCodeblocks { call, codeblocks } => {
+            fold_expr(call, stats);
+            for cb in codeblocks { optimize_statements(&mut cb.body, stats); }
+        }
+        StatementKind::CodeblockDeclare { body, .. } => optimize_statements(body, stats),
+        StatementKind::Exec { arguments, body, .. } => {
+            for a in arguments { fold_expr(a, stats); }
+            if let Some(body) = body { optimize_statements(body, stats); }
+        }
         StatementKind::If { branches, else_body } => {
             for (cond, body) in branches { fold_expr(cond, stats); optimize_statements(body, stats); }
             if let Some(body) = else_body { optimize_statements(body, stats); }
         }
         StatementKind::While { condition, body } => { fold_expr(condition, stats); optimize_statements(body, stats); }
-        _ => {
-            // Conservative: skip unknown variants to preserve semantics.
-        }
+        StatementKind::DoWhile { condition, body } => { if let Some(c)=condition { fold_expr(c, stats); } optimize_statements(body, stats); }
+        StatementKind::For { initializer, condition, update, body } => { optimize_stmt(initializer, stats); fold_expr(condition, stats); optimize_stmt(update, stats); optimize_statements(body, stats); }
+        StatementKind::RangeFor { start, end, step, body, .. } => { fold_expr(start, stats); fold_expr(end, stats); if let Some(s)=step { fold_expr(s, stats); } optimize_statements(body, stats); }
+        StatementKind::Iterate { count, body } => { fold_expr(count, stats); optimize_statements(body, stats); }
+        StatementKind::Forever { body } => optimize_statements(body, stats),
+        StatementKind::Switch { value, cases } => { fold_expr(value, stats); for case in cases { if let Some(p)=&mut case.pattern { fold_expr(p, stats); } optimize_statements(&mut case.body, stats); } }
+        StatementKind::Try { body, catches, finally } => { optimize_statements(body, stats); for c in catches { optimize_statements(&mut c.body, stats); } if let Some(f)=finally { optimize_statements(f, stats); } }
+        StatementKind::Import { .. } => {}
+        StatementKind::NestedFunction(func) => optimize_statements(&mut func.statements, stats),
+        StatementKind::SuperConstructor { arguments, .. } => for a in arguments { fold_expr(a, stats); },
+        StatementKind::Break | StatementKind::Continue => {}
+        StatementKind::Return(Some(expr)) => fold_expr(expr, stats),
+        StatementKind::Return(None) => {}
     }
 }
 
 fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
-    // fold children first
     match expr {
         Expression::Unary { operand, .. } => fold_expr(operand, stats),
         Expression::Binary { left, right, .. } => { fold_expr(left, stats); fold_expr(right, stats); }
@@ -80,11 +117,13 @@ fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
         Expression::New { arguments, .. } | Expression::EnumVariant { arguments, .. } => for a in arguments { fold_expr(a, stats); },
         Expression::List(items) | Expression::Tuple(items) => for i in items { fold_expr(i, stats); },
         Expression::Dot { object, .. } => fold_expr(object, stats),
+        Expression::Vargroup(fields) => for f in fields { fold_expr(&mut f.value, stats); },
+        Expression::Interp { parts, .. } => for p in parts { if let crate::ast::InterpPart::Expression(e) = p { fold_expr(e, stats); } },
         _ => {}
     }
     let replacement = match expr {
         Expression::Unary { operation, operand, .. } => match (operation.as_str(), &**operand) {
-            ("-", Expression::Int(n)) => Some(Expression::Int(-*n)),
+            ("-", Expression::Int(n)) => Some(Expression::Int(n.wrapping_neg())),
             ("-", Expression::Float(n)) => Some(Expression::Float(-*n)),
             ("not" | "!", Expression::Bool(b)) => Some(Expression::Bool(!*b)),
             _ => None,
@@ -124,6 +163,8 @@ fn fold_binary(op: &str, left: &Expression, right: &Expression) -> Option<Expres
             "-" => Some(Expression::Float(a - b)),
             "*" => Some(Expression::Float(a * b)),
             "/" if *b != 0.0 => Some(Expression::Float(a / b)),
+            "is" => Some(Expression::Bool((*a - *b).abs() == 0.0 && a.is_sign_positive() == b.is_sign_positive())),
+            "isnt" => Some(Expression::Bool(!((*a - *b).abs() == 0.0 && a.is_sign_positive() == b.is_sign_positive()))),
             "<" => Some(Expression::Bool(a < b)),
             "<=" => Some(Expression::Bool(a <= b)),
             ">" => Some(Expression::Bool(a > b)),
