@@ -10,10 +10,14 @@ const MAX_ALLOCATION_SIZE: usize = 256 * 1024 * 1024;
 const FIRST_ADDRESS: i64 = 0x1_0000;
 const ADDRESS_STRIDE: i64 = 0x1_000;
 
+struct Allocation {
+    size: usize,
+    bytes: Vec<u8>,
+}
+
 struct MemoryState {
-    next_address: i64,
     next_handle: i64,
-    live: HashMap<i64, Vec<u8>>,
+    live: HashMap<i64, Allocation>, // real pointer address -> allocation
     freed: HashSet<i64>,
     blocks: HashMap<i64, BlockInfo>,
     structs: HashMap<i64, MemoryStructLayout>,
@@ -57,7 +61,6 @@ struct ProtectedRange {
 impl Default for MemoryState {
     fn default() -> Self {
         Self {
-            next_address: FIRST_ADDRESS,
             next_handle: 1,
             live: HashMap::new(),
             freed: HashSet::new(),
@@ -114,15 +117,20 @@ fn new_allocation(
     line: i32,
     column: i32,
 ) -> Result<i64, Diagnostic> {
+    if size > MAX_ALLOCATION_SIZE {
+        return Err(fail(format!("{who} failed: out of memory"), line, column));
+    }
     let bytes = allocate_bytes(size, who, line, column)?;
-    let address = state.next_address;
-    state.next_address = state
-        .next_address
-        .checked_add(ADDRESS_STRIDE)
-        .ok_or_else(|| fail(format!("{who} failed: out of memory"), line, column))?;
-    state.live.insert(address, bytes);
-    state.freed.remove(&address);
-    Ok(address)
+    let ptr = unsafe { libc::malloc(if size == 0 { 1 } else { size }) } as usize as i64;
+    if ptr == 0 {
+        return Err(fail(format!("{who} failed: out of memory"), line, column));
+    }
+    if size > 0 {
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr as *mut u8, size); }
+    }
+    state.live.insert(ptr, Allocation { size, bytes });
+    state.freed.remove(&ptr);
+    Ok(ptr)
 }
 
 fn allocate_bytes(size: usize, who: &str, line: i32, column: i32) -> Result<Vec<u8>, Diagnostic> {
@@ -163,15 +171,26 @@ fn allocation_range(
     if state.freed.contains(&address) {
         return Err(fail("address refers to freed memory", line, column));
     }
-    let bytes = state
+    let alloc = state
         .live
         .get(&address)
         .ok_or_else(|| fail("invalid native memory address", line, column))?;
     let start = offset as usize;
-    if start > bytes.len() || size > bytes.len() - start {
+    if start > alloc.size || size > alloc.size - start {
         return Err(fail("memory access is out of bounds", line, column));
     }
     Ok((start, start + size))
+}
+
+fn write_allocation_bytes(memory: &mut MemoryState, address: i64, start: usize, data: &[u8]) {
+    let alloc = memory.live.get_mut(&address).expect("validated allocation must remain registered");
+    let end = start + data.len();
+    alloc.bytes[start..end].copy_from_slice(data);
+    unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), (address as usize as *mut u8).add(start), data.len()); }
+}
+
+fn read_allocation_bytes(memory: &MemoryState, address: i64, start: usize, end: usize) -> &[u8] {
+    &memory.live.get(&address).expect("validated allocation must remain registered").bytes[start..end]
 }
 
 fn check_access(
@@ -307,46 +326,63 @@ fn reallocate(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
         ));
     }
     let mut memory = state().lock().expect("memory registry mutex poisoned");
-    let contents = if address != 0 {
-        let Some(old) = memory.live.get(&address) else {
-            return Err(if memory.freed.contains(&address) {
-                fail("address refers to freed memory", line, column)
-            } else {
-                fail("invalid native memory address", line, column)
-            });
-        };
-        old.clone()
-    } else {
-        Vec::new()
-    };
     if size == 0 {
         if address != 0 {
-            memory.live.remove(&address);
+            if memory.live.remove(&address).is_none() {
+                return Err(if memory.freed.contains(&address) { fail("address refers to freed memory", line, column) } else { fail("invalid native memory address", line, column) });
+            }
+            unsafe { libc::free(address as usize as *mut libc::c_void); }
             memory.freed.insert(address);
+            memory.blocks.remove(&address);
+            memory.structs.remove(&address);
             memory.protections.remove(&address);
         }
         return Ok(Value::Int(0));
     }
-    let mut resized = allocate_bytes(size as usize, "memoryReallocate()", line, column)?;
-    let count = contents.len().min(resized.len());
-    resized[..count].copy_from_slice(&contents[..count]);
-    let new_address = memory.next_address;
-    memory.next_address = memory
-        .next_address
-        .checked_add(ADDRESS_STRIDE)
-        .ok_or_else(|| fail("memoryReallocate() failed: out of memory", line, column))?;
-    memory.live.insert(new_address, resized);
-    memory.freed.remove(&new_address);
-    memory.blocks.remove(&new_address);
-    memory.structs.remove(&new_address);
-    if address != 0 {
+    let size_usize = size as usize;
+    if size_usize > MAX_ALLOCATION_SIZE {
+        return Err(fail("memoryReallocate() failed: out of memory", line, column));
+    }
+    let (old_bytes, old_size) = if address != 0 {
+        let Some(old) = memory.live.get(&address) else {
+            return Err(if memory.freed.contains(&address) { fail("address refers to freed memory", line, column) } else { fail("invalid native memory address", line, column) });
+        };
+        (old.bytes.clone(), old.size)
+    } else {
+        (Vec::new(), 0usize)
+    };
+    let new_ptr = unsafe {
+        if address == 0 {
+            libc::malloc(size_usize)
+        } else {
+            libc::realloc(address as usize as *mut libc::c_void, size_usize)
+        }
+    } as usize as i64;
+    if new_ptr == 0 {
+        return Err(fail("memoryReallocate() failed: out of memory", line, column));
+    }
+    let mut resized = old_bytes;
+    resized.resize(size_usize, 0);
+    // sync bytes mirror with real memory (realloc preserved prefix)
+    unsafe { std::ptr::copy_nonoverlapping(new_ptr as *const u8, resized.as_mut_ptr(), size_usize.min(old_size)); }
+    if size_usize > old_size {
+        // new area already zeroed? realloc doesn't zero; match malloc+copy behavior
+        for b in resized.iter_mut().skip(old_size) { *b = 0; }
+        unsafe { std::ptr::write_bytes((new_ptr as usize as *mut u8).add(old_size), 0, size_usize - old_size); }
+    }
+    memory.live.insert(new_ptr, Allocation { size: size_usize, bytes: resized });
+    memory.freed.remove(&new_ptr);
+    if address != 0 && address != new_ptr {
         memory.live.remove(&address);
         memory.freed.insert(address);
         memory.blocks.remove(&address);
         memory.structs.remove(&address);
         memory.protections.remove(&address);
+    } else if address != 0 {
+        memory.blocks.remove(&address);
+        memory.structs.remove(&address);
     }
-    Ok(Value::Int(new_address))
+    Ok(Value::Int(new_ptr))
 }
 
 fn free(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
@@ -366,6 +402,7 @@ fn free(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
             fail("invalid native memory address", line, column)
         });
     }
+    unsafe { libc::free(address as usize as *mut libc::c_void); }
     memory.freed.insert(address);
     memory.blocks.remove(&address);
     memory.structs.remove(&address);
@@ -928,10 +965,7 @@ fn atomic_add(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
         column,
     )?;
     let current = read_value(
-        &memory
-            .live
-            .get(&address)
-            .expect("validated allocation must remain registered")[start..end],
+        unsafe { std::slice::from_raw_parts((address as usize as *const u8).add(start), end - start) },
         typed_kind,
     );
     let next = match type_name.as_str() {
@@ -949,11 +983,7 @@ fn atomic_add(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
         _ => unreachable!("atomic_type validated the type"),
     };
     let bytes = integer_bytes(&next, typed_kind.size, typed_kind.is_signed);
-    memory
-        .live
-        .get_mut(&address)
-        .expect("validated allocation must remain registered")[start..end]
-        .copy_from_slice(&bytes);
+    write_allocation_bytes(&mut memory, address, start, &bytes);
     Ok(current)
 }
 
@@ -1101,11 +1131,14 @@ fn set(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
         line,
         column,
     )?;
-    let bytes = memory
-        .live
-        .get_mut(&address)
-        .expect("validated allocation must remain registered");
-    bytes[start..end].fill(value as u8);
+    {
+        let alloc = memory
+            .live
+            .get_mut(&address)
+            .expect("validated allocation must remain registered");
+        alloc.bytes[start..end].fill(value as u8);
+        unsafe { std::ptr::write_bytes((address as usize as *mut u8).add(start), value as u8, end-start); }
+    }
     Ok(Value::None)
 }
 
@@ -1168,17 +1201,18 @@ fn copy(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
         line,
         column,
     )?;
-    let contents = memory
-        .live
-        .get(&source)
-        .expect("validated source allocation must remain registered")[source_start..source_end]
-        .to_vec();
-    memory
-        .live
-        .get_mut(&destination)
-        .expect("validated destination allocation must remain registered")
-        [destination_start..destination_end]
-        .copy_from_slice(&contents);
+    let contents = unsafe { std::slice::from_raw_parts((source as usize as *const u8).add(source_start), source_end - source_start) }.to_vec();
+    {
+        let alloc = memory
+            .live
+            .get_mut(&destination)
+            .expect("validated destination allocation must remain registered");
+        alloc.bytes[destination_start..destination_end].copy_from_slice(&contents);
+    }
+    unsafe {
+        // use memmove semantics for overlap
+        std::ptr::copy((source as usize as *const u8).add(source_start), (destination as usize as *mut u8).add(destination_start), contents.len());
+    }
     Ok(Value::None)
 }
 
@@ -1297,10 +1331,7 @@ fn typed_read(
         column,
     )?;
     Ok(read_value(
-        &memory
-            .live
-            .get(&address)
-            .expect("validated allocation must remain registered")[start..end],
+        unsafe { std::slice::from_raw_parts((address as usize as *const u8).add(start), end - start) },
         typed_kind,
     ))
 }
@@ -1358,11 +1389,16 @@ fn typed_write(
         line,
         column,
     )?;
-    memory
-        .live
-        .get_mut(&address)
-        .expect("validated allocation must remain registered")[start..end]
-        .copy_from_slice(&bytes);
+    {
+        let alloc = memory
+            .live
+            .get_mut(&address)
+            .expect("validated allocation must remain registered");
+        alloc.bytes[start..end].copy_from_slice(&bytes);
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), (address as usize as *mut u8).add(start), end - start);
+        }
+    }
     bytes.clear();
     Ok(Value::None)
 }
@@ -1408,11 +1444,7 @@ fn endian_read(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
         line,
         column,
     )?;
-    let mut bytes = memory
-        .live
-        .get(&address)
-        .expect("validated allocation must remain registered")[start..end]
-        .to_vec();
+    let mut bytes = unsafe { std::slice::from_raw_parts((address as usize as *const u8).add(start), end - start) }.to_vec();
     if big_endian {
         bytes.reverse();
     }
@@ -1487,11 +1519,7 @@ fn endian_write(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
         line,
         column,
     )?;
-    memory
-        .live
-        .get_mut(&address)
-        .expect("validated allocation must remain registered")[start..end]
-        .copy_from_slice(&bytes);
+    write_allocation_bytes(&mut memory, address, start, &bytes);
     Ok(Value::None)
 }
 
