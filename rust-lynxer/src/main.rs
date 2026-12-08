@@ -190,10 +190,23 @@ fn find_cpp_lynxer() -> Option<std::path::PathBuf> {
     candidates.into_iter().find(|p| p.exists())
 }
 
+extern "C" {
+    fn lynxer_cpp_run_tool(exe: *const std::os::raw::c_char, argv: *const *const std::os::raw::c_char) -> std::os::raw::c_int;
+}
+
 fn delegate_to_cpp(args: &[String]) -> Option<i32> {
     let cpp = find_cpp_lynxer()?;
-    let status = std::process::Command::new(cpp).args(args).status().ok()?;
-    Some(status.code().unwrap_or(1))
+    let exe = std::ffi::CString::new(cpp.to_string_lossy().as_bytes()).ok()?;
+    let mut cargs: Vec<std::ffi::CString> = Vec::new();
+    cargs.push(exe.clone());
+    for a in args {
+        cargs.push(std::ffi::CString::new(a.as_bytes()).ok()?);
+    }
+    let mut ptrs: Vec<*const std::os::raw::c_char> = cargs.iter().map(|s| s.as_ptr()).collect();
+    ptrs.push(std::ptr::null());
+    let code = unsafe { lynxer_cpp_run_tool(exe.as_ptr(), ptrs.as_ptr()) };
+    if code < 0 { return None; }
+    Some(code as i32)
 }
 
 fn lsp_server(_config: &Config) -> i32 {
