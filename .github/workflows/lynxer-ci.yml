@@ -300,26 +300,6 @@ jobs:
           name: lynxer-${{ matrix.target }}
           path: dist/lynxer-${{ matrix.target }}.zip
           if-no-files-found: error
-      - name: Upload Windows Lynxer runtime
-        uses: actions/upload-artifact@v7
-        with:
-          name: lynxer-${{ matrix.target }}-runtime
-          path: |
-            lynxer/lynxer.exe
-            lynxer/lynxer.dll
-            lynxer/lynxer.dll.a
-            lynxer/stdlib
-            lynxer/lynxer.config
-            lynxer/lynxer.h
-            lynxer/ffi_abi.h
-            lynxer/*.dll
-          if-no-files-found: error
-      - name: Upload Windows parity report
-        uses: actions/upload-artifact@v7
-        with:
-          name: lynxer-parity-${{ matrix.target }}
-          path: dist/parity-${{ matrix.target }}.txt
-          if-no-files-found: warn
 
   build-bobcat:
     name: Bobcat on ${{ matrix.target }}
