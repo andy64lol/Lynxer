@@ -471,7 +471,10 @@ are not currently captured by the fixture harness (or are by-design):
 - [~] Full config/message parity for every remaining Rust-only literal CLI/error
       message through `lynxer.config`. Most CLI literals in `main.rs` now go
       through `config.get`/`config.format` (with unchanged defaults); a few
-      Rust-only error strings elsewhere remain.
+      Rust-only error strings elsewhere remain. Progress this session: the
+      `--compile` success line now goes through `status.compile_ok` and the
+      `--init` output mirrors the C++ `Initialized Lynxer project '...' in ...`
+      lines.
 - [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during
       statement execution; not full C++ signal/exit parity across platforms).
       The Rust port now mirrors the C++ `lynxer/interrupt.cpp` installation

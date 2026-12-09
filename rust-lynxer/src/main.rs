@@ -1711,7 +1711,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     if linked {
         let _ = std::fs::remove_file(&cpp_path);
         let _ = std::fs::remove_dir(&temp_dir);
-        println!("Compiled {main} -> {out}");
+        println!("{}", config.format("status.compile_ok", "Compiled: {0}", "{0}", &out));
         0
     } else {
         eprintln!("{}", config.get("error.compile_compiler_failed", "lynxer: compile failed: compiler invocation failed"));
@@ -1732,7 +1732,9 @@ fn init_project(name: Option<&str>, config: &Config) -> i32 {
     let toml = format!("[project]\nname = \"{project_name}\"\nversion = \"0.1.0\"\nentry = \"main.lynx\"\n");
     if let Err(e) = std::fs::write(&main_path, main_source) { eprintln!("{}", config.get("error.cannot_write", &format!("lynxer: cannot write '{}': {e}", main_path.display()))); return 1; }
     if let Err(e) = std::fs::write(&config_path, toml) { eprintln!("{}", config.get("error.cannot_write", &format!("lynxer: cannot write '{}': {e}", config_path.display()))); return 1; }
-    println!("Initialized Lynxer project '{project_name}'");
+    println!("Initialized Lynxer project '{}' in {}", project_name, dir.display());
+    println!("  README, src/main.lynx, lynxer.config, .gitignore, build/");
+    println!("Run 'lynxer --run' to build and execute it.");
     0
 }
 
