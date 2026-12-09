@@ -319,13 +319,23 @@ handles are also implemented. The managed `sound*` family bridges to
       exiting), and clearing all breakpoints. A CLI test drives frame
       selection and detach; richer C++ prompt formatting remains fallback-only).
 - [~] LSP: diagnostics, completion, hover, definition, references
-      (Rust fallback `--lsp` server supports initialize/shutdown, diagnostics,
-      hover, definition, references (text scan), document symbols, completion,
-      `textDocument/rename` and `workspace/symbol`, and hover reporting
-      declared function/template/struct/enum signatures (covered by a CLI
-      test); when a C++ `lynxer` binary is available Rust delegates `--lsp` to C++
-      via the C ABI bridge for full C++ LSP behavior). Incremental sync
-      robustness and cross-file references remain incomplete.
+      (Rust fallback `--lsp` server now ports the C++ `lynxer/lsp.py`
+      implementation into the Rust counterpart: declaration scanning
+      (`fn`/`global`/`func`/`local`/`lambda`/`async`, `template`/`class`/
+      `struct`/`enum`, `build ... named`, const-assignment forms), diagnostics
+      publish with `source`/`code`/severity (parser errors + lint warnings via
+      the Rust error/lint modules), completion (keywords + types + declared
+      signatures + builtins with text edits and prefix filtering), hover
+      (markdown code-fence signature + documentation/builtin hint), definition
+      (single-match location response, array otherwise), references (whole-word
+      scan across every open document), rename edits, workspace symbols,
+      document symbols, initialize capabilities, didOpen/didChange/didSave/
+      didClose with document versions. A CLI test drives rename, references,
+      workspace symbols and hover). When a C++ `lynxer` binary is available Rust
+      delegates `--lsp` to C++ via the C ABI bridge for full C++ LSP behavior;
+      the built-in Rust fallback now carries the ported implementation. Remaining: cross-file
+      *rename* scoping beyond the cursor document and richer completion
+      ranking; full C++ parity via C ABI delegation when available.
 - [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
 - [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
@@ -424,8 +434,9 @@ are not currently captured by the fixture harness (or are by-design):
 - `--debug` and `--lsp`, plus `--lint`/`--format`/`--validate-executeable`,
   delegate to C++ via the C ABI bridge (`rust-lynxer/cpp/lynxer_bridge.cpp`,
   built by `build.rs`) when a C++ `lynxer` binary is available. The bridge uses
-  POSIX `fork`/`execv`, so Windows uses a Rust `Command` fallback. Built-in Rust
-  fallback implementations for debug/LSP remain lighter than C++.
+  POSIX `fork`/`execv`, so Windows uses a Rust `Command` fallback. The `--lsp`
+  built-in Rust fallback now ports the C++ `lynxer/lsp.py` implementation (see
+  section 7); the `--debug` built-in Rust fallback remains lighter than C++.
 - The optimizer is a conservative constant-fold + dead-`if` pruning pass, not
   full C++ optimizer parity.
 

@@ -134,6 +134,284 @@ fn lsp_json_get_int(json: &str, key: &str) -> Option<i64> {
     num.parse().ok()
 }
 
+struct LspDocument {
+    text: String,
+    version: i64,
+}
+
+struct LspDeclaration {
+    name: String,
+    kind: String,
+    signature: String,
+    line: usize,
+    character: usize,
+    uri: String,
+}
+
+struct LspCompletionItem {
+    label: String,
+    kind: i64,
+    detail: String,
+}
+
+fn lsp_keywords() -> Vec<&'static str> {
+    vec![
+        "fn", "global", "func", "local", "lambda", "template", "build", "named",
+        "extending", "class", "extends", "struct",
+        "enum", "setup", "main", "return", "if", "elif", "else", "while",
+        "for", "doWhile", "iterate", "forever", "switch", "case", "default",
+        "try", "catch", "raise", "break", "continue", "restart", "new",
+        "this", "super", "import", "importAs", "export", "const", "shared",
+        "type", "of", "await", "exec", "codeblock", "inter", "true", "false",
+        "none", "and", "or", "not", "xor", "is", "isnt",
+    ]
+}
+
+fn lsp_types() -> Vec<&'static str> {
+    vec![
+        "any", "int", "float", "num", "char", "str", "bool", "numBool", "bit",
+        "byte", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32",
+        "uint64", "float32", "float64", "list", "tuple", "sentinel", "object",
+        "codeblock", "function", "functionAddress", "bytes",
+    ]
+}
+
+fn lsp_position_offset(text: &str, line: usize, character: usize) -> usize {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let last = lines.len().saturating_sub(1);
+    let line = line.min(last);
+    let mut offset = 0usize;
+    for index in 0..line {
+        offset += lines[index].chars().count() + 1;
+    }
+    offset + character.min(lines[line].chars().count())
+}
+
+fn lsp_ident_at(chars: &[char], from: usize) -> Option<(String, usize)> {
+    let mut index = from.min(chars.len());
+    while index < chars.len() && !(chars[index].is_ascii_alphanumeric() || chars[index] == '_') {
+        index += 1;
+    }
+    let start = index;
+    while index < chars.len() && (chars[index].is_ascii_alphanumeric() || chars[index] == '_') {
+        index += 1;
+    }
+    if start == index {
+        return None;
+    }
+    Some((chars[start..index].iter().collect(), index))
+}
+
+fn lsp_declaration_kind_value(kind: &str) -> i64 {
+    match kind {
+        "fn" | "global" | "func" | "local" | "lambda" | "async" => 12,
+        "template" | "class" => 5,
+        "struct" => 23,
+        "enum" => 10,
+        _ => 13,
+    }
+}
+
+fn lsp_completion_kind(kind: &str) -> i64 {
+    if ["fn", "global", "func", "local", "lambda", "async"].contains(&kind) {
+        3
+    } else if ["template", "class", "struct", "enum"].contains(&kind) {
+        7
+    } else {
+        6
+    }
+}
+
+fn lsp_declarations(uri: &str, text: &str) -> Vec<LspDeclaration> {
+    let mut out = Vec::new();
+    for (line_index, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        let mut kind = String::new();
+        let mut name = String::new();
+        let mut signature = String::new();
+        let mut character = 0usize;
+        let mut found = false;
+        for keyword in ["fn", "global", "func", "local", "lambda", "async"] {
+            if let Some(rest) = trimmed.strip_prefix(keyword) {
+                if !rest.starts_with(|c: char| c.is_whitespace()) { continue; }
+                let rest_trimmed = rest.trim_start();
+                let rest_chars: Vec<char> = rest_trimmed.chars().collect();
+                if let Some((candidate, after)) = lsp_ident_at(&rest_chars, 0) {
+                    if rest_trimmed.chars().nth(after) == Some('(') {
+                        kind = keyword.to_string();
+                        name = candidate;
+                        signature = line.trim().to_string();
+                        character = line.find(&name[..]).unwrap_or(0);
+                        found = true;
+                    }
+                }
+            }
+        }
+        if !found {
+            for keyword in ["template", "class", "struct", "enum"] {
+                if let Some(rest) = trimmed.strip_prefix(keyword) {
+                    if !rest.starts_with(|c: char| c.is_whitespace()) { continue; }
+                    let rest_trimmed = rest.trim_start();
+                    let rest_chars: Vec<char> = rest_trimmed.chars().collect();
+                    if let Some((candidate, _after)) = lsp_ident_at(&rest_chars, 0) {
+                        kind = keyword.to_string();
+                        name = candidate;
+                        signature = line.trim().to_string();
+                        character = line.find(&name[..]).unwrap_or(0);
+                        found = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if !found {
+            if let Some(rest) = trimmed.strip_prefix("build ") {
+                let build_trimmed = rest.trim();
+                let build_chars: Vec<char> = build_trimmed.chars().collect();
+                if let Some((fn_name, after)) = lsp_ident_at(&build_chars, 0) {
+                    let tail: String = build_trimmed.chars().skip(after).collect();
+                    if let Some(named_position) = tail.find("named ").map(|position| position + "named ".len()) {
+                        let variable_part = tail[named_position..].trim();
+                        if let Some((_variable, _)) = lsp_ident_at(&variable_part.chars().collect::<Vec<char>>(), 0) {
+                            kind = "variable".to_string();
+                            name = fn_name.clone();
+                            signature = line.trim().to_string();
+                            character = line.find(&fn_name[..]).unwrap_or(0);
+                            found = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !found {
+            let without_const = trimmed.strip_prefix("const ").unwrap_or(trimmed);
+            let tokens: Vec<&str> = without_const.split_whitespace().collect();
+            if tokens.len() >= 3 && tokens[2] == "=" {
+                kind = "variable".to_string();
+                name = tokens[0].to_string();
+                signature = line.trim().to_string();
+                character = line.find(tokens[0]).unwrap_or(0);
+                found = true;
+            }
+        }
+        if found {
+            out.push(LspDeclaration { name, kind, signature, line: line_index, character, uri: uri.to_string() });
+        }
+    }
+    out
+}
+
+fn lsp_documentation(name: &str) -> String {
+    for page_name in ["functions.md", "templates.md", "classes.md", "types.md", "builtins.md"] {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs").join(page_name);
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            let lines: Vec<&str> = text.lines().collect();
+            for index in 0..lines.len() {
+                let line = lines[index];
+                let contains = line.contains(&format!("`{name}`")) || line.contains(&format!("{name} ("));
+                if !contains { continue; }
+                let mut heading = index;
+                while heading > 0 && !lines[heading].starts_with('#') { heading -= 1; }
+                let end = (heading + 12).min(lines.len());
+                let excerpt: Vec<&str> = lines[heading..end].iter().map(|value| *value).collect();
+                let joined = excerpt.join("\n").trim().to_string();
+                if !joined.is_empty() { return joined; }
+            }
+        }
+    }
+    String::new()
+}
+
+fn lsp_builtin_names() -> Vec<String> {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs").join("builtins.md");
+    let Ok(text) = std::fs::read_to_string(&path) else { return Vec::new(); };
+    let bytes = text.as_bytes();
+    let mut names = std::collections::BTreeSet::new();
+    let mut index = 0usize;
+    while index < bytes.len() {
+        if bytes[index] == b'`' {
+            let mut end = index + 1;
+            while end < bytes.len() && bytes[end] != b'`' { end += 1; }
+            if end < bytes.len() && bytes[end] == b'(' {
+                let word = text[index + 1..end].to_string();
+                if !word.is_empty() { names.insert(word); }
+            }
+            index = end + 1;
+            continue;
+        }
+        index += 1;
+    }
+    names.into_iter().collect()
+}
+
+fn lsp_completion_json(uri: &str, text: &str, line: usize, character: usize) -> String {
+    let offset = lsp_position_offset(text, line, character);
+    let before = &text[..offset];
+    let mut prefix_end = before.len();
+    while prefix_end > 0 {
+        let byte = before.as_bytes()[prefix_end - 1];
+        if (byte as char).is_ascii_alphanumeric() || byte == b'_' { prefix_end -= 1; } else { break; }
+    }
+    let prefix = &before[prefix_end..];
+    let mut items: std::collections::BTreeMap<String, LspCompletionItem> = std::collections::BTreeMap::new();
+    for word in lsp_keywords() {
+        if word.starts_with(prefix) {
+            items.insert(word.to_string(), LspCompletionItem { label: word.to_string(), kind: 14, detail: "Lynxer keyword/type".to_string() });
+        }
+    }
+    for word in lsp_types() {
+        if word.starts_with(prefix) {
+            items.entry(word.to_string()).or_insert_with(|| LspCompletionItem { label: word.to_string(), kind: 14, detail: "Lynxer keyword/type".to_string() });
+        }
+    }
+    for declaration in lsp_declarations(uri, text) {
+        if declaration.name.starts_with(prefix) {
+            let kind = lsp_completion_kind(&declaration.kind);
+            items.insert(declaration.name.clone(), LspCompletionItem { label: declaration.name.clone(), kind, detail: declaration.signature.clone() });
+        }
+    }
+    for name in lsp_builtin_names() {
+        if name.starts_with(prefix) {
+            items.entry(name.clone()).or_insert_with(|| LspCompletionItem { label: name.clone(), kind: 3, detail: "Lynxer built-in".to_string() });
+        }
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for item in items.values() {
+        let start_character = character.saturating_sub(prefix.chars().count()).min(character);
+        let edit_json = format!(
+            "{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}",
+            line, start_character, line, character, json_escape(&item.label)
+        );
+        let prefix_json = format!(
+            "{{\"label\":\"{}\",\"kind\":{},\"detail\":\"{}\",\"data\":{{\"name\":\"{}\"}},\"textEdit\":",
+            json_escape(&item.label), item.kind, json_escape(&item.detail), json_escape(&item.label)
+        );
+        let mut item_json = prefix_json;
+        item_json.push_str(&edit_json);
+        item_json.push('}');
+        parts.push(item_json);
+    }
+    format!("{{\"isIncomplete\":false,\"items\":[{}]}}", parts.join(","))
+}
+
+fn lsp_hover_content(uri: &str, text: &str, name: &str) -> String {
+    let mut declaration = None;
+    for candidate in lsp_declarations(uri, text) {
+        if candidate.name == name { declaration = Some(candidate); break; }
+    }
+    let mut content = format!("`{name}`");
+    if let Some(declaration) = declaration {
+        content = format!("```lynx\n{}\n```", declaration.signature);
+    }
+    let documentation = lsp_documentation(name);
+    if !documentation.is_empty() {
+        content = format!("{content}\n\n{documentation}");
+    } else if lsp_builtin_names().iter().any(|candidate| candidate == &name) {
+        content = format!("{content}\n\nLynxer built-in function.");
+    }
+    content
+}
+
 fn lsp_word_at(text: &str, line: usize, character: usize) -> String {
     let Some(line_text) = text.lines().nth(line) else { return String::new(); };
     let chars: Vec<char> = line_text.chars().collect();
@@ -149,22 +427,15 @@ fn lsp_word_at(text: &str, line: usize, character: usize) -> String {
 fn lsp_occurrences(text: &str, name: &str) -> Vec<(usize, usize, usize)> {
     let mut out = Vec::new();
     let name_chars: Vec<char> = name.chars().collect();
-    if name_chars.is_empty() {
-        return out;
-    }
+    if name_chars.is_empty() { return out; }
     for (line_index, line) in text.lines().enumerate() {
         let chars: Vec<char> = line.chars().collect();
-        if chars.len() < name_chars.len() {
-            continue;
-        }
+        if chars.len() < name_chars.len() { continue; }
         let mut start = 0;
         while start + name_chars.len() <= chars.len() {
             if chars[start..start + name_chars.len()] == name_chars[..] {
                 let before = if start > 0 { chars[start - 1] } else { ' ' };
-                let after = chars
-                    .get(start + name_chars.len())
-                    .copied()
-                    .unwrap_or(' ');
+                let after = chars.get(start + name_chars.len()).copied().unwrap_or(' ');
                 if !(before.is_alphanumeric() || before == '_')
                     && !(after.is_alphanumeric() || after == '_')
                 {
@@ -177,98 +448,33 @@ fn lsp_occurrences(text: &str, name: &str) -> Vec<(usize, usize, usize)> {
     out
 }
 
-fn lsp_function_signature(function: &lynxer_rust::ast::Function) -> String {
-    let parameters: Vec<String> = function
-        .parameters
-        .iter()
-        .map(|parameter| format!("{} {}", parameter.type_name, parameter.name))
-        .collect();
-    let return_type = function
-        .return_type
-        .as_deref()
-        .map(|type_name| format!(" -> {type_name}"))
-        .unwrap_or_default();
-    format!(
-        "fn {}({}){}",
-        function.name,
-        parameters.join(", "),
-        return_type
-    )
-}
-
-fn lsp_hover_for(program: &lynxer_rust::ast::Program, name: &str) -> Option<String> {
-    if let Some(function) = program.functions.get(name) {
-        return Some(lsp_function_signature(function));
-    }
-    if let Some(template) = program.templates.get(name) {
-        let fields: Vec<String> = template
-            .fields
-            .iter()
-            .map(|field| format!("{} {}", field.type_name, field.name))
-            .collect();
-        return Some(format!("template {name} {{ {} }}", fields.join("; ")));
-    }
-    if let Some(struct_) = program.structs.get(name) {
-        let fields: Vec<String> = struct_
-            .fields
-            .iter()
-            .map(|field| format!("{} {}", field.type_name, field.name))
-            .collect();
-        return Some(format!("struct {name} {{ {} }}", fields.join("; ")));
-    }
-    if let Some(enum_) = program.enums.get(name) {
-        let variants: Vec<String> = enum_
-            .variants
-            .iter()
-            .map(|variant| {
-                let fields: Vec<String> = variant
-                    .fields
-                    .iter()
-                    .map(|field| field.type_name.clone())
-                    .collect();
-                if fields.is_empty() {
-                    variant.name.clone()
-                } else {
-                    format!("{}({})", variant.name, fields.join(", "))
-                }
-            })
-            .collect();
-        return Some(format!("enum {name} = [{}]", variants.join(", ")));
-    }
-    None
-}
-
-fn lsp_find_definition_line(text: &str, name: &str) -> Option<i32> {
-    if name.is_empty() { return None; }
-    for (i, line) in text.lines().enumerate() {
-        let t = line.trim_start();
-        for kw in ["fn", "template", "enum", "struct"] {
-            let prefix = format!("{kw} {name}");
-            if t.starts_with(&prefix) {
-                let next = t[prefix.len()..].chars().next().unwrap_or(' ');
-                if !next.is_alphanumeric() && next != '_' { return Some(i as i32); }
-            }
-        }
-    }
-    None
-}
-
-fn lsp_publish_diagnostics(uri: &str, source_text: &str) {
+fn lsp_publish_diagnostics(uri: &str, source_text: &str, version: i64) {
     let (warnings, result) = parse_source_with_warnings(source_text, std::path::Path::new(uri.trim_start_matches("file://")));
     let mut diags = Vec::new();
-    let mut push_diag = |line: i32, col: i32, severity: i32, message: String| {
-        let l = if line > 0 { line - 1 } else { 0 };
-        let c = if col > 0 { col - 1 } else { 0 };
-        diags.push(format!("{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"severity\":{},\"message\":\"{}\"}}", l,c,l,c+1,severity,json_escape(&message)));
+    let mut push = |line: i32, column: i32, severity: i32, code: &str, message: String| {
+        let start_line = (line - 1).max(0) as usize;
+        let start_column = (column - 1).max(0) as usize;
+        let start_range = format!("{{\"line\":{},\"character\":{}}}", start_line, start_column);
+        let end_range = format!("{{\"line\":{},\"character\":{}}}", start_line, start_column + 1);
+        let range_json = format!("{{\"start\":{},\"end\":{}}}", start_range, end_range);
+        diags.push(format!(
+            "{{\"range\":{},\"severity\":{},\"source\":\"lynxer\",\"code\":\"{}\",\"message\":\"{}\"}}",
+            range_json, severity, code, json_escape(&message)
+        ));
     };
-    for w in warnings {
-        push_diag(w.line, w.column, 2, format!("[{}] {}", lynxer_rust::error::display_code(&w.code()), w.message));
+    for warning in &warnings {
+        push(warning.line, warning.column, 2, &warning.code(), warning.message.clone());
     }
-    if let Err(err) = result {
-        push_diag(err.line, err.column, 1, format!("[{}] {}", lynxer_rust::error::display_code(&err.code()), err.message));
+    if let Err(error) = result {
+        push(error.line, error.column, 1, &error.code(), error.message.clone());
     }
-    let msg = format!("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":\"{}\",\"diagnostics\":[{}]}}}}", json_escape(uri), diags.join(","));
-    lsp_send(&msg);
+    let message = format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":\"{}\",\"version\":{},\"diagnostics\":[{}]}}}}",
+        json_escape(uri),
+        version,
+        diags.join(",")
+    );
+    lsp_send(&message);
 }
 
 fn delegation_disabled() -> bool {
@@ -325,14 +531,14 @@ fn delegate_to_cpp(args: &[String]) -> Option<i32> {
 }
 
 fn lsp_server(_config: &Config) -> i32 {
-    let mut open_docs: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    let mut open_docs: std::collections::BTreeMap<String, LspDocument> = std::collections::BTreeMap::new();
     loop {
         let Some(msg) = lsp_read_message() else { break; };
         let method = lsp_json_get_string(&msg, "method").unwrap_or_default();
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
-                let result = r#"{"capabilities":{"textDocumentSync":1,"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"completionProvider":{"triggerCharacters":["."]}},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1"}}"#;
+                let result = r#"{"capabilities":{"textDocumentSync":1,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
             }
             "initialized" => {}
@@ -342,86 +548,120 @@ fn lsp_server(_config: &Config) -> i32 {
             "exit" => break,
             "textDocument/didOpen" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let Some(text) = lsp_json_get_string(&msg, "text") else {
-                    continue;
-                };
-                if !uri.is_empty() { lsp_publish_diagnostics(&uri, &text); open_docs.insert(uri, text); }
+                let Some(text) = lsp_json_get_string(&msg, "text") else { continue; };
+                if !uri.is_empty() {
+                    open_docs.insert(uri.clone(), LspDocument { text, version: 0 });
+                    let stored = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                    lsp_publish_diagnostics(&uri, &stored, 0);
+                }
             }
             "textDocument/didChange" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                // The server advertises full sync, so a change carries the
-                // whole document. Ignore a payload without `text` rather than
-                // replacing the buffer with an empty string.
-                let Some(text) = lsp_json_get_string(&msg, "text") else {
-                    continue;
-                };
-                if !uri.is_empty() { lsp_publish_diagnostics(&uri, &text); open_docs.insert(uri, text); }
+                let Some(text) = lsp_json_get_string(&msg, "text") else { continue; };
+                if !uri.is_empty() {
+                    open_docs.insert(uri.clone(), LspDocument { text, version: 0 });
+                    let stored = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                    lsp_publish_diagnostics(&uri, &stored, 0);
+                }
             }
             "textDocument/didSave" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                if let Some(text) = open_docs.get(&uri) { lsp_publish_diagnostics(&uri, text); }
+                if let Some(document) = open_docs.get(&uri) {
+                    lsp_publish_diagnostics(&uri, &document.text, document.version);
+                }
+            }
+            "textDocument/didClose" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                if !uri.is_empty() {
+                    open_docs.remove(&uri);
+                    lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":\"{}\",\"diagnostics\":[]}}}}", json_escape(&uri)));
+                }
+            }
+            "textDocument/completion" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                let pos_idx = msg.find("\"position\"").unwrap_or(0);
+                let pos_slice = &msg[pos_idx..];
+                let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
+                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let result = lsp_completion_json(&uri, &text, line, character);
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+            }
+            "completionItem/resolve" => {
+                let name = lsp_json_get_string(&msg, "data").and_then(|data| lsp_json_get_string(&data, "name")).unwrap_or_default();
+                let detail = lsp_documentation(&name);
+                let item = format!(
+                    "{{\"label\":{},\"kind\":3,\"detail\":\"{}\",\"data\":{{\"name\":\"{}\"}}}}",
+                    lsp_json_get_string(&msg, "label").unwrap_or_default(),
+                    json_escape(&detail),
+                    json_escape(&name)
+                );
+                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, item)); }
             }
             "textDocument/hover" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
                 let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
-                let (warnings, result) = parse_source_with_warnings(
-                    &text,
-                    std::path::Path::new(uri.trim_start_matches("file://")),
-                );
-                let contents = match result {
-                    Err(error) => format!("Error: {}", error.message),
-                    Ok(report) => lsp_hover_for(&report.program, &name).unwrap_or_else(|| {
-                        format!("Lynxer source ({} warning(s))", warnings.len())
-                    }),
-                };
+                let content = lsp_hover_content(&uri, &text, &name);
                 if let Some(id) = id {
-                    lsp_send(&format!(
-                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{\"contents\":{{\"kind\":\"plaintext\",\"value\":\"{}\"}}}}}}",
-                        id,
-                        json_escape(&contents)
-                    ));
+                    let contents_json = format!(
+                        "{{\"contents\":{{\"kind\":\"markdown\",\"value\":\"{}\"}}}}",
+                        json_escape(&content)
+                    );
+                    lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, contents_json));
                 }
             }
             "textDocument/definition" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).cloned().unwrap_or_default();
-                // crude position extraction
+                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
                 let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
-                let result = if let Some(def_line) = lsp_find_definition_line(&text, &name) {
-                    format!("{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}", json_escape(&uri), def_line, def_line)
-                } else {
-                    "null".to_string()
-                };
+                let mut matches: Vec<String> = Vec::new();
+                for declaration in lsp_declarations(&uri, &text) {
+                    if declaration.name != name { continue; }
+                    let start_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character);
+                    let end_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character + declaration.name.len());
+                    let mut location = String::from("{\"uri\":\"");
+                    location.push_str(&json_escape(&declaration.uri));
+                    location.push_str("\",\"range\":{\"start\":");
+                    location.push_str(&start_json);
+                    location.push_str(",\"end\":");
+                    location.push_str(&end_json);
+                    location.push_str("}}");
+                    matches.push(location);
+                }
+                let result = if matches.len() == 1 { matches.into_iter().next().unwrap() } else { format!("[{}]", matches.join(",")) };
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
             }
             "textDocument/references" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
                 let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
-                let refs: Vec<String> = lsp_occurrences(&text, &name)
-                    .into_iter()
-                    .map(|(line, start, end)| {
-                        format!("{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}}}}", json_escape(&uri), line, start, line, end)
-                    })
-                    .collect();
+                let mut refs: Vec<String> = Vec::new();
+                for (doc_uri, document) in &open_docs {
+                    for (ref_line, start, end) in lsp_occurrences(&document.text, &name) {
+                        refs.push(format!(
+                            "{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}}}}",
+                            json_escape(doc_uri), ref_line, start, ref_line, end
+                        ));
+                    }
+                }
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, refs.join(","))); }
             }
             "textDocument/rename" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
                 let new_name = lsp_json_get_string(&msg, "newName").unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
@@ -444,66 +684,60 @@ fn lsp_server(_config: &Config) -> i32 {
             "workspace/symbol" => {
                 let query = lsp_json_get_string(&msg, "query").unwrap_or_default().to_lowercase();
                 let mut symbols: Vec<String> = Vec::new();
-                for (uri, text) in &open_docs {
-                    let path = uri.trim_start_matches("file://");
-                    if let Ok(report) = parse_source_with_warnings(text, std::path::Path::new(path)).1 {
-                        let mut add = |name: &str, kind: i32, line: i32| {
-                            if query.is_empty() || name.to_lowercase().contains(&query) {
-                                symbols.push(format!("{{\"name\":\"{}\",\"kind\":{},\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), kind, json_escape(uri), line, line));
-                            }
-                        };
-                        for (name, func) in &report.program.functions {
-                            let line = func.statements.first().map(|s| (s.line - 1).max(0)).unwrap_or(0);
-                            add(name, 12, line);
-                        }
-                        for name in report.program.templates.keys() {
-                            add(name, 5, 0);
-                        }
-                        for name in report.program.enums.keys() {
-                            add(name, 10, 0);
-                        }
-                        for name in report.program.structs.keys() {
-                            add(name, 23, 0);
-                        }
+                for (uri, document) in &open_docs {
+                    for declaration in lsp_declarations(uri, &document.text) {
+                        if !query.is_empty() && !declaration.name.to_lowercase().contains(&query) { continue; }
+                        let start_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character);
+                        let end_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character + declaration.name.len());
+                        let mut location = String::from("{\"uri\":\"");
+                        location.push_str(&json_escape(uri));
+                        location.push_str("\",\"range\":{\"start\":");
+                        location.push_str(&start_json);
+                        location.push_str(",\"end\":");
+                        location.push_str(&end_json);
+                        location.push_str("}}");
+                        let mut symbol = String::from("{\"name\":\"");
+                        symbol.push_str(&json_escape(&declaration.name));
+                        symbol.push_str("\",\"kind\":");
+                        symbol.push_str(&lsp_declaration_kind_value(&declaration.kind).to_string());
+                        symbol.push_str(",\"containerName\":\"");
+                        symbol.push_str(&json_escape(&declaration.kind));
+                        symbol.push_str("\",\"location\":");
+                        symbol.push_str(&location);
+                        symbol.push('}');
+                        symbols.push(symbol);
                     }
                 }
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, symbols.join(","))); }
             }
-            "textDocument/completion" => {
-                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).cloned().unwrap_or_default();
-                let mut items: Vec<String> = ["print","println","printlnf","readInput","length","str","int","float","typeOf","returnType","append","push","pop","range","map","filter","keys","values","assert","exit"]
-                    .iter().map(|k| format!("{{\"label\":\"{}\",\"kind\":3}}", k)).collect();
-                if let Ok(report) = parse_source_with_warnings(&text, std::path::Path::new(uri.trim_start_matches("file://"))).1 {
-                    for name in report.program.functions.keys() {
-                        items.push(format!("{{\"label\":\"{}\",\"kind\":3}}", json_escape(name)));
-                    }
-                    for name in report.program.templates.keys() {
-                        items.push(format!("{{\"label\":\"{}\",\"kind\":7}}", json_escape(name)));
-                    }
-                    for name in report.program.enums.keys() {
-                        items.push(format!("{{\"label\":\"{}\",\"kind\":13}}", json_escape(name)));
-                    }
-                }
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, items.join(","))); }
-            }
             "textDocument/documentSymbol" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).cloned().unwrap_or_default();
+                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
                 let mut symbols: Vec<String> = Vec::new();
-                if let Ok(report) = parse_source_with_warnings(&text, std::path::Path::new(uri.trim_start_matches("file://"))).1 {
-                    for (name, func) in &report.program.functions {
-                        let line = func.statements.first().map(|s| (s.line - 1).max(0)).unwrap_or(0);
-                        symbols.push(format!("{{\"name\":\"{}\",\"kind\":12,\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), json_escape(&uri), line, line));
-                    }
-                    for (name, t) in &report.program.templates {
-                        let line = t.methods.first().and_then(|m| m.statements.first()).map(|s| (s.line - 1).max(0)).unwrap_or(0);
-                        symbols.push(format!("{{\"name\":\"{}\",\"kind\":5,\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), json_escape(&uri), line, line));
-                    }
-                    for (name, _e) in &report.program.enums {
-                        let line = 0i32;
-                        symbols.push(format!("{{\"name\":\"{}\",\"kind\":10,\"location\":{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":0}}}}}}}}", json_escape(name), json_escape(&uri), line, line));
-                    }
+                for declaration in lsp_declarations(&uri, &text) {
+                    let end_line_character = text.lines().nth(declaration.line).map(|l| l.chars().count()).unwrap_or(0);
+                    let mut item = String::from("{\"name\":\"");
+                    item.push_str(&json_escape(&declaration.name));
+                    item.push_str(",\"kind\":");
+                    item.push_str(&lsp_declaration_kind_value(&declaration.kind).to_string());
+                    item.push_str(",\"detail\":\"");
+                    item.push_str(&json_escape(&declaration.signature));
+                    item.push_str("\",\"range\":{\"start\":{\"line\":");
+                    item.push_str(&declaration.line.to_string());
+                    item.push_str(",\"character\":0},\"end\":{\"line\":");
+                    item.push_str(&declaration.line.to_string());
+                    item.push_str(",\"character\":");
+                    item.push_str(&end_line_character.to_string());
+                    item.push_str("}},\"selectionRange\":{\"start\":{\"line\":");
+                    item.push_str(&declaration.line.to_string());
+                    item.push_str(",\"character\":");
+                    item.push_str(&declaration.character.to_string());
+                    item.push_str("},\"end\":{\"line\":");
+                    item.push_str(&declaration.line.to_string());
+                    item.push_str(",\"character\":");
+                    item.push_str(&(declaration.character + declaration.name.len()).to_string());
+                    item.push_str("}}}");
+                    symbols.push(item);
                 }
                 if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, symbols.join(","))); }
             }
