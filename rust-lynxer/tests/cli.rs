@@ -631,6 +631,44 @@ fn version_matches_the_cpp_config() {
     );
 }
 
+#[cfg(windows)]
+#[test]
+fn windows_style_paths_run_and_resolve_imports() {
+    let dir = std::env::temp_dir().join(format!(
+        "lynxer-rust-test-windows-paths-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(dir.join("mods")).unwrap();
+    std::fs::write(
+        dir.join("mods").join("helper.lynx"),
+        "fn value(){ return 7; }\n",
+    )
+    .unwrap();
+    let main = dir.join("main.lynx");
+    std::fs::write(
+        &main,
+        r#"fn setup(){
+    import("./mods/helper.lynx");
+}
+fn main(){
+    println(helper.value());
+}
+"#,
+    )
+    .unwrap();
+    let binary = env!("CARGO_BIN_EXE_lynxer-rust");
+    let display = main.to_string_lossy().replace('/', "\\");
+    let output = Command::new(binary)
+        .arg(&display)
+        .current_dir(&dir)
+        .output()
+        .expect("run windows-style path");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert_eq!(stdout(&output), "7\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn supports_local_prefix_but_rejects_global_prefix() {
     let output = run_source(

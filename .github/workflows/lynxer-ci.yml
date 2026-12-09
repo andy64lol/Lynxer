@@ -243,6 +243,20 @@ jobs:
               /ucrt64/*|/clang64/*|/clangarm64/*) cp "$dll" lynxer/runtime/; cp "$dll" lynxer/ ;;
             esac
           done
+      - name: Upload Windows Lynxer runtime
+        uses: actions/upload-artifact@v7
+        with:
+          name: lynxer-${{ matrix.target }}-runtime
+          path: |
+            lynxer/lynxer.exe
+            lynxer/lynxer.dll
+            lynxer/lynxer.dll.a
+            lynxer/stdlib
+            lynxer/lynxer.config
+            lynxer/lynxer.h
+            lynxer/ffi_abi.h
+            lynxer/*.dll
+          if-no-files-found: error
       - name: Install Inno Setup
         shell: powershell
         run: choco install innosetup -y --no-progress
@@ -274,11 +288,31 @@ jobs:
         run: |
           set -o pipefail
           bash scripts/windows-parity.sh | tee "dist/parity-${{ matrix.target }}.txt"
+      - name: Upload Windows parity report
+        uses: actions/upload-artifact@v7
+        with:
+          name: lynxer-parity-${{ matrix.target }}
+          path: dist/parity-${{ matrix.target }}.txt
+          if-no-files-found: warn
       - name: Upload Windows Lynxer release bundle
         uses: actions/upload-artifact@v7
         with:
           name: lynxer-${{ matrix.target }}
           path: dist/lynxer-${{ matrix.target }}.zip
+          if-no-files-found: error
+      - name: Upload Windows Lynxer runtime
+        uses: actions/upload-artifact@v7
+        with:
+          name: lynxer-${{ matrix.target }}-runtime
+          path: |
+            lynxer/lynxer.exe
+            lynxer/lynxer.dll
+            lynxer/lynxer.dll.a
+            lynxer/stdlib
+            lynxer/lynxer.config
+            lynxer/lynxer.h
+            lynxer/ffi_abi.h
+            lynxer/*.dll
           if-no-files-found: error
       - name: Upload Windows parity report
         uses: actions/upload-artifact@v7
@@ -428,6 +462,7 @@ jobs:
 
   build-rust-lynxer-windows:
     name: Rust Lynxer on ${{ matrix.target }}
+    needs: build-windows
     strategy:
       fail-fast: false
       matrix:
@@ -446,11 +481,53 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-lynxer -> target
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Download the C++ interpreter runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: lynxer-${{ matrix.target }}-runtime
+          path: dist/lynxer-runtime
+      - name: Install the C++ interpreter runtime
+        shell: pwsh
+        run: |
+          Copy-Item dist/lynxer-runtime/lynxer.exe lynxer/lynxer.exe -Force
+          Copy-Item dist/lynxer-runtime/lynxer.dll lynxer/lynxer.dll -Force
+          if (Test-Path dist/lynxer-runtime/lynxer.dll.a) { Copy-Item dist/lynxer-runtime/lynxer.dll.a lynxer/lynxer.dll.a -Force }
+          Copy-Item dist/lynxer-runtime/lynxer.config lynxer/lynxer.config -Force
+          Copy-Item dist/lynxer-runtime/lynxer.h lynxer/lynxer.h -Force
+          Copy-Item dist/lynxer-runtime/ffi_abi.h lynxer/ffi_abi.h -Force
+          Copy-Item dist/lynxer-runtime/stdlib/*.dll lynxer/stdlib/ -Force
+          Copy-Item dist/lynxer-runtime/stdlib/*.so lynxer/stdlib/ -Force -ErrorAction SilentlyContinue
+          Copy-Item dist/lynxer-runtime/*.dll lynxer/ -Force -ErrorAction SilentlyContinue
       - name: Build and test the Rust interpreter
         shell: pwsh
         run: |
           cargo build --release --manifest-path rust-lynxer/Cargo.toml
           cargo test --manifest-path rust-lynxer/Cargo.toml
+      - name: Smoke test the Rust interpreter on Windows
+        shell: pwsh
+        run: |
+          $bin = "rust-lynxer/target/release/lynxer-rust.exe"
+          & $bin --version
+          if ($LASTEXITCODE -ne 0) { throw "version failed" }
+          & $bin --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "help failed" }
+          "fn setup(){} fn main(){ println(1+2); }" | Set-Content -NoNewline _smoke.lynx
+          $out = & $bin _smoke.lynx
+          if ($LASTEXITCODE -ne 0) { throw "smoke run failed" }
+          if (($out | Out-String).Trim() -ne "3") { throw "unexpected smoke output: $out" }
+          Remove-Item _smoke.lynx -Force
+      - name: Differential smoke test on Windows
+        shell: pwsh
+        run: |
+          python rust-lynxer/scripts/differential.py --count 20 --seed 1
+      - name: Parser fuzz smoke test on Windows
+        shell: pwsh
+        run: |
+          python rust-lynxer/scripts/fuzz_parser.py --iterations 40 --seed 1
 
   native-module-msvc:
     name: MSVC native-module check on ${{ matrix.target }}

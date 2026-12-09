@@ -20,6 +20,11 @@ CPP = ROOT / "lynxer" / ("lynxer.exe" if os.name == "nt" else "lynxer")
 RUST = ROOT / "rust-lynxer" / "target" / "release" / (
     "lynxer-rust.exe" if os.name == "nt" else "lynxer-rust"
 )
+RUST_DEBUG = ROOT / "rust-lynxer" / "target" / "debug" / (
+    "lynxer-rust.exe" if os.name == "nt" else "lynxer-rust"
+)
+if not RUST.exists() and RUST_DEBUG.exists():
+    RUST = RUST_DEBUG
 ALLOWLIST = ROOT / "rust-lynxer" / "allowlist.json"
 
 ENV = dict(
