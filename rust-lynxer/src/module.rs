@@ -236,7 +236,7 @@ fn stdlib_roots() -> Vec<PathBuf> {
     for prefix in ["", "../", "../../"] {
         add(PathBuf::from(format!("{prefix}stdlib")));
         add(PathBuf::from(format!("{prefix}lynxer/stdlib")));
-        add(PathBuf::from(format!("{prefix}rust-lynxer/src/stdlibs")));
+        add(PathBuf::from(format!("{prefix}rust-lynxer/stdlib")));
     }
     if let Ok(executable) = std::env::current_exe() {
         if let Some(parent) = executable.parent() {
@@ -247,7 +247,7 @@ fn stdlib_roots() -> Vec<PathBuf> {
             for _ in 0..4 {
                 let Some(directory) = ancestor else { break };
                 add(directory.join("lynxer/stdlib"));
-                add(directory.join("rust-lynxer/src/stdlibs"));
+                add(directory.join("rust-lynxer/stdlib"));
                 ancestor = directory.parent();
             }
         }

@@ -424,7 +424,7 @@ jobs:
         run: |
           cargo build --release --manifest-path rust-lynxer/Cargo.toml
           cargo test --manifest-path rust-lynxer/Cargo.toml
-          python3 rust-lynxer/parity.py
+          python3 rust-lynxer/scripts/parity.py
 
   build-rust-lynxer-windows:
     name: Rust Lynxer on ${{ matrix.target }}

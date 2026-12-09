@@ -15,12 +15,12 @@ import pathlib
 import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 CPP = ROOT / "lynxer" / ("lynxer.exe" if os.name == "nt" else "lynxer")
 RUST = ROOT / "rust-lynxer" / "target" / "release" / (
     "lynxer-rust.exe" if os.name == "nt" else "lynxer-rust"
 )
-ALLOWLIST = pathlib.Path(__file__).with_name("allowlist.json")
+ALLOWLIST = ROOT / "rust-lynxer" / "allowlist.json"
 
 ENV = dict(
     os.environ,

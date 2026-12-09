@@ -7,8 +7,8 @@ stdout, stderr and exit status. Any divergence is reported with the generated
 source so it can be minimized and turned into a fixture.
 
 Usage:
-    python3 rust-lynxer/differential.py --count 200 --seed 1
-    python3 rust-lynxer/differential.py --count 50 --keep-failures /tmp/diff
+    python3 rust-lynxer/scripts/differential.py --count 200 --seed 1
+    python3 rust-lynxer/scripts/differential.py --count 50 --keep-failures /tmp/diff
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import random
 import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 CPP = ROOT / "lynxer" / ("lynxer.exe" if os.name == "nt" else "lynxer")
 RUST = ROOT / "rust-lynxer" / "target" / "release" / (
     "lynxer-rust.exe" if os.name == "nt" else "lynxer-rust"

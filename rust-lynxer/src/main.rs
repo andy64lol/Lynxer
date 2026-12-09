@@ -487,6 +487,100 @@ fn delegation_disabled() -> bool {
     }
 }
 
+fn executable_dir() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
+    exe.parent().map(|p| p.to_path_buf())
+}
+
+fn bobcat_ide_name() -> String {
+    let base = "bobcat";
+    if cfg!(windows) { format!("{base}.exe") } else { base.to_string() }
+}
+
+fn find_bobcat_ide() -> Option<std::path::PathBuf> {
+    let name = bobcat_ide_name();
+    for variable in ["BOBCAT_IDE", "LYNXER_IDE"] {
+        if let Ok(value) = std::env::var(variable) {
+            if !value.is_empty() {
+                let mut candidate = std::path::PathBuf::from(&value);
+                if candidate.is_dir() {
+                    candidate = candidate.join(&name);
+                }
+                if candidate.is_file() {
+                    return std::fs::canonicalize(&candidate).ok().or(Some(candidate));
+                }
+                // Explicit override was set but invalid: do not fall back.
+                return None;
+            }
+        }
+    }
+    let Some(beside) = executable_dir() else { return None; };
+    let candidates = [
+        beside.join(&name),
+        beside.join("..").join("lib").join("lynxer").join(&name),
+        beside.join("..").join("bobcat").join("target").join("release").join(&name),
+        beside.join("..").join("bobcat").join("target").join("debug").join(&name),
+        // Rust build layout: rust-lynxer/target/{debug,release}/lynxer-rust
+        beside.join("..").join("..").join("..").join("bobcat").join("target").join("release").join(&name),
+        beside.join("..").join("..").join("..").join("bobcat").join("target").join("debug").join(&name),
+    ];
+    for candidate in candidates {
+        if candidate.is_file() {
+            let resolved = std::fs::canonicalize(&candidate).unwrap_or(candidate);
+            return Some(resolved);
+        }
+    }
+    None
+}
+
+fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i32 {
+    let flag = if terminal { "--cli-ide" } else { "--gui-ide" };
+    if !terminal && !arguments.is_empty() {
+        eprintln!("lynxer: {flag} takes no arguments");
+        return 1;
+    }
+    if terminal && arguments.len() > 1 {
+        eprintln!("lynxer: {flag} takes at most one file");
+        return 1;
+    }
+
+    let Some(ide) = find_bobcat_ide() else {
+        eprintln!("lynxer: Bobcat ('{}') was not found beside the interpreter, in <prefix>/lib/lynxer, or in bobcat/target/{{release,debug}}", bobcat_ide_name());
+        eprintln!("lynxer: build it with 'make buildBobcat' from the repo root, or set BOBCAT_IDE to its path");
+        return 1;
+    };
+
+    let interpreter = std::env::current_exe()
+        .ok()
+        .and_then(|p| std::fs::canonicalize(&p).ok().or(Some(p)))
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_default();
+    if interpreter.is_empty() {
+        eprintln!("{}", config.get("error.cannot_locate_exe", "lynxer: cannot locate current executable"));
+        return 1;
+    }
+
+    let mut command = std::process::Command::new(&ide);
+    if terminal {
+        command.arg("--cli");
+        if let Some(file) = arguments.first() {
+            command.arg(file);
+        }
+    } else {
+        command.arg("--gui");
+        command.arg("--lynxer");
+        command.arg(&interpreter);
+    }
+    match command.status() {
+        Ok(status) => status.code().unwrap_or(1),
+        Err(_) => {
+            eprintln!("lynxer: could not start the IDE at '{}'", ide.display());
+            1
+        }
+    }
+}
+
 fn find_cpp_lynxer() -> Option<std::path::PathBuf> {
     if delegation_disabled() {
         return None;
@@ -852,11 +946,11 @@ fn list_stdlibs() -> i32 {
     let roots = [
         std::path::PathBuf::from("stdlib"),
         std::path::PathBuf::from("lynxer/stdlib"),
-        std::path::PathBuf::from("rust-lynxer/src/stdlibs"),
+        std::path::PathBuf::from("rust-lynxer/stdlib"),
         std::path::PathBuf::from("../lynxer/stdlib"),
-        std::path::PathBuf::from("../rust-lynxer/src/stdlibs"),
+        std::path::PathBuf::from("../rust-lynxer/stdlib"),
         std::path::PathBuf::from("../../lynxer/stdlib"),
-        std::path::PathBuf::from("../../rust-lynxer/src/stdlibs"),
+        std::path::PathBuf::from("../../rust-lynxer/stdlib"),
     ];
     let mut entries = std::collections::BTreeMap::<String, Option<String>>::new();
     for root in roots {
@@ -1862,6 +1956,14 @@ fn main() -> ExitCode {
     if arguments.is_empty() {
         usage();
         return ExitCode::SUCCESS;
+    }
+    if arguments[0] == "--gui-ide" {
+        let code = launch_bobcat_ide(&arguments[1..], false, &config);
+        return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    if arguments[0] == "--cli-ide" || arguments[0] == "-cli-ide" {
+        let code = launch_bobcat_ide(&arguments[1..], true, &config);
+        return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if arguments[0] == "--list-stdlibs" {
         if arguments.len() != 1 {

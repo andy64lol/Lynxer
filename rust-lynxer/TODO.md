@@ -363,16 +363,16 @@ handles are also implemented. The managed `sound*` family bridges to
 ## 9. Parity harness
 
 - [x] Run every `lynxer/examples/*.lynx` through both interpreters and diff
-      stdout/stderr/exit status via `rust-lynxer/parity.py`, with a checked-in
+      stdout/stderr/exit status via `rust-lynxer/scripts/parity.py`, with a checked-in
       `allowlist.json` for known divergences
 - [x] Add the port to `make testLynxer` as an optional stage
       (`LYNXER_RUST=1`) so both implementations can be exercised together
 - [x] Fuzz the parser with truncated/garbage input; both must reject with
       a source-located error, never panic
-      (`rust-lynxer/fuzz_parser.py` covers `--lint` and `--format`,
+      (`rust-lynxer/scripts/fuzz_parser.py` covers `--lint` and `--format`,
       `make fuzzRustLynxer`)
 - [x] Differential-test generated valid programs against C++
-      (`rust-lynxer/differential.py` emits random programs covering
+      (`rust-lynxer/scripts/differential.py` emits random programs covering
       declarations, arithmetic/bitwise ops, floats (including signed zero),
       strings/interpolation, lists, tuples, `if`/`elif`/`else`, loops,
       `iterate`, `switch`, `try`/`catch`, and top-level/nested helper
@@ -383,7 +383,7 @@ handles are also implemented. The managed `sound*` family bridges to
       `LYNXER_RUST_NO_DELEGATE=1`, so they exercise the Rust parser even when a
       C++ `lynxer` binary is present for the real CLI.
 - [x] Benchmark interpreter startup and loops against the C++ build
-      (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/bench.py`,
+      (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/scripts/bench.py`,
       `make benchRustLynxer`)
 
 ## 10. Parity
@@ -492,7 +492,7 @@ are not currently captured by the fixture harness (or are by-design):
       with stdin/stdout/stderr redirection; still needs a non-Unix/portable path.
 - [~] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
       differential runs on real programs, platform-specific fixture coverage).
-      Added `rust-lynxer/differential.py` (generated-program differential runs,
+      Added `rust-lynxer/scripts/differential.py` (generated-program differential runs,
       `make diffRustLynxer`) which already caught and fixed an optimizer bug
       where a literal-`true` `elif` discarded preceding branches. Still needs
       larger/real-program corpora and arm64/platform-specific coverage.

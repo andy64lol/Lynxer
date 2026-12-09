@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "lynxer" / "examples"
 RUST_BIN = ROOT / "rust-lynxer" / "target" / "release" / ("lynxer-rust.exe" if os.name == "nt" else "lynxer-rust")
 CPP_BIN = ROOT / "lynxer" / ("lynxer.exe" if os.name == "nt" else "lynxer")
