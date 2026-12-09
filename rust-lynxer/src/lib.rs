@@ -55,7 +55,14 @@ pub fn install_interrupt_handler() {
     clear_interrupted();
     #[cfg(unix)]
     unsafe {
-        libc::signal(libc::SIGINT, handle_sigint as *const () as usize);
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = handle_sigint as *const () as libc::sighandler_t;
+        libc::sigemptyset(&mut action.sa_mask);
+        // Deliberately no SA_RESTART: a blocking read must return EINTR so the
+        // interpreter regains control and can turn it into an InterruptError.
+        // Without this, Ctrl-C is ignored while the program waits for stdin.
+        action.sa_flags = 0;
+        libc::sigaction(libc::SIGINT, &mut action, std::ptr::null_mut());
     }
 }
 

@@ -474,6 +474,11 @@ are not currently captured by the fixture harness (or are by-design):
       Rust-only error strings elsewhere remain.
 - [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during
       statement execution; not full C++ signal/exit parity across platforms).
+      The Rust port now mirrors the C++ `lynxer/interrupt.cpp` installation
+      (`sigaction` with `sa_flags = 0`, deliberately no `SA_RESTART`, so a
+      blocking read returns EINTR and the interpreter can turn it into an
+      `InterruptError`); the thread-local native-callback/exit-request
+      suppression state machine remains fallback-side.
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
 - [ ] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
