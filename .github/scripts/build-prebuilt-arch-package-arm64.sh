@@ -30,7 +30,7 @@ trap cleanup EXIT
 
 sudo mkdir -p "$rootfs"
 curl --fail --location --retry 3 --retry-delay 2 "$rootfs_url" --output "$rootfs_archive"
-sudo bsdtar -xpf "$rootfs_archive" -C "$rootfs"
+sudo tar -xpf "$rootfs_archive" -C "$rootfs"
 
 # Pacman needs the chroot root to appear as a mount point for its disk-space check.
 sudo mount --bind "$rootfs" "$rootfs"
