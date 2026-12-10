@@ -21,8 +21,8 @@ template=${5:?PKGBUILD template is required}
 src_root=${GITHUB_WORKSPACE:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}
 build_dir="/tmp/${pkgname}-arch-package"
 
-if [[ ! -x "$binary" ]]; then
-  printf 'Payload binary is missing or not executable: %s\n' "$binary" >&2
+if [[ ! -f "$binary" ]]; then
+  printf 'Payload binary is missing: %s\n' "$binary" >&2
   exit 1
 fi
 if [[ ! -f "$template" ]]; then
