@@ -1,0 +1,29 @@
+# CI-only Arch package: wraps the Bobcat binary produced by the Linux build
+# workflows. __PKGVER__ is substituted from bobcat/Cargo.toml by
+# .github/scripts/build-prebuilt-arch-package.sh before makepkg runs.
+# This is not an AUR package; see packaging/aur/bobcat/ for that.
+pkgname=bobcat
+pkgver=__PKGVER__
+pkgrel=1
+pkgdesc="Standalone terminal and native GUI IDEs for Lynxer and Wynxer"
+arch=('x86_64' 'aarch64')
+url="https://github.com/andy64lol/Lynxer"
+license=('MIT')
+depends=('lynxer' 'wynxer' 'gcc-libs' 'libgl' 'libx11' 'libxkbcommon' 'wayland' 'libudev')
+options=('!strip' '!debug')
+source=()
+sha256sums=()
+
+package() {
+  cd "$startdir/payload"
+
+  install -Dm755 bobcat "$pkgdir/usr/bin/bobcat"
+
+  install -d "$pkgdir/usr/share/doc/$pkgname"
+  install -m644 "$startdir/bobcat.md" "$pkgdir/usr/share/doc/$pkgname/bobcat.md"
+  install -m644 "$startdir/bobcat-cli.md" "$pkgdir/usr/share/doc/$pkgname/bobcat-cli.md"
+  install -m644 "$startdir/bobcat-ide.md" "$pkgdir/usr/share/doc/$pkgname/bobcat-ide.md"
+  install -m644 "$startdir/package-README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+
+  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

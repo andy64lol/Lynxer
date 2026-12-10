@@ -10,7 +10,7 @@ pkgbase = wynxer
 	makedepends = git
 	depends = gcc-libs
 	optdepends = nodejs: npm package support via wynxer --add/--remove
-	source = git+https://github.com/andy64lol/Lynxer.git#commit=68c8395aeca11247e6dbd0c953329ae7cd511257
+	source = git+https://github.com/andy64lol/Lynxer.git#commit=96b7f1796ee8d81d6c14edbdb65e19857f7e2a7b
 	sha256sums = SKIP
 
 pkgname = wynxer

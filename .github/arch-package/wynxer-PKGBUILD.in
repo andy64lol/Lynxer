@@ -1,0 +1,29 @@
+# CI-only Arch package: wraps the Wynxer binary produced by the Linux build
+# workflows. __PKGVER__ is substituted from wynxer/Cargo.toml by
+# .github/scripts/build-prebuilt-arch-package.sh before makepkg runs.
+# This is not an AUR package; see packaging/aur/wynxer/ for that.
+pkgname=wynxer
+pkgver=__PKGVER__
+pkgrel=1
+pkgdesc="A Lynxer-like web language that compiles .wpf pages and .wynx scripts to HTML, CSS and JS"
+arch=('x86_64' 'aarch64')
+url="https://github.com/andy64lol/Lynxer"
+license=('MIT')
+depends=('gcc-libs')
+optdepends=('nodejs: npm package support via wynxer --add/--remove')
+options=('!strip' '!debug')
+source=()
+sha256sums=()
+
+package() {
+  cd "$startdir/payload"
+
+  install -Dm755 wynxer "$pkgdir/usr/bin/wynxer"
+
+  install -d "$pkgdir/usr/share/doc/$pkgname"
+  cp -a "$startdir/docs/." "$pkgdir/usr/share/doc/$pkgname/"
+  install -m644 "$startdir/package-README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  cp -a "$startdir/examples" "$pkgdir/usr/share/doc/$pkgname/examples"
+
+  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

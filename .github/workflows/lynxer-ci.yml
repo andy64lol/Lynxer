@@ -82,7 +82,7 @@ jobs:
             bash .github/scripts/build-arch-package-arm64.sh
           fi
           sudo chown -R "$(id -u):$(id -g)" dist
-          python3 .github/scripts/zip-arch-package.py "$PACKAGE_ARCH"
+          python3 .github/scripts/zip-arch-package.py lynxer "$PACKAGE_ARCH"
           payload="dist/payload/$PACKAGE_ARCH"
           if [ -f "$payload/lynxer/lynxer.config" ]; then payload="$payload/lynxer"; fi
           expected="Lynxer $(sed -n 's/^version *= *//p' lynxer/lynxer.config | head -n1)"
@@ -391,6 +391,65 @@ jobs:
         with:
           name: wynxer-${{ matrix.target }}
           path: ${{ runner.os == 'Windows' && 'wynxer/target/release/wynxer.exe' || 'wynxer/target/release/wynxer' }}
+          if-no-files-found: error
+
+  build-arch-packages:
+    name: Bobcat and Wynxer Arch packages on ${{ matrix.target }}
+    needs: [ build-bobcat, build-wynxer ]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runs_on: ubuntu-24.04
+            package_arch: x86_64
+          - target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+            package_arch: aarch64
+    runs-on: ${{ matrix.runs_on }}
+    container: archlinux:latest
+    timeout-minutes: 60
+    steps:
+      - name: Install packaging tools
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --needed --noconfirm base-devel zstd git python
+      - uses: actions/checkout@v7
+      - name: Download the Bobcat binary
+        uses: actions/download-artifact@v8
+        with:
+          name: bobcat-${{ matrix.target }}
+          path: dist/payload/bobcat
+      - name: Download the Wynxer binary
+        uses: actions/download-artifact@v8
+        with:
+          name: wynxer-${{ matrix.target }}
+          path: dist/payload/wynxer
+      - name: Build Bobcat and Wynxer Arch packages
+        env:
+          PACKAGE_ARCH: ${{ matrix.package_arch }}
+        run: |
+          bobcat_version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' bobcat/Cargo.toml | head -n1)"
+          wynxer_version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' wynxer/Cargo.toml | head -n1)"
+          bash .github/scripts/build-prebuilt-arch-package.sh \
+            bobcat "$bobcat_version" "$PACKAGE_ARCH" \
+            dist/payload/bobcat/bobcat .github/arch-package/bobcat-PKGBUILD.in
+          bash .github/scripts/build-prebuilt-arch-package.sh \
+            wynxer "$wynxer_version" "$PACKAGE_ARCH" \
+            dist/payload/wynxer/wynxer .github/arch-package/wynxer-PKGBUILD.in
+          python3 .github/scripts/zip-arch-package.py bobcat "$PACKAGE_ARCH"
+          python3 .github/scripts/zip-arch-package.py wynxer "$PACKAGE_ARCH"
+      - name: Upload Bobcat Arch package
+        uses: actions/upload-artifact@v7
+        with:
+          name: bobcat-arch-${{ matrix.package_arch }}
+          path: dist/bobcat-*.zip
+          if-no-files-found: error
+      - name: Upload Wynxer Arch package
+        uses: actions/upload-artifact@v7
+        with:
+          name: wynxer-arch-${{ matrix.package_arch }}
+          path: dist/wynxer-*.zip
           if-no-files-found: error
 
   build-rust-lynxer-linux:

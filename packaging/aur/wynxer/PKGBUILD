@@ -10,7 +10,7 @@ license=('MIT')
 depends=('gcc-libs')
 optdepends=('nodejs: npm package support via wynxer --add/--remove')
 makedepends=('rust' 'git')
-_commit=68c8395aeca11247e6dbd0c953329ae7cd511257
+_commit=96b7f1796ee8d81d6c14edbdb65e19857f7e2a7b
 source=("git+https://github.com/andy64lol/Lynxer.git#commit=$_commit")
 sha256sums=('SKIP')
 
