@@ -50,9 +50,12 @@ GARBAGE = [
 
 
 def is_source_located(text: str) -> bool:
-    # Accept common forms: "file:line:col:", "line N, column M", "LE..." with location.
-    if ":" in text and any(part.strip().isdigit() for part in text.replace("\n", ":").split(":")[1:3]):
-        return True
+    # Accept common forms: "file:line:col:" (including Windows "C:\...:line:col:"),
+    # "line N, column M", "LE..." with location.
+    parts = text.replace("\n", ":").split(":")
+    for i in range(len(parts) - 2):
+        if parts[i + 1].strip().isdigit() and parts[i + 2].strip().isdigit():
+            return True
     lowered = text.lower()
     return ("line" in lowered and "column" in lowered) or "line " in lowered
 
