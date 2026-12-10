@@ -23,7 +23,7 @@ pkgbase = lynxer
 	depends = libffi
 	depends = alsa-lib
 	depends = bzip2
-	source = git+https://github.com/andy64lol/Lynxer.git#commit=68c8395aeca11247e6dbd0c953329ae7cd511257
+	source = git+https://github.com/andy64lol/Lynxer.git#commit=513eda9483a6a954c46dc3b3628cf8b13c0e8363
 	sha256sums = SKIP
 
 pkgname = lynxer
