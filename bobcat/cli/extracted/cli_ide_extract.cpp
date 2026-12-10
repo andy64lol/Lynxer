@@ -2144,7 +2144,7 @@ int launchCliIde(const char* argv0,
         std::filesystem::absolute(state.interpreter, pathError);
     if (!pathError) state.interpreter = absolute.string();
     state.version = "Lynxer " +
-                    Config::instance().get("version", "0.1.9b3");
+                    Config::instance().get("version", "0.1.9b3.1");
 
     std::error_code cwdError;
     state.root = std::filesystem::current_path(cwdError).string();

@@ -212,6 +212,15 @@
 <h2 id="slices-2-and-3-config-and-lexer">Slices 2 and 3: config and lexer</h2>
 <p><code>lynxer/rust/config</code> ports key/value parsing, unescaping, message formatting, defaults and Arch-package detection to Rust. <code>lynxer/rust/lexer</code> ports the token stream byte-for-byte: identifiers, numbers, strings, chars, <code>inter&quot;...&quot;</code> and printf-interpolated strings, delimited comments, compound operators, line/column and byte ranges. Both expose C ABIs and are linked as staticlibs into the interpreter.</p>
 <p>The C++ paths remain authoritative by default. Set <code>LYNXER_RUST_CONFIG=1</code> or <code>LYNXER_RUST_LEXER=1</code> to route through the Rust slices. <code>make checkRustSlices</code> runs both against the C++ implementation on every example fixture: currently <strong>160 match, 0 mismatch, 3 timeout</strong> (the timeouts are server fixtures).</p>
+<h2 id="the-standalone-rust-port">The standalone Rust port</h2>
+<p><code>rust-lynxer/</code> is the independent Rust interpreter and toolchain. Its status and remaining work live in <a href="https://github.com/andy64lol/Lynxer/blob/main/rust-lynxer/TODO.md"><code>rust-lynxer/TODO.md</code></a>. Harnesses:</p>
+<ul>
+<li><code>make checkRustLynxer</code> — <code>rust-lynxer/scripts/parity.py</code>, replaying every checked-in fixture through both binaries.</li>
+<li><code>make diffRustLynxer</code> — <code>rust-lynxer/scripts/differential.py</code>, generating random valid programs and comparing stdout/stderr/exit against C++.</li>
+<li><code>make fuzzRustLynxer</code> — <code>rust-lynxer/scripts/fuzz_parser.py</code>, mutating inputs for the interpreter, <code>--lint</code>, and <code>--format</code>.</li>
+<li><code>make benchRustLynxer</code> — <code>rust-lynxer/scripts/bench.py</code>, startup/loop timings.</li>
+</ul>
+<p>When a C++ <code>lynxer</code> binary is on the search path the Rust CLI delegates the tooling commands (<code>--debug</code>, <code>--lsp</code>, <code>--lint</code>, <code>--format</code>, <code>--validate-executeable</code>) to it. Set <code>LYNXER_RUST_NO_DELEGATE=1</code> to force the built-in Rust implementations, which is what the fuzz/differential harnesses do.</p>
     </main>
 </div>
 

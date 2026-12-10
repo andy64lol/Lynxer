@@ -7,7 +7,7 @@ With ``--apply`` and the matching token set it commits and pushes a branch in
 each checkout, after which a PR can be opened by hand (or by CI with ``gh``).
 
     python3 packaging/windows/publish-package-managers.py \
-        --version 0.1.9b2 --manifests packaging/windows/manifests \
+        --version 0.1.9b3.1 --manifests packaging/windows/manifests \
         --target dist/package-manager-submissions
 """
 

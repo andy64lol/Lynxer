@@ -85,7 +85,7 @@ provide the interpreter, `--compile`, the embedding runtime, and
 
 ## Status
 
-**v0.1.9b3** — a standalone C++ implementation with:
+**v0.1.9b3.1** — a standalone C++ implementation with:
 
 - a native interpreter and an AST optimizer;
 - 50 standard-library modules, native (C++/Rust) backends included;

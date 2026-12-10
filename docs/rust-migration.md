@@ -91,13 +91,13 @@ runs both against the C++ implementation on every example fixture: currently
 and remaining work live in [`rust-lynxer/TODO.md`](../rust-lynxer/TODO.md).
 Harnesses:
 
-- `make checkRustLynxer` — `rust-lynxer/parity.py`, replaying every checked-in
+- `make checkRustLynxer` — `rust-lynxer/scripts/parity.py`, replaying every checked-in
   fixture through both binaries.
-- `make diffRustLynxer` — `rust-lynxer/differential.py`, generating random
+- `make diffRustLynxer` — `rust-lynxer/scripts/differential.py`, generating random
   valid programs and comparing stdout/stderr/exit against C++.
-- `make fuzzRustLynxer` — `rust-lynxer/fuzz_parser.py`, mutating inputs for the
+- `make fuzzRustLynxer` — `rust-lynxer/scripts/fuzz_parser.py`, mutating inputs for the
   interpreter, `--lint`, and `--format`.
-- `make benchRustLynxer` — `rust-lynxer/bench.py`, startup/loop timings.
+- `make benchRustLynxer` — `rust-lynxer/scripts/bench.py`, startup/loop timings.
 
 When a C++ `lynxer` binary is on the search path the Rust CLI delegates the
 tooling commands (`--debug`, `--lsp`, `--lint`, `--format`,

@@ -84,7 +84,7 @@ impl Config {
         let mut config = Self::default();
         for (key, value) in [
             ("name", "Lynxer"),
-            ("version", "0.1.9b3"),
+            ("version", "0.1.9b3.1"),
             ("version.line", "Lynxer {0}"),
             ("error.file_not_found", "lynxer: file not found: '{0}'"),
             ("error.could_not_read", "lynxer: could not read '{0}': {1}"),

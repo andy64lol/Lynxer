@@ -16,7 +16,7 @@ A tour of the two standalone IDEs, with the key flows you'll actually use.
 |             | }                                                              |
 |             +----------------------------------------------------------------+
 |             | Problems (0) | Output                                          |
-|             | Lynxer 0.1.9b3          Ln 3, Col 12   UTF-8   Lynxer           |
+|             | Lynxer 0.1.9b3.1        Ln 3, Col 12   UTF-8   Lynxer           |
 +------------------------------------------------------------------------------+
 ```
 

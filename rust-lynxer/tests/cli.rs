@@ -627,7 +627,7 @@ fn version_matches_the_cpp_config() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),
-        "Lynxer 0.1.9b3"
+        "Lynxer 0.1.9b3.1"
     );
 }
 
