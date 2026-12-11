@@ -1,7 +1,7 @@
 # Maintainer: Andy <andy64lolxd@gmail.com>
 pkgname=bobcat
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Standalone terminal and native GUI IDEs for Lynxer and Wynxer"
 arch=('x86_64' 'aarch64')
 url="https://github.com/andy64lol/Lynxer"
@@ -9,7 +9,7 @@ license=('MIT')
 # Bobcat is only a frontend: it shells out to both engines for Run/Lint/Format.
 depends=('lynxer' 'wynxer' 'gcc-libs')
 # The iced GUI needs X11/Wayland and a software renderer at runtime.
-depends+=('libgl' 'libx11' 'libxkbcommon' 'wayland' 'libudev')
+depends+=('libgl' 'libx11' 'libxkbcommon' 'wayland' 'systemd-libs')
 makedepends=('rust' 'git' 'pkgconf')
 _commit=96b7f1796ee8d81d6c14edbdb65e19857f7e2a7b
 source=("git+https://github.com/andy64lol/Lynxer.git#commit=$_commit")

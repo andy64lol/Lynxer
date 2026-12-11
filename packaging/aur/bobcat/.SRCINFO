@@ -1,7 +1,7 @@
 pkgbase = bobcat
 	pkgdesc = Standalone terminal and native GUI IDEs for Lynxer and Wynxer
 	pkgver = 0.1.0
-	pkgrel = 1
+	pkgrel = 2
 	url = https://github.com/andy64lol/Lynxer
 	arch = x86_64
 	arch = aarch64
@@ -16,7 +16,7 @@ pkgbase = bobcat
 	depends = libx11
 	depends = libxkbcommon
 	depends = wayland
-	depends = libudev
+	depends = systemd-libs
 	source = git+https://github.com/andy64lol/Lynxer.git#commit=96b7f1796ee8d81d6c14edbdb65e19857f7e2a7b
 	sha256sums = SKIP
 
