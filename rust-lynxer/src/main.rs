@@ -498,6 +498,20 @@ fn bobcat_ide_name() -> String {
     if cfg!(windows) { format!("{base}.exe") } else { base.to_string() }
 }
 
+fn find_on_path(name: &str) -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    for directory in std::env::split_paths(&path) {
+        if directory.as_os_str().is_empty() {
+            continue;
+        }
+        let candidate = directory.join(name);
+        if candidate.is_file() {
+            return Some(std::fs::canonicalize(&candidate).unwrap_or(candidate));
+        }
+    }
+    None
+}
+
 fn find_bobcat_ide() -> Option<std::path::PathBuf> {
     let name = bobcat_ide_name();
     for variable in ["BOBCAT_IDE", "LYNXER_IDE"] {
@@ -531,7 +545,7 @@ fn find_bobcat_ide() -> Option<std::path::PathBuf> {
             return Some(resolved);
         }
     }
-    None
+    find_on_path(&name)
 }
 
 fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i32 {
@@ -546,7 +560,7 @@ fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i
     }
 
     let Some(ide) = find_bobcat_ide() else {
-        eprintln!("lynxer: Bobcat ('{}') was not found beside the interpreter, in <prefix>/lib/lynxer, or in bobcat/target/{{release,debug}}", bobcat_ide_name());
+        eprintln!("lynxer: Bobcat ('{}') was not found beside the interpreter, in <prefix>/lib/lynxer, in bobcat/target/{{release,debug}}, or in PATH", bobcat_ide_name());
         eprintln!("lynxer: build it with 'make buildBobcat' from the repo root, or set BOBCAT_IDE to its path");
         return 1;
     };

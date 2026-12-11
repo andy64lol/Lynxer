@@ -34,8 +34,10 @@ Both launchers accept an explicit override:
 | `LYNXER_IDE` | Legacy override, still honoured by Lynxer |
 
 Otherwise they look beside the running executable, under
-`<prefix>/lib/lynxer`, and in `bobcat/{cli,ide}/target/{release,debug}` relative
-to the repository. Build the IDEs with `make buildBobcat` from the repo root.
+`<prefix>/lib/lynxer`, in `bobcat/target/{release,debug}` relative to the
+repository, and finally in `PATH`. Build the IDEs with `make buildBobcat` from
+the repo root; installing the `bobcat` package is enough for an installed
+`lynxer` to find it.
 
 ## Key bindings
 

@@ -1982,6 +1982,37 @@ std::string bobcatIdeName(bool terminal) {
     return extension.empty() ? base : base + extension;
 }
 
+// Resolve a program through `PATH`, so the `bobcat` package installed in the
+// same prefix as the interpreter (or any user bin directory) is found.
+std::string findBobcatInPath(const std::string& name) {
+    const char* raw = std::getenv("PATH");
+    if (raw == nullptr) {
+        return std::string();
+    }
+    const std::string value(raw);
+    std::size_t start = 0;
+    while (start <= value.size()) {
+        const std::size_t end = value.find(platform::pathListSeparator(), start);
+        const std::string entry = value.substr(
+            start, end == std::string::npos ? std::string::npos : end - start);
+        if (!entry.empty()) {
+            std::error_code error;
+            const std::filesystem::path candidate =
+                std::filesystem::path(entry) / name;
+            if (std::filesystem::is_regular_file(candidate, error)) {
+                return std::filesystem::absolute(candidate, error)
+                    .lexically_normal()
+                    .string();
+            }
+        }
+        if (end == std::string::npos) {
+            break;
+        }
+        start = end + 1;
+    }
+    return std::string();
+}
+
 std::string findBobcatIde(bool terminal) {
     const std::string name = bobcatIdeName(terminal);
     std::vector<std::filesystem::path> candidates;
@@ -2016,7 +2047,7 @@ std::string findBobcatIde(bool terminal) {
                 .string();
         }
     }
-    return std::string();
+    return findBobcatInPath(name);
 }
 
 int launchBobcatIde(const char* argv0,
@@ -2036,7 +2067,8 @@ int launchBobcatIde(const char* argv0,
     if (ide.empty()) {
         std::cerr << "lynxer: Bobcat ('" << bobcatIdeName(terminal)
                   << "') was not found beside the interpreter, in "
-                     "<prefix>/lib/lynxer, or in bobcat/target/{release,debug}\n";
+                     "<prefix>/lib/lynxer, in bobcat/target/{release,debug}, "
+                     "or in PATH\n";
         std::cerr << "lynxer: build it with 'make buildBobcat' from the repo "
                      "root, or set BOBCAT_IDE to its path\n";
         return 1;
