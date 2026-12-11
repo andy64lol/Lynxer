@@ -1,7 +1,7 @@
 # Maintainer: Andy <andy64lolxd@gmail.com>
 pkgname=lynxer
 pkgver=0.1.9b3.1
-pkgrel=1
+pkgrel=2
 pkgdesc="A small, statically-flavoured C-style programming language with a standalone native runtime"
 arch=('x86_64' 'aarch64')
 url="https://github.com/andy64lol/Lynxer"
@@ -9,7 +9,7 @@ license=('MIT')
 depends=('libffi' 'alsa-lib' 'bzip2')
 makedepends=('rust' 'pkgconf' 'cmake' 'clang' 'curl' 'git' 'libglvnd' 'libx11' 'libxext'
              'libxrandr' 'libxi' 'libxinerama' 'libxcursor' 'libxxf86vm')
-_commit=513eda9483a6a954c46dc3b3628cf8b13c0e8363
+_commit=9f34a344a274bfdf55bc5640baa7c998d26b6b1a
 source=("git+https://github.com/andy64lol/Lynxer.git#commit=$_commit")
 sha256sums=('SKIP')
 
