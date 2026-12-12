@@ -16,8 +16,6 @@ lynxer_ffi = { path = "../lynxer/rust/ffi" }
 libloading = "0.8"
 libc = "0.2"
 
-[build-dependencies]
-cc = "1"
 
 [[bin]]
 name = "lynxer-rust"
