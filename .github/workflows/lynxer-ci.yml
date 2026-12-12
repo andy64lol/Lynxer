@@ -532,7 +532,24 @@ jobs:
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust-lynxer -> target
+          workspaces: |
+            rust-lynxer -> target
+            lynxer/rust -> ../build/rust
+      - name: Build native test modules
+        shell: pwsh
+        run: |
+          cargo build --release -p lynxer_json --manifest-path lynxer/rust/Cargo.toml --target-dir lynxer/build/rust
+          Copy-Item lynxer/build/rust/release/lynxer_json.dll lynxer/stdlib/json.dll -Force
+          cargo build --release -p lynxer_stdlib --example lynxer_sound --manifest-path lynxer/rust/Cargo.toml --target-dir lynxer/build/rust
+          Copy-Item lynxer/build/rust/release/examples/lynxer_sound.dll lynxer/stdlib/sound.dll -Force
+          $cxx = Get-Command g++ -ErrorAction SilentlyContinue
+          if (-not $cxx) { $cxx = Get-Command clang++ -ErrorAction SilentlyContinue }
+          if ($cxx) {
+            & $cxx.Source -std=c++17 -O2 -Wall -Wextra -pedantic -shared lynxer/stdlib/fileIO.cpp -o lynxer/stdlib/fileIO.dll
+            & $cxx.Source -std=c++17 -O2 -Wall -Wextra -pedantic -shared lynxer/examples/native_signatures.cpp -o lynxer/examples/native_signatures.dll
+          } else {
+            Write-Host "No C++ compiler found; C++ native-module tests may skip."
+          }
       - name: Build and test the pure-Rust interpreter
         shell: pwsh
         run: |
