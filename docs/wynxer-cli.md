@@ -17,7 +17,7 @@ The `wynxer` binary is built from `wynxer/` with `cargo build --release`.
 | `wynxer run [path] [--port N]` | Build, then serve on the port from `.wynxcfg` |
 | `wynxer init [name]` | Scaffold a project (refuses to overwrite) |
 | `wynxer lint <file>` | Lint a script/page |
-| `wynxer format <file> [--write]` | Format a script (stdout or write back) |
+| `wynxer format <file> [--write]` | Format a `.wynx` or `.wpf` file (stdout or write back) |
 | `wynxer --add <pkg>... [--dev]` | npm install + record in `.wynxcfg` |
 | `wynxer --remove <pkg>...` | npm uninstall + update config |
 

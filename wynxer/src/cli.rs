@@ -110,9 +110,9 @@ pub enum Command {
         /// Path to the source file.
         path: String,
     },
-    /// Format a .wynx script (prints to stdout; use --write to save).
+    /// Format a .wynx or .wpf file (prints to stdout; use --write to save).
     Format {
-        /// Path to the .wynx file.
+        /// Path to the source file.
         path: String,
         /// Write the formatted source back to the file.
         #[arg(long)]
@@ -158,7 +158,10 @@ pub fn run() -> i32 {
         return match crate::lsp::serve() {
             Ok(()) => 0,
             Err(e) => {
-                eprintln!("{}", crate::errors::coded(format!("wynxer: language server failed: {e}")));
+                eprintln!(
+                    "{}",
+                    crate::errors::coded(format!("wynxer: language server failed: {e}"))
+                );
                 1
             }
         };
@@ -209,14 +212,26 @@ pub fn run() -> i32 {
     let dir = std::path::Path::new(".");
     if let Some(packages) = &cli.add {
         match crate::init::add_packages(dir, packages, cli.dev) {
-            Ok(msg) => { println!("{}", msg); return 0; }
-            Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e))); return 1; }
+            Ok(msg) => {
+                println!("{}", msg);
+                return 0;
+            }
+            Err(e) => {
+                eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e)));
+                return 1;
+            }
         }
     }
     if let Some(packages) = &cli.remove {
         match crate::init::remove_packages(dir, packages) {
-            Ok(msg) => { println!("{}", msg); return 0; }
-            Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e))); return 1; }
+            Ok(msg) => {
+                println!("{}", msg);
+                return 0;
+            }
+            Err(e) => {
+                eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e)));
+                return 1;
+            }
         }
     }
 
@@ -231,68 +246,90 @@ pub fn run() -> i32 {
             }
             0
         }
-        Some(Command::Parse { path }) => {
-            match fs::read_to_string(&path) {
-                Ok(source) => {
-                    if path.ends_with(".wpf") {
-                        match crate::wpf::parse(&source) {
-                            Ok(file) => {
-                                println!("imports: {}", file.imports.len());
-                                for p in &file.pages {
-                                    println!("page: {} (title={:?}, contents={}, scripts={})",
-                                             p.name, p.title, p.contents.len(), p.scripts.len());
-                                    for c in &p.contents {
-                                        match c {
-                                            crate::wpf::Content::Element(e) => {
-                                                println!("  element.{}({}) style={:?}",
-                                                         e.kind, e.args.join(", "), e.style);
-                                            }
-                                            crate::wpf::Content::Ignore(t) => {
-                                                println!("  ignore({})", t);
-                                            }
-                                            crate::wpf::Content::Assignment { key, value } => {
-                                                println!("  {} = {}", key, value);
-                                            }
-                                            crate::wpf::Content::Component { name, args } => {
-                                                println!("  component {}({})", name, args.join(", "));
-                                            }
+        Some(Command::Parse { path }) => match fs::read_to_string(&path) {
+            Ok(source) => {
+                if path.ends_with(".wpf") {
+                    match crate::wpf::parse(&source) {
+                        Ok(file) => {
+                            println!("imports: {}", file.imports.len());
+                            for p in &file.pages {
+                                println!(
+                                    "page: {} (title={:?}, contents={}, scripts={})",
+                                    p.name,
+                                    p.title,
+                                    p.contents.len(),
+                                    p.scripts.len()
+                                );
+                                for c in &p.contents {
+                                    match c {
+                                        crate::wpf::Content::Element(e) => {
+                                            println!(
+                                                "  element.{}({}) style={:?}",
+                                                e.kind,
+                                                e.args.join(", "),
+                                                e.style
+                                            );
+                                        }
+                                        crate::wpf::Content::Ignore(t) => {
+                                            println!("  ignore({})", t);
+                                        }
+                                        crate::wpf::Content::Assignment { key, value } => {
+                                            println!("  {} = {}", key, value);
+                                        }
+                                        crate::wpf::Content::Component { name, args } => {
+                                            println!("  component {}({})", name, args.join(", "));
                                         }
                                     }
                                 }
-                                0
                             }
-                            Err(e) => {
-                                eprintln!("{}", crate::diagnostic::format_parse_error(&e, &source, Some(&path)));
-                                1
-                            }
+                            0
                         }
-                    } else {
-                        match crate::parser::parse_module(&source) {
-                            Ok(m) => {
-                                println!("functions: {}", m.functions.len());
-                                for f in &m.functions {
-                                    println!("  fn {}({}) -> {:?}",
-                                             f.name,
-                                             f.params.iter().map(|(n, t)| format!("{}: {}", n, t)).collect::<Vec<_>>().join(", "),
-                                             f.return_type);
-                                    println!("    statements: {}", f.body.len());
-                                }
-                                println!("imports: {}", m.imports.len());
-                                0
+                        Err(e) => {
+                            eprintln!(
+                                "{}",
+                                crate::diagnostic::format_parse_error(&e, &source, Some(&path))
+                            );
+                            1
+                        }
+                    }
+                } else {
+                    match crate::parser::parse_module(&source) {
+                        Ok(m) => {
+                            println!("functions: {}", m.functions.len());
+                            for f in &m.functions {
+                                println!(
+                                    "  fn {}({}) -> {:?}",
+                                    f.name,
+                                    f.params
+                                        .iter()
+                                        .map(|(n, t)| format!("{}: {}", n, t))
+                                        .collect::<Vec<_>>()
+                                        .join(", "),
+                                    f.return_type
+                                );
+                                println!("    statements: {}", f.body.len());
                             }
-                            Err(e) => {
-                                eprintln!("{}", crate::diagnostic::format_parse_error(&e, &source, Some(&path)));
-                                1
-                            }
+                            println!("imports: {}", m.imports.len());
+                            0
+                        }
+                        Err(e) => {
+                            eprintln!(
+                                "{}",
+                                crate::diagnostic::format_parse_error(&e, &source, Some(&path))
+                            );
+                            1
                         }
                     }
                 }
-                Err(e) => {
-                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
-                    1
-                }
             }
-        }
+            Err(e) => {
+                eprintln!(
+                    "{}",
+                    crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e))
+                );
+                1
+            }
+        },
         Some(Command::Build { path }) => {
             let dir = std::path::Path::new(&path);
             match crate::build::build_project_with(dir, cli.compile, cli.no_opt) {
@@ -300,13 +337,28 @@ pub fn run() -> i32 {
                     if cli.debug {
                         match crate::build::build_debug_harness(dir) {
                             Ok(()) => 0,
-                            Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: debug build failed: {}", e))); 1 }
+                            Err(e) => {
+                                eprintln!(
+                                    "{}",
+                                    crate::errors::coded(format!(
+                                        "wynxer: debug build failed: {}",
+                                        e
+                                    ))
+                                );
+                                1
+                            }
                         }
                     } else {
                         0
                     }
                 }
-                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: build failed: {}", e))); 1 }
+                Err(e) => {
+                    eprintln!(
+                        "{}",
+                        crate::errors::coded(format!("wynxer: build failed: {}", e))
+                    );
+                    1
+                }
             }
         }
         Some(Command::Serve { path, port }) => {
@@ -315,28 +367,49 @@ pub fn run() -> i32 {
             let _ = crate::build::build_project(dir);
             match crate::build::serve(&dir.join("build"), port) {
                 Ok(()) => 0,
-                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: serve failed: {}", e))); 1 }
+                Err(e) => {
+                    eprintln!(
+                        "{}",
+                        crate::errors::coded(format!("wynxer: serve failed: {}", e))
+                    );
+                    1
+                }
             }
         }
         Some(Command::Check { path }) => {
             let dir = std::path::Path::new(&path);
             match crate::build::check_project(dir) {
                 Ok(()) => 0,
-                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: check failed: {}", e))); 1 }
+                Err(e) => {
+                    eprintln!(
+                        "{}",
+                        crate::errors::coded(format!("wynxer: check failed: {}", e))
+                    );
+                    1
+                }
             }
         }
         Some(Command::Init { name }) => {
             let dir = std::path::Path::new(".");
             match crate::init::init_project(dir, name.as_deref()) {
-                Ok(msg) => { println!("{}", msg); 0 }
-                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e))); 1 }
+                Ok(msg) => {
+                    println!("{}", msg);
+                    0
+                }
+                Err(e) => {
+                    eprintln!("{}", crate::errors::coded(format!("wynxer: {}", e)));
+                    1
+                }
             }
         }
         Some(Command::Run { path, port }) => {
             let dir = std::path::Path::new(&path);
             // Build first (mirrors `lynxer --run` building before launching).
             if let Err(e) = crate::build::build_project(dir) {
-                eprintln!("{}", crate::errors::coded(format!("wynxer: build failed: {}", e)));
+                eprintln!(
+                    "{}",
+                    crate::errors::coded(format!("wynxer: build failed: {}", e))
+                );
                 return 1;
             }
             // Determine port from .wynxcfg, with an optional CLI override.
@@ -351,81 +424,103 @@ pub fn run() -> i32 {
             let serve_dir = dir.join(output);
             match crate::build::serve(&serve_dir, port) {
                 Ok(()) => 0,
-                Err(e) => { eprintln!("{}", crate::errors::coded(format!("wynxer: serve failed: {}", e))); 1 }
-            }
-        }
-        Some(Command::Ast { path }) => {
-            match fs::read_to_string(&path) {
-                Ok(source) => {
-                    if path.ends_with(".wpf") {
-                        match crate::wpf::parse(&source) {
-                            Ok(file) => {
-                                println!("{:#?}", file);
-                                0
-                            }
-                            Err(e) => {
-                                eprintln!("{}", crate::diagnostic::format_parse_error(&e, &source, Some(&path)));
-                                1
-                            }
-                        }
-                    } else {
-                        match crate::parser::parse_module(&source) {
-                            Ok(module) => {
-                                println!("{:#?}", module);
-                                0
-                            }
-                            Err(e) => {
-                                eprintln!("{}", crate::diagnostic::format_parse_error(&e, &source, Some(&path)));
-                                1
-                            }
-                        }
-                    }
-                }
                 Err(e) => {
-                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
+                    eprintln!(
+                        "{}",
+                        crate::errors::coded(format!("wynxer: serve failed: {}", e))
+                    );
                     1
                 }
             }
         }
-        Some(Command::Lint { path }) => {
-            match fs::read_to_string(&path) {
-                Ok(source) => {
-                    let (diagnostics, had_error) = if path.ends_with(".wpf") {
-                        crate::lint::lint_wpf(&source, Some(&path))
-                    } else {
-                        crate::lint::lint_script(&source, Some(&path))
-                    };
-                    for d in &diagnostics {
-                        println!("{}", d.render(Some(&source)));
+        Some(Command::Ast { path }) => match fs::read_to_string(&path) {
+            Ok(source) => {
+                if path.ends_with(".wpf") {
+                    match crate::wpf::parse(&source) {
+                        Ok(file) => {
+                            println!("{:#?}", file);
+                            0
+                        }
+                        Err(e) => {
+                            eprintln!(
+                                "{}",
+                                crate::diagnostic::format_parse_error(&e, &source, Some(&path))
+                            );
+                            1
+                        }
                     }
-                    if had_error { 1 } else { 0 }
-                }
-                Err(e) => {
-                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
-                    1
+                } else {
+                    match crate::parser::parse_module(&source) {
+                        Ok(module) => {
+                            println!("{:#?}", module);
+                            0
+                        }
+                        Err(e) => {
+                            eprintln!(
+                                "{}",
+                                crate::diagnostic::format_parse_error(&e, &source, Some(&path))
+                            );
+                            1
+                        }
+                    }
                 }
             }
-        }
-        Some(Command::Format { path, write }) => {
-            match fs::read_to_string(&path) {
-                Ok(source) => {
-                    let formatted = crate::format::format_script(&source);
-                    if write {
-                        if let Err(e) = fs::write(&path, &formatted) {
-                            eprintln!("{}", crate::errors::coded(format!("wynxer: cannot write '{}': {}", path, e)));
-                            return 1;
-                        }
-                        println!("wynxer: formatted {}", path);
-                    } else {
-                        print!("{}", formatted);
-                    }
+            Err(e) => {
+                eprintln!(
+                    "{}",
+                    crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e))
+                );
+                1
+            }
+        },
+        Some(Command::Lint { path }) => match fs::read_to_string(&path) {
+            Ok(source) => {
+                let (diagnostics, had_error) = if path.ends_with(".wpf") {
+                    crate::lint::lint_wpf(&source, Some(&path))
+                } else {
+                    crate::lint::lint_script(&source, Some(&path))
+                };
+                for d in &diagnostics {
+                    println!("{}", d.render(Some(&source)));
+                }
+                if had_error {
+                    1
+                } else {
                     0
                 }
-                Err(e) => {
-                    eprintln!("{}", crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e)));
-                    1
-                }
             }
-        }
+            Err(e) => {
+                eprintln!(
+                    "{}",
+                    crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e))
+                );
+                1
+            }
+        },
+        Some(Command::Format { path, write }) => match fs::read_to_string(&path) {
+            Ok(source) => {
+                let formatted = crate::format::format_script(&source);
+                if write {
+                    if let Err(e) = fs::write(&path, &formatted) {
+                        eprintln!(
+                            "{}",
+                            crate::errors::coded(format!("wynxer: cannot write '{}': {}", path, e))
+                        );
+                        return 1;
+                    }
+                    println!("wynxer: formatted {}", path);
+                } else {
+                    print!("{}", formatted);
+                }
+                0
+            }
+            Err(e) => {
+                eprintln!(
+                    "{}",
+                    crate::errors::coded(format!("wynxer: cannot read '{}': {}", path, e))
+                );
+                1
+            }
+        },
     }
 }

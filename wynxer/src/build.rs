@@ -541,8 +541,10 @@ fn check_contents(
                     }
                 }
                 for arg in &element.args {
-                    if let Some(id) = arg.strip_prefix('#') {
-                        if !ids.insert(id.to_string()) {
+                    let raw = arg.trim().trim_matches('"');
+                    if let Some(id) = raw.strip_prefix('#') {
+                        let id = id.trim();
+                        if !id.is_empty() && !ids.insert(id.to_string()) {
                             errors.push(format!("duplicate id '{}'", id));
                         }
                     }

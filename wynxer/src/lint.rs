@@ -216,6 +216,44 @@ fn collect_expr_uses(expr: &Expr, out: &mut Vec<String>) {
     }
 }
 
+fn lint_wpf_contents(
+    contents: &[crate::wpf::Content],
+    file: Option<&str>,
+    diagnostics: &mut Vec<Diagnostic>,
+    ids: &mut std::collections::HashSet<String>,
+    had_error: &mut bool,
+) {
+    for content in contents {
+        if let crate::wpf::Content::Element(element) = content {
+            if matches!(element.kind.as_str(), "image" | "avatar") {
+                if element.args.is_empty() {
+                    diagnostics.push(
+                        Diagnostic::warning(format!("element.{} has no src", element.kind))
+                            .at(file, 0, 0),
+                    );
+                } else if element.args.len() < 2 {
+                    diagnostics.push(
+                        Diagnostic::warning(format!("element.{} has no alt text", element.kind))
+                            .at(file, 0, 0),
+                    );
+                }
+            }
+            for arg in &element.args {
+                let raw = arg.trim().trim_matches('"');
+                if let Some(id) = raw.strip_prefix('#') {
+                    let id = id.trim().to_string();
+                    if !id.is_empty() && !ids.insert(id.clone()) {
+                        diagnostics.push(
+                            Diagnostic::error(format!("duplicate id '{}'", id)).at(file, 0, 0),
+                        );
+                        *had_error = true;
+                    }
+                }
+            }
+            lint_wpf_contents(&element.children, file, diagnostics, ids, had_error);
+        }
+    }
+}
 /// Lint a WPF source: unknown elements, unknown components, arity mismatches,
 /// duplicate ids and missing titles. Returns (diagnostics, had_error).
 pub fn lint_wpf(source: &str, file: Option<&str>) -> (Vec<Diagnostic>, bool) {
@@ -253,6 +291,7 @@ pub fn lint_wpf(source: &str, file: Option<&str>) -> (Vec<Diagnostic>, bool) {
                 diagnostics.push(Diagnostic::error(error).at(file, 0, 0));
                 had_error = true;
             }
+            let mut ids = std::collections::HashSet::new();
             for page in &parsed.pages {
                 if page.title.is_none() {
                     diagnostics.push(
@@ -260,6 +299,31 @@ pub fn lint_wpf(source: &str, file: Option<&str>) -> (Vec<Diagnostic>, bool) {
                             .at(file, 0, 0),
                     );
                 }
+                lint_wpf_contents(
+                    &page.contents,
+                    file,
+                    &mut diagnostics,
+                    &mut ids,
+                    &mut had_error,
+                );
+                for component in &page.components {
+                    lint_wpf_contents(
+                        &component.body,
+                        file,
+                        &mut diagnostics,
+                        &mut ids,
+                        &mut had_error,
+                    );
+                }
+            }
+            for component in &parsed.components {
+                lint_wpf_contents(
+                    &component.body,
+                    file,
+                    &mut diagnostics,
+                    &mut ids,
+                    &mut had_error,
+                );
             }
         }
         Err(error) => {
@@ -320,5 +384,14 @@ mod tests {
         let (diags, err) = lint_wpf(source, Some("x.wpf"));
         assert!(!err);
         assert!(diags.iter().any(|d| d.message.contains("has no title")));
+    }
+
+    #[test]
+    fn test_duplicate_id_and_missing_alt() {
+        let source = "page index {\n page.title = \"x\";\n contents {\n  element.image(\"photo.png\");\n  element.button(\"a\", \"#x\");\n  element.button(\"b\", \"#x\");\n }\n}\n";
+        let (diags, err) = lint_wpf(source, Some("x.wpf"));
+        assert!(err);
+        assert!(diags.iter().any(|d| d.message.contains("has no alt text")));
+        assert!(diags.iter().any(|d| d.message.contains("duplicate id 'x'")));
     }
 }

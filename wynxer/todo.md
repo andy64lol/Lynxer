@@ -201,3 +201,11 @@ All tracked items are now checked. Notes on the last five:
       dedicated job so DOM regressions fail the build.
 - [ ] Windows installer and Arch/AUR package refresh for the current feature
       set, plus a `wynxer-bin` prebuilt package.
+
+## Session updates (2026-12-12, later)
+
+- [x] `wynxer format` accepts `.wpf` files (the brace/line formatter already
+      handles WPF layout; CLI/docs updated).
+- [x] `wynxer lint` for `.wpf` now reports duplicate ids and missing image/alt
+      text, matching `check`'s structural warnings.
+- [x] Fixed id detection to strip quoted arguments (`"#id"`).
