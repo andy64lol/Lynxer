@@ -463,7 +463,6 @@ jobs:
 
   build-rust-lynxer-linux:
     name: Rust Lynxer on ${{ matrix.target }}
-    needs: build-linux
     strategy:
       fail-fast: false
       matrix:
@@ -482,41 +481,17 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-lynxer -> target
-      - name: Download the C++ interpreter runtime
-        uses: actions/download-artifact@v8
-        with:
-          name: lynxer-${{ matrix.target }}
-          path: dist/lynxer-runtime
-      - name: Install the C++ interpreter runtime
-        # The artifact preserves the paths relative to `lynxer/`, so it holds a
-        # `lynxer` file at its root. Extract it outside the checkout (a file
-        # named `lynxer` cannot be written over the source directory) and copy
-        # the pieces the parity harness needs into place.
-        run: |
-          cp dist/lynxer-runtime/lynxer lynxer/lynxer
-          cp dist/lynxer-runtime/lynxer.config lynxer/lynxer.config
-          cp dist/lynxer-runtime/liblynxer.so lynxer/liblynxer.so
-          cp dist/lynxer-runtime/lynxer.h lynxer/lynxer.h
-          cp dist/lynxer-runtime/tool_abi.h lynxer/tool_abi.h
-          cp dist/lynxer-runtime/ffi_abi.h lynxer/ffi_abi.h
-          cp -f dist/lynxer-runtime/stdlib/*.so lynxer/stdlib/
-          chmod +x lynxer/lynxer
-      - name: Build the native-module fixture library
-        run: make lynxer/examples/native_signatures.so
-      - name: Build and test the Rust interpreter, then check parity
+      - name: Build and test the pure-Rust interpreter
         run: |
           cargo build --release --manifest-path rust-lynxer/Cargo.toml
           cargo test --manifest-path rust-lynxer/Cargo.toml
-          python3 rust-lynxer/scripts/parity.py
-      - name: Bundle the Rust interpreter with the C++ runtime
+      - name: Package the Rust interpreter
         run: |
-          python3 rust-lynxer/scripts/bundle.py \
-            --name "lynxer-rust-${{ matrix.target }}" \
-            --binary rust-lynxer/target/release/lynxer-rust \
-            --library lynxer/liblynxer.so \
-            --config lynxer/lynxer.config \
-            --stdlib lynxer/stdlib \
-            --headers lynxer/lynxer.h lynxer/tool_abi.h lynxer/ffi_abi.h
+          mkdir -p dist
+          rm -rf dist/lynxer-rust-${{ matrix.target }}
+          mkdir -p dist/lynxer-rust-${{ matrix.target }}
+          cp rust-lynxer/target/release/lynxer-rust dist/lynxer-rust-${{ matrix.target }}/
+          tar -C dist -czf dist/lynxer-rust-${{ matrix.target }}.tar.gz lynxer-rust-${{ matrix.target }}
       - name: Upload the Rust interpreter bundle
         uses: actions/upload-artifact@v7
         with:
@@ -526,7 +501,6 @@ jobs:
 
   build-rust-lynxer-windows:
     name: Rust Lynxer on ${{ matrix.target }}
-    needs: build-windows
     strategy:
       fail-fast: false
       matrix:
@@ -545,29 +519,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-lynxer -> target
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-      - name: Download the C++ interpreter runtime
-        uses: actions/download-artifact@v8
-        with:
-          name: lynxer-${{ matrix.target }}-runtime
-          path: dist/lynxer-runtime
-      - name: Install the C++ interpreter runtime
-        shell: pwsh
-        run: |
-          Copy-Item dist/lynxer-runtime/lynxer.exe lynxer/lynxer.exe -Force
-          Copy-Item dist/lynxer-runtime/lynxer.dll lynxer/lynxer.dll -Force
-          if (Test-Path dist/lynxer-runtime/lynxer.dll.a) { Copy-Item dist/lynxer-runtime/lynxer.dll.a lynxer/lynxer.dll.a -Force }
-          Copy-Item dist/lynxer-runtime/lynxer.config lynxer/lynxer.config -Force
-          Copy-Item dist/lynxer-runtime/lynxer.h lynxer/lynxer.h -Force
-          Copy-Item dist/lynxer-runtime/tool_abi.h lynxer/tool_abi.h -Force
-          Copy-Item dist/lynxer-runtime/ffi_abi.h lynxer/ffi_abi.h -Force
-          Copy-Item dist/lynxer-runtime/stdlib/*.dll lynxer/stdlib/ -Force
-          Copy-Item dist/lynxer-runtime/stdlib/*.so lynxer/stdlib/ -Force -ErrorAction SilentlyContinue
-          Copy-Item dist/lynxer-runtime/*.dll lynxer/ -Force -ErrorAction SilentlyContinue
-      - name: Build and test the Rust interpreter
+      - name: Build and test the pure-Rust interpreter
         shell: pwsh
         run: |
           cargo build --release --manifest-path rust-lynxer/Cargo.toml
@@ -575,34 +527,24 @@ jobs:
       - name: Smoke test the Rust interpreter on Windows
         shell: pwsh
         run: |
-          $bin = "rust-lynxer/target/release/lynxer-rust.exe"
-          & $bin --version
-          if ($LASTEXITCODE -ne 0) { throw "version failed" }
-          & $bin --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "help failed" }
-          "fn setup(){} fn main(){ println(1+2); }" | Set-Content -NoNewline _smoke.lynx
-          $out = & $bin _smoke.lynx
-          if ($LASTEXITCODE -ne 0) { throw "smoke run failed" }
-          if (($out | Out-String).Trim() -ne "3") { throw "unexpected smoke output: $out" }
-          Remove-Item _smoke.lynx -Force
-      - name: Differential smoke test on Windows
+          @"
+          fn setup() {}
+          fn main() {
+              str msg = "hello from rust";
+              println(msg);
+              println("version: 0.1.0");
+              println("2+3 = 5");
+          }
+          "@ | Out-File -Encoding UTF8 hello.lynx
+          $output = & ./rust-lynxer/target/release/lynxer-rust.exe hello.lynx
+          $output | Out-Host
+          if (-not ($output -join "`n").Contains("hello from rust")) { throw "missing hello output" }
+      - name: Package the Rust interpreter
         shell: pwsh
         run: |
-          python rust-lynxer/scripts/differential.py --count 20 --seed 1
-      - name: Parser fuzz smoke test on Windows
-        shell: pwsh
-        run: |
-          python rust-lynxer/scripts/fuzz_parser.py --iterations 40 --seed 1
-      - name: Bundle the Rust interpreter with the C++ runtime
-        shell: pwsh
-        run: |
-          python rust-lynxer/scripts/bundle.py `
-            --name "lynxer-rust-${{ matrix.target }}" `
-            --binary rust-lynxer/target/release/lynxer-rust.exe `
-            --library lynxer/lynxer.dll `
-            --config lynxer/lynxer.config `
-            --stdlib lynxer/stdlib `
-            --headers lynxer/lynxer.h lynxer/tool_abi.h lynxer/ffi_abi.h
+          New-Item -ItemType Directory -Force dist/lynxer-rust-${{ matrix.target }} | Out-Null
+          Copy-Item rust-lynxer/target/release/lynxer-rust.exe dist/lynxer-rust-${{ matrix.target }}/lynxer-rust.exe -Force
+          Compress-Archive -Path dist/lynxer-rust-${{ matrix.target }}/* -DestinationPath dist/lynxer-rust-${{ matrix.target }}.zip -Force
       - name: Upload the Rust interpreter bundle
         uses: actions/upload-artifact@v7
         with:

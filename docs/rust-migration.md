@@ -87,8 +87,12 @@ runs both against the C++ implementation on every example fixture: currently
 
 ## The standalone Rust port
 
-`rust-lynxer/` is the independent Rust interpreter and toolchain. Its status
-and remaining work live in [`rust-lynxer/TODO.md`](../rust-lynxer/TODO.md).
+`rust-lynxer/` is the independent pure-Rust interpreter and toolchain. It does
+not load `liblynxer`, does not spawn the C++ `lynxer` binary, and its release
+bundle contains only the Rust binary. The C++ implementation remains in
+`lynxer/` as the reference implementation and for the C++ packages.
+
+Its status and remaining work live in [`rust-lynxer/TODO.md`](../rust-lynxer/TODO.md).
 Harnesses:
 
 - `make checkRustLynxer` — `rust-lynxer/scripts/parity.py`, replaying every checked-in
@@ -98,19 +102,16 @@ Harnesses:
 - `make fuzzRustLynxer` — `rust-lynxer/scripts/fuzz_parser.py`, mutating inputs for the
   interpreter, `--lint`, and `--format`.
 - `make benchRustLynxer` — `rust-lynxer/scripts/bench.py`, startup/loop timings.
-- `make stageRustLynxer` — builds both interpreters and copies `liblynxer` and
-  `lynxer.config` beside the Rust binary so it can drive the C++ tools without a
-  separate `lynxer` executable.
-- `make distRustLynxer` — `rust-lynxer/scripts/bundle.py`, packages the Rust
-  binary with `liblynxer`, the config, the stdlib modules and the public headers
-  into `dist/lynxer-rust-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows).
-  CI uploads that bundle for every target and the release job publishes it.
+- `make buildRustLynxer` — builds the pure-Rust binary.
+- `make distRustLynxer` — packages the Rust binary into
+  `dist/lynxer-rust-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows). CI
+  uploads that bundle for every target and the release job publishes it.
 
-When a C++ `liblynxer.so`/`lynxer.dll` is installed the Rust CLI calls the
-tooling commands (`--debug`, `--lint`, `--format`,
-`--validate-executeable`) in-process through `lynxer/tool_abi.h`, so the C++
-implementations are reused without a separate `lynxer` executable. If only a
-C++ `lynxer` binary is on the search path it spawns that instead; `--lsp` is
-always the Rust server because the C++ shell has no `--lsp` mode. Set
-`LYNXER_RUST_NO_DELEGATE=1` to force the built-in Rust implementations, which
-is what the fuzz/differential harnesses do.
+```sh
+make buildRustLynxer
+rust-lynxer/target/release/lynxer-rust program.lynx
+```
+
+It uses the same command-line shape as the C++ interpreter (`--lint`,
+`--format`, `--format-oneline`, `--emit-library`, `--debug`, `--lsp`, etc.) and
+reads the same `lynxer.config`.

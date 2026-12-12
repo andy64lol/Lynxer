@@ -1,7 +1,5 @@
 use std::process::ExitCode;
 
-mod cpp_tool;
-
 use lynxer_config::Config;
 use lynxer_lexer::{Lexer, TokenKind};
 use lynxer_rust::{
@@ -18,16 +16,26 @@ fn repl(_config: &Config) -> i32 {
         print!("lynxer> ");
         let _ = std::io::stdout().flush();
         let mut line = String::new();
-        if std::io::stdin().read_line(&mut line).is_err() { break; }
+        if std::io::stdin().read_line(&mut line).is_err() {
+            break;
+        }
         let trimmed = line.trim();
-        if trimmed.is_empty() { continue; }
-        if trimmed == ":quit" || trimmed == ":exit" { break; }
-        if trimmed == ":help" { println!("Commands: :quit, :help"); continue; }
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed == ":quit" || trimmed == ":exit" {
+            break;
+        }
+        if trimmed == ":help" {
+            println!("Commands: :quit, :help");
+            continue;
+        }
         buffer.push_str(&line);
         let source = format!("fn setup(){{}}\nfn main(){{\n{buffer}\n}}\n");
         match parse_source_from(&source, std::path::Path::new("<repl>")) {
             Ok(report) => {
-                if let Err(error) = execute_program_from(&report.program, std::path::Path::new(".")) {
+                if let Err(error) = execute_program_from(&report.program, std::path::Path::new("."))
+                {
                     eprintln!("{}", render_error("<repl>", &source, &error));
                 }
                 buffer.clear();
@@ -72,19 +80,30 @@ fn lsp_read_message() -> Option<String> {
     let mut buf = Vec::new();
     // read headers
     loop {
-        if stdin.read(&mut byte).ok()? == 0 { return None; }
+        if stdin.read(&mut byte).ok()? == 0 {
+            return None;
+        }
         buf.push(byte[0]);
-        if buf.ends_with(b"\r\n\r\n") { break; }
-        if buf.len() > 8192 { return None; }
+        if buf.ends_with(b"\r\n\r\n") {
+            break;
+        }
+        if buf.len() > 8192 {
+            return None;
+        }
     }
     let headers = String::from_utf8_lossy(&buf).to_string();
     let mut content_length: usize = 0;
     for line in headers.lines() {
-        if let Some(v) = line.strip_prefix("Content-Length:").or_else(|| line.strip_prefix("Content-Length: ")) {
+        if let Some(v) = line
+            .strip_prefix("Content-Length:")
+            .or_else(|| line.strip_prefix("Content-Length: "))
+        {
             content_length = v.trim().parse().unwrap_or(0);
         }
     }
-    if content_length == 0 { return None; }
+    if content_length == 0 {
+        return None;
+    }
     let mut body = vec![0u8; content_length];
     stdin.read_exact(&mut body).ok()?;
     String::from_utf8(body).ok()
@@ -100,26 +119,33 @@ fn lsp_send(msg: &str) {
 fn lsp_json_get_string(json: &str, key: &str) -> Option<String> {
     let needle = format!("\"{}\"", key);
     let pos = json.find(&needle)?;
-    let rest = &json[pos+needle.len()..];
+    let rest = &json[pos + needle.len()..];
     let colon = rest.find(':')?;
-    let rest = rest[colon+1..].trim_start();
-    if !rest.starts_with('"') { return None; }
+    let rest = rest[colon + 1..].trim_start();
+    if !rest.starts_with('"') {
+        return None;
+    }
     let mut out = String::new();
     let mut chars = rest[1..].chars();
     while let Some(c) = chars.next() {
         match c {
             '"' => return Some(out),
-            '\\' => {
-                match chars.next()? {
-                    '"' => out.push('"'),
-                    '\\' => out.push('\\'),
-                    'n' => out.push('\n'),
-                    'r' => out.push('\r'),
-                    't' => out.push('\t'),
-                    'u' => { let hex: String = chars.by_ref().take(4).collect(); if let Ok(v)=u16::from_str_radix(&hex,16) { if let Some(ch)=char::from_u32(v as u32){ out.push(ch);} } }
-                    other => out.push(other),
+            '\\' => match chars.next()? {
+                '"' => out.push('"'),
+                '\\' => out.push('\\'),
+                'n' => out.push('\n'),
+                'r' => out.push('\r'),
+                't' => out.push('\t'),
+                'u' => {
+                    let hex: String = chars.by_ref().take(4).collect();
+                    if let Ok(v) = u16::from_str_radix(&hex, 16) {
+                        if let Some(ch) = char::from_u32(v as u32) {
+                            out.push(ch);
+                        }
+                    }
                 }
-            }
+                other => out.push(other),
+            },
             _ => out.push(c),
         }
     }
@@ -129,10 +155,13 @@ fn lsp_json_get_string(json: &str, key: &str) -> Option<String> {
 fn lsp_json_get_int(json: &str, key: &str) -> Option<i64> {
     let needle = format!("\"{}\"", key);
     let pos = json.find(&needle)?;
-    let rest = &json[pos+needle.len()..];
+    let rest = &json[pos + needle.len()..];
     let colon = rest.find(':')?;
-    let rest = rest[colon+1..].trim_start();
-    let num: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c=='-').collect();
+    let rest = rest[colon + 1..].trim_start();
+    let num: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
     num.parse().ok()
 }
 
@@ -158,23 +187,95 @@ struct LspCompletionItem {
 
 fn lsp_keywords() -> Vec<&'static str> {
     vec![
-        "fn", "global", "func", "local", "lambda", "template", "build", "named",
-        "extending", "class", "extends", "struct",
-        "enum", "setup", "main", "return", "if", "elif", "else", "while",
-        "for", "doWhile", "iterate", "forever", "switch", "case", "default",
-        "try", "catch", "raise", "break", "continue", "restart", "new",
-        "this", "super", "import", "importAs", "export", "const", "shared",
-        "type", "of", "await", "exec", "codeblock", "inter", "true", "false",
-        "none", "and", "or", "not", "xor", "is", "isnt",
+        "fn",
+        "global",
+        "func",
+        "local",
+        "lambda",
+        "template",
+        "build",
+        "named",
+        "extending",
+        "class",
+        "extends",
+        "struct",
+        "enum",
+        "setup",
+        "main",
+        "return",
+        "if",
+        "elif",
+        "else",
+        "while",
+        "for",
+        "doWhile",
+        "iterate",
+        "forever",
+        "switch",
+        "case",
+        "default",
+        "try",
+        "catch",
+        "raise",
+        "break",
+        "continue",
+        "restart",
+        "new",
+        "this",
+        "super",
+        "import",
+        "importAs",
+        "export",
+        "const",
+        "shared",
+        "type",
+        "of",
+        "await",
+        "exec",
+        "codeblock",
+        "inter",
+        "true",
+        "false",
+        "none",
+        "and",
+        "or",
+        "not",
+        "xor",
+        "is",
+        "isnt",
     ]
 }
 
 fn lsp_types() -> Vec<&'static str> {
     vec![
-        "any", "int", "float", "num", "char", "str", "bool", "numBool", "bit",
-        "byte", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32",
-        "uint64", "float32", "float64", "list", "tuple", "sentinel", "object",
-        "codeblock", "function", "functionAddress", "bytes",
+        "any",
+        "int",
+        "float",
+        "num",
+        "char",
+        "str",
+        "bool",
+        "numBool",
+        "bit",
+        "byte",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "float32",
+        "float64",
+        "list",
+        "tuple",
+        "sentinel",
+        "object",
+        "codeblock",
+        "function",
+        "functionAddress",
+        "bytes",
     ]
 }
 
@@ -235,7 +336,9 @@ fn lsp_declarations(uri: &str, text: &str) -> Vec<LspDeclaration> {
         let mut found = false;
         for keyword in ["fn", "global", "func", "local", "lambda", "async"] {
             if let Some(rest) = trimmed.strip_prefix(keyword) {
-                if !rest.starts_with(|c: char| c.is_whitespace()) { continue; }
+                if !rest.starts_with(|c: char| c.is_whitespace()) {
+                    continue;
+                }
                 let rest_trimmed = rest.trim_start();
                 let rest_chars: Vec<char> = rest_trimmed.chars().collect();
                 if let Some((candidate, after)) = lsp_ident_at(&rest_chars, 0) {
@@ -252,7 +355,9 @@ fn lsp_declarations(uri: &str, text: &str) -> Vec<LspDeclaration> {
         if !found {
             for keyword in ["template", "class", "struct", "enum"] {
                 if let Some(rest) = trimmed.strip_prefix(keyword) {
-                    if !rest.starts_with(|c: char| c.is_whitespace()) { continue; }
+                    if !rest.starts_with(|c: char| c.is_whitespace()) {
+                        continue;
+                    }
                     let rest_trimmed = rest.trim_start();
                     let rest_chars: Vec<char> = rest_trimmed.chars().collect();
                     if let Some((candidate, _after)) = lsp_ident_at(&rest_chars, 0) {
@@ -272,9 +377,14 @@ fn lsp_declarations(uri: &str, text: &str) -> Vec<LspDeclaration> {
                 let build_chars: Vec<char> = build_trimmed.chars().collect();
                 if let Some((fn_name, after)) = lsp_ident_at(&build_chars, 0) {
                     let tail: String = build_trimmed.chars().skip(after).collect();
-                    if let Some(named_position) = tail.find("named ").map(|position| position + "named ".len()) {
+                    if let Some(named_position) = tail
+                        .find("named ")
+                        .map(|position| position + "named ".len())
+                    {
                         let variable_part = tail[named_position..].trim();
-                        if let Some((_variable, _)) = lsp_ident_at(&variable_part.chars().collect::<Vec<char>>(), 0) {
+                        if let Some((_variable, _)) =
+                            lsp_ident_at(&variable_part.chars().collect::<Vec<char>>(), 0)
+                        {
                             kind = "variable".to_string();
                             name = fn_name.clone();
                             signature = line.trim().to_string();
@@ -297,27 +407,49 @@ fn lsp_declarations(uri: &str, text: &str) -> Vec<LspDeclaration> {
             }
         }
         if found {
-            out.push(LspDeclaration { name, kind, signature, line: line_index, character, uri: uri.to_string() });
+            out.push(LspDeclaration {
+                name,
+                kind,
+                signature,
+                line: line_index,
+                character,
+                uri: uri.to_string(),
+            });
         }
     }
     out
 }
 
 fn lsp_documentation(name: &str) -> String {
-    for page_name in ["functions.md", "templates.md", "classes.md", "types.md", "builtins.md"] {
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs").join(page_name);
+    for page_name in [
+        "functions.md",
+        "templates.md",
+        "classes.md",
+        "types.md",
+        "builtins.md",
+    ] {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("docs")
+            .join(page_name);
         if let Ok(text) = std::fs::read_to_string(&path) {
             let lines: Vec<&str> = text.lines().collect();
             for index in 0..lines.len() {
                 let line = lines[index];
-                let contains = line.contains(&format!("`{name}`")) || line.contains(&format!("{name} ("));
-                if !contains { continue; }
+                let contains =
+                    line.contains(&format!("`{name}`")) || line.contains(&format!("{name} ("));
+                if !contains {
+                    continue;
+                }
                 let mut heading = index;
-                while heading > 0 && !lines[heading].starts_with('#') { heading -= 1; }
+                while heading > 0 && !lines[heading].starts_with('#') {
+                    heading -= 1;
+                }
                 let end = (heading + 12).min(lines.len());
                 let excerpt: Vec<&str> = lines[heading..end].iter().map(|value| *value).collect();
                 let joined = excerpt.join("\n").trim().to_string();
-                if !joined.is_empty() { return joined; }
+                if !joined.is_empty() {
+                    return joined;
+                }
             }
         }
     }
@@ -325,18 +457,26 @@ fn lsp_documentation(name: &str) -> String {
 }
 
 fn lsp_builtin_names() -> Vec<String> {
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs").join("builtins.md");
-    let Ok(text) = std::fs::read_to_string(&path) else { return Vec::new(); };
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("docs")
+        .join("builtins.md");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Vec::new();
+    };
     let bytes = text.as_bytes();
     let mut names = std::collections::BTreeSet::new();
     let mut index = 0usize;
     while index < bytes.len() {
         if bytes[index] == b'`' {
             let mut end = index + 1;
-            while end < bytes.len() && bytes[end] != b'`' { end += 1; }
+            while end < bytes.len() && bytes[end] != b'`' {
+                end += 1;
+            }
             if end < bytes.len() && bytes[end] == b'(' {
                 let word = text[index + 1..end].to_string();
-                if !word.is_empty() { names.insert(word); }
+                if !word.is_empty() {
+                    names.insert(word);
+                }
             }
             index = end + 1;
             continue;
@@ -352,34 +492,67 @@ fn lsp_completion_json(uri: &str, text: &str, line: usize, character: usize) -> 
     let mut prefix_end = before.len();
     while prefix_end > 0 {
         let byte = before.as_bytes()[prefix_end - 1];
-        if (byte as char).is_ascii_alphanumeric() || byte == b'_' { prefix_end -= 1; } else { break; }
+        if (byte as char).is_ascii_alphanumeric() || byte == b'_' {
+            prefix_end -= 1;
+        } else {
+            break;
+        }
     }
     let prefix = &before[prefix_end..];
-    let mut items: std::collections::BTreeMap<String, LspCompletionItem> = std::collections::BTreeMap::new();
+    let mut items: std::collections::BTreeMap<String, LspCompletionItem> =
+        std::collections::BTreeMap::new();
     for word in lsp_keywords() {
         if word.starts_with(prefix) {
-            items.insert(word.to_string(), LspCompletionItem { label: word.to_string(), kind: 14, detail: "Lynxer keyword/type".to_string() });
+            items.insert(
+                word.to_string(),
+                LspCompletionItem {
+                    label: word.to_string(),
+                    kind: 14,
+                    detail: "Lynxer keyword/type".to_string(),
+                },
+            );
         }
     }
     for word in lsp_types() {
         if word.starts_with(prefix) {
-            items.entry(word.to_string()).or_insert_with(|| LspCompletionItem { label: word.to_string(), kind: 14, detail: "Lynxer keyword/type".to_string() });
+            items
+                .entry(word.to_string())
+                .or_insert_with(|| LspCompletionItem {
+                    label: word.to_string(),
+                    kind: 14,
+                    detail: "Lynxer keyword/type".to_string(),
+                });
         }
     }
     for declaration in lsp_declarations(uri, text) {
         if declaration.name.starts_with(prefix) {
             let kind = lsp_completion_kind(&declaration.kind);
-            items.insert(declaration.name.clone(), LspCompletionItem { label: declaration.name.clone(), kind, detail: declaration.signature.clone() });
+            items.insert(
+                declaration.name.clone(),
+                LspCompletionItem {
+                    label: declaration.name.clone(),
+                    kind,
+                    detail: declaration.signature.clone(),
+                },
+            );
         }
     }
     for name in lsp_builtin_names() {
         if name.starts_with(prefix) {
-            items.entry(name.clone()).or_insert_with(|| LspCompletionItem { label: name.clone(), kind: 3, detail: "Lynxer built-in".to_string() });
+            items
+                .entry(name.clone())
+                .or_insert_with(|| LspCompletionItem {
+                    label: name.clone(),
+                    kind: 3,
+                    detail: "Lynxer built-in".to_string(),
+                });
         }
     }
     let mut parts: Vec<String> = Vec::new();
     for item in items.values() {
-        let start_character = character.saturating_sub(prefix.chars().count()).min(character);
+        let start_character = character
+            .saturating_sub(prefix.chars().count())
+            .min(character);
         let edit_json = format!(
             "{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}",
             line, start_character, line, character, json_escape(&item.label)
@@ -399,7 +572,10 @@ fn lsp_completion_json(uri: &str, text: &str, line: usize, character: usize) -> 
 fn lsp_hover_content(uri: &str, text: &str, name: &str) -> String {
     let mut declaration = None;
     for candidate in lsp_declarations(uri, text) {
-        if candidate.name == name { declaration = Some(candidate); break; }
+        if candidate.name == name {
+            declaration = Some(candidate);
+            break;
+        }
     }
     let mut content = format!("`{name}`");
     if let Some(declaration) = declaration {
@@ -408,20 +584,31 @@ fn lsp_hover_content(uri: &str, text: &str, name: &str) -> String {
     let documentation = lsp_documentation(name);
     if !documentation.is_empty() {
         content = format!("{content}\n\n{documentation}");
-    } else if lsp_builtin_names().iter().any(|candidate| candidate == &name) {
+    } else if lsp_builtin_names()
+        .iter()
+        .any(|candidate| candidate == &name)
+    {
         content = format!("{content}\n\nLynxer built-in function.");
     }
     content
 }
 
 fn lsp_word_at(text: &str, line: usize, character: usize) -> String {
-    let Some(line_text) = text.lines().nth(line) else { return String::new(); };
+    let Some(line_text) = text.lines().nth(line) else {
+        return String::new();
+    };
     let chars: Vec<char> = line_text.chars().collect();
-    if character > chars.len() { return String::new(); }
+    if character > chars.len() {
+        return String::new();
+    }
     let mut start = character.min(chars.len());
     let mut end = start;
-    while start > 0 && (chars[start - 1].is_alphanumeric() || chars[start - 1] == '_') { start -= 1; }
-    while end < chars.len() && (chars[end].is_alphanumeric() || chars[end] == '_') { end += 1; }
+    while start > 0 && (chars[start - 1].is_alphanumeric() || chars[start - 1] == '_') {
+        start -= 1;
+    }
+    while end < chars.len() && (chars[end].is_alphanumeric() || chars[end] == '_') {
+        end += 1;
+    }
     chars[start..end].iter().collect()
 }
 
@@ -429,10 +616,14 @@ fn lsp_word_at(text: &str, line: usize, character: usize) -> String {
 fn lsp_occurrences(text: &str, name: &str) -> Vec<(usize, usize, usize)> {
     let mut out = Vec::new();
     let name_chars: Vec<char> = name.chars().collect();
-    if name_chars.is_empty() { return out; }
+    if name_chars.is_empty() {
+        return out;
+    }
     for (line_index, line) in text.lines().enumerate() {
         let chars: Vec<char> = line.chars().collect();
-        if chars.len() < name_chars.len() { continue; }
+        if chars.len() < name_chars.len() {
+            continue;
+        }
         let mut start = 0;
         while start + name_chars.len() <= chars.len() {
             if chars[start..start + name_chars.len()] == name_chars[..] {
@@ -451,13 +642,20 @@ fn lsp_occurrences(text: &str, name: &str) -> Vec<(usize, usize, usize)> {
 }
 
 fn lsp_publish_diagnostics(uri: &str, source_text: &str, version: i64) {
-    let (warnings, result) = parse_source_with_warnings(source_text, std::path::Path::new(uri.trim_start_matches("file://")));
+    let (warnings, result) = parse_source_with_warnings(
+        source_text,
+        std::path::Path::new(uri.trim_start_matches("file://")),
+    );
     let mut diags = Vec::new();
     let mut push = |line: i32, column: i32, severity: i32, code: &str, message: String| {
         let start_line = (line - 1).max(0) as usize;
         let start_column = (column - 1).max(0) as usize;
         let start_range = format!("{{\"line\":{},\"character\":{}}}", start_line, start_column);
-        let end_range = format!("{{\"line\":{},\"character\":{}}}", start_line, start_column + 1);
+        let end_range = format!(
+            "{{\"line\":{},\"character\":{}}}",
+            start_line,
+            start_column + 1
+        );
         let range_json = format!("{{\"start\":{},\"end\":{}}}", start_range, end_range);
         diags.push(format!(
             "{{\"range\":{},\"severity\":{},\"source\":\"lynxer\",\"code\":\"{}\",\"message\":\"{}\"}}",
@@ -465,10 +663,22 @@ fn lsp_publish_diagnostics(uri: &str, source_text: &str, version: i64) {
         ));
     };
     for warning in &warnings {
-        push(warning.line, warning.column, 2, &warning.code(), warning.message.clone());
+        push(
+            warning.line,
+            warning.column,
+            2,
+            &warning.code(),
+            warning.message.clone(),
+        );
     }
     if let Err(error) = result {
-        push(error.line, error.column, 1, &error.code(), error.message.clone());
+        push(
+            error.line,
+            error.column,
+            1,
+            &error.code(),
+            error.message.clone(),
+        );
     }
     let message = format!(
         "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":\"{}\",\"version\":{},\"diagnostics\":[{}]}}}}",
@@ -479,16 +689,6 @@ fn lsp_publish_diagnostics(uri: &str, source_text: &str, version: i64) {
     lsp_send(&message);
 }
 
-fn delegation_disabled() -> bool {
-    // Set `LYNXER_RUST_NO_DELEGATE=1` to force the built-in Rust
-    // implementations even when a C++ `lynxer` binary is available. The fuzz
-    // and differential harnesses use this to exercise the Rust code paths.
-    match std::env::var("LYNXER_RUST_NO_DELEGATE") {
-        Ok(value) => !value.is_empty() && value != "0",
-        Err(_) => false,
-    }
-}
-
 fn executable_dir() -> Option<std::path::PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
@@ -497,7 +697,11 @@ fn executable_dir() -> Option<std::path::PathBuf> {
 
 fn bobcat_ide_name() -> String {
     let base = "bobcat";
-    if cfg!(windows) { format!("{base}.exe") } else { base.to_string() }
+    if cfg!(windows) {
+        format!("{base}.exe")
+    } else {
+        base.to_string()
+    }
 }
 
 fn find_on_path(name: &str) -> Option<std::path::PathBuf> {
@@ -531,15 +735,41 @@ fn find_bobcat_ide() -> Option<std::path::PathBuf> {
             }
         }
     }
-    let Some(beside) = executable_dir() else { return None; };
+    let Some(beside) = executable_dir() else {
+        return None;
+    };
     let candidates = [
         beside.join(&name),
         beside.join("..").join("lib").join("lynxer").join(&name),
-        beside.join("..").join("bobcat").join("target").join("release").join(&name),
-        beside.join("..").join("bobcat").join("target").join("debug").join(&name),
+        beside
+            .join("..")
+            .join("bobcat")
+            .join("target")
+            .join("release")
+            .join(&name),
+        beside
+            .join("..")
+            .join("bobcat")
+            .join("target")
+            .join("debug")
+            .join(&name),
         // Rust build layout: rust-lynxer/target/{debug,release}/lynxer-rust
-        beside.join("..").join("..").join("..").join("bobcat").join("target").join("release").join(&name),
-        beside.join("..").join("..").join("..").join("bobcat").join("target").join("debug").join(&name),
+        beside
+            .join("..")
+            .join("..")
+            .join("..")
+            .join("bobcat")
+            .join("target")
+            .join("release")
+            .join(&name),
+        beside
+            .join("..")
+            .join("..")
+            .join("..")
+            .join("bobcat")
+            .join("target")
+            .join("debug")
+            .join(&name),
     ];
     for candidate in candidates {
         if candidate.is_file() {
@@ -573,7 +803,13 @@ fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_default();
     if interpreter.is_empty() {
-        eprintln!("{}", config.get("error.cannot_locate_exe", "lynxer: cannot locate current executable"));
+        eprintln!(
+            "{}",
+            config.get(
+                "error.cannot_locate_exe",
+                "lynxer: cannot locate current executable"
+            )
+        );
         return 1;
     }
 
@@ -597,92 +833,60 @@ fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i
     }
 }
 
-fn find_cpp_lynxer() -> Option<std::path::PathBuf> {
-    if delegation_disabled() {
-        return None;
-    }
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
-    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-    if let Some(dir) = &exe_dir {
-        candidates.push(dir.join(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
-        candidates.push(dir.join("../lynxer").join(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
-    }
-    candidates.push(std::path::PathBuf::from("lynxer").join(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
-    candidates.push(std::path::PathBuf::from(if cfg!(windows) { "lynxer.exe" } else { "lynxer" }));
-    candidates.into_iter().find(|p| p.exists())
-}
-
-#[cfg(unix)]
-extern "C" {
-    fn lynxer_cpp_run_tool(exe: *const std::os::raw::c_char, argv: *const *const std::os::raw::c_char) -> std::os::raw::c_int;
-}
-
-fn delegate_to_cpp(args: &[String]) -> Option<i32> {
-    if delegation_disabled() {
-        return None;
-    }
-    // Prefer the tool ABI inside `liblynxer`: no fork, and a Rust-only install
-    // still gets the complete C++ linter, formatter and debugger.
-    if let Some(code) = cpp_tool::delegate(args) {
-        return Some(code);
-    }
-    delegate_to_cpp_process(args)
-}
-
-#[cfg(unix)]
-fn delegate_to_cpp_process(args: &[String]) -> Option<i32> {
-    let cpp = find_cpp_lynxer()?;
-    let exe = std::ffi::CString::new(cpp.to_string_lossy().as_bytes()).ok()?;
-    let mut cargs: Vec<std::ffi::CString> = Vec::new();
-    cargs.push(exe.clone());
-    for a in args {
-        cargs.push(std::ffi::CString::new(a.as_bytes()).ok()?);
-    }
-    let mut ptrs: Vec<*const std::os::raw::c_char> = cargs.iter().map(|s| s.as_ptr()).collect();
-    ptrs.push(std::ptr::null());
-    let code = unsafe { lynxer_cpp_run_tool(exe.as_ptr(), ptrs.as_ptr()) };
-    if code < 0 { return None; }
-    Some(code as i32)
-}
-
-#[cfg(not(unix))]
-fn delegate_to_cpp_process(args: &[String]) -> Option<i32> {
-    let cpp = find_cpp_lynxer()?;
-    let status = std::process::Command::new(cpp).args(args).status().ok()?;
-    Some(status.code().unwrap_or(1))
-}
-
 fn lsp_server(_config: &Config) -> i32 {
-    let mut open_docs: std::collections::BTreeMap<String, LspDocument> = std::collections::BTreeMap::new();
+    let mut open_docs: std::collections::BTreeMap<String, LspDocument> =
+        std::collections::BTreeMap::new();
     loop {
-        let Some(msg) = lsp_read_message() else { break; };
+        let Some(msg) = lsp_read_message() else {
+            break;
+        };
         let method = lsp_json_get_string(&msg, "method").unwrap_or_default();
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
                 let result = r#"{"capabilities":{"textDocumentSync":1,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
+                        id, result
+                    ));
+                }
             }
             "initialized" => {}
             "shutdown" => {
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id)); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}",
+                        id
+                    ));
+                }
             }
             "exit" => break,
             "textDocument/didOpen" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let Some(text) = lsp_json_get_string(&msg, "text") else { continue; };
+                let Some(text) = lsp_json_get_string(&msg, "text") else {
+                    continue;
+                };
                 if !uri.is_empty() {
                     open_docs.insert(uri.clone(), LspDocument { text, version: 0 });
-                    let stored = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                    let stored = open_docs
+                        .get(&uri)
+                        .map(|document| document.text.clone())
+                        .unwrap_or_default();
                     lsp_publish_diagnostics(&uri, &stored, 0);
                 }
             }
             "textDocument/didChange" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let Some(text) = lsp_json_get_string(&msg, "text") else { continue; };
+                let Some(text) = lsp_json_get_string(&msg, "text") else {
+                    continue;
+                };
                 if !uri.is_empty() {
                     open_docs.insert(uri.clone(), LspDocument { text, version: 0 });
-                    let stored = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                    let stored = open_docs
+                        .get(&uri)
+                        .map(|document| document.text.clone())
+                        .unwrap_or_default();
                     lsp_publish_diagnostics(&uri, &stored, 0);
                 }
             }
@@ -701,16 +905,27 @@ fn lsp_server(_config: &Config) -> i32 {
             }
             "textDocument/completion" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                let text = open_docs
+                    .get(&uri)
+                    .map(|document| document.text.clone())
+                    .unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
-                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let character =
+                    lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let result = lsp_completion_json(&uri, &text, line, character);
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
+                        id, result
+                    ));
+                }
             }
             "completionItem/resolve" => {
-                let name = lsp_json_get_string(&msg, "data").and_then(|data| lsp_json_get_string(&data, "name")).unwrap_or_default();
+                let name = lsp_json_get_string(&msg, "data")
+                    .and_then(|data| lsp_json_get_string(&data, "name"))
+                    .unwrap_or_default();
                 let detail = lsp_documentation(&name);
                 let item = format!(
                     "{{\"label\":{},\"kind\":3,\"detail\":\"{}\",\"data\":{{\"name\":\"{}\"}}}}",
@@ -718,15 +933,24 @@ fn lsp_server(_config: &Config) -> i32 {
                     json_escape(&detail),
                     json_escape(&name)
                 );
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, item)); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
+                        id, item
+                    ));
+                }
             }
             "textDocument/hover" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                let text = open_docs
+                    .get(&uri)
+                    .map(|document| document.text.clone())
+                    .unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
-                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let character =
+                    lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
                 let content = lsp_hover_content(&uri, &text, &name);
                 if let Some(id) = id {
@@ -734,22 +958,38 @@ fn lsp_server(_config: &Config) -> i32 {
                         "{{\"contents\":{{\"kind\":\"markdown\",\"value\":\"{}\"}}}}",
                         json_escape(&content)
                     );
-                    lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, contents_json));
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
+                        id, contents_json
+                    ));
                 }
             }
             "textDocument/definition" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                let text = open_docs
+                    .get(&uri)
+                    .map(|document| document.text.clone())
+                    .unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
-                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let character =
+                    lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
                 let mut matches: Vec<String> = Vec::new();
                 for declaration in lsp_declarations(&uri, &text) {
-                    if declaration.name != name { continue; }
-                    let start_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character);
-                    let end_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character + declaration.name.len());
+                    if declaration.name != name {
+                        continue;
+                    }
+                    let start_json = format!(
+                        "{{\"line\":{},\"character\":{}}}",
+                        declaration.line, declaration.character
+                    );
+                    let end_json = format!(
+                        "{{\"line\":{},\"character\":{}}}",
+                        declaration.line,
+                        declaration.character + declaration.name.len()
+                    );
                     let mut location = String::from("{\"uri\":\"");
                     location.push_str(&json_escape(&declaration.uri));
                     location.push_str("\",\"range\":{\"start\":");
@@ -759,16 +999,29 @@ fn lsp_server(_config: &Config) -> i32 {
                     location.push_str("}}");
                     matches.push(location);
                 }
-                let result = if matches.len() == 1 { matches.into_iter().next().unwrap() } else { format!("[{}]", matches.join(",")) };
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+                let result = if matches.len() == 1 {
+                    matches.into_iter().next().unwrap()
+                } else {
+                    format!("[{}]", matches.join(","))
+                };
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
+                        id, result
+                    ));
+                }
             }
             "textDocument/references" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                let text = open_docs
+                    .get(&uri)
+                    .map(|document| document.text.clone())
+                    .unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
-                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let character =
+                    lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
                 let mut refs: Vec<String> = Vec::new();
                 for (doc_uri, document) in &open_docs {
@@ -779,16 +1032,26 @@ fn lsp_server(_config: &Config) -> i32 {
                         ));
                     }
                 }
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, refs.join(","))); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}",
+                        id,
+                        refs.join(",")
+                    ));
+                }
             }
             "textDocument/rename" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                let text = open_docs
+                    .get(&uri)
+                    .map(|document| document.text.clone())
+                    .unwrap_or_default();
                 let new_name = lsp_json_get_string(&msg, "newName").unwrap_or_default();
                 let pos_idx = msg.find("\"position\"").unwrap_or(0);
                 let pos_slice = &msg[pos_idx..];
                 let line = lsp_json_get_int(pos_slice, "line").unwrap_or(0).max(0) as usize;
-                let character = lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
+                let character =
+                    lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
                 let result = if name.is_empty() || new_name.is_empty() || name == new_name {
                     "null".to_string()
@@ -799,18 +1062,38 @@ fn lsp_server(_config: &Config) -> i32 {
                             format!("{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}", line, start, line, end, json_escape(&new_name))
                         })
                         .collect();
-                    format!("{{\"changes\":{{\"{}\":[{}]}}}}", json_escape(&uri), edits.join(","))
+                    format!(
+                        "{{\"changes\":{{\"{}\":[{}]}}}}",
+                        json_escape(&uri),
+                        edits.join(",")
+                    )
                 };
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}", id, result)); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
+                        id, result
+                    ));
+                }
             }
             "workspace/symbol" => {
-                let query = lsp_json_get_string(&msg, "query").unwrap_or_default().to_lowercase();
+                let query = lsp_json_get_string(&msg, "query")
+                    .unwrap_or_default()
+                    .to_lowercase();
                 let mut symbols: Vec<String> = Vec::new();
                 for (uri, document) in &open_docs {
                     for declaration in lsp_declarations(uri, &document.text) {
-                        if !query.is_empty() && !declaration.name.to_lowercase().contains(&query) { continue; }
-                        let start_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character);
-                        let end_json = format!("{{\"line\":{},\"character\":{}}}", declaration.line, declaration.character + declaration.name.len());
+                        if !query.is_empty() && !declaration.name.to_lowercase().contains(&query) {
+                            continue;
+                        }
+                        let start_json = format!(
+                            "{{\"line\":{},\"character\":{}}}",
+                            declaration.line, declaration.character
+                        );
+                        let end_json = format!(
+                            "{{\"line\":{},\"character\":{}}}",
+                            declaration.line,
+                            declaration.character + declaration.name.len()
+                        );
                         let mut location = String::from("{\"uri\":\"");
                         location.push_str(&json_escape(uri));
                         location.push_str("\",\"range\":{\"start\":");
@@ -830,14 +1113,27 @@ fn lsp_server(_config: &Config) -> i32 {
                         symbols.push(symbol);
                     }
                 }
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, symbols.join(","))); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}",
+                        id,
+                        symbols.join(",")
+                    ));
+                }
             }
             "textDocument/documentSymbol" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let text = open_docs.get(&uri).map(|document| document.text.clone()).unwrap_or_default();
+                let text = open_docs
+                    .get(&uri)
+                    .map(|document| document.text.clone())
+                    .unwrap_or_default();
                 let mut symbols: Vec<String> = Vec::new();
                 for declaration in lsp_declarations(&uri, &text) {
-                    let end_line_character = text.lines().nth(declaration.line).map(|l| l.chars().count()).unwrap_or(0);
+                    let end_line_character = text
+                        .lines()
+                        .nth(declaration.line)
+                        .map(|l| l.chars().count())
+                        .unwrap_or(0);
                     let mut item = String::from("{\"name\":\"");
                     item.push_str(&json_escape(&declaration.name));
                     item.push_str(",\"kind\":");
@@ -861,11 +1157,20 @@ fn lsp_server(_config: &Config) -> i32 {
                     item.push_str("}}}");
                     symbols.push(item);
                 }
-                if let Some(id) = id { lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}", id, symbols.join(","))); }
+                if let Some(id) = id {
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{}]}}",
+                        id,
+                        symbols.join(",")
+                    ));
+                }
             }
             _ => {
                 if let Some(id) = id {
-                    lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id));
+                    lsp_send(&format!(
+                        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}",
+                        id
+                    ));
                 }
             }
         }
@@ -875,7 +1180,8 @@ fn lsp_server(_config: &Config) -> i32 {
 }
 
 fn usage() {
-    print!(r###"
+    print!(
+        r###"
 Usage:
   lynxer <file.lynx>                          Run a Lynxer source file
   lynxer --no-opt <file.lynx>                 Run without the AST optimizer
@@ -903,7 +1209,8 @@ Usage:
   lynxer --install                            Install under /usr (override with LYNXER_PREFIX)
   lynxer --uninstall                          Remove the installed interpreter
 
-"###);
+"###
+    );
 }
 
 fn removed_flag(flag: &str, replacement: &str, config: &Config) -> i32 {
@@ -915,7 +1222,15 @@ fn removed_flag(flag: &str, replacement: &str, config: &Config) -> i32 {
     );
     eprint!("{message}");
     if !replacement.is_empty() {
-        eprint!("{}", config.format("status.use_instead", "; use {0} instead", "{0}", replacement));
+        eprint!(
+            "{}",
+            config.format(
+                "status.use_instead",
+                "; use {0} instead",
+                "{0}",
+                replacement
+            )
+        );
     }
     eprintln!();
     1
@@ -1000,16 +1315,27 @@ fn list_stdlibs() -> i32 {
             };
             let description = std::fs::read_to_string(&path).ok().and_then(|source| {
                 let s = source.trim_start();
-                if !s.starts_with("////") { return None; }
+                if !s.starts_with("////") {
+                    return None;
+                }
                 let rest = &s[4..];
                 // Match C++: only multiline doc blocks (content starts on next line)
-                if !rest.starts_with('\n') && !rest.starts_with('\r') { return None; }
+                if !rest.starts_with('\n') && !rest.starts_with('\r') {
+                    return None;
+                }
                 let end = rest.find("////")?;
                 let mut body = rest[..end].to_string();
-                if body.starts_with("\r\n") { body = body[2..].to_string(); }
-                else if body.starts_with('\n') { body.remove(0); }
-                if body.ends_with('\n') { body.pop(); }
-                if body.ends_with('\r') { body.pop(); }
+                if body.starts_with("\r\n") {
+                    body = body[2..].to_string();
+                } else if body.starts_with('\n') {
+                    body.remove(0);
+                }
+                if body.ends_with('\n') {
+                    body.pop();
+                }
+                if body.ends_with('\r') {
+                    body.pop();
+                }
                 Some(body)
             });
             entries.entry(stem.to_string()).or_insert(description);
@@ -1077,13 +1403,19 @@ fn append_bundle_trailer(output: &mut Vec<u8>, body: &[u8]) {
 
 fn read_bundled_payload(exe_path: &std::path::Path) -> Option<Vec<u8>> {
     let bytes = std::fs::read(exe_path).ok()?;
-    if bytes.len() < 18 { return None; }
+    if bytes.len() < 18 {
+        return None;
+    }
     let trailer_start = bytes.len() - 18;
-    if &bytes[trailer_start..trailer_start + 10] != BUNDLE_MAGIC { return None; }
+    if &bytes[trailer_start..trailer_start + 10] != BUNDLE_MAGIC {
+        return None;
+    }
     let mut size_bytes = [0u8; 8];
     size_bytes.copy_from_slice(&bytes[trailer_start + 10..trailer_start + 18]);
     let size = u64::from_le_bytes(size_bytes) as usize;
-    if size == 0 || size + 18 > bytes.len() { return None; }
+    if size == 0 || size + 18 > bytes.len() {
+        return None;
+    }
     let body_start = bytes.len() - 18 - size;
     Some(bytes[body_start..body_start + size].to_vec())
 }
@@ -1091,15 +1423,29 @@ fn read_bundled_payload(exe_path: &std::path::Path) -> Option<Vec<u8>> {
 fn decode_archive(body: &[u8]) -> Option<ProgramArchive> {
     let mut pos = 0usize;
     fn read_u64(data: &[u8], pos: &mut usize) -> Option<u64> {
-        let end = pos.checked_add(8)?; let mut bytes = [0u8;8]; bytes.copy_from_slice(data.get(*pos..end)?); *pos=end; Some(u64::from_le_bytes(bytes))
+        let end = pos.checked_add(8)?;
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(data.get(*pos..end)?);
+        *pos = end;
+        Some(u64::from_le_bytes(bytes))
     }
     fn read_blob(data: &[u8], pos: &mut usize) -> Option<String> {
-        let len = read_u64(data,pos)? as usize; let end = pos.checked_add(len)?; let s = String::from_utf8(data.get(*pos..end)?.to_vec()).ok()?; *pos=end; Some(s)
+        let len = read_u64(data, pos)? as usize;
+        let end = pos.checked_add(len)?;
+        let s = String::from_utf8(data.get(*pos..end)?.to_vec()).ok()?;
+        *pos = end;
+        Some(s)
     }
     fn read_bytes(data: &[u8], pos: &mut usize) -> Option<Vec<u8>> {
-        let len = read_u64(data,pos)? as usize; let end = pos.checked_add(len)?; let b = data.get(*pos..end)?.to_vec(); *pos=end; Some(b)
+        let len = read_u64(data, pos)? as usize;
+        let end = pos.checked_add(len)?;
+        let b = data.get(*pos..end)?.to_vec();
+        *pos = end;
+        Some(b)
     }
-    if read_u64(body, &mut pos)? != 2 { return None; }
+    if read_u64(body, &mut pos)? != 2 {
+        return None;
+    }
     let main_path = read_blob(body, &mut pos)?;
     let main_source = read_blob(body, &mut pos)?;
     let count = read_u64(body, &mut pos)? as usize;
@@ -1109,10 +1455,21 @@ fn decode_archive(body: &[u8]) -> Option<ProgramArchive> {
         let source = read_blob(body, &mut pos)?;
         let library = read_bytes(body, &mut pos)?;
         let asset = read_bytes(body, &mut pos)?;
-        modules.push(ArchiveModule { name, source, library, asset });
+        modules.push(ArchiveModule {
+            name,
+            source,
+            library,
+            asset,
+        });
     }
-    if pos != body.len() { return None; }
-    Some(ProgramArchive { main_path, main_source, modules })
+    if pos != body.len() {
+        return None;
+    }
+    Some(ProgramArchive {
+        main_path,
+        main_source,
+        modules,
+    })
 }
 
 fn make_bundle_body(archive: &ProgramArchive) -> Vec<u8> {
@@ -1170,7 +1527,11 @@ fn runtime_library_name() -> &'static str {
 }
 
 fn runtime_static_library_name() -> &'static str {
-    if cfg!(windows) { "lynxer_rust.lib" } else { "liblynxer_rust.a" }
+    if cfg!(windows) {
+        "lynxer_rust.lib"
+    } else {
+        "liblynxer_rust.a"
+    }
 }
 
 fn find_runtime(runtime: Option<&str>, exe_dir: &std::path::Path) -> Option<std::path::PathBuf> {
@@ -1200,7 +1561,11 @@ fn find_lynxer_include(exe_dir: &std::path::Path) -> Option<std::path::PathBuf> 
         .find(|directory| directory.join("lynxer.h").is_file())
 }
 
-fn find_runtime_named(runtime: Option<&str>, exe_dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+fn find_runtime_named(
+    runtime: Option<&str>,
+    exe_dir: &std::path::Path,
+    name: &str,
+) -> Option<std::path::PathBuf> {
     if let Some(runtime) = runtime {
         let path = std::path::PathBuf::from(runtime);
         if path.exists() {
@@ -1260,8 +1625,11 @@ fn collect_archive(
     let mut collected_sources = std::collections::BTreeSet::new();
     let mut collected_libraries = std::collections::BTreeSet::new();
     let mut collected_assets = std::collections::BTreeSet::new();
-    let mut queue: Vec<(String, String, bool)> =
-        vec![(main_path.to_string(), main_source.to_string(), require_entry_points)];
+    let mut queue: Vec<(String, String, bool)> = vec![(
+        main_path.to_string(),
+        main_source.to_string(),
+        require_entry_points,
+    )];
     collected_sources.insert(main_path.to_string());
 
     let mut extra_keys = std::collections::BTreeSet::new();
@@ -1364,8 +1732,7 @@ fn collect_archive(
                 continue;
             }
             let native = lynxer_rust::module::is_native_library(&import);
-            let Some(resolved) =
-                lynxer_rust::module::resolve_module_path(directory, &import)
+            let Some(resolved) = lynxer_rust::module::resolve_module_path(directory, &import)
             else {
                 return Err(Some(format!("module '{import}' was not found")));
             };
@@ -1401,14 +1768,19 @@ fn collect_archive(
     Ok(modules)
 }
 
-fn generate_export_shim(exports: &[(String, lynxer_rust::ast::ExportSignature)], archive: &[u8]) -> String {
+fn generate_export_shim(
+    exports: &[(String, lynxer_rust::ast::ExportSignature)],
+    archive: &[u8],
+) -> String {
     let mut out = String::new();
     out.push_str("// Generated by lynxer-rust --emit-library. Do not edit.\n");
     out.push_str("#include \"lynxer.h\"\n\n");
     out.push_str("#include <cstdint>\n#include <cstring>\n#include <vector>\n\n");
     out.push_str("static const unsigned char kLynxerArchive[] = {");
     for (index, byte) in archive.iter().enumerate() {
-        if index % 16 == 0 { out.push_str("\n    "); }
+        if index % 16 == 0 {
+            out.push_str("\n    ");
+        }
         out.push_str(&format!("0x{byte:02X},"));
     }
     out.push_str("\n};\n\n");
@@ -1437,11 +1809,19 @@ fn generate_export_shim(exports: &[(String, lynxer_rust::ast::ExportSignature)],
     out.push_str("}\n\n");
     for (name, signature) in exports {
         let is_void = signature.return_type == lynxer_rust::ast::ExportType::Void;
-        out.push_str(&format!("extern \"C\" {} {}(", export_cpp_type(signature.return_type), name));
+        out.push_str(&format!(
+            "extern \"C\" {} {}(",
+            export_cpp_type(signature.return_type),
+            name
+        ));
         for (index, type_) in signature.parameters.iter().enumerate() {
-            if index != 0 { out.push_str(", "); }
+            if index != 0 {
+                out.push_str(", ");
+            }
             if *type_ == lynxer_rust::ast::ExportType::Bytes {
-                out.push_str(&format!("const std::uint8_t* a{index}, std::int64_t a{index}_length"));
+                out.push_str(&format!(
+                    "const std::uint8_t* a{index}, std::int64_t a{index}_length"
+                ));
             } else {
                 out.push_str(&format!("{} a{index}", export_cpp_type(*type_)));
             }
@@ -1451,36 +1831,56 @@ fn generate_export_shim(exports: &[(String, lynxer_rust::ast::ExportSignature)],
         if is_void {
             out.push_str("    if (context == nullptr) { return; }\n");
         } else {
-            out.push_str(&format!("    if (context == nullptr) {{ return {}; }}\n", export_zero_value(signature.return_type)));
+            out.push_str(&format!(
+                "    if (context == nullptr) {{ return {}; }}\n",
+                export_zero_value(signature.return_type)
+            ));
         }
         if !signature.parameters.is_empty() {
-            out.push_str(&format!("    LynxerFfiArg arguments[{}];\n", signature.parameters.len()));
+            out.push_str(&format!(
+                "    LynxerFfiArg arguments[{}];\n",
+                signature.parameters.len()
+            ));
             out.push_str("    std::memset(arguments, 0, sizeof(arguments));\n");
             for (index, type_) in signature.parameters.iter().enumerate() {
                 match type_ {
                     lynxer_rust::ast::ExportType::Int64 => {
-                        out.push_str(&format!("    arguments[{index}].tag = LYNXER_FFI_ARG_INT;\n"));
+                        out.push_str(&format!(
+                            "    arguments[{index}].tag = LYNXER_FFI_ARG_INT;\n"
+                        ));
                         out.push_str(&format!("    arguments[{index}].i = a{index};\n"));
                     }
                     lynxer_rust::ast::ExportType::Float64 => {
-                        out.push_str(&format!("    arguments[{index}].tag = LYNXER_FFI_ARG_FLOAT;\n"));
+                        out.push_str(&format!(
+                            "    arguments[{index}].tag = LYNXER_FFI_ARG_FLOAT;\n"
+                        ));
                         out.push_str(&format!("    arguments[{index}].f = a{index};\n"));
                     }
                     lynxer_rust::ast::ExportType::CString => {
-                        out.push_str(&format!("    arguments[{index}].tag = LYNXER_FFI_ARG_STRING;\n"));
+                        out.push_str(&format!(
+                            "    arguments[{index}].tag = LYNXER_FFI_ARG_STRING;\n"
+                        ));
                         out.push_str(&format!("    arguments[{index}].s = a{index};\n"));
                     }
                     lynxer_rust::ast::ExportType::Bytes => {
-                        out.push_str(&format!("    arguments[{index}].tag = LYNXER_FFI_ARG_BYTES;\n"));
+                        out.push_str(&format!(
+                            "    arguments[{index}].tag = LYNXER_FFI_ARG_BYTES;\n"
+                        ));
                         out.push_str(&format!("    arguments[{index}].data = a{index};\n"));
-                        out.push_str(&format!("    arguments[{index}].data_length = a{index}_length;\n"));
+                        out.push_str(&format!(
+                            "    arguments[{index}].data_length = a{index}_length;\n"
+                        ));
                     }
                     lynxer_rust::ast::ExportType::Void => {}
                 }
             }
         }
         out.push_str("    LynxerFfiResult result = {};\n");
-        let args_expr = if signature.parameters.is_empty() { "nullptr" } else { "arguments" };
+        let args_expr = if signature.parameters.is_empty() {
+            "nullptr"
+        } else {
+            "arguments"
+        };
         out.push_str(&format!(
             "    if (lynxer_embed_call(context, \"{name}\", {args_expr}, {}, &result) != 0) {{\n",
             signature.parameters.len()
@@ -1488,13 +1888,18 @@ fn generate_export_shim(exports: &[(String, lynxer_rust::ast::ExportSignature)],
         if is_void {
             out.push_str("        return;\n    }\n");
         } else {
-            out.push_str(&format!("        return {};\n    }}\n", export_zero_value(signature.return_type)));
+            out.push_str(&format!(
+                "        return {};\n    }}\n",
+                export_zero_value(signature.return_type)
+            ));
         }
         match signature.return_type {
             lynxer_rust::ast::ExportType::Int64 => out.push_str("    return result.i;\n"),
             lynxer_rust::ast::ExportType::Float64 => out.push_str("    return result.f;\n"),
             lynxer_rust::ast::ExportType::CString => out.push_str("    return result.s;\n"),
-            lynxer_rust::ast::ExportType::Bytes => out.push_str("    return lynxer_frame_bytes(result.data, result.data_length);\n"),
+            lynxer_rust::ast::ExportType::Bytes => {
+                out.push_str("    return lynxer_frame_bytes(result.data, result.data_length);\n")
+            }
             lynxer_rust::ast::ExportType::Void => out.push_str("    return;\n"),
         }
         out.push_str("}\n\n");
@@ -1507,9 +1912,15 @@ fn generate_export_header(exports: &[(String, lynxer_rust::ast::ExportSignature)
     out.push_str("/* Generated export header for a Lynxer embedding library. */\n");
     out.push_str("#ifndef LYNXER_EXPORT_H\n#define LYNXER_EXPORT_H\n\n#include <stdint.h>\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
     for (name, signature) in exports {
-        out.push_str(&format!("{} {}(", export_cpp_type(signature.return_type), name));
+        out.push_str(&format!(
+            "{} {}(",
+            export_cpp_type(signature.return_type),
+            name
+        ));
         for (index, type_) in signature.parameters.iter().enumerate() {
-            if index != 0 { out.push_str(", "); }
+            if index != 0 {
+                out.push_str(", ");
+            }
             if *type_ == lynxer_rust::ast::ExportType::Bytes {
                 out.push_str(&format!("const uint8_t* a{index}, int64_t a{index}_length"));
             } else {
@@ -1524,13 +1935,17 @@ fn generate_export_header(exports: &[(String, lynxer_rust::ast::ExportSignature)
 
 fn generate_export_def(exports: &[(String, lynxer_rust::ast::ExportSignature)]) -> String {
     let mut out = String::from("EXPORTS\n");
-    for (name, _) in exports { out.push_str(&format!("    {name}\n")); }
+    for (name, _) in exports {
+        out.push_str(&format!("    {name}\n"));
+    }
     out
 }
 
 fn generate_export_map(exports: &[(String, lynxer_rust::ast::ExportSignature)]) -> String {
     let mut out = String::from("{\n  global:\n");
-    for (name, _) in exports { out.push_str(&format!("    {name};\n")); }
+    for (name, _) in exports {
+        out.push_str(&format!("    {name};\n"));
+    }
     out.push_str("  local:\n    *;\n};\n");
     out
 }
@@ -1545,15 +1960,27 @@ fn emit_library(
 ) -> i32 {
     let source = match read_source(display, config) {
         Ok(source) => source,
-        Err(message) => { eprintln!("{message}"); return 1; }
+        Err(message) => {
+            eprintln!("{message}");
+            return 1;
+        }
     };
     let path = std::path::Path::new(display);
     let report = match lynxer_rust::parse_library_from(&source, path) {
         Ok(report) => report,
-        Err(error) => { eprintln!("{}", render_error(display, &source, &error)); return 1; }
+        Err(error) => {
+            eprintln!("{}", render_error(display, &source, &error));
+            return 1;
+        }
     };
     if report.program.exports.is_empty() {
-        eprintln!("{}", config.get("error.emit_no_exports", "lynxer: emit-library failed: the program declares no exports"));
+        eprintln!(
+            "{}",
+            config.get(
+                "error.emit_no_exports",
+                "lynxer: emit-library failed: the program declares no exports"
+            )
+        );
         return 1;
     }
 
@@ -1579,19 +2006,37 @@ fn emit_library(
         Err(None) => return 1,
     };
 
-    let archive = ProgramArchive { main_path: display.to_string(), main_source: source, modules };
+    let archive = ProgramArchive {
+        main_path: display.to_string(),
+        main_source: source,
+        modules,
+    };
     let archive_bytes = make_bundle_body(&archive);
 
-    let base = path.file_stem().and_then(|value| value.to_str()).unwrap_or("lynxer_export");
+    let base = path
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("lynxer_export");
     let out_path = output
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(platform_default_library_name(base)));
-    let out_dir = out_path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
+    let out_dir = out_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
     let _ = std::fs::create_dir_all(out_dir);
     let header_path = out_dir.join("lynxer_export.h");
     let temp_dir = std::env::temp_dir().join(format!("lynxer-rust-emit-{}", std::process::id()));
     if let Err(error) = std::fs::create_dir_all(&temp_dir) {
-        eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string()));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.emit_failed",
+                "lynxer: emit-library failed: {0}",
+                "{0}",
+                &error.to_string()
+            )
+        );
         return 1;
     }
     let cpp_path = temp_dir.join("lynxer_export.cpp");
@@ -1599,17 +2044,36 @@ fn emit_library(
     let map_path = temp_dir.join("lynxer_export.map");
 
     if let Err(error) = std::fs::write(&header_path, generate_export_header(&exports)) {
-        eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string()));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.emit_failed",
+                "lynxer: emit-library failed: {0}",
+                "{0}",
+                &error.to_string()
+            )
+        );
         return 1;
     }
     if let Err(error) = std::fs::write(&cpp_path, generate_export_shim(&exports, &archive_bytes)) {
-        eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string()));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.emit_failed",
+                "lynxer: emit-library failed: {0}",
+                "{0}",
+                &error.to_string()
+            )
+        );
         return 1;
     }
     let _ = std::fs::write(&def_path, generate_export_def(&exports));
     let _ = std::fs::write(&map_path, generate_export_map(&exports));
 
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| std::path::PathBuf::from("."));
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
     let runtime_path = find_runtime(runtime, &exe_dir);
     let Some(runtime_path) = runtime_path else {
         eprintln!("{}", config.format("error.emit_runtime_missing", "lynxer: emit-library failed: cannot find {0}; build Rust Lynxer first or pass --runtime <path>", "{0}", runtime_library_name()));
@@ -1628,11 +2092,21 @@ fn emit_library(
 
     #[cfg(windows)]
     {
-        command.args(["-shared"]).arg(&cpp_path).arg("-o").arg(&out_path).arg(&runtime_path);
+        command
+            .args(["-shared"])
+            .arg(&cpp_path)
+            .arg("-o")
+            .arg(&out_path)
+            .arg(&runtime_path);
     }
     #[cfg(not(windows))]
     {
-        command.args(["-fPIC", "-shared"]).arg(&cpp_path).arg("-o").arg(&out_path).arg(&runtime_path);
+        command
+            .args(["-fPIC", "-shared"])
+            .arg(&cpp_path)
+            .arg("-o")
+            .arg(&out_path)
+            .arg(&runtime_path);
         command.arg(format!("-Wl,--version-script={}", map_path.display()));
     }
 
@@ -1644,14 +2118,33 @@ fn emit_library(
             let _ = std::fs::remove_dir(&temp_dir);
             0
         }
-        Ok(_) => { eprintln!("{}", config.get("error.emit_compiler_failed", "lynxer: emit-library failed: compiler invocation failed")); 1 }
-        Err(error) => { eprintln!("{}", config.format("error.emit_failed", "lynxer: emit-library failed: {0}", "{0}", &error.to_string())); 1 }
+        Ok(_) => {
+            eprintln!(
+                "{}",
+                config.get(
+                    "error.emit_compiler_failed",
+                    "lynxer: emit-library failed: compiler invocation failed"
+                )
+            );
+            1
+        }
+        Err(error) => {
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.emit_failed",
+                    "lynxer: emit-library failed: {0}",
+                    "{0}",
+                    &error.to_string()
+                )
+            );
+            1
+        }
     }
 }
 
 fn lint_file(display: &str, source: &str, config: &Config) -> i32 {
-    let (warnings, report) =
-        parse_source_with_warnings(source, std::path::Path::new(display));
+    let (warnings, report) = parse_source_with_warnings(source, std::path::Path::new(display));
     for warning in &warnings {
         eprintln!("{}", render_warning(display, warning));
     }
@@ -1671,9 +2164,8 @@ fn lint_file(display: &str, source: &str, config: &Config) -> i32 {
         } else {
             warnings += 1;
         }
-        let code = lynxer_rust::error::display_code(&lynxer_rust::error::code_name(
-            &diagnostic.message,
-        ));
+        let code =
+            lynxer_rust::error::display_code(&lynxer_rust::error::code_name(&diagnostic.message));
         eprint!("{display}");
         if diagnostic.line > 0 {
             eprint!(":{}", diagnostic.line);
@@ -1725,8 +2217,6 @@ fn format_file(display: &str, source: &str, oneline: bool, config: &Config) -> i
     0
 }
 
-
-
 fn compile_program(arguments: &[String], config: &Config) -> i32 {
     let mut inputs: Vec<String> = Vec::new();
     let mut output_name: Option<String> = None;
@@ -1736,13 +2226,44 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         match arg.as_str() {
             "-o" | "--output" | "-name" | "--name" => {
                 index += 1;
-                let Some(name) = arguments.get(index) else { eprintln!("{}", config.format("error.option_requires_value", "lynxer: {0} requires a value", "{0}", arg)); return 1; };
-                if output_name.is_some() { eprintln!("{}", config.get("error.output_name_twice", "lynxer: the output name was given twice")); return 1; }
+                let Some(name) = arguments.get(index) else {
+                    eprintln!(
+                        "{}",
+                        config.format(
+                            "error.option_requires_value",
+                            "lynxer: {0} requires a value",
+                            "{0}",
+                            arg
+                        )
+                    );
+                    return 1;
+                };
+                if output_name.is_some() {
+                    eprintln!(
+                        "{}",
+                        config.get(
+                            "error.output_name_twice",
+                            "lynxer: the output name was given twice"
+                        )
+                    );
+                    return 1;
+                }
                 output_name = Some(name.clone());
             }
             "--include" | "-i" => {
                 index += 1;
-                let Some(file) = arguments.get(index) else { eprintln!("{}", config.format("error.option_requires_file", "lynxer: {0} requires a file", "{0}", arg)); return 1; };
+                let Some(file) = arguments.get(index) else {
+                    eprintln!(
+                        "{}",
+                        config.format(
+                            "error.option_requires_file",
+                            "lynxer: {0} requires a file",
+                            "{0}",
+                            arg
+                        )
+                    );
+                    return 1;
+                };
                 inputs.push(file.clone()); // treated as extra; main is first .lynx
             }
             _ => inputs.push(arg.clone()),
@@ -1750,45 +2271,103 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         index += 1;
     }
     if inputs.is_empty() || !inputs[0].ends_with(".lynx") {
-        eprintln!("{}", config.get("error.compile_needs_lynx", "lynxer: --compile requires a .lynx program file"));
+        eprintln!(
+            "{}",
+            config.get(
+                "error.compile_needs_lynx",
+                "lynxer: --compile requires a .lynx program file"
+            )
+        );
         return 1;
     }
     let main = &inputs[0];
-    let source = match read_source(main, config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return 1; } };
+    let source = match read_source(main, config) {
+        Ok(s) => s,
+        Err(m) => {
+            eprintln!("{m}");
+            return 1;
+        }
+    };
     let extras: Vec<String> = inputs.iter().skip(1).cloned().collect();
     let modules = match collect_archive(main, &source, &extras, true) {
         Ok(modules) => modules,
         Err(Some(err)) => {
-            fail_with(config, "error.compile_failed", "lynxer: compile failed: {0}", &err);
+            fail_with(
+                config,
+                "error.compile_failed",
+                "lynxer: compile failed: {0}",
+                &err,
+            );
             return 1;
         }
         Err(None) => return 1,
     };
-    let archive = ProgramArchive { main_path: main.clone(), main_source: source, modules };
+    let archive = ProgramArchive {
+        main_path: main.clone(),
+        main_source: source,
+        modules,
+    };
     let body = make_bundle_payload(&archive);
-    let out = output_name.unwrap_or_else(|| std::path::Path::new(main).file_stem().and_then(|s| s.to_str()).unwrap_or("a.out").to_string());
+    let out = output_name.unwrap_or_else(|| {
+        std::path::Path::new(main)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("a.out")
+            .to_string()
+    });
 
     let temp_dir = std::env::temp_dir().join(format!("lynxer-compile-{}", std::process::id()));
     if let Err(error) = std::fs::create_dir_all(&temp_dir) {
-        eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &error.to_string()));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.compile_failed",
+                "lynxer: compile failed: {0}",
+                "{0}",
+                &error.to_string()
+            )
+        );
         return 1;
     }
     let cpp_path = temp_dir.join("lynxer_main.cpp");
     // embed archive bytes as C array
     let mut shim = String::new();
     shim.push_str("#include <stdint.h>\n#include <stddef.h>\nextern \"C\" int lynxer_run_embedded_archive(const uint8_t* data, size_t len);\nstatic const uint8_t LYNXER_ARCHIVE[] = {");
-    for (i,b) in body.iter().enumerate() { if i % 16 == 0 { shim.push_str("\n  "); } shim.push_str(&format!("{b},")); }
+    for (i, b) in body.iter().enumerate() {
+        if i % 16 == 0 {
+            shim.push_str("\n  ");
+        }
+        shim.push_str(&format!("{b},"));
+    }
     shim.push_str("\n};\nint main(void){ return lynxer_run_embedded_archive(LYNXER_ARCHIVE, (size_t)sizeof(LYNXER_ARCHIVE)); }\n");
     if let Err(error) = std::fs::write(&cpp_path, shim) {
-        eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &error.to_string()));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.compile_failed",
+                "lynxer: compile failed: {0}",
+                "{0}",
+                &error.to_string()
+            )
+        );
         return 1;
     }
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| std::path::PathBuf::from("."));
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
 
     let try_link = |runtime_path: &std::path::Path| -> Result<bool, String> {
         let mut command = std::process::Command::new("c++");
-        command.arg("-std=c++17").arg("-O2").arg(&cpp_path).arg("-o").arg(&out).arg(runtime_path);
-        let is_static = runtime_path.extension().and_then(|s| s.to_str()) == Some("a") || runtime_path.extension().and_then(|s| s.to_str()) == Some("lib");
+        command
+            .arg("-std=c++17")
+            .arg("-O2")
+            .arg(&cpp_path)
+            .arg("-o")
+            .arg(&out)
+            .arg(runtime_path);
+        let is_static = runtime_path.extension().and_then(|s| s.to_str()) == Some("a")
+            || runtime_path.extension().and_then(|s| s.to_str()) == Some("lib");
         if is_static {
             #[cfg(not(windows))]
             {
@@ -1810,51 +2389,148 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     let mut linked = false;
     if let Some(rt) = static_runtime.as_ref() {
         match try_link(rt) {
-            Ok(true) => { linked = true; }
+            Ok(true) => {
+                linked = true;
+            }
             Ok(false) => {
-                eprintln!("{}", config.format("status.static_link_fallback", "lynxer: note: static link with {0} failed, falling back to shared runtime", "{0}", &rt.display().to_string()));
+                eprintln!(
+                    "{}",
+                    config.format(
+                        "status.static_link_fallback",
+                        "lynxer: note: static link with {0} failed, falling back to shared runtime",
+                        "{0}",
+                        &rt.display().to_string()
+                    )
+                );
                 let _ = std::fs::remove_file(&out);
             }
-            Err(e) => { eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &e.to_string())); return 1; }
+            Err(e) => {
+                eprintln!(
+                    "{}",
+                    config.format(
+                        "error.compile_failed",
+                        "lynxer: compile failed: {0}",
+                        "{0}",
+                        &e.to_string()
+                    )
+                );
+                return 1;
+            }
         }
     }
     if !linked {
         let Some(runtime_path) = shared_runtime else {
-            eprintln!("{}", config.format("error.compile_runtime_missing", "lynxer: compile failed: cannot find {0}; build Rust Lynxer first", "{0}", runtime_library_name()));
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.compile_runtime_missing",
+                    "lynxer: compile failed: cannot find {0}; build Rust Lynxer first",
+                    "{0}",
+                    runtime_library_name()
+                )
+            );
             return 1;
         };
         match try_link(&runtime_path) {
-            Ok(true) => { linked = true; }
-            Ok(false) => { eprintln!("{}", config.get("error.compile_compiler_failed", "lynxer: compile failed: compiler invocation failed")); return 1; }
-            Err(error) => { eprintln!("{}", config.format("error.compile_failed", "lynxer: compile failed: {0}", "{0}", &error.to_string())); return 1; }
+            Ok(true) => {
+                linked = true;
+            }
+            Ok(false) => {
+                eprintln!(
+                    "{}",
+                    config.get(
+                        "error.compile_compiler_failed",
+                        "lynxer: compile failed: compiler invocation failed"
+                    )
+                );
+                return 1;
+            }
+            Err(error) => {
+                eprintln!(
+                    "{}",
+                    config.format(
+                        "error.compile_failed",
+                        "lynxer: compile failed: {0}",
+                        "{0}",
+                        &error.to_string()
+                    )
+                );
+                return 1;
+            }
         }
     }
 
     if linked {
         let _ = std::fs::remove_file(&cpp_path);
         let _ = std::fs::remove_dir(&temp_dir);
-        println!("{}", config.format("status.compile_ok", "Compiled: {0}", "{0}", &out));
+        println!(
+            "{}",
+            config.format("status.compile_ok", "Compiled: {0}", "{0}", &out)
+        );
         0
     } else {
-        eprintln!("{}", config.get("error.compile_compiler_failed", "lynxer: compile failed: compiler invocation failed"));
+        eprintln!(
+            "{}",
+            config.get(
+                "error.compile_compiler_failed",
+                "lynxer: compile failed: compiler invocation failed"
+            )
+        );
         1
     }
 }
 
 fn init_project(name: Option<&str>, config: &Config) -> i32 {
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let project_name = name.map(|s| s.to_string()).unwrap_or_else(|| dir.file_name().and_then(|s| s.to_str()).unwrap_or("lynxer_project").to_string());
+    let project_name = name.map(|s| s.to_string()).unwrap_or_else(|| {
+        dir.file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("lynxer_project")
+            .to_string()
+    });
     let main_path = dir.join("main.lynx");
     let config_path = dir.join("lynxer.toml");
     if main_path.exists() || config_path.exists() {
-        eprintln!("{}", config.format("error.init_exists", "lynxer: '{0}' already exists; --init will not overwrite files", "{0}", &main_path.display().to_string()));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.init_exists",
+                "lynxer: '{0}' already exists; --init will not overwrite files",
+                "{0}",
+                &main_path.display().to_string()
+            )
+        );
         return 1;
     }
     let main_source = "fn setup(){\n}\n\nfn main(){\n    println(\"Hello from Lynxer\");\n}\n";
-    let toml = format!("[project]\nname = \"{project_name}\"\nversion = \"0.1.0\"\nentry = \"main.lynx\"\n");
-    if let Err(e) = std::fs::write(&main_path, main_source) { eprintln!("{}", config.get("error.cannot_write", &format!("lynxer: cannot write '{}': {e}", main_path.display()))); return 1; }
-    if let Err(e) = std::fs::write(&config_path, toml) { eprintln!("{}", config.get("error.cannot_write", &format!("lynxer: cannot write '{}': {e}", config_path.display()))); return 1; }
-    println!("Initialized Lynxer project '{}' in {}", project_name, dir.display());
+    let toml = format!(
+        "[project]\nname = \"{project_name}\"\nversion = \"0.1.0\"\nentry = \"main.lynx\"\n"
+    );
+    if let Err(e) = std::fs::write(&main_path, main_source) {
+        eprintln!(
+            "{}",
+            config.get(
+                "error.cannot_write",
+                &format!("lynxer: cannot write '{}': {e}", main_path.display())
+            )
+        );
+        return 1;
+    }
+    if let Err(e) = std::fs::write(&config_path, toml) {
+        eprintln!(
+            "{}",
+            config.get(
+                "error.cannot_write",
+                &format!("lynxer: cannot write '{}': {e}", config_path.display())
+            )
+        );
+        return 1;
+    }
+    println!(
+        "Initialized Lynxer project '{}' in {}",
+        project_name,
+        dir.display()
+    );
     println!("  README, src/main.lynx, lynxer.config, .gitignore, build/");
     println!("Run 'lynxer --run' to build and execute it.");
     0
@@ -1864,7 +2540,13 @@ fn run_project(_arguments: &[String], config: &Config) -> i32 {
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let manifest = dir.join("lynxer.toml");
     if !manifest.exists() {
-        eprintln!("{}", config.get("error.no_lynxer_toml", "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"));
+        eprintln!(
+            "{}",
+            config.get(
+                "error.no_lynxer_toml",
+                "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"
+            )
+        );
         return 1;
     }
     let text = std::fs::read_to_string(&manifest).unwrap_or_default();
@@ -1872,46 +2554,128 @@ fn run_project(_arguments: &[String], config: &Config) -> i32 {
     let mut in_project = false;
     for line in text.lines() {
         let line = line.trim();
-        if line.starts_with('[') { in_project = line == "[project]"; continue; }
+        if line.starts_with('[') {
+            in_project = line == "[project]";
+            continue;
+        }
         if in_project {
-            if let Some((k,v)) = line.split_once('=') {
+            if let Some((k, v)) = line.split_once('=') {
                 if k.trim() == "entry" {
                     let v = v.trim().trim_matches('"').trim_matches('\'');
-                    if !v.is_empty() { entry = v.to_string(); }
+                    if !v.is_empty() {
+                        entry = v.to_string();
+                    }
                 }
             }
         }
     }
     let entry_path = dir.join(&entry);
     let display = entry_path.to_string_lossy().to_string();
-    let source = match read_source(&display, config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return 1; } };
+    let source = match read_source(&display, config) {
+        Ok(s) => s,
+        Err(m) => {
+            eprintln!("{m}");
+            return 1;
+        }
+    };
     let (warnings, report) = parse_source_with_warnings(&source, &entry_path);
     for warning in &warnings {
         eprintln!("{}", render_warning(&display, warning));
     }
     match report {
-        Ok(report) => { lynxer_rust::report_optimization(); match execute_program_from(&report.program, &dir) { Ok(())=>0, Err(error)=>{ eprintln!("{}", render_error(&display, &source, &error)); 1 } } }
-        Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); 1 }
+        Ok(report) => {
+            lynxer_rust::report_optimization();
+            match execute_program_from(&report.program, &dir) {
+                Ok(()) => 0,
+                Err(error) => {
+                    eprintln!("{}", render_error(&display, &source, &error));
+                    1
+                }
+            }
+        }
+        Err(error) => {
+            eprintln!("{}", render_error(&display, &source, &error));
+            1
+        }
     }
 }
 
 fn install_binary(uninstall: bool, config: &Config) -> i32 {
-    let exe = match std::env::current_exe() { Ok(p)=>p, Err(e)=>{ eprintln!("{}", config.get("error.cannot_locate_exe", &format!("lynxer: cannot locate current executable: {e}"))); return 1; } };
+    let exe = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!(
+                "{}",
+                config.get(
+                    "error.cannot_locate_exe",
+                    &format!("lynxer: cannot locate current executable: {e}")
+                )
+            );
+            return 1;
+        }
+    };
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
     let bin_dir = std::path::PathBuf::from(home).join(".local/bin");
     let target = bin_dir.join("lynxer-rust");
     if uninstall {
         if target.exists() {
-            if let Err(e) = std::fs::remove_file(&target) { eprintln!("{}", config.format("error.cannot_remove", "lynxer: cannot remove '{0}': {1}", "{0}", &target.display().to_string()).replace("{1}", &e.to_string())); return 1; }
+            if let Err(e) = std::fs::remove_file(&target) {
+                eprintln!(
+                    "{}",
+                    config
+                        .format(
+                            "error.cannot_remove",
+                            "lynxer: cannot remove '{0}': {1}",
+                            "{0}",
+                            &target.display().to_string()
+                        )
+                        .replace("{1}", &e.to_string())
+                );
+                return 1;
+            }
             println!("Uninstalled {}", target.display());
             0
         } else {
-            eprintln!("{}", config.format("error.not_installed", "lynxer: {0} is not installed", "{0}", &target.display().to_string()));
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.not_installed",
+                    "lynxer: {0} is not installed",
+                    "{0}",
+                    &target.display().to_string()
+                )
+            );
             1
         }
     } else {
-        if let Err(e) = std::fs::create_dir_all(&bin_dir) { eprintln!("{}", config.format("error.cannot_create_dir", "lynxer: cannot create '{0}': {1}", "{0}", &bin_dir.display().to_string()).replace("{1}", &e.to_string())); return 1; }
-        if let Err(e) = std::fs::copy(&exe, &target) { eprintln!("{}", config.format("error.cannot_install", "lynxer: cannot install to '{0}': {1}", "{0}", &target.display().to_string()).replace("{1}", &e.to_string())); return 1; }
+        if let Err(e) = std::fs::create_dir_all(&bin_dir) {
+            eprintln!(
+                "{}",
+                config
+                    .format(
+                        "error.cannot_create_dir",
+                        "lynxer: cannot create '{0}': {1}",
+                        "{0}",
+                        &bin_dir.display().to_string()
+                    )
+                    .replace("{1}", &e.to_string())
+            );
+            return 1;
+        }
+        if let Err(e) = std::fs::copy(&exe, &target) {
+            eprintln!(
+                "{}",
+                config
+                    .format(
+                        "error.cannot_install",
+                        "lynxer: cannot install to '{0}': {1}",
+                        "{0}",
+                        &target.display().to_string()
+                    )
+                    .replace("{1}", &e.to_string())
+            );
+            return 1;
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -1927,19 +2691,28 @@ fn run_compiled_payload() -> Option<i32> {
     let payload = read_bundled_payload(&exe)?;
     let archive = decode_archive(&payload)?;
     let _config = Config::load_defaults_and_files();
-    match parse_source_from(&archive.main_source, std::path::Path::new(&archive.main_path)) {
+    match parse_source_from(
+        &archive.main_source,
+        std::path::Path::new(&archive.main_path),
+    ) {
         Ok(report) => {
             lynxer_rust::report_optimization();
             match execute_program_from(&report.program, std::path::Path::new(".")) {
                 Ok(()) => Some(0),
                 Err(error) => {
-                    eprintln!("{}", render_error(&archive.main_path, &archive.main_source, &error));
+                    eprintln!(
+                        "{}",
+                        render_error(&archive.main_path, &archive.main_source, &error)
+                    );
                     Some(1)
                 }
             }
         }
         Err(error) => {
-            eprintln!("{}", render_error(&archive.main_path, &archive.main_source, &error));
+            eprintln!(
+                "{}",
+                render_error(&archive.main_path, &archive.main_source, &error)
+            );
             Some(1)
         }
     }
@@ -1966,7 +2739,11 @@ fn main() -> ExitCode {
     init_windows_console();
     // Bundled executable: if this binary carries a payload, run it.
     if let Some(code) = run_compiled_payload() {
-        return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if code == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     let config = Config::load_defaults_and_files();
     let mut arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -1987,15 +2764,29 @@ fn main() -> ExitCode {
     }
     if arguments[0] == "--gui-ide" {
         let code = launch_bobcat_ide(&arguments[1..], false, &config);
-        return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if code == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--cli-ide" || arguments[0] == "-cli-ide" {
         let code = launch_bobcat_ide(&arguments[1..], true, &config);
-        return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if code == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--list-stdlibs" {
         if arguments.len() != 1 {
-            eprintln!("{}", config.get("error.list_stdlibs_args", "lynxer: --list-stdlibs does not take arguments"));
+            eprintln!(
+                "{}",
+                config.get(
+                    "error.list_stdlibs_args",
+                    "lynxer: --list-stdlibs does not take arguments"
+                )
+            );
             return ExitCode::FAILURE;
         }
         return if list_stdlibs() == 0 {
@@ -2004,44 +2795,113 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         };
     }
-    if matches!(arguments[0].as_str(), "--view-bytecode" | "--inspect-bytecode" | "--bytecode") {
-        return if removed_flag(&arguments[0], "lynxer --compile", &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    if matches!(
+        arguments[0].as_str(),
+        "--view-bytecode" | "--inspect-bytecode" | "--bytecode"
+    ) {
+        return if removed_flag(&arguments[0], "lynxer --compile", &config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
-    if matches!(arguments[0].as_str(), "--compile" | "-c" | "--c" | "--compiler" | "-compiler") {
-        return if compile_program(&arguments[1..], &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    if matches!(
+        arguments[0].as_str(),
+        "--compile" | "-c" | "--c" | "--compiler" | "-compiler"
+    ) {
+        return if compile_program(&arguments[1..], &config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--init" {
         let name = arguments.get(1).map(|s| s.as_str());
-        if arguments.len() > 2 { eprintln!("{}", config.get("error.init_too_many_args", "lynxer: --init takes at most one project name")); return ExitCode::FAILURE; }
-        return if init_project(name, &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        if arguments.len() > 2 {
+            eprintln!(
+                "{}",
+                config.get(
+                    "error.init_too_many_args",
+                    "lynxer: --init takes at most one project name"
+                )
+            );
+            return ExitCode::FAILURE;
+        }
+        return if init_project(name, &config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--run-project" || arguments[0] == "-run" {
-        return if run_project(&arguments[1..], &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if run_project(&arguments[1..], &config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--build" {
         // Minimal: run project build by compiling entry from lynxer.toml.
         let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
         let manifest = dir.join("lynxer.toml");
-        if !manifest.exists() { eprintln!("{}", config.get("error.no_lynxer_toml", "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)")); return ExitCode::FAILURE; }
+        if !manifest.exists() {
+            eprintln!("{}", config.get("error.no_lynxer_toml", "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"));
+            return ExitCode::FAILURE;
+        }
         let text = std::fs::read_to_string(&manifest).unwrap_or_default();
         let mut entry = String::from("main.lynx");
         let mut in_project = false;
-        for line in text.lines() { let line=line.trim(); if line.starts_with('[') { in_project = line == "[project]"; continue; } if in_project { if let Some((k,v))=line.split_once('=') { if k.trim()=="entry" { let v=v.trim().trim_matches('"').trim_matches('\''); if !v.is_empty() { entry=v.to_string(); } } } } }
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with('[') {
+                in_project = line == "[project]";
+                continue;
+            }
+            if in_project {
+                if let Some((k, v)) = line.split_once('=') {
+                    if k.trim() == "entry" {
+                        let v = v.trim().trim_matches('"').trim_matches('\'');
+                        if !v.is_empty() {
+                            entry = v.to_string();
+                        }
+                    }
+                }
+            }
+        }
         let entry = dir.join(entry).to_string_lossy().to_string();
         let mut args = vec![entry];
         args.extend(arguments[1..].iter().cloned());
-        return if compile_program(&args, &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if compile_program(&args, &config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--install" || arguments[0] == "--uninstall" {
-        return if install_binary(arguments[0] == "--uninstall", &config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if install_binary(arguments[0] == "--uninstall", &config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--repl" {
-        return if repl(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if repl(&config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--debug" {
-        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
         if arguments.len() < 2 {
-            eprintln!("{}", config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", "--debug"));
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.requires_one_file",
+                    "lynxer: {0} requires exactly one file argument",
+                    "{0}",
+                    "--debug"
+                )
+            );
             return ExitCode::FAILURE;
         }
         let mut breakpoints = std::collections::BTreeSet::<i32>::new();
@@ -2050,29 +2910,67 @@ fn main() -> ExitCode {
         while i < arguments.len() {
             if arguments[i] == "--break" {
                 i += 1;
-                if let Some(v) = arguments.get(i) { if let Ok(n)=v.parse::<i32>() { breakpoints.insert(n); } }
+                if let Some(v) = arguments.get(i) {
+                    if let Ok(n) = v.parse::<i32>() {
+                        breakpoints.insert(n);
+                    }
+                }
             } else if display.is_none() {
                 display = Some(arguments[i].clone());
             }
             i += 1;
         }
-        let Some(display) = display else { eprintln!("{}", config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", "--debug")); return ExitCode::FAILURE; };
-        let source = match read_source(&display, &config) { Ok(s)=>s, Err(m)=>{ eprintln!("{m}"); return ExitCode::FAILURE; } };
+        let Some(display) = display else {
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.requires_one_file",
+                    "lynxer: {0} requires exactly one file argument",
+                    "{0}",
+                    "--debug"
+                )
+            );
+            return ExitCode::FAILURE;
+        };
+        let source = match read_source(&display, &config) {
+            Ok(s) => s,
+            Err(m) => {
+                eprintln!("{m}");
+                return ExitCode::FAILURE;
+            }
+        };
         match parse_source_from(&source, std::path::Path::new(&display)) {
             Ok(report) => {
                 lynxer_rust::report_optimization();
-                match lynxer_rust::execute_program_debug_with_source(&report.program, std::path::Path::new(&display).parent().unwrap_or(std::path::Path::new(".")), breakpoints, &source) {
+                match lynxer_rust::execute_program_debug_with_source(
+                    &report.program,
+                    std::path::Path::new(&display)
+                        .parent()
+                        .unwrap_or(std::path::Path::new(".")),
+                    breakpoints,
+                    &source,
+                ) {
                     Ok(()) => return ExitCode::SUCCESS,
-                    Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); return ExitCode::FAILURE; }
+                    Err(error) => {
+                        eprintln!("{}", render_error(&display, &source, &error));
+                        return ExitCode::FAILURE;
+                    }
                 }
             }
-            Err(error) => { eprintln!("{}", render_error(&display, &source, &error)); return ExitCode::FAILURE; }
+            Err(error) => {
+                eprintln!("{}", render_error(&display, &source, &error));
+                return ExitCode::FAILURE;
+            }
         }
     }
     if arguments[0] == "--lsp" {
         // The C++ interpreter has no `--lsp` command (its LSP is the Python
         // `lynxer/lsp.py`), so this always uses the Rust language server.
-        return if lsp_server(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        return if lsp_server(&config) == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if arguments[0] == "--emit-library" {
         let mut source: Option<String> = None;
@@ -2087,15 +2985,25 @@ fn main() -> ExitCode {
                 "-o" | "--output" => {
                     index += 1;
                     let Some(value) = arguments.get(index) else {
-                        eprintln!("{}", config.format(
-                            "error.requires_name",
-                            "lynxer: {0} requires a name",
-                            "{0}", arg,
-                        ));
+                        eprintln!(
+                            "{}",
+                            config.format(
+                                "error.requires_name",
+                                "lynxer: {0} requires a name",
+                                "{0}",
+                                arg,
+                            )
+                        );
                         return ExitCode::FAILURE;
                     };
                     if output.is_some() {
-                        eprintln!("{}", config.get("error.output_given_twice", "lynxer: the output name was given twice"));
+                        eprintln!(
+                            "{}",
+                            config.get(
+                                "error.output_given_twice",
+                                "lynxer: the output name was given twice"
+                            )
+                        );
                         return ExitCode::FAILURE;
                     }
                     output = Some(value.clone());
@@ -2103,11 +3011,15 @@ fn main() -> ExitCode {
                 "--runtime" => {
                     index += 1;
                     let Some(value) = arguments.get(index) else {
-                        eprintln!("{}", config.format(
-                            "error.runtime_requires_path",
-                            "lynxer: --runtime requires a library path",
-                            "{0}", "",
-                        ));
+                        eprintln!(
+                            "{}",
+                            config.format(
+                                "error.runtime_requires_path",
+                                "lynxer: --runtime requires a library path",
+                                "{0}",
+                                "",
+                            )
+                        );
                         return ExitCode::FAILURE;
                     };
                     runtime = Some(value.clone());
@@ -2115,11 +3027,15 @@ fn main() -> ExitCode {
                 "--cc" => {
                     index += 1;
                     let Some(value) = arguments.get(index) else {
-                        eprintln!("{}", config.format(
-                            "error.cc_requires_command",
-                            "lynxer: --cc requires a compiler command",
-                            "{0}", "",
-                        ));
+                        eprintln!(
+                            "{}",
+                            config.format(
+                                "error.cc_requires_command",
+                                "lynxer: --cc requires a compiler command",
+                                "{0}",
+                                "",
+                            )
+                        );
                         return ExitCode::FAILURE;
                     };
                     compiler = Some(value.clone());
@@ -2127,7 +3043,13 @@ fn main() -> ExitCode {
                 "--include" => {
                     index += 1;
                     let Some(value) = arguments.get(index) else {
-                        eprintln!("{}", config.get("error.include_requires_path", "lynxer: --include requires a file path"));
+                        eprintln!(
+                            "{}",
+                            config.get(
+                                "error.include_requires_path",
+                                "lynxer: --include requires a file path"
+                            )
+                        );
                         return ExitCode::FAILURE;
                     };
                     extra_inputs.push(value.clone());
@@ -2143,7 +3065,15 @@ fn main() -> ExitCode {
                     } else if output.is_none() {
                         output = Some(value.to_string());
                     } else {
-                        eprintln!("{}", config.format("error.unexpected_argument", "lynxer: unexpected argument '{0}'", "{0}", value));
+                        eprintln!(
+                            "{}",
+                            config.format(
+                                "error.unexpected_argument",
+                                "lynxer: unexpected argument '{0}'",
+                                "{0}",
+                                value
+                            )
+                        );
                         return ExitCode::FAILURE;
                     }
                 }
@@ -2151,10 +3081,24 @@ fn main() -> ExitCode {
             index += 1;
         }
         let Some(source) = source else {
-            eprintln!("{}", config.get("error.emit_requires_source", "lynxer: --emit-library requires a source file"));
+            eprintln!(
+                "{}",
+                config.get(
+                    "error.emit_requires_source",
+                    "lynxer: --emit-library requires a source file"
+                )
+            );
             return ExitCode::FAILURE;
         };
-        return if emit_library(&source, &extra_inputs, output.as_deref(), runtime.as_deref(), compiler.as_deref(), &config) == 0 {
+        return if emit_library(
+            &source,
+            &extra_inputs,
+            output.as_deref(),
+            runtime.as_deref(),
+            compiler.as_deref(),
+            &config,
+        ) == 0
+        {
             ExitCode::SUCCESS
         } else {
             ExitCode::FAILURE
@@ -2162,7 +3106,6 @@ fn main() -> ExitCode {
     }
 
     if arguments[0] == "--validate-executeable" || arguments[0] == "--validate-executable" {
-        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
         return if validate::validate_interpreter() == 0 {
             ExitCode::SUCCESS
         } else {
@@ -2173,7 +3116,6 @@ fn main() -> ExitCode {
         arguments[0].as_str(),
         "--lint" | "--format" | "--format-oneline"
     ) {
-        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
         if arguments.len() != 2 {
             eprintln!(
                 "{}",
@@ -2232,7 +3174,12 @@ fn main() -> ExitCode {
     let Some(display) = display else {
         eprintln!(
             "{}",
-            config.format("error.requires_one_file", "lynxer: {0} requires exactly one file argument", "{0}", &arguments[0])
+            config.format(
+                "error.requires_one_file",
+                "lynxer: {0} requires exactly one file argument",
+                "{0}",
+                &arguments[0]
+            )
         );
         return ExitCode::FAILURE;
     };
@@ -2283,8 +3230,7 @@ fn main() -> ExitCode {
         };
     }
 
-    let (warnings, report) =
-        parse_source_with_warnings(&source, std::path::Path::new(display));
+    let (warnings, report) = parse_source_with_warnings(&source, std::path::Path::new(display));
     // The reference parser prints warnings as it goes, so warnings collected
     // before a later syntax error must still appear before the error itself.
     for warning in &warnings {

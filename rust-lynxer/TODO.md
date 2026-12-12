@@ -382,7 +382,7 @@ handles are also implemented. The managed `sound*` family bridges to
       warning-parity cases (warnings emitted before a later syntax error);
       `make diffRustLynxer`)
 - [x] Fuzz/lint/format harnesses force the built-in Rust paths via
-      `LYNXER_RUST_NO_DELEGATE=1`, so they exercise the Rust parser even when a
+      so they exercise the Rust parser.
       C++ `lynxer` binary is present for the real CLI.
 - [x] Benchmark interpreter startup and loops against the C++ build
       (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/scripts/bench.py`,
@@ -435,7 +435,7 @@ are not currently captured by the fixture harness (or are by-design):
   non-Unix capture path or custom sink callback yet.
 - `--debug`, `--lint`, `--format` and `--validate-executeable` prefer the C++
   implementation through the in-process `liblynxer` tool ABI
-  (`lynxer/tool_abi.h`, called from `src/cpp_tool.rs`). When no library is
+  (the old C++ ABI delegation was removed; `lynxer-rust` is pure Rust).
   installed they fall back to spawning a C++ `lynxer` binary, then to the Rust
   implementations. `--lsp` is never delegated: the C++ shell has no `--lsp`
   mode (its server is `lynxer/lsp.py`), so the Rust port is authoritative.
@@ -487,9 +487,8 @@ are not currently captured by the fixture harness (or are by-design):
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
 - [~] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
-      `make distRustLynxer` and CI now ship `lynxer-rust` with `liblynxer`, the
-      config, stdlib and public headers on Linux/Windows amd64/arm64; dedicated
-      Arch/AUR and installer manifests remain.
+      `make distRustLynxer` and CI now ship a pure-Rust `lynxer-rust` binary on
+      Linux/Windows amd64/arm64; dedicated Arch/AUR and installer manifests remain.
 - [~] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
       tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
       (`execute_source_captured`, `execute_source_captured_with_input`,

@@ -597,24 +597,19 @@ buildRustLynxer: rustToolchain
 	$(RUST_LYNXER_CARGO) build --release --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
 	@echo "✓ Rust Lynxer build complete: $(abspath $(RUST_LYNXER_BIN))"
 
-# The Rust binary reuses the C++ tool implementation through `liblynxer` and
-# resolves its stdlib beside the executable, so a standalone copy needs both.
-# Keep that staging in one place: `distRustLynxer` and CI use the same layout.
-stageRustLynxer: buildRustLynxer buildLynxer
-	@if [ -f "$(LYNXER_SHARED)" ]; then cp "$(LYNXER_SHARED)" "$(RUST_LYNXER_SHARED)"; fi
-	@if [ -f "$(LYNXER_DIR)/lynxer.config" ]; then cp "$(LYNXER_DIR)/lynxer.config" "$(RUST_LYNXER_RUNTIME_DIR)"; fi
-	@echo "✓ Staged $(notdir $(LYNXER_SHARED)) and lynxer.config beside $(RUST_LYNXER_BIN)"
+# Pure-Rust interpreter: no C++ tool ABI, no liblynxer bundling.
+stageRustLynxer: buildRustLynxer
+	@echo "✓ Rust Lynxer staged: $(abspath $(RUST_LYNXER_BIN))"
 
-distRustLynxer: stageRustLynxer
-	@$(PYTHON) $(RUST_LYNXER_DIR)/scripts/bundle.py \
-	    --name "$(RUST_LYNXER_DIST_NAME)" \
-	    --binary "$(RUST_LYNXER_BIN)" \
-	    --library "$(LYNXER_SHARED)" \
-	    --config "$(LYNXER_DIR)/lynxer.config" \
-	    --stdlib "$(LYNXER_DIR)/stdlib" \
-	    --headers $(LYNXER_PUBLIC_HEADERS)
+distRustLynxer: buildRustLynxer
+	@mkdir -p $(DIST_DIR)
+	@rm -rf $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)
+	@mkdir -p $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)
+	@cp $(RUST_LYNXER_BIN) $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/
+	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME).tar.gz $(RUST_LYNXER_DIST_NAME)
+	@echo "OK: Rust Lynxer bundle at $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME).tar.gz"
 
-testRustLynxer: stageRustLynxer
+testRustLynxer: rustToolchain
 	$(RUST_LYNXER_CARGO) test --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
 	@echo "✓ Rust Lynxer tests passed."
 

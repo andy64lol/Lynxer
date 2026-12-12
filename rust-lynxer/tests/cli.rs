@@ -1317,7 +1317,6 @@ fn run_flag(flag: &str, path: &PathBuf) -> Output {
     Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg(flag)
         .arg(path)
-        .env("LYNXER_RUST_NO_DELEGATE", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1400,7 +1399,6 @@ fn lint_requires_an_entry_point_like_the_reference() {
 fn validate_executeable_runs_the_self_check() {
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg("--validate-executeable")
-        .env("LYNXER_RUST_NO_DELEGATE", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1411,46 +1409,6 @@ fn validate_executeable_runs_the_self_check() {
         stdout(&output).contains("validator: 20 checks, 0 failure(s)"),
         "stdout: {}",
         stdout(&output)
-    );
-}
-
-#[test]
-fn uses_the_cpp_tool_abi_in_process_when_available() {
-    let library = repo_root()
-        .join("lynxer")
-        .join(if cfg!(windows) { "lynxer.dll" } else { "liblynxer.so" });
-    // The Rust-only CI job downloads the C++ runtime first; a plain
-    // `cargo test` without `make buildLynxer` simply skips this check.
-    if !library.is_file() {
-        return;
-    }
-
-    let path = tool_path("tool_abi");
-    std::fs::write(
-        &path,
-        "fn setup(){}\nfn main(){\n    int unused = 1;\n}\n",
-    )
-    .expect("write fixture");
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
-        .arg("--lint")
-        .arg(&path)
-        .env("LYNXER_CPP_LIBRARY", &library)
-        .env("LYNXER_RUST_DEBUG_DELEGATE", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .expect("run lint through the C++ tool ABI");
-    let _ = std::fs::remove_file(&path);
-
-    let errors = stderr(&output);
-    assert!(
-        errors.contains("in-process C++ tool ABI at"),
-        "the Rust binary did not use the C++ tool ABI; stderr: {errors}"
-    );
-    assert!(
-        errors.contains("warning[LE027 lintUnusedVariable]"),
-        "the C++ linter did not run; stderr: {errors}"
     );
 }
 
@@ -1519,7 +1477,6 @@ fn lsp_supports_rename_and_workspace_symbols() {
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg("--lsp")
-        .env("LYNXER_RUST_NO_DELEGATE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1562,7 +1519,6 @@ fn debugger_supports_frame_selection_and_detach() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg("--debug")
         .arg(&path)
-        .env("LYNXER_RUST_NO_DELEGATE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
