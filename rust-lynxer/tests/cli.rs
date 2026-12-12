@@ -1203,6 +1203,13 @@ fn managed_process_builtins_match_the_cpp_fixture() {
 #[test]
 fn managed_networking_builtins_match_the_cpp_fixture() {
     let root = repo_root();
+    let json = root
+        .join("lynxer/stdlib")
+        .join(if cfg!(windows) { "json.dll" } else { "json.so" });
+    if !json.is_file() {
+        eprintln!("skipping: missing {}", json.display());
+        return;
+    }
     let fixture = root.join("lynxer/examples/builtin_networking.lynx");
     let expected = root.join("lynxer/examples/builtin_networking.expected");
     let output = run_file_in(&fixture, "", Some(&root));
@@ -1215,6 +1222,15 @@ fn managed_networking_builtins_match_the_cpp_fixture() {
 #[test]
 fn ffi_and_native_module_builtins_match_the_cpp_fixtures() {
     let root = repo_root();
+    let native = root.join("lynxer/examples").join(if cfg!(windows) {
+        "native_signatures.dll"
+    } else {
+        "native_signatures.so"
+    });
+    if !native.is_file() {
+        eprintln!("skipping: missing {}", native.display());
+        return;
+    }
     for fixture in [
         "builtin_ffi.lynx",
         "builtin_ffi_errors.lynx",
@@ -1281,6 +1297,15 @@ fn async_and_thread_builtins_match_the_cpp_fixtures() {
 #[test]
 fn managed_sound_builtins_match_the_cpp_fixture() {
     let root = repo_root();
+    let fileio = root.join("lynxer/stdlib").join(if cfg!(windows) {
+        "fileIO.dll"
+    } else {
+        "fileIO.so"
+    });
+    if !fileio.is_file() {
+        eprintln!("skipping: missing {}", fileio.display());
+        return;
+    }
     let fixture = root.join("lynxer/examples/builtin_sound.lynx");
     let expected = root.join("lynxer/examples/builtin_sound.expected");
     let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"));
