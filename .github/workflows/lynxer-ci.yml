@@ -464,7 +464,6 @@ jobs:
 
   build-rust-lynxer-linux:
     name: Rust Lynxer on ${{ matrix.target }}
-    needs: build-linux
     strategy:
       fail-fast: false
       matrix:
@@ -477,11 +476,6 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
-      - name: Download Linux Lynxer runtime
-        uses: actions/download-artifact@v8
-        with:
-          name: lynxer-${{ matrix.target }}
-          path: .
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Cache Rust dependencies
@@ -489,9 +483,20 @@ jobs:
         with:
           workspaces: |
             rust-lynxer -> target
+            lynxer/rust -> ../build/rust
+      - name: Install native module test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++ make pkg-config libffi-dev libasound2-dev
+      - name: Build native test modules
+        run: |
+          make -j"$(nproc)" lynxer/stdlib/fileIO.so lynxer/examples/native_signatures.so
+          cargo build --release -p lynxer_json --manifest-path lynxer/rust/Cargo.toml --target-dir lynxer/build/rust
+          cp lynxer/build/rust/release/liblynxer_json.so lynxer/stdlib/json.so
+          cargo build --release -p lynxer_stdlib --example lynxer_sound --manifest-path lynxer/rust/Cargo.toml --target-dir lynxer/build/rust
+          cp lynxer/build/rust/release/examples/liblynxer_sound.so lynxer/stdlib/sound.so
       - name: Build and test the pure-Rust interpreter
         run: |
-          chmod +x lynxer/lynxer lynxer/examples/native_signatures.so 2>/dev/null || true
           cargo build --release --manifest-path rust-lynxer/Cargo.toml
           cargo test --manifest-path rust-lynxer/Cargo.toml
       - name: Package the Rust interpreter
