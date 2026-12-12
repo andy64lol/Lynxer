@@ -599,13 +599,13 @@ testRustLynxer: rustToolchain
 
 checkRustLynxer: buildRustLynxer buildLynxer buildStdlib
 	@"$(RUST_LYNXER_BIN)" --version
-	@python3 $(RUST_LYNXER_DIR)/parity.py
+	@python3 $(RUST_LYNXER_DIR)/scripts/parity.py
 
 fuzzRustLynxer: buildRustLynxer buildLynxer
-	@python3 $(RUST_LYNXER_DIR)/fuzz_parser.py --iterations 200 --seed 1 --cpp
+	@python3 $(RUST_LYNXER_DIR)/scripts/fuzz_parser.py --iterations 200 --seed 1 --cpp
 
 diffRustLynxer: buildRustLynxer buildLynxer
-	@python3 $(RUST_LYNXER_DIR)/differential.py --count 100 --seed 1
+	@python3 $(RUST_LYNXER_DIR)/scripts/differential.py --count 100 --seed 1
 
 benchRustLynxer: buildRustLynxer buildLynxer
 	@python3 $(RUST_LYNXER_DIR)/bench.py --cpp "$(CLYX)" --rust "$(RUST_LYNXER_BIN)" 
