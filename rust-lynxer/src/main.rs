@@ -1186,6 +1186,7 @@ Usage:
   lynxer --build                              Compile the project entry into build/
   lynxer --run                                Build the project, then run the result
   lynxer --lint <file.lynx>                   Check syntax and run static analysis
+  lynxer --check <file.lynx>                  Parse a file and report syntax errors/warnings
   lynxer --debug <file.lynx> [args...]         Run with the source debugger
   lynxer --ast <file.lynx>                    Parse and print the abstract syntax tree
   lynxer --tokens <file.lynx>                 Dump lexer tokens
@@ -3167,6 +3168,7 @@ fn main() -> ExitCode {
     let (mode, display) = match arguments[0].as_str() {
         "--tokens" => ("tokens", arguments.get(1)),
         "--ast" => ("ast", arguments.get(1)),
+        "--check" => ("check", arguments.get(1)),
         // C++ treats unknown flags as file paths; preserve that behavior.
         _ => ("run", arguments.first()),
     };
@@ -3220,6 +3222,23 @@ fn main() -> ExitCode {
         return match parse_source_from(&source, std::path::Path::new(display)) {
             Ok(report) => {
                 println!("{:#?}", report.program);
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("{}", render_error(display, &source, &error));
+                ExitCode::FAILURE
+            }
+        };
+    }
+
+    if mode == "check" {
+        let (warnings, result) = parse_source_with_warnings(&source, std::path::Path::new(display));
+        for warning in &warnings {
+            eprintln!("{}", render_warning(display, warning));
+        }
+        return match result {
+            Ok(_) => {
+                println!("OK: {}", display);
                 ExitCode::SUCCESS
             }
             Err(error) => {
