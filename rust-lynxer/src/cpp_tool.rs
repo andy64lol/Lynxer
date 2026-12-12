@@ -100,9 +100,31 @@ pub fn delegate(args: &[String]) -> Option<i32> {
 
     // SAFETY: the symbol is resolved from a library that stays loaded for the
     // rest of the process, and every pointer comes from a live `CString`.
-    let library = unsafe { libloading::Library::new(&library_path) }.ok()?;
+    let library = match unsafe { libloading::Library::new(&library_path) } {
+        Ok(library) => library,
+        Err(error) => {
+            if std::env::var_os("LYNXER_RUST_DEBUG_DELEGATE").is_some() {
+                eprintln!(
+                    "lynxer-rust: could not load C++ tool ABI {}: {error}",
+                    library_path.display()
+                );
+            }
+            return None;
+        }
+    };
     let run: libloading::Symbol<unsafe extern "C" fn(c_int, *const *const c_char) -> c_int> =
-        unsafe { library.get(b"lynxer_run_tool\0") }.ok()?;
+        match unsafe { library.get(b"lynxer_run_tool\0") } {
+            Ok(symbol) => symbol,
+            Err(error) => {
+                if std::env::var_os("LYNXER_RUST_DEBUG_DELEGATE").is_some() {
+                    eprintln!(
+                        "lynxer-rust: C++ tool ABI symbol missing in {}: {error}",
+                        library_path.display()
+                    );
+                }
+                return None;
+            }
+        };
 
     if std::env::var_os("LYNXER_RUST_DEBUG_DELEGATE").is_some() {
         eprintln!(

@@ -502,6 +502,7 @@ fn materialize_archive(archive: &EmbeddedArchive) -> Result<Option<std::path::Pa
 }
 
 #[no_mangle]
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "C" fn lynxer_embed_init(
     archive: *const u8,
     length: i64,
@@ -576,7 +577,7 @@ pub extern "C" fn lynxer_embed_init(
     }
     let interpreter = Box::into_raw(interpreter);
     Box::into_raw(Box::new(LynxerEmbedContext {
-        interpreter: interpreter as *mut interp::Interpreter<'static>,
+        interpreter,
         program: program_ptr,
     }))
 }
@@ -692,6 +693,7 @@ fn value_to_string(value: &value::Value) -> String {
 }
 
 #[no_mangle]
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "C" fn lynxer_embed_call(
     context: *mut LynxerEmbedContext,
     name: *const c_char,
@@ -765,6 +767,7 @@ pub extern "C" fn lynxer_embed_last_error() -> *const c_char {
 
 /// Run a compiled/embedded Lynxer archive (C ABI). Returns 0 on success.
 #[no_mangle]
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "C" fn lynxer_run_embedded_archive(data: *const u8, len: usize) -> c_int {
     if data.is_null() || len == 0 {
         set_embed_error("lynxer_run_embedded_archive: empty archive");
