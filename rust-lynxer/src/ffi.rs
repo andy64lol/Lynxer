@@ -82,6 +82,8 @@ struct FfiValue {
 }
 
 struct FfiValueArena {
+    // Values are boxed so pointers returned by `value_ptr` remain stable.
+    #[allow(clippy::vec_box)]
     values: Vec<Box<FfiValue>>,
     strings: Vec<Box<[u8]>>,
     arrays: Vec<Box<[FfiValue]>>,
@@ -364,7 +366,7 @@ unsafe fn decode_cstr(ptr: *const u8, len: i64) -> String {
     if ptr.is_null() || len < 0 {
         return String::new();
     }
-    String::from_utf8_lossy(std::slice::from_raw_parts(ptr as *const u8, len as usize)).into_owned()
+    String::from_utf8_lossy(std::slice::from_raw_parts(ptr, len as usize)).into_owned()
 }
 unsafe fn decode_ffi_value(ptr: *const FfiValue) -> Value {
     if ptr.is_null() {
@@ -415,7 +417,7 @@ unsafe fn decode_ffi_value(ptr: *const FfiValue) -> Value {
                 }
             }
             if rec.kind == 1 {
-                let type_name = decode_cstr(rec.type_name as *const u8, rec.type_name_length);
+                let type_name = decode_cstr(rec.type_name, rec.type_name_length);
                 Value::Struct(Rc::new(crate::value::StructValue {
                     type_name,
                     fields: Rc::new(std::cell::RefCell::new(fields)),
@@ -444,8 +446,8 @@ unsafe fn decode_ffi_value(ptr: *const FfiValue) -> Value {
         ),
         11 => {
             let e = v.value.enumeration;
-            let enum_name = decode_cstr(e.enum_name as *const u8, e.enum_name_length);
-            let variant_name = decode_cstr(e.variant_name as *const u8, e.variant_name_length);
+            let enum_name = decode_cstr(e.enum_name, e.enum_name_length);
+            let variant_name = decode_cstr(e.variant_name, e.variant_name_length);
             let mut fields = Vec::new();
             if !e.fields.is_null() && e.count > 0 {
                 for i in 0..e.count as usize {

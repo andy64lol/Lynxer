@@ -92,15 +92,14 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
                 }
                 let _ = body;
             }
-            StatementKind::Iterate { count, body } => {
+            StatementKind::Iterate {
+                count: Expression::Int(value),
+                body,
+            } if *value <= 0 => {
                 // `iterate (n)` with a non-positive literal count never runs.
-                if let Expression::Int(value) = count {
-                    if *value <= 0 {
-                        stats.dead_branches += 1;
-                        let _ = body;
-                        continue;
-                    }
-                }
+                stats.dead_branches += 1;
+                let _ = body;
+                continue;
             }
             _ => {}
         }

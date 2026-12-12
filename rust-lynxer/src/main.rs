@@ -737,9 +737,7 @@ fn find_bobcat_ide() -> Option<std::path::PathBuf> {
             }
         }
     }
-    let Some(beside) = executable_dir() else {
-        return None;
-    };
+    let beside = executable_dir()?;
     let candidates = [
         beside.join(&name),
         beside.join("..").join("lib").join("lynxer").join(&name),
@@ -838,10 +836,7 @@ fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i
 fn lsp_server(_config: &Config) -> i32 {
     let mut open_docs: std::collections::BTreeMap<String, LspDocument> =
         std::collections::BTreeMap::new();
-    loop {
-        let Some(msg) = lsp_read_message() else {
-            break;
-        };
+    while let Some(msg) = lsp_read_message() {
         let method = lsp_json_get_string(&msg, "method").unwrap_or_default();
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
