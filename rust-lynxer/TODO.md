@@ -485,8 +485,11 @@ are not currently captured by the fixture harness (or are by-design):
       `InterruptError`); the thread-local native-callback/exit-request
       suppression state machine remains fallback-side.
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
-- [ ] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
+- [~] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
+      `make distRustLynxer` and CI now ship `lynxer-rust` with `liblynxer`, the
+      config, stdlib and public headers on Linux/Windows amd64/arm64; dedicated
+      Arch/AUR and installer manifests remain.
 - [~] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
       tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
       (`execute_source_captured`, `execute_source_captured_with_input`,

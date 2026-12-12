@@ -98,6 +98,13 @@ Harnesses:
 - `make fuzzRustLynxer` — `rust-lynxer/scripts/fuzz_parser.py`, mutating inputs for the
   interpreter, `--lint`, and `--format`.
 - `make benchRustLynxer` — `rust-lynxer/scripts/bench.py`, startup/loop timings.
+- `make stageRustLynxer` — builds both interpreters and copies `liblynxer` and
+  `lynxer.config` beside the Rust binary so it can drive the C++ tools without a
+  separate `lynxer` executable.
+- `make distRustLynxer` — `rust-lynxer/scripts/bundle.py`, packages the Rust
+  binary with `liblynxer`, the config, the stdlib modules and the public headers
+  into `dist/lynxer-rust-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows).
+  CI uploads that bundle for every target and the release job publishes it.
 
 When a C++ `liblynxer.so`/`lynxer.dll` is installed the Rust CLI calls the
 tooling commands (`--debug`, `--lint`, `--format`,

@@ -88,12 +88,18 @@ def main() -> int:
                 f"wynxer{suffix}",
                 f"wynxer-{target}{suffix}",
             )
+            rust_suffix = ".zip" if target.startswith("windows-") else ".tar.gz"
+            copy_artifact_file(
+                f"lynxer-rust-{target}",
+                f"lynxer-rust-{target}{rust_suffix}",
+                f"lynxer-rust-{target}{rust_suffix}",
+            )
     except (FileNotFoundError, OSError) as exc:
         return fail(str(exc))
 
     assets = sorted(OUTPUT.iterdir())
-    if len(assets) != 12:
-        return fail(f"expected 12 product assets, staged {len(assets)}")
+    if len(assets) != 16:
+        return fail(f"expected 16 product assets, staged {len(assets)}")
 
     print(f"Prepared {len(assets)} release assets:")
     for path in assets:

@@ -99,6 +99,7 @@ jobs:
             lynxer/lynxer.config
             lynxer/liblynxer.so
             lynxer/lynxer.h
+            lynxer/tool_abi.h
             lynxer/ffi_abi.h
           if-no-files-found: error
       - name: Upload Linux Lynxer Arch package
@@ -230,7 +231,7 @@ jobs:
           cp lynxer/examples/export_basic.lynx "$work/"
           ./lynxer/lynxer.exe --emit-library "$work/export_basic.lynx" \
             --cc "$cxx" -o "$work/libexport_basic.dll"
-          cp lynxer/lynxer.dll lynxer/lynxer.h lynxer/ffi_abi.h "$work/"
+          cp lynxer/lynxer.dll lynxer/lynxer.h lynxer/tool_abi.h lynxer/ffi_abi.h "$work/"
           "$cxx" -std=c++17 -I"$work" lynxer/examples/export_test.cpp \
             "$work/libexport_basic.dll.a" -o "$work/export_test.exe"
           (cd "$work" && ./export_test.exe)
@@ -254,6 +255,7 @@ jobs:
             lynxer/stdlib
             lynxer/lynxer.config
             lynxer/lynxer.h
+            lynxer/tool_abi.h
             lynxer/ffi_abi.h
             lynxer/*.dll
           if-no-files-found: error
@@ -495,6 +497,7 @@ jobs:
           cp dist/lynxer-runtime/lynxer.config lynxer/lynxer.config
           cp dist/lynxer-runtime/liblynxer.so lynxer/liblynxer.so
           cp dist/lynxer-runtime/lynxer.h lynxer/lynxer.h
+          cp dist/lynxer-runtime/tool_abi.h lynxer/tool_abi.h
           cp dist/lynxer-runtime/ffi_abi.h lynxer/ffi_abi.h
           cp -f dist/lynxer-runtime/stdlib/*.so lynxer/stdlib/
           chmod +x lynxer/lynxer
@@ -505,6 +508,21 @@ jobs:
           cargo build --release --manifest-path rust-lynxer/Cargo.toml
           cargo test --manifest-path rust-lynxer/Cargo.toml
           python3 rust-lynxer/scripts/parity.py
+      - name: Bundle the Rust interpreter with the C++ runtime
+        run: |
+          python3 rust-lynxer/scripts/bundle.py \
+            --name "lynxer-rust-${{ matrix.target }}" \
+            --binary rust-lynxer/target/release/lynxer-rust \
+            --library lynxer/liblynxer.so \
+            --config lynxer/lynxer.config \
+            --stdlib lynxer/stdlib \
+            --headers lynxer/lynxer.h lynxer/tool_abi.h lynxer/ffi_abi.h
+      - name: Upload the Rust interpreter bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: lynxer-rust-${{ matrix.target }}
+          path: dist/lynxer-rust-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
 
   build-rust-lynxer-windows:
     name: Rust Lynxer on ${{ matrix.target }}
@@ -544,6 +562,7 @@ jobs:
           if (Test-Path dist/lynxer-runtime/lynxer.dll.a) { Copy-Item dist/lynxer-runtime/lynxer.dll.a lynxer/lynxer.dll.a -Force }
           Copy-Item dist/lynxer-runtime/lynxer.config lynxer/lynxer.config -Force
           Copy-Item dist/lynxer-runtime/lynxer.h lynxer/lynxer.h -Force
+          Copy-Item dist/lynxer-runtime/tool_abi.h lynxer/tool_abi.h -Force
           Copy-Item dist/lynxer-runtime/ffi_abi.h lynxer/ffi_abi.h -Force
           Copy-Item dist/lynxer-runtime/stdlib/*.dll lynxer/stdlib/ -Force
           Copy-Item dist/lynxer-runtime/stdlib/*.so lynxer/stdlib/ -Force -ErrorAction SilentlyContinue
@@ -574,6 +593,22 @@ jobs:
         shell: pwsh
         run: |
           python rust-lynxer/scripts/fuzz_parser.py --iterations 40 --seed 1
+      - name: Bundle the Rust interpreter with the C++ runtime
+        shell: pwsh
+        run: |
+          python rust-lynxer/scripts/bundle.py `
+            --name "lynxer-rust-${{ matrix.target }}" `
+            --binary rust-lynxer/target/release/lynxer-rust.exe `
+            --library lynxer/lynxer.dll `
+            --config lynxer/lynxer.config `
+            --stdlib lynxer/stdlib `
+            --headers lynxer/lynxer.h lynxer/tool_abi.h lynxer/ffi_abi.h
+      - name: Upload the Rust interpreter bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: lynxer-rust-${{ matrix.target }}
+          path: dist/lynxer-rust-${{ matrix.target }}.zip
+          if-no-files-found: error
 
   native-module-msvc:
     name: MSVC native-module check on ${{ matrix.target }}

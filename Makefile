@@ -436,7 +436,7 @@ SYSCALL_ARCH := $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/
 endif
 SYSCALL_OTHER_ARCH := $(if $(filter amd64,$(SYSCALL_ARCH)),arm64,amd64)
 
-.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer testRustLynxer checkRustLynxer fuzzRustLynxer diffRustLynxer benchRustLynxer lintRustLynxer cleanRustLynxer help
+.PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer stageRustLynxer distRustLynxer testRustLynxer checkRustLynxer fuzzRustLynxer diffRustLynxer benchRustLynxer lintRustLynxer cleanRustLynxer help
 .PHONY: buildStdlib dist sdk benchLynxer testLynxerEmit where checkAur srcinfo
 .PHONY: buildWynxer testWynxer checkWynxer cleanWynxer buildBobcat testBobcat checkBobcat cleanBobcat
 .PHONY: lint lintWynxer lintBobcat lintPython
@@ -519,6 +519,10 @@ LYNXER_DIST_OS := $(if $(LYNXER_ON_WINDOWS),windows,$(shell uname -s 2>/dev/null
 LYNXER_DIST_ARCH := $(shell uname -m 2>/dev/null || echo unknown)
 LYNXER_DIST_NAME := lynxer-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
 
+RUST_LYNXER_RUNTIME_DIR := $(dir $(RUST_LYNXER_BIN))
+RUST_LYNXER_SHARED := $(RUST_LYNXER_RUNTIME_DIR)$(notdir $(LYNXER_SHARED))
+RUST_LYNXER_DIST_NAME := lynxer-rust-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+
 dist: buildLynxer
 	@rm -rf $(DIST_DIR)/$(LYNXER_DIST_NAME)
 	@mkdir -p $(DIST_DIR)/$(LYNXER_DIST_NAME)
@@ -593,7 +597,24 @@ buildRustLynxer: rustToolchain
 	$(RUST_LYNXER_CARGO) build --release --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
 	@echo "✓ Rust Lynxer build complete: $(abspath $(RUST_LYNXER_BIN))"
 
-testRustLynxer: rustToolchain
+# The Rust binary reuses the C++ tool implementation through `liblynxer` and
+# resolves its stdlib beside the executable, so a standalone copy needs both.
+# Keep that staging in one place: `distRustLynxer` and CI use the same layout.
+stageRustLynxer: buildRustLynxer buildLynxer
+	@if [ -f "$(LYNXER_SHARED)" ]; then cp "$(LYNXER_SHARED)" "$(RUST_LYNXER_SHARED)"; fi
+	@if [ -f "$(LYNXER_DIR)/lynxer.config" ]; then cp "$(LYNXER_DIR)/lynxer.config" "$(RUST_LYNXER_RUNTIME_DIR)"; fi
+	@echo "✓ Staged $(notdir $(LYNXER_SHARED)) and lynxer.config beside $(RUST_LYNXER_BIN)"
+
+distRustLynxer: stageRustLynxer
+	@$(PYTHON) $(RUST_LYNXER_DIR)/scripts/bundle.py \
+	    --name "$(RUST_LYNXER_DIST_NAME)" \
+	    --binary "$(RUST_LYNXER_BIN)" \
+	    --library "$(LYNXER_SHARED)" \
+	    --config "$(LYNXER_DIR)/lynxer.config" \
+	    --stdlib "$(LYNXER_DIR)/stdlib" \
+	    --headers $(LYNXER_PUBLIC_HEADERS)
+
+testRustLynxer: stageRustLynxer
 	$(RUST_LYNXER_CARGO) test --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
 	@echo "✓ Rust Lynxer tests passed."
 
@@ -1687,6 +1708,8 @@ help:
 	@echo "  make sdk                               Stage the embedding SDK headers/libs"
 	@echo "  make buildWynxer                       Build the Wynxer web language (release)"
 	@echo "  make buildRustLynxer                   Build the Rust interpreter port"
+	@echo "  make stageRustLynxer                   Build the Rust port and stage liblynxer beside it"
+	@echo "  make distRustLynxer                    Bundle the Rust port with liblynxer + stdlib into dist/"
 	@echo "  make testRustLynxer                    Run the Rust port's tests"
 	@echo "  make checkRustLynxer                   Build both interpreters and run the parity harness"
 	@echo "  make diffRustLynxer                    Differential-test generated programs against C++"
