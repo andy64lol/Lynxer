@@ -1188,6 +1188,7 @@ Usage:
   lynxer --lint <file.lynx>                   Check syntax and run static analysis
   lynxer --debug <file.lynx> [args...]         Run with the source debugger
   lynxer --ast <file.lynx>                    Parse and print the abstract syntax tree
+  lynxer --tokens <file.lynx>                 Dump lexer tokens
   lynxer --format <file.lynx>                 Rewrite a file with canonical spacing
   lynxer --format-oneline <file.lynx>         Collapse a file onto one physical line
   lynxer --compile <a.lynx> [options] [name]  Compile input files into one executable
@@ -1199,6 +1200,7 @@ Usage:
       --runtime <liblynxer.so>                 Use an explicit embedding runtime
       --cc <compiler>                          C++ compiler used to build the library
   lynxer --validate-executeable               Run the interpreter self-check
+  lynxer --lsp                                Run the language server over stdio
   lynxer --version                            Print version
   lynxer --gui-ide                            Launch the Bobcat native GUI IDE
   lynxer --cli-ide [file.lynx]                Launch the Bobcat terminal IDE
