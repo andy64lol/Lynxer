@@ -26,7 +26,10 @@ fn fail(message: impl Into<String>, line: i32, column: i32) -> Diagnostic {
 }
 
 fn is_number(value: &Value) -> bool {
-    matches!(value, Value::Int(_) | Value::UInt64(_) | Value::Float(_) | Value::Bool(_))
+    matches!(
+        value,
+        Value::Int(_) | Value::UInt64(_) | Value::Float(_) | Value::Bool(_)
+    )
 }
 
 fn number_of(value: &Value) -> f64 {
@@ -34,13 +37,7 @@ fn number_of(value: &Value) -> f64 {
         Value::Int(number) => *number as f64,
         Value::UInt64(number) => *number as f64,
         Value::Float(number) => *number,
-        Value::Bool(flag) => {
-            if *flag {
-                1.0
-            } else {
-                0.0
-            }
-        }
+        Value::Bool(flag) if *flag => 1.0,
         _ => 0.0,
     }
 }
@@ -146,7 +143,7 @@ fn sound_load(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnosti
         unreachable!("validated string path");
     };
     let meta = std::fs::metadata(path);
-    if meta.as_ref().map(|info| info.is_file()).unwrap_or(false) == false {
+    if !meta.as_ref().map(|info| info.is_file()).unwrap_or(false) {
         return Err(fail(
             format!("sound file does not exist: '{path}'"),
             line,
@@ -274,7 +271,7 @@ fn sound_set_volume(args: &[Value], line: i32, column: i32) -> Result<Value, Dia
         ));
     }
     let volume = number_of(&args[1]);
-    if !(volume >= 0.0 && volume <= 1.0) {
+    if !(0.0..=1.0).contains(&volume) {
         return Err(fail(
             "sound volume must be between 0.0 and 1.0",
             line,
@@ -322,7 +319,12 @@ fn sound_release(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
 }
 
 /// Dispatch a managed-sound builtin, returning `None` for other names.
-pub fn call(name: &str, args: &[Value], line: i32, column: i32) -> Result<Option<Value>, Diagnostic> {
+pub fn call(
+    name: &str,
+    args: &[Value],
+    line: i32,
+    column: i32,
+) -> Result<Option<Value>, Diagnostic> {
     let value = match name {
         "soundLoad" => sound_load(args, line, column)?,
         "soundPlay" => sound_play(args, line, column)?,

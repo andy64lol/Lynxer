@@ -102,7 +102,11 @@ fn handle_arg(value: &Value, operation: &str, line: i32, column: i32) -> Result<
             column,
         )
     })?;
-    if !sockets().lock().expect("socket registry").contains_key(&handle) {
+    if !sockets()
+        .lock()
+        .expect("socket registry")
+        .contains_key(&handle)
+    {
         return Err(fail(
             format!("{operation}() received an unknown or closed socket handle"),
             line,
@@ -321,7 +325,13 @@ fn accept(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     }
     let handle = handle_arg(&args[0], "networkingAccept", line, column)?;
     let socket = socket_of(handle);
-    let descriptor = unsafe { libc::accept(socket.descriptor, std::ptr::null_mut(), std::ptr::null_mut()) };
+    let descriptor = unsafe {
+        libc::accept(
+            socket.descriptor,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
     if descriptor < 0 {
         return Err(fail_errno("networkingAccept", line, column));
     }
@@ -347,7 +357,14 @@ fn send(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     let handle = handle_arg(&args[0], "networkingSend", line, column)?;
     let socket = socket_of(handle);
     let data = as_str(&args[1]).unwrap().as_bytes();
-    let count = unsafe { libc::send(socket.descriptor, data.as_ptr() as *const libc::c_void, data.len(), 0) };
+    let count = unsafe {
+        libc::send(
+            socket.descriptor,
+            data.as_ptr() as *const libc::c_void,
+            data.len(),
+            0,
+        )
+    };
     if count < 0 {
         return Err(fail_errno("networkingSend", line, column));
     }
@@ -399,8 +416,7 @@ fn close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
 }
 
 fn shutdown(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
-    const USAGE: &str =
-        "networkingShutdown(handle, how) expects read, write, or both";
+    const USAGE: &str = "networkingShutdown(handle, how) expects read, write, or both";
     if args.len() != 2 || as_str(&args[1]).is_none() {
         return Err(fail(USAGE, line, column));
     }
@@ -419,9 +435,13 @@ fn shutdown(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic>
 }
 
 fn blocking(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
-    const USAGE: &str =
-        "networkingBlocking(handle, enabled) expects a socket handle and boolean";
-    if args.len() != 2 || matches!(args[1], Value::None | Value::Str(_) | Value::Char(_) | Value::List(_) | Value::Tuple(_)) {
+    const USAGE: &str = "networkingBlocking(handle, enabled) expects a socket handle and boolean";
+    if args.len() != 2
+        || matches!(
+            args[1],
+            Value::None | Value::Str(_) | Value::Char(_) | Value::List(_) | Value::Tuple(_)
+        )
+    {
         return Err(fail(USAGE, line, column));
     }
     let enabled = as_bool(&args[1]);
@@ -445,7 +465,10 @@ fn blocking(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic>
 fn option(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
     const USAGE: &str =
         "networkingOption(handle, name, value) expects a socket handle, name, and integer";
-    if args.len() != 3 || as_str(&args[1]).is_none() || matches!(args[2], Value::None | Value::Str(_) | Value::Char(_)) {
+    if args.len() != 3
+        || as_str(&args[1]).is_none()
+        || matches!(args[2], Value::None | Value::Str(_) | Value::Char(_))
+    {
         return Err(fail(USAGE, line, column));
     }
     let name = as_str(&args[1]).unwrap();
@@ -502,7 +525,8 @@ fn resolve(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> 
     let mut hints: libc::addrinfo = unsafe { std::mem::zeroed() };
     hints.ai_socktype = libc::SOCK_STREAM;
     let mut results: *mut libc::addrinfo = std::ptr::null_mut();
-    let status = unsafe { libc::getaddrinfo(host.as_ptr(), service.as_ptr(), &hints, &mut results) };
+    let status =
+        unsafe { libc::getaddrinfo(host.as_ptr(), service.as_ptr(), &hints, &mut results) };
     if status != 0 {
         let text = unsafe { CStr::from_ptr(libc::gai_strerror(status)) }
             .to_string_lossy()
@@ -520,9 +544,11 @@ fn resolve(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> 
             let address = (*entry).ai_addr;
             let family = (*address).sa_family as libc::c_int;
             let source = if family == libc::AF_INET {
-                &(*(address as *const libc::sockaddr_in)).sin_addr as *const _ as *const libc::c_void
+                &(*(address as *const libc::sockaddr_in)).sin_addr as *const _
+                    as *const libc::c_void
             } else {
-                &(*(address as *const libc::sockaddr_in6)).sin6_addr as *const _ as *const libc::c_void
+                &(*(address as *const libc::sockaddr_in6)).sin6_addr as *const _
+                    as *const libc::c_void
             };
             let mut text = [0u8; INET6_ADDRSTRLEN];
             let converted = inet_ntop(
@@ -532,7 +558,10 @@ fn resolve(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> 
                 text.len() as libc::socklen_t,
             );
             if !converted.is_null() {
-                let length = text.iter().position(|byte| *byte == 0).unwrap_or(text.len());
+                let length = text
+                    .iter()
+                    .position(|byte| *byte == 0)
+                    .unwrap_or(text.len());
                 addresses.push(String::from_utf8_lossy(&text[..length]).into_owned());
             }
             entry = (*entry).ai_next;
@@ -582,7 +611,10 @@ fn address(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> 
             text.as_mut_ptr() as *mut libc::c_char,
             text.len() as libc::socklen_t,
         );
-        let length = text.iter().position(|byte| *byte == 0).unwrap_or(text.len());
+        let length = text
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(text.len());
         let host = String::from_utf8_lossy(&text[..length]);
         let port = u16::from_be(ipv4.sin_port);
         Ok(Value::Str(format!("[\"{host}\",{port}]")))
@@ -590,7 +622,12 @@ fn address(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> 
 }
 
 /// Dispatch a managed-networking builtin, returning `None` for other names.
-pub fn call(name: &str, args: &[Value], line: i32, column: i32) -> Result<Option<Value>, Diagnostic> {
+pub fn call(
+    name: &str,
+    args: &[Value],
+    line: i32,
+    column: i32,
+) -> Result<Option<Value>, Diagnostic> {
     let value = match name {
         "networkingOpen" => open(args, line, column)?,
         "networkingBind" => bind_or_connect(args, false, line, column)?,

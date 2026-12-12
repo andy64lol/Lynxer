@@ -20,12 +20,12 @@ pub mod native_module;
 // The managed networking built-ins are POSIX sockets. The C++ reference marks
 // them unsupported on non-POSIX hosts, so the port exposes a matching stub
 // there instead of failing to compile.
+pub mod native;
 #[cfg(unix)]
 pub mod network;
 #[cfg(not(unix))]
 #[path = "network_windows.rs"]
 pub mod network;
-pub mod native;
 pub mod ops;
 pub mod optimizer;
 pub mod parser;
@@ -39,12 +39,19 @@ pub mod value;
 
 use lynxer_lexer::Lexer;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
-use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
 
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
-pub fn was_interrupted() -> bool { INTERRUPTED.load(Ordering::SeqCst) }
-pub fn clear_interrupted() { INTERRUPTED.store(false, Ordering::SeqCst); }
+pub fn was_interrupted() -> bool {
+    INTERRUPTED.load(Ordering::SeqCst)
+}
+pub fn clear_interrupted() {
+    INTERRUPTED.store(false, Ordering::SeqCst);
+}
 
 #[cfg(unix)]
 extern "C" fn handle_sigint(_: libc::c_int) {
@@ -62,7 +69,7 @@ pub fn install_interrupt_handler() {
         // interpreter regains control and can turn it into an InterruptError.
         // Without this, Ctrl-C is ignored while the program waits for stdin.
         action.sa_flags = 0;
-        libc::sigaction(libc::SIGINT, &mut action, std::ptr::null_mut());
+        libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut());
     }
 }
 
@@ -77,8 +84,7 @@ pub struct ParseReport {
 /// accepted on the command line (`--no-opt` / `-no-opt`) exactly like the C++
 /// CLI's run-time switch; the Rust pass is not wired into execution yet, so the
 /// value only gates the diagnostic report.
-static OPTIMIZER_ENABLED: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(true);
+static OPTIMIZER_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 /// Report whether the optimizer pass is enabled for this run.
 pub fn optimizer_enabled() -> bool {
@@ -106,8 +112,15 @@ pub fn report_optimization() {
     if std::env::var("LYNXER_OPT_REPORT").is_err() {
         return;
     }
-    let stats = LAST_OPT_STATS.lock().ok().and_then(|s| s.clone()).unwrap_or_default();
-    eprintln!("optimizer: constant folds={}, short-circuits={}, dead branches={}", stats.constant_folds, stats.short_circuits, stats.dead_branches);
+    let stats = LAST_OPT_STATS
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .unwrap_or_default();
+    eprintln!(
+        "optimizer: constant folds={}, short-circuits={}, dead branches={}",
+        stats.constant_folds, stats.short_circuits, stats.dead_branches
+    );
     eprintln!("optimizer: rust slice v{}", optimizer_version());
 }
 
@@ -234,7 +247,9 @@ fn maybe_optimized(program: &ast::Program) -> ast::Program {
     } else {
         optimizer::Stats::default()
     };
-    if let Ok(mut slot) = LAST_OPT_STATS.lock() { *slot = Some(stats); }
+    if let Ok(mut slot) = LAST_OPT_STATS.lock() {
+        *slot = Some(stats);
+    }
     optimized
 }
 
@@ -273,7 +288,8 @@ pub fn execute_program_debug_with_source(
     source: &str,
 ) -> Result<(), Diagnostic> {
     let program = maybe_optimized(program);
-    let mut interpreter = interp::Interpreter::new(&program).with_source_directory(source_directory);
+    let mut interpreter =
+        interp::Interpreter::new(&program).with_source_directory(source_directory);
     interpreter.enable_debug(breakpoints);
     interpreter.set_debug_source(source);
     interpreter.run()
@@ -333,12 +349,13 @@ thread_local! {
     static EMBED_CSTRING: std::cell::RefCell<CString> =
         std::cell::RefCell::new(CString::new("").expect("static embed cstring"));
     static EMBED_BYTES: std::cell::RefCell<Vec<u8>> =
-        std::cell::RefCell::new(Vec::new());
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 fn set_embed_error(message: impl Into<String>) {
     let text = message.into();
-    let text = CString::new(text).unwrap_or_else(|_| CString::new("invalid embedding error").unwrap());
+    let text =
+        CString::new(text).unwrap_or_else(|_| CString::new("invalid embedding error").unwrap());
     EMBED_LAST_ERROR.with(|slot| *slot.borrow_mut() = text);
 }
 
@@ -407,9 +424,18 @@ fn read_archive_full(data: &[u8]) -> Option<EmbeddedArchive> {
         let source = read_blob(data, &mut position)?;
         let library = read_blob_bytes(data, &mut position)?;
         let asset = read_blob_bytes(data, &mut position)?;
-        modules.push(EmbeddedModule { name, source, library, asset });
+        modules.push(EmbeddedModule {
+            name,
+            source,
+            library,
+            asset,
+        });
     }
-    (position == data.len()).then_some(EmbeddedArchive { main_path, main_source, modules })
+    (position == data.len()).then_some(EmbeddedArchive {
+        main_path,
+        main_source,
+        modules,
+    })
 }
 
 #[allow(dead_code)]
@@ -443,12 +469,11 @@ fn materialize_archive(archive: &EmbeddedArchive) -> Result<Option<std::path::Pa
             .duration_since(std::time::UNIX_EPOCH)
             .map(|value| value.as_nanos())
             .unwrap_or(0);
-        let path = std::env::temp_dir().join(format!(
-            "lynxer-bundle-{}-{nanos}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&path)
-            .map_err(|error| format!("cannot create a temporary directory for bundled files: {error}"))?;
+        let path =
+            std::env::temp_dir().join(format!("lynxer-bundle-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(&path).map_err(|error| {
+            format!("cannot create a temporary directory for bundled files: {error}")
+        })?;
         directory = Some(path);
     }
 
@@ -503,10 +528,7 @@ fn materialize_archive(archive: &EmbeddedArchive) -> Result<Option<std::path::Pa
 
 #[no_mangle]
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
-pub extern "C" fn lynxer_embed_init(
-    archive: *const u8,
-    length: i64,
-) -> *mut LynxerEmbedContext {
+pub extern "C" fn lynxer_embed_init(archive: *const u8, length: i64) -> *mut LynxerEmbedContext {
     clear_embed_error();
     let _guard = match EMBED_LOCK.lock() {
         Ok(guard) => guard,
@@ -562,8 +584,7 @@ pub extern "C" fn lynxer_embed_init(
         .unwrap_or_else(|| std::path::Path::new("."));
     let program_ptr = Box::into_raw(program);
     let program_ref = unsafe { &mut *program_ptr };
-    let interpreter = interp::Interpreter::new(program_ref)
-        .with_source_directory(source_directory);
+    let interpreter = interp::Interpreter::new(program_ref).with_source_directory(source_directory);
     let mut interpreter = unsafe {
         Box::new(std::mem::transmute::<
             interp::Interpreter<'_>,
@@ -606,28 +627,23 @@ fn decode_embed_argument(
             if argument.s.is_null() {
                 return Ok(value::Value::Str(String::new()));
             }
-            let text = unsafe { CStr::from_ptr(argument.s) }.to_string_lossy().into_owned();
+            let text = unsafe { CStr::from_ptr(argument.s) }
+                .to_string_lossy()
+                .into_owned();
             Ok(value::Value::Str(text))
         }
         ast::ExportType::Bytes => {
             if argument.tag != LYNXER_FFI_ARG_BYTES {
                 return Err("expected a bytes argument".to_string());
             }
-            if argument.data_length < 0
-                || (argument.data.is_null() && argument.data_length != 0)
-            {
+            if argument.data_length < 0 || (argument.data.is_null() && argument.data_length != 0) {
                 return Err("invalid bytes argument".to_string());
             }
             let bytes = if argument.data_length == 0 {
                 Vec::new()
             } else {
-                unsafe {
-                    std::slice::from_raw_parts(
-                        argument.data,
-                        argument.data_length as usize,
-                    )
-                }
-                .to_vec()
+                unsafe { std::slice::from_raw_parts(argument.data, argument.data_length as usize) }
+                    .to_vec()
             };
             Ok(value::Value::Bytes(std::rc::Rc::new(bytes)))
         }
@@ -678,7 +694,11 @@ fn encode_embed_result(
             EMBED_BYTES.with(|slot| *slot.borrow_mut() = bytes.as_ref().clone());
             EMBED_BYTES.with(|slot| {
                 let bytes = slot.borrow();
-                out.data = if bytes.is_empty() { std::ptr::null() } else { bytes.as_ptr() };
+                out.data = if bytes.is_empty() {
+                    std::ptr::null()
+                } else {
+                    bytes.as_ptr()
+                };
                 out.data_length = bytes.len() as i64;
             });
             out.tag = LYNXER_FFI_BYTES;
@@ -717,7 +737,9 @@ pub extern "C" fn lynxer_embed_call(
             return 1;
         }
     };
-    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned();
+    let name = unsafe { CStr::from_ptr(name) }
+        .to_string_lossy()
+        .into_owned();
     let context = unsafe { &mut *context };
     let program = unsafe { &*context.program };
     let Some(signature) = program.exports.get(&name).cloned() else {
@@ -839,7 +861,10 @@ pub fn execute_source_captured_with_input(source: &str, input: &str) -> Captured
 }
 
 #[cfg(unix)]
-pub fn execute_source_captured_from(source: &str, source_directory: &std::path::Path) -> CapturedOutput {
+pub fn execute_source_captured_from(
+    source: &str,
+    source_directory: &std::path::Path,
+) -> CapturedOutput {
     execute_source_captured_from_with_input(source, source_directory, "")
 }
 
@@ -867,10 +892,25 @@ pub fn execute_source_captured_from_with_input(
         result: Err(Diagnostic::new(format!("capture failed: {e}"), 0, 0)),
     };
 
-    let out_file = match std::fs::File::create(&out_path) { Ok(f) => f, Err(e) => return fail(e) };
-    let err_file = match std::fs::File::create(&err_path) { Ok(f) => f, Err(e) => return fail(e) };
-    let input_file = match std::fs::File::create(&in_path) { Ok(mut f) => { let _ = std::io::Write::write_all(&mut f, input.as_bytes()); f }, Err(e) => return fail(e) };
-    let in_open = match std::fs::File::open(&in_path) { Ok(f) => f, Err(e) => return fail(e) };
+    let out_file = match std::fs::File::create(&out_path) {
+        Ok(f) => f,
+        Err(e) => return fail(e),
+    };
+    let err_file = match std::fs::File::create(&err_path) {
+        Ok(f) => f,
+        Err(e) => return fail(e),
+    };
+    let input_file = match std::fs::File::create(&in_path) {
+        Ok(mut f) => {
+            let _ = std::io::Write::write_all(&mut f, input.as_bytes());
+            f
+        }
+        Err(e) => return fail(e),
+    };
+    let in_open = match std::fs::File::open(&in_path) {
+        Ok(f) => f,
+        Err(e) => return fail(e),
+    };
 
     let result = unsafe {
         let saved_out = libc::dup(libc::STDOUT_FILENO);
@@ -880,14 +920,15 @@ pub fn execute_source_captured_from_with_input(
         libc::dup2(err_file.as_raw_fd(), libc::STDERR_FILENO);
         libc::dup2(in_open.as_raw_fd(), libc::STDIN_FILENO);
 
-        let (warnings, res) = match parse_source_from(source, &source_directory.join("<captured>.lynx")) {
-            Ok(report) => {
-                let warnings = report.warnings.clone();
-                let res = execute_program_from(&report.program, source_directory);
-                (warnings, res)
-            }
-            Err(err) => (Vec::new(), Err(err)),
-        };
+        let (warnings, res) =
+            match parse_source_from(source, &source_directory.join("<captured>.lynx")) {
+                Ok(report) => {
+                    let warnings = report.warnings.clone();
+                    let res = execute_program_from(&report.program, source_directory);
+                    (warnings, res)
+                }
+                Err(err) => (Vec::new(), Err(err)),
+            };
 
         use std::io::Write;
         let _ = std::io::stdout().flush();
@@ -908,12 +949,21 @@ pub fn execute_source_captured_from_with_input(
 
     let mut out_buf = String::new();
     let mut err_buf = String::new();
-    if let Ok(mut f) = std::fs::File::open(&out_path) { let _ = f.read_to_string(&mut out_buf); }
-    if let Ok(mut f) = std::fs::File::open(&err_path) { let _ = f.read_to_string(&mut err_buf); }
+    if let Ok(mut f) = std::fs::File::open(&out_path) {
+        let _ = f.read_to_string(&mut out_buf);
+    }
+    if let Ok(mut f) = std::fs::File::open(&err_path) {
+        let _ = f.read_to_string(&mut err_buf);
+    }
     let _ = std::fs::remove_file(&out_path);
     let _ = std::fs::remove_file(&err_path);
     let _ = std::fs::remove_file(&in_path);
-    CapturedOutput { stdout: out_buf, stderr: err_buf, warnings: result.0, result: result.1 }
+    CapturedOutput {
+        stdout: out_buf,
+        stderr: err_buf,
+        warnings: result.0,
+        result: result.1,
+    }
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use crate::value::{value_to_string, SentinelValue, Value};
 thread_local! {
     /// Paths materialized for `--include` assets. Empty until `--compile` /
     /// embedding wires `set_bundled_assets`.
-    static BUNDLED_ASSETS: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
+    static BUNDLED_ASSETS: RefCell<BTreeMap<String, String>> = const { RefCell::new(BTreeMap::new()) };
 }
 
 /// Replace the bundled-asset table used by `bundledFile` / `bundledFiles`.
@@ -24,12 +24,7 @@ pub fn set_bundled_assets(assets: BTreeMap<String, String>) {
 }
 
 fn bundled_asset_path(name: &str) -> String {
-    BUNDLED_ASSETS.with(|slot| {
-        slot.borrow()
-            .get(name)
-            .cloned()
-            .unwrap_or_default()
-    })
+    BUNDLED_ASSETS.with(|slot| slot.borrow().get(name).cloned().unwrap_or_default())
 }
 
 fn bundled_asset_names() -> Vec<String> {
@@ -365,10 +360,7 @@ pub fn call(
         "bundledFiles" => {
             arity(args, 0, "bundledFiles() takes no arguments", line, column)?;
             Value::List(Rc::new(
-                bundled_asset_names()
-                    .into_iter()
-                    .map(Value::Str)
-                    .collect(),
+                bundled_asset_names().into_iter().map(Value::Str).collect(),
             ))
         }
         "returnType" => {
@@ -766,14 +758,34 @@ pub fn call(
             let Some(text) = as_str(&args[0]) else {
                 return Err(fail("upper() expects a string", line, column));
             };
-            Value::Str(text.chars().map(|c| if c.is_ascii() { c.to_ascii_uppercase() } else { c }).collect())
+            Value::Str(
+                text.chars()
+                    .map(|c| {
+                        if c.is_ascii() {
+                            c.to_ascii_uppercase()
+                        } else {
+                            c
+                        }
+                    })
+                    .collect(),
+            )
         }
         "lower" => {
             arity(args, 1, "lower() takes exactly 1 argument", line, column)?;
             let Some(text) = as_str(&args[0]) else {
                 return Err(fail("lower() expects a string", line, column));
             };
-            Value::Str(text.chars().map(|c| if c.is_ascii() { c.to_ascii_lowercase() } else { c }).collect())
+            Value::Str(
+                text.chars()
+                    .map(|c| {
+                        if c.is_ascii() {
+                            c.to_ascii_lowercase()
+                        } else {
+                            c
+                        }
+                    })
+                    .collect(),
+            )
         }
         "replace" => {
             arity(args, 3, "replace() takes exactly 3 arguments", line, column)?;

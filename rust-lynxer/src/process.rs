@@ -119,7 +119,10 @@ fn spawn(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
 
     let mut command = Command::new(as_str(&args[0]).unwrap());
     command.args(&arguments);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     if args.len() == 3 {
         let Some(overrides) = as_list(&args[2]) else {
             return Err(fail(
@@ -175,7 +178,10 @@ fn spawn(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
         status: None,
     };
     let handle = next_handle();
-    processes().lock().expect("process registry").insert(handle, process);
+    processes()
+        .lock()
+        .expect("process registry")
+        .insert(handle, process);
     Ok(Value::Int(handle))
 }
 
@@ -248,7 +254,9 @@ fn write_process(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
             ));
         };
         let data = as_str(&args[1]).unwrap().as_bytes();
-        input.write_all(data).map_err(|error| errno_message("processWrite", &error, line, column))?;
+        input
+            .write_all(data)
+            .map_err(|error| errno_message("processWrite", &error, line, column))?;
         Ok(Value::Int(data.len() as i64))
     })
 }
@@ -307,8 +315,7 @@ fn read_process(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
 }
 
 fn wait_process(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
-    const USAGE: &str =
-        "processWait(handle, timeoutSeconds) expects a non-negative timeout";
+    const USAGE: &str = "processWait(handle, timeoutSeconds) expects a non-negative timeout";
     if args.len() != 2 {
         return Err(fail(USAGE, line, column));
     }
@@ -405,7 +412,12 @@ fn close_process(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
 }
 
 /// Dispatch a managed-process builtin, returning `None` for other names.
-pub fn call(name: &str, args: &[Value], line: i32, column: i32) -> Result<Option<Value>, Diagnostic> {
+pub fn call(
+    name: &str,
+    args: &[Value],
+    line: i32,
+    column: i32,
+) -> Result<Option<Value>, Diagnostic> {
     let value = match name {
         "processSpawn" => spawn(args, line, column)?,
         "processWrite" => write_process(args, line, column)?,

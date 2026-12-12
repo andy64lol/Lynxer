@@ -267,9 +267,10 @@ pub fn task_outcome(handle: i64) -> Option<(String, Option<Value>)> {
 /// Clone a task's callable plus arguments without releasing its handle.
 pub fn task_parts(handle: i64) -> Option<(Value, Vec<Value>, TaskKind)> {
     TASKS.with(|tasks| {
-        tasks.borrow().get(&handle).map(|task| {
-            (task.function.clone(), task.arguments.clone(), task.kind)
-        })
+        tasks
+            .borrow()
+            .get(&handle)
+            .map(|task| (task.function.clone(), task.arguments.clone(), task.kind))
     })
 }
 
@@ -292,7 +293,12 @@ pub fn finish_task(handle: i64, result: Option<Value>, error: Option<String>) {
 }
 
 #[cfg(unix)]
-fn resource_fd(value: &Value, operation: &str, line: i32, column: i32) -> Result<libc::c_int, Diagnostic> {
+fn resource_fd(
+    value: &Value,
+    operation: &str,
+    line: i32,
+    column: i32,
+) -> Result<libc::c_int, Diagnostic> {
     if let Some(fd) = crate::filesystem::resource_fd(value) {
         return Ok(fd);
     }
@@ -307,7 +313,12 @@ fn resource_fd(value: &Value, operation: &str, line: i32, column: i32) -> Result
 }
 
 #[cfg(unix)]
-fn events_mask(value: &Value, operation: &str, line: i32, column: i32) -> Result<(libc::c_short, String), Diagnostic> {
+fn events_mask(
+    value: &Value,
+    operation: &str,
+    line: i32,
+    column: i32,
+) -> Result<(libc::c_short, String), Diagnostic> {
     let Some(text) = as_str(value) else {
         return Err(fail(
             format!("{operation}() events must be read, write, or readwrite"),
@@ -375,7 +386,11 @@ pub fn wait_values(
     column: i32,
 ) -> Result<Value, Diagnostic> {
     if maximum <= 0 {
-        return Err(fail("asyncPollWait max_events must be positive", line, column));
+        return Err(fail(
+            "asyncPollWait max_events must be positive",
+            line,
+            column,
+        ));
     }
     let mut wait_ms = if timeout_ms < 0 {
         -1i32
@@ -390,19 +405,27 @@ pub fn wait_values(
         let registrations: Vec<(libc::c_int, Registration)> = poll
             .registrations
             .iter()
-            .map(|(fd, registration)| (*fd, Registration {
-                fd: registration.fd,
-                mask: registration.mask,
-                events: registration.events.clone(),
-                token: registration.token.clone(),
-            }))
+            .map(|(fd, registration)| {
+                (
+                    *fd,
+                    Registration {
+                        fd: registration.fd,
+                        mask: registration.mask,
+                        events: registration.events.clone(),
+                        token: registration.token.clone(),
+                    },
+                )
+            })
             .collect();
         let wakeup_fds: Vec<(libc::c_int, String)> = poll
             .wakeups
             .iter()
             .filter_map(|wakeup| {
                 WAKEUPS.with(|wakeups| {
-                    wakeups.borrow().get(wakeup).map(|entry| (entry.read, entry.token.clone()))
+                    wakeups
+                        .borrow()
+                        .get(wakeup)
+                        .map(|entry| (entry.read, entry.token.clone()))
                 })
             })
             .collect();
@@ -416,7 +439,12 @@ pub fn wait_values(
         if entry.deadline <= now {
             wait_ms = 0;
         } else {
-            let remaining = entry.deadline.duration_since(now).as_millis().min(i32::MAX as u128) as i32 + 1;
+            let remaining = entry
+                .deadline
+                .duration_since(now)
+                .as_millis()
+                .min(i32::MAX as u128) as i32
+                + 1;
             wait_ms = if wait_ms < 0 {
                 remaining
             } else {
@@ -441,7 +469,13 @@ pub fn wait_values(
         });
     }
     if !descriptors.is_empty() {
-        let status = unsafe { libc::poll(descriptors.as_mut_ptr(), descriptors.len() as libc::nfds_t, wait_ms) };
+        let status = unsafe {
+            libc::poll(
+                descriptors.as_mut_ptr(),
+                descriptors.len() as libc::nfds_t,
+                wait_ms,
+            )
+        };
         if status < 0 {
             let error = std::io::Error::last_os_error();
             if error.raw_os_error() != Some(libc::EINTR) {
@@ -473,7 +507,11 @@ pub fn wait_values(
             let (_, token) = &wakeup_fds[index - wakeup_start];
             let mut buffer = [0u8; 64];
             unsafe {
-                let _ = libc::read(descriptor.fd, buffer.as_mut_ptr() as *mut libc::c_void, buffer.len());
+                let _ = libc::read(
+                    descriptor.fd,
+                    buffer.as_mut_ptr() as *mut libc::c_void,
+                    buffer.len(),
+                );
             }
             events.push(json_event("wakeup", token, -1, ""));
             continue;
@@ -486,7 +524,12 @@ pub fn wait_values(
         if descriptor.revents & libc::POLLOUT != 0 {
             ready.push("write");
         }
-        events.push(json_event("io", &registration.token, registration.fd, &ready.join("|")));
+        events.push(json_event(
+            "io",
+            &registration.token,
+            registration.fd,
+            &ready.join("|"),
+        ));
     }
     let after = Instant::now();
     for timer in timer_handles {
@@ -508,7 +551,9 @@ pub fn wait_values(
         let _ = &entry;
         TIMERS.with(|timers| timers.borrow_mut().insert(timer, entry.clone()));
     }
-    Ok(Value::List(Rc::new(events.into_iter().map(Value::Str).collect())))
+    Ok(Value::List(Rc::new(
+        events.into_iter().map(Value::Str).collect(),
+    )))
 }
 
 #[cfg(unix)]
@@ -532,8 +577,7 @@ fn poll_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
 
 #[cfg(unix)]
 fn poll_register(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
-    const USAGE: &str =
-        "asyncPollRegister(poll, resource, events, token) expects four arguments";
+    const USAGE: &str = "asyncPollRegister(poll, resource, events, token) expects four arguments";
     if args.len() != 4 || as_str(&args[3]).is_none() {
         return Err(fail(USAGE, line, column));
     }
@@ -565,8 +609,7 @@ fn poll_register(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
 
 #[cfg(unix)]
 fn poll_modify(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
-    const USAGE: &str =
-        "asyncPollModify(poll, resource, events, token) expects four arguments";
+    const USAGE: &str = "asyncPollModify(poll, resource, events, token) expects four arguments";
     if args.len() != 4 || as_str(&args[3]).is_none() {
         return Err(fail(USAGE, line, column));
     }
@@ -577,7 +620,11 @@ fn poll_modify(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
         let mut polls = polls.borrow_mut();
         let poll = polls.get_mut(&handle).expect("validated poll handle");
         let Some(registration) = poll.registrations.get_mut(&fd) else {
-            return Err(fail("asyncPollModify() resource is not registered", line, column));
+            return Err(fail(
+                "asyncPollModify() resource is not registered",
+                line,
+                column,
+            ));
         };
         *registration = Registration {
             fd,
@@ -604,7 +651,11 @@ fn poll_remove(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnost
         let mut polls = polls.borrow_mut();
         let poll = polls.get_mut(&handle).expect("validated poll handle");
         if poll.registrations.remove(&fd).is_none() {
-            return Err(fail("asyncPollRemove() resource is not registered", line, column));
+            return Err(fail(
+                "asyncPollRemove() resource is not registered",
+                line,
+                column,
+            ));
         }
         Ok(Value::Int(0))
     })
@@ -621,12 +672,19 @@ fn poll_wait(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic
     }
     let handle = require_poll(&args[0], "asyncPollWait", line, column)?;
     let timeout = if args.len() > 1 {
-        as_int(&args[1]).ok_or_else(|| fail("asyncPollWait() timeout must be an integer", line, column))?
+        as_int(&args[1])
+            .ok_or_else(|| fail("asyncPollWait() timeout must be an integer", line, column))?
     } else {
         -1
     };
     let maximum = if args.len() > 2 {
-        as_int(&args[2]).ok_or_else(|| fail("asyncPollWait() max_events must be an integer", line, column))?
+        as_int(&args[2]).ok_or_else(|| {
+            fail(
+                "asyncPollWait() max_events must be an integer",
+                line,
+                column,
+            )
+        })?
     } else {
         64
     };
@@ -692,7 +750,14 @@ fn timer_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
             },
         )
     });
-    POLLS.with(|polls| polls.borrow_mut().get_mut(&handle).unwrap().timers.push(timer_handle));
+    POLLS.with(|polls| {
+        polls
+            .borrow_mut()
+            .get_mut(&handle)
+            .unwrap()
+            .timers
+            .push(timer_handle)
+    });
     Ok(Value::Int(timer_handle))
 }
 
@@ -746,7 +811,10 @@ fn wakeup_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
         return Err(fail(
             format!(
                 "asyncWakeupCreate() failed: [{code}] {}",
-                error.to_string().strip_suffix(&format!(" (os error {code})")).unwrap_or("")
+                error
+                    .to_string()
+                    .strip_suffix(&format!(" (os error {code})"))
+                    .unwrap_or("")
             ),
             line,
             column,
@@ -764,7 +832,14 @@ fn wakeup_create(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
             },
         )
     });
-    POLLS.with(|polls| polls.borrow_mut().get_mut(&handle).unwrap().wakeups.push(wakeup_handle));
+    POLLS.with(|polls| {
+        polls
+            .borrow_mut()
+            .get_mut(&handle)
+            .unwrap()
+            .wakeups
+            .push(wakeup_handle)
+    });
     Ok(Value::Int(wakeup_handle))
 }
 
@@ -784,12 +859,7 @@ fn wakeup_signal(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
             column,
         ));
     };
-    let write_fd = WAKEUPS.with(|wakeups| {
-        wakeups
-            .borrow()
-            .get(&handle)
-            .map(|entry| entry.write)
-    });
+    let write_fd = WAKEUPS.with(|wakeups| wakeups.borrow().get(&handle).map(|entry| entry.write));
     let Some(write_fd) = write_fd else {
         return Err(fail(
             "asyncWakeupSignal() received an unknown wakeup handle",
@@ -805,7 +875,10 @@ fn wakeup_signal(args: &[Value], line: i32, column: i32) -> Result<Value, Diagno
             return Err(fail(
                 format!(
                     "asyncWakeupSignal() failed: [{code}] {}",
-                    error.to_string().strip_suffix(&format!(" (os error {code})")).unwrap_or("")
+                    error
+                        .to_string()
+                        .strip_suffix(&format!(" (os error {code})"))
+                        .unwrap_or("")
                 ),
                 line,
                 column,
@@ -852,7 +925,12 @@ fn wakeup_close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
 }
 
 /// Dispatch non-callback task builtins, returning `None` for other names.
-pub fn call(name: &str, args: &[Value], line: i32, column: i32) -> Result<Option<Value>, Diagnostic> {
+pub fn call(
+    name: &str,
+    args: &[Value],
+    line: i32,
+    column: i32,
+) -> Result<Option<Value>, Diagnostic> {
     // The async polling primitives are built on `poll(2)` and pipes. The C++
     // reference lists them as unsupported on non-POSIX hosts; keep that
     // behaviour instead of silently returning a different result.

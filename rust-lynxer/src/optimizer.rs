@@ -17,15 +17,23 @@ pub fn optimize_program(program: &mut Program) -> Stats {
         optimize_statements(&mut function.statements, &mut stats);
     }
     for class in program.classes.values_mut() {
-        for method in &mut class.methods { optimize_statements(&mut method.statements, &mut stats); }
+        for method in &mut class.methods {
+            optimize_statements(&mut method.statements, &mut stats);
+        }
         for field in &mut class.fields {
-            if let Some(init) = &mut field.initializer { fold_expr(init, &mut stats); }
+            if let Some(init) = &mut field.initializer {
+                fold_expr(init, &mut stats);
+            }
         }
     }
     for template in program.templates.values_mut() {
-        for method in &mut template.methods { optimize_statements(&mut method.statements, &mut stats); }
+        for method in &mut template.methods {
+            optimize_statements(&mut method.statements, &mut stats);
+        }
         for field in &mut template.fields {
-            if let Some(init) = &mut field.initializer { fold_expr(init, &mut stats); }
+            if let Some(init) = &mut field.initializer {
+                fold_expr(init, &mut stats);
+            }
         }
     }
     stats
@@ -36,7 +44,10 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
     for mut stmt in statements.drain(..) {
         optimize_stmt(&mut stmt, stats);
         match &mut stmt.kind {
-            StatementKind::If { branches, else_body } => {
+            StatementKind::If {
+                branches,
+                else_body,
+            } => {
                 let mut new_branches = Vec::new();
                 let mut always_taken: Option<Vec<Statement>> = None;
                 for (cond, body) in branches.drain(..) {
@@ -107,28 +118,102 @@ fn optimize_stmt(stmt: &mut Statement, stats: &mut Stats) {
         StatementKind::Expression(expr) => fold_expr(expr, stats),
         StatementKind::CallWithCodeblocks { call, codeblocks } => {
             fold_expr(call, stats);
-            for cb in codeblocks { optimize_statements(&mut cb.body, stats); }
+            for cb in codeblocks {
+                optimize_statements(&mut cb.body, stats);
+            }
         }
         StatementKind::CodeblockDeclare { body, .. } => optimize_statements(body, stats),
-        StatementKind::Exec { arguments, body, .. } => {
-            for a in arguments { fold_expr(a, stats); }
-            if let Some(body) = body { optimize_statements(body, stats); }
+        StatementKind::Exec {
+            arguments, body, ..
+        } => {
+            for a in arguments {
+                fold_expr(a, stats);
+            }
+            if let Some(body) = body {
+                optimize_statements(body, stats);
+            }
         }
-        StatementKind::If { branches, else_body } => {
-            for (cond, body) in branches { fold_expr(cond, stats); optimize_statements(body, stats); }
-            if let Some(body) = else_body { optimize_statements(body, stats); }
+        StatementKind::If {
+            branches,
+            else_body,
+        } => {
+            for (cond, body) in branches {
+                fold_expr(cond, stats);
+                optimize_statements(body, stats);
+            }
+            if let Some(body) = else_body {
+                optimize_statements(body, stats);
+            }
         }
-        StatementKind::While { condition, body } => { fold_expr(condition, stats); optimize_statements(body, stats); }
-        StatementKind::DoWhile { condition, body } => { if let Some(c)=condition { fold_expr(c, stats); } optimize_statements(body, stats); }
-        StatementKind::For { initializer, condition, update, body } => { optimize_stmt(initializer, stats); fold_expr(condition, stats); optimize_stmt(update, stats); optimize_statements(body, stats); }
-        StatementKind::RangeFor { start, end, step, body, .. } => { fold_expr(start, stats); fold_expr(end, stats); if let Some(s)=step { fold_expr(s, stats); } optimize_statements(body, stats); }
-        StatementKind::Iterate { count, body } => { fold_expr(count, stats); optimize_statements(body, stats); }
+        StatementKind::While { condition, body } => {
+            fold_expr(condition, stats);
+            optimize_statements(body, stats);
+        }
+        StatementKind::DoWhile { condition, body } => {
+            if let Some(c) = condition {
+                fold_expr(c, stats);
+            }
+            optimize_statements(body, stats);
+        }
+        StatementKind::For {
+            initializer,
+            condition,
+            update,
+            body,
+        } => {
+            optimize_stmt(initializer, stats);
+            fold_expr(condition, stats);
+            optimize_stmt(update, stats);
+            optimize_statements(body, stats);
+        }
+        StatementKind::RangeFor {
+            start,
+            end,
+            step,
+            body,
+            ..
+        } => {
+            fold_expr(start, stats);
+            fold_expr(end, stats);
+            if let Some(s) = step {
+                fold_expr(s, stats);
+            }
+            optimize_statements(body, stats);
+        }
+        StatementKind::Iterate { count, body } => {
+            fold_expr(count, stats);
+            optimize_statements(body, stats);
+        }
         StatementKind::Forever { body } => optimize_statements(body, stats),
-        StatementKind::Switch { value, cases } => { fold_expr(value, stats); for case in cases { if let Some(p)=&mut case.pattern { fold_expr(p, stats); } optimize_statements(&mut case.body, stats); } }
-        StatementKind::Try { body, catches, finally } => { optimize_statements(body, stats); for c in catches { optimize_statements(&mut c.body, stats); } if let Some(f)=finally { optimize_statements(f, stats); } }
+        StatementKind::Switch { value, cases } => {
+            fold_expr(value, stats);
+            for case in cases {
+                if let Some(p) = &mut case.pattern {
+                    fold_expr(p, stats);
+                }
+                optimize_statements(&mut case.body, stats);
+            }
+        }
+        StatementKind::Try {
+            body,
+            catches,
+            finally,
+        } => {
+            optimize_statements(body, stats);
+            for c in catches {
+                optimize_statements(&mut c.body, stats);
+            }
+            if let Some(f) = finally {
+                optimize_statements(f, stats);
+            }
+        }
         StatementKind::Import { .. } => {}
         StatementKind::NestedFunction(func) => optimize_statements(&mut func.statements, stats),
-        StatementKind::SuperConstructor { arguments, .. } => for a in arguments { fold_expr(a, stats); },
+        StatementKind::SuperConstructor { arguments, .. } => {
+            for a in arguments {
+                fold_expr(a, stats);
+            }
+        }
         StatementKind::Break | StatementKind::Continue => {}
         StatementKind::Return(Some(expr)) => fold_expr(expr, stats),
         StatementKind::Return(None) => {}
@@ -138,28 +223,58 @@ fn optimize_stmt(stmt: &mut Statement, stats: &mut Stats) {
 fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
     match expr {
         Expression::Unary { operand, .. } => fold_expr(operand, stats),
-        Expression::Binary { left, right, .. } => { fold_expr(left, stats); fold_expr(right, stats); }
+        Expression::Binary { left, right, .. } => {
+            fold_expr(left, stats);
+            fold_expr(right, stats);
+        }
         Expression::Await { expression, .. } => fold_expr(expression, stats),
         Expression::Coerce { expression, .. } => fold_expr(expression, stats),
-        Expression::Call { arguments, .. } => for a in arguments { fold_expr(a, stats); },
-        Expression::New { arguments, .. } | Expression::EnumVariant { arguments, .. } => for a in arguments { fold_expr(a, stats); },
-        Expression::List(items) | Expression::Tuple(items) => for i in items { fold_expr(i, stats); },
+        Expression::Call { arguments, .. } => {
+            for a in arguments {
+                fold_expr(a, stats);
+            }
+        }
+        Expression::New { arguments, .. } | Expression::EnumVariant { arguments, .. } => {
+            for a in arguments {
+                fold_expr(a, stats);
+            }
+        }
+        Expression::List(items) | Expression::Tuple(items) => {
+            for i in items {
+                fold_expr(i, stats);
+            }
+        }
         Expression::Dot { object, .. } => fold_expr(object, stats),
-        Expression::Vargroup(fields) => for f in fields { fold_expr(&mut f.value, stats); },
-        Expression::Interp { parts, .. } => for p in parts { if let crate::ast::InterpPart::Expression(e) = p { fold_expr(e, stats); } },
+        Expression::Vargroup(fields) => {
+            for f in fields {
+                fold_expr(&mut f.value, stats);
+            }
+        }
+        Expression::Interp { parts, .. } => {
+            for p in parts {
+                if let crate::ast::InterpPart::Expression(e) = p {
+                    fold_expr(e, stats);
+                }
+            }
+        }
         _ => {}
     }
     let replacement = match expr {
-        Expression::Unary { operation, operand, .. } => match (operation.as_str(), &**operand) {
+        Expression::Unary {
+            operation, operand, ..
+        } => match (operation.as_str(), &**operand) {
             // Negating i64::MIN overflows; leave it to the runtime to raise.
-            ("-", Expression::Int(n)) if *n != i64::MIN => {
-                Some(Expression::Int(n.wrapping_neg()))
-            }
+            ("-", Expression::Int(n)) if *n != i64::MIN => Some(Expression::Int(n.wrapping_neg())),
             ("-", Expression::Float(n)) => Some(Expression::Float(-*n)),
             ("not" | "!", Expression::Bool(b)) => Some(Expression::Bool(!*b)),
             _ => None,
         },
-        Expression::Binary { operation, left, right, .. } => fold_binary(operation, left, right),
+        Expression::Binary {
+            operation,
+            left,
+            right,
+            ..
+        } => fold_binary(operation, left, right),
         _ => None,
     };
     if let Some(new_expr) = replacement {
@@ -174,8 +289,20 @@ fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
 fn is_deprecated_binary(op: &str) -> bool {
     matches!(
         op,
-        "==" | "!=" | "not is" | "&&" | "||" | "!&&" | "!||" | "&" | "|" | "^" | "!&"
-            | "!|" | "!^" | "<<" | ">>"
+        "==" | "!="
+            | "not is"
+            | "&&"
+            | "||"
+            | "!&&"
+            | "!||"
+            | "&"
+            | "|"
+            | "^"
+            | "!&"
+            | "!|"
+            | "!^"
+            | "<<"
+            | ">>"
     )
 }
 
@@ -215,8 +342,8 @@ fn fold_binary(op: &str, left: &Expression, right: &Expression) -> Option<Expres
     // decides the result can be folded even when the right side is dynamic.
     if matches!(op, "and" | "or") {
         let left_value = literal_value(left)?;
-        let decides = (op == "and" && !left_value.is_truthy())
-            || (op == "or" && left_value.is_truthy());
+        let decides =
+            (op == "and" && !left_value.is_truthy()) || (op == "or" && left_value.is_truthy());
         if decides {
             return Some(Expression::Bool(op == "or"));
         }
@@ -228,10 +355,7 @@ fn fold_binary(op: &str, left: &Expression, right: &Expression) -> Option<Expres
 
     // Integer exponentiation can overflow (signed UB) or loop for a very long
     // time; leave it to the runtime, matching the C++ pass.
-    if op == "**"
-        && matches!(left, Expression::Int(_))
-        && matches!(right, Expression::Int(_))
-    {
+    if op == "**" && matches!(left, Expression::Int(_)) && matches!(right, Expression::Int(_)) {
         return None;
     }
 
@@ -316,11 +440,17 @@ mod tests {
         let statements = &program.functions["main"].statements;
         assert_eq!(statements.len(), 1, "if should be retained");
         match &statements[0].kind {
-            StatementKind::If { branches, else_body } => {
+            StatementKind::If {
+                branches,
+                else_body,
+            } => {
                 assert_eq!(branches.len(), 1);
                 assert!(matches!(branches[0].0, Expression::Variable { .. }));
                 let body = else_body.as_ref().expect("true branch should become else");
-                assert!(matches!(body[0].kind, StatementKind::Expression(Expression::Int(2))));
+                assert!(matches!(
+                    body[0].kind,
+                    StatementKind::Expression(Expression::Int(2))
+                ));
             }
             other => panic!("expected if, got {other:?}"),
         }
@@ -373,6 +503,9 @@ mod tests {
         optimize_program(&mut program);
         let statements = &program.functions["main"].statements;
         assert_eq!(statements.len(), 1);
-        assert!(matches!(statements[0].kind, StatementKind::Expression(Expression::Int(7))));
+        assert!(matches!(
+            statements[0].kind,
+            StatementKind::Expression(Expression::Int(7))
+        ));
     }
 }

@@ -2959,7 +2959,8 @@ fn check_export_compatibility(signature: &str, function: &Function) -> Result<()
 }
 
 pub fn parse_export_signature(signature: &str) -> Result<ExportSignature, String> {
-    let normalized = if signature.strip_prefix("cdecl:v2:")
+    let normalized = if signature
+        .strip_prefix("cdecl:v2:")
         .or_else(|| signature.strip_prefix("v2:"))
         .is_some()
     {
@@ -2984,10 +2985,9 @@ pub fn parse_export_signature(signature: &str) -> Result<ExportSignature, String
     let mut parameters = Vec::new();
     if !argument_text.trim().is_empty() {
         for argument in argument_text.split(',') {
-            parameters.push(
-                export_type(argument.trim())
-                    .ok_or_else(|| format!("unsupported C type '{}' as an argument", argument.trim()))?,
-            );
+            parameters.push(export_type(argument.trim()).ok_or_else(|| {
+                format!("unsupported C type '{}' as an argument", argument.trim())
+            })?);
         }
     }
     Ok(ExportSignature {

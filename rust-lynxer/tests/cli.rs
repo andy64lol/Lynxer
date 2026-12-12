@@ -1346,11 +1346,8 @@ fn format_rewrites_source_with_canonical_spacing() {
 #[test]
 fn format_oneline_collapses_the_file() {
     let path = tool_path("oneline");
-    std::fs::write(
-        &path,
-        "fn setup(){\n}\nfn main(){\n println(\"hi\");\n}\n",
-    )
-    .expect("write fixture");
+    std::fs::write(&path, "fn setup(){\n}\nfn main(){\n println(\"hi\");\n}\n")
+        .expect("write fixture");
     let output = run_flag("--format-oneline", &path);
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     let formatted = std::fs::read_to_string(&path).expect("read formatted");
@@ -1415,7 +1412,8 @@ fn validate_executeable_runs_the_self_check() {
 #[test]
 fn no_opt_is_accepted_and_reports_when_enabled() {
     let path = tool_path("opt");
-    std::fs::write(&path, "fn setup(){}\nfn main(){ println(\"hello\"); }\n").expect("write fixture");
+    std::fs::write(&path, "fn setup(){}\nfn main(){ println(\"hello\"); }\n")
+        .expect("write fixture");
 
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg("--no-opt")
@@ -1426,7 +1424,11 @@ fn no_opt_is_accepted_and_reports_when_enabled() {
         .output()
         .expect("run with --no-opt");
     assert!(output.status.success(), "stderr: {}", stderr(&output));
-    assert!(stdout(&output).contains("hello"), "stdout: {}", stdout(&output));
+    assert!(
+        stdout(&output).contains("hello"),
+        "stdout: {}",
+        stdout(&output)
+    );
 
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg(&path)
@@ -1492,15 +1494,19 @@ fn lsp_supports_rename_and_workspace_symbols() {
     let text = stdout(&output);
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert!(text.contains("\"renameProvider\":true"), "stdout: {text}");
-    assert!(text.contains("\"workspaceSymbolProvider\":true"), "stdout: {text}");
-    // References and rename should both cover the declaration and the call.
-    assert_eq!(text.matches("\"newText\":\"helper2\"").count(), 2, "stdout: {text}");
-    assert!(text.contains("\"name\":\"helper\""), "stdout: {text}");
-    // Hover should report the declared function signature, not just source text.
     assert!(
-        text.contains("fn helper(int x) -> int"),
+        text.contains("\"workspaceSymbolProvider\":true"),
         "stdout: {text}"
     );
+    // References and rename should both cover the declaration and the call.
+    assert_eq!(
+        text.matches("\"newText\":\"helper2\"").count(),
+        2,
+        "stdout: {text}"
+    );
+    assert!(text.contains("\"name\":\"helper\""), "stdout: {text}");
+    // Hover should report the declared function signature, not just source text.
+    assert!(text.contains("fn helper(int x) -> int"), "stdout: {text}");
 }
 
 #[test]
@@ -1537,6 +1543,9 @@ fn debugger_supports_frame_selection_and_detach() {
     assert!(output.status.success(), "stderr: {err}");
     assert!(err.contains("frame 0"), "stderr: {err}");
     assert!(err.contains("selected frame 0"), "stderr: {err}");
-    assert!(err.contains("debugger detached; program continues"), "stderr: {err}");
+    assert!(
+        err.contains("debugger detached; program continues"),
+        "stderr: {err}"
+    );
     assert!(stdout(&output).contains('2'), "stdout: {}", stdout(&output));
 }

@@ -259,8 +259,7 @@ pub fn format_source(source: &str, display: &str, oneline: bool) -> Result<Strin
     // to execution/lint, not to a mechanical rewrite.
     Parser::new(tokens.clone())
         .with_source_path(std::path::Path::new(display))
-        .parse_library()
-        .map_err(|error| error)?;
+        .parse_library()?;
 
     let mut writer = Writer::new(oneline);
     let mut previous: Option<&Token> = None;

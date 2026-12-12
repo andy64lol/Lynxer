@@ -121,7 +121,7 @@ pub struct Interpreter<'a> {
 thread_local! {
     static HOST_PROGRAM_ARGS: RefCell<CString> =
         RefCell::new(CString::new("[]").expect("static JSON"));
-    static PROGRAM_ARGS: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    static PROGRAM_ARGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
 pub fn set_program_args(args: Vec<String>) {
@@ -138,7 +138,9 @@ extern "C" fn host_invoke(
         return 1;
     }
     let interpreter = unsafe { &mut *(context as *mut Interpreter<'static>) };
-    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy().to_string();
+    let name = unsafe { CStr::from_ptr(name) }
+        .to_string_lossy()
+        .to_string();
     let arguments = if has_argument != 0 {
         vec![Value::Float(argument)]
     } else {
@@ -151,7 +153,10 @@ extern "C" fn host_invoke(
             interpreter.modules.insert(ns.clone(), module.clone());
         }
         (
-            std::mem::replace(&mut interpreter.frames, std::mem::take(&mut interpreter.program_frames)),
+            std::mem::replace(
+                &mut interpreter.frames,
+                std::mem::take(&mut interpreter.program_frames),
+            ),
             interpreter.current_module.take(),
             std::mem::take(&mut interpreter.current_module_functions),
             suspended,
@@ -182,7 +187,11 @@ extern "C" fn host_interrupted(_context: *mut c_void) -> c_int {
 extern "C" fn host_program_args(context: *mut c_void) -> *const c_char {
     let _ = context;
     let args: Vec<String> = PROGRAM_ARGS.with(|slot| slot.borrow().clone());
-    let args = if args.is_empty() { std::env::args().collect() } else { args };
+    let args = if args.is_empty() {
+        std::env::args().collect()
+    } else {
+        args
+    };
     let json = format!(
         "[{}]",
         args.iter()
@@ -561,10 +570,18 @@ impl<'a> Interpreter<'a> {
     }
 
     fn debug_pause(&mut self, line: i32, column: i32) {
-        if !self.debug_mode { return; }
+        if !self.debug_mode {
+            return;
+        }
         let at_break = line > 0 && self.debug_breakpoints.contains(&line);
-        let at_step = self.debug_step || self.debug_next_depth.map(|d| self.frames.len() <= d).unwrap_or(false);
-        if !at_break && !at_step { return; }
+        let at_step = self.debug_step
+            || self
+                .debug_next_depth
+                .map(|d| self.frames.len() <= d)
+                .unwrap_or(false);
+        if !at_break && !at_step {
+            return;
+        }
         self.debug_step = false;
         self.debug_next_depth = None;
         eprintln!("(debug) stopped at line {line}:{column}");
@@ -579,7 +596,10 @@ impl<'a> Interpreter<'a> {
             eprint!("(dbg) ");
             let _ = std::io::stderr().flush();
             let mut input = String::new();
-            if std::io::stdin().read_line(&mut input).is_err() { self.debug_mode = false; return; }
+            if std::io::stdin().read_line(&mut input).is_err() {
+                self.debug_mode = false;
+                return;
+            }
             let trimmed = input.trim();
             let parts: Vec<&str> = trimmed.split_whitespace().collect();
             // Newest frame is index 0, matching the C++ debugger's `frame n`.
@@ -589,37 +609,58 @@ impl<'a> Interpreter<'a> {
                 Some(self.frames.len() - 1 - self.debug_selected_frame.min(self.frames.len() - 1))
             };
             match parts.as_slice() {
-                ["c"] | ["continue"] => { return; }
-                ["s"] | ["step"] => { self.debug_step = true; return; }
-                ["n"] | ["next"] => { self.debug_next_depth = Some(self.frames.len()); return; }
-                ["out"] | ["finish"] => { let d = self.frames.len().saturating_sub(1); self.debug_next_depth = Some(d); return; }
+                ["c"] | ["continue"] => {
+                    return;
+                }
+                ["s"] | ["step"] => {
+                    self.debug_step = true;
+                    return;
+                }
+                ["n"] | ["next"] => {
+                    self.debug_next_depth = Some(self.frames.len());
+                    return;
+                }
+                ["out"] | ["finish"] => {
+                    let d = self.frames.len().saturating_sub(1);
+                    self.debug_next_depth = Some(d);
+                    return;
+                }
                 ["bt"] | ["backtrace"] | ["where"] => {
                     for (i, frame) in self.frames.iter().enumerate().rev() {
                         let depth = self.frames.len() - 1 - i;
-                        let mark = if depth == self.debug_selected_frame { ">" } else { " " };
+                        let mark = if depth == self.debug_selected_frame {
+                            ">"
+                        } else {
+                            " "
+                        };
                         eprintln!("{mark} frame {depth} ({} local(s))", frame.len());
                     }
                 }
-                ["frame", n] => {
-                    match n.parse::<usize>() {
-                        Ok(index) if index < self.frames.len() => {
-                            self.debug_selected_frame = index;
-                            eprintln!("selected frame {index}");
-                        }
-                        _ => {
-                            let max = self.frames.len().saturating_sub(1);
-                            eprintln!("frame index must be between 0 and {max}");
-                        }
+                ["frame", n] => match n.parse::<usize>() {
+                    Ok(index) if index < self.frames.len() => {
+                        self.debug_selected_frame = index;
+                        eprintln!("selected frame {index}");
                     }
-                }
+                    _ => {
+                        let max = self.frames.len().saturating_sub(1);
+                        eprintln!("frame index must be between 0 and {max}");
+                    }
+                },
                 ["locals"] | ["vars"] | ["info", "locals"] => {
                     if let Some(frame) = selected.and_then(|i| self.frames.get(i)) {
                         let mut names: Vec<_> = frame.keys().cloned().collect();
                         names.sort();
-                        if names.is_empty() { eprintln!("(no visible variables)"); }
+                        if names.is_empty() {
+                            eprintln!("(no visible variables)");
+                        }
                         for name in names {
                             if let Some(var) = frame.get(&name) {
-                                eprintln!("  {}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
+                                eprintln!(
+                                    "  {}: {} = {}",
+                                    name,
+                                    var.type_name,
+                                    crate::value::value_to_string(&var.value)
+                                );
                             }
                         }
                     }
@@ -640,21 +681,49 @@ impl<'a> Interpreter<'a> {
                     for index in (0..=start).rev() {
                         if let Some(frame) = self.frames.get(index) {
                             if let Some(var) = frame.get(*name) {
-                                eprintln!("{}: {} = {}", name, var.type_name, crate::value::value_to_string(&var.value));
+                                eprintln!(
+                                    "{}: {} = {}",
+                                    name,
+                                    var.type_name,
+                                    crate::value::value_to_string(&var.value)
+                                );
                                 found = true;
                                 break;
                             }
                         }
                     }
-                    if !found { eprintln!("no local named '{name}'"); }
+                    if !found {
+                        eprintln!("no local named '{name}'");
+                    }
                 }
-                ["break", _] => { if let Ok(n)=parts[1].parse::<i32>() { self.debug_breakpoints.insert(n); eprintln!("breakpoint set at {n}"); } else { eprintln!("usage: break <line>"); } }
-                ["break"] => { eprintln!("usage: break <line>"); }
-                ["delete"] | ["clear"] => { self.debug_breakpoints.clear(); eprintln!("all breakpoints cleared"); }
-                ["delete", n] | ["clear", n] => { if let Ok(n)=n.parse::<i32>() { self.debug_breakpoints.remove(&n); eprintln!("breakpoint removed at {n}"); } }
+                ["break", _] => {
+                    if let Ok(n) = parts[1].parse::<i32>() {
+                        self.debug_breakpoints.insert(n);
+                        eprintln!("breakpoint set at {n}");
+                    } else {
+                        eprintln!("usage: break <line>");
+                    }
+                }
+                ["break"] => {
+                    eprintln!("usage: break <line>");
+                }
+                ["delete"] | ["clear"] => {
+                    self.debug_breakpoints.clear();
+                    eprintln!("all breakpoints cleared");
+                }
+                ["delete", n] | ["clear", n] => {
+                    if let Ok(n) = n.parse::<i32>() {
+                        self.debug_breakpoints.remove(&n);
+                        eprintln!("breakpoint removed at {n}");
+                    }
+                }
                 ["breaks"] => {
-                    if self.debug_breakpoints.is_empty() { eprintln!("(no breakpoints)"); }
-                    for b in &self.debug_breakpoints { eprintln!("  {b}"); }
+                    if self.debug_breakpoints.is_empty() {
+                        eprintln!("(no breakpoints)");
+                    }
+                    for b in &self.debug_breakpoints {
+                        eprintln!("  {b}");
+                    }
                 }
                 ["q"] | ["quit"] | ["detach"] => {
                     self.debug_mode = false;
@@ -678,14 +747,20 @@ impl<'a> Interpreter<'a> {
                     eprintln!("  q/quit/detach      detach and continue");
                 }
                 [] => {}
-                _ => { eprintln!("unknown debug command '{trimmed}'; try 'help'"); }
+                _ => {
+                    eprintln!("unknown debug command '{trimmed}'; try 'help'");
+                }
             }
         }
     }
 
     fn execute_statement(&mut self, statement: &Statement) -> Result<Flow, Diagnostic> {
         if crate::was_interrupted() {
-            return Err(Diagnostic::new("interrupted", statement.line, statement.column));
+            return Err(Diagnostic::new(
+                "interrupted",
+                statement.line,
+                statement.column,
+            ));
         }
         if self.debug_mode && statement.line > 0 {
             self.debug_pause(statement.line, statement.column);
@@ -843,7 +918,11 @@ impl<'a> Interpreter<'a> {
                 }
                 if names.len() != arguments.len() {
                     return Err(Diagnostic::new(
-                        format!("exec() expects {} values, received {}", names.len(), arguments.len()),
+                        format!(
+                            "exec() expects {} values, received {}",
+                            names.len(),
+                            arguments.len()
+                        ),
                         line,
                         column,
                     ));
@@ -853,7 +932,18 @@ impl<'a> Interpreter<'a> {
                     let value = self.evaluate(arg_expr)?;
                     let prev = self.frames.last().and_then(|f| f.get(name).cloned());
                     saved.push((name.clone(), prev));
-                    self.frames.last_mut().unwrap().insert(name.clone(), Variable { type_name: "any".to_string(), value, constant: false, alias_of: None, borrow_mutable: false, borrowers: HashSet::new(), moved: false });
+                    self.frames.last_mut().unwrap().insert(
+                        name.clone(),
+                        Variable {
+                            type_name: "any".to_string(),
+                            value,
+                            constant: false,
+                            alias_of: None,
+                            borrow_mutable: false,
+                            borrowers: HashSet::new(),
+                            moved: false,
+                        },
+                    );
                 }
                 let result = self.execute_statements(&code);
                 for (name, prev) in saved {
@@ -1422,7 +1512,9 @@ impl<'a> Interpreter<'a> {
                         if self.modules.contains_key(field) {
                             return Ok(Value::Module(std::rc::Rc::from(field.as_str())));
                         }
-                        if let Some(variable) = self.frames.first().and_then(|frame| frame.get(field)) {
+                        if let Some(variable) =
+                            self.frames.first().and_then(|frame| frame.get(field))
+                        {
                             return Ok(variable.value.clone());
                         }
                         return Err(Diagnostic::new(
@@ -1530,7 +1622,11 @@ impl<'a> Interpreter<'a> {
                 if self.modules.contains_key(current) {
                     return Ok(Value::Module(std::rc::Rc::from(current)));
                 }
-                return Err(Diagnostic::new(format!("unknown variable '{name}'"), line, column));
+                return Err(Diagnostic::new(
+                    format!("unknown variable '{name}'"),
+                    line,
+                    column,
+                ));
             };
             if let Some(source) = &variable.alias_of {
                 current = source;
@@ -2188,12 +2284,9 @@ impl<'a> Interpreter<'a> {
             return self.call_builtin(function_name, arguments, line, column);
         }
         // A module's own functions shadow the entry program's functions.
-        if !is_global {
-            if self.current_module.is_some() {
-                if let Some(function) = self.current_module_functions.get(function_name).cloned() {
-                    return self
-                        .invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
-                }
+        if !is_global && self.current_module.is_some() {
+            if let Some(function) = self.current_module_functions.get(function_name).cloned() {
+                return self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
             }
         }
         if !is_global || is_local || is_async_qualified {
@@ -2532,7 +2625,12 @@ impl<'a> Interpreter<'a> {
             return Some(function);
         }
         if let Some(parent) = &self.current_function {
-            if let Some(function) = self.program.functions.get(&format!("{parent}.{name}")).cloned() {
+            if let Some(function) = self
+                .program
+                .functions
+                .get(&format!("{parent}.{name}"))
+                .cloned()
+            {
                 return Some(function);
             }
         }
@@ -3337,7 +3435,8 @@ impl<'a> Interpreter<'a> {
         let module_for_suspend = module.clone();
         let saved_frames = std::mem::replace(&mut self.frames, module.frames);
         let saved_module = self.current_module.replace(namespace.to_string());
-        let saved_module_functions = std::mem::replace(&mut self.current_module_functions, module.functions.clone());
+        let saved_module_functions =
+            std::mem::replace(&mut self.current_module_functions, module.functions.clone());
         let was_top = self.in_module_call == 0;
         let mut saved_non_top = None;
         if was_top {
@@ -3347,7 +3446,8 @@ impl<'a> Interpreter<'a> {
         }
         self.in_module_call += 1;
         // Keep module available for re-entrant host callbacks.
-        self.suspended_modules.push((namespace.to_string(), module_for_suspend));
+        self.suspended_modules
+            .push((namespace.to_string(), module_for_suspend));
         let result = self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
         self.suspended_modules.pop();
         self.in_module_call -= 1;
@@ -3490,8 +3590,14 @@ impl<'a> Interpreter<'a> {
                 }
                 diagnostic
             })?;
-            let display = std::env::current_dir().ok()
-                .and_then(|cwd| resolved.strip_prefix(&cwd).ok().map(|p| p.display().to_string()))
+            let display = std::env::current_dir()
+                .ok()
+                .and_then(|cwd| {
+                    resolved
+                        .strip_prefix(&cwd)
+                        .ok()
+                        .map(|p| p.display().to_string())
+                })
                 .unwrap_or_else(|| resolved.display().to_string());
             let mut module = Module {
                 display,
@@ -3568,7 +3674,8 @@ impl<'a> Interpreter<'a> {
         };
         let saved_frames = std::mem::replace(&mut self.frames, module.frames);
         let saved_module = self.current_module.replace(namespace.to_string());
-        let saved_module_functions = std::mem::replace(&mut self.current_module_functions, module.functions.clone());
+        let saved_module_functions =
+            std::mem::replace(&mut self.current_module_functions, module.functions.clone());
         let result = self.execute_statements(&setup.statements);
         module.frames = std::mem::replace(&mut self.frames, saved_frames);
         self.current_module = saved_module;
@@ -3640,7 +3747,13 @@ impl<'a> Interpreter<'a> {
         let resolved = crate::module::resolve_native_path(&self.source_directory, path)
             .unwrap_or_else(|| {
                 let p = PathBuf::from(path);
-                if p.is_absolute() { p } else { std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).join(path) }
+                if p.is_absolute() {
+                    p
+                } else {
+                    std::env::current_dir()
+                        .unwrap_or_else(|_| PathBuf::from("."))
+                        .join(path)
+                }
             });
         let display = resolved.display().to_string();
         let host = crate::native::LynxerHostApi {

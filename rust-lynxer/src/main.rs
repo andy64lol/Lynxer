@@ -445,7 +445,7 @@ fn lsp_documentation(name: &str) -> String {
                     heading -= 1;
                 }
                 let end = (heading + 12).min(lines.len());
-                let excerpt: Vec<&str> = lines[heading..end].iter().map(|value| *value).collect();
+                let excerpt: Vec<&str> = lines[heading..end].to_vec();
                 let joined = excerpt.join("\n").trim().to_string();
                 if !joined.is_empty() {
                     return joined;
@@ -586,7 +586,7 @@ fn lsp_hover_content(uri: &str, text: &str, name: &str) -> String {
         content = format!("{content}\n\n{documentation}");
     } else if lsp_builtin_names()
         .iter()
-        .any(|candidate| candidate == &name)
+        .any(|candidate| candidate == name)
     {
         content = format!("{content}\n\nLynxer built-in function.");
     }
@@ -2375,7 +2375,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
             }
         } else if let Some(dir) = runtime_path.parent() {
             command.arg(format!("-Wl,-rpath,{}", dir.display()));
-            command.arg(format!("-Wl,-rpath,$ORIGIN"));
+            command.arg("-Wl,-rpath,$ORIGIN");
         }
         match command.status() {
             Ok(status) => Ok(status.success()),

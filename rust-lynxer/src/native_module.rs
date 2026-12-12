@@ -160,9 +160,15 @@ fn named_lookup(
     let (_, entry) = entry(&args[0], operation, line, column)?;
     let name = as_str(&args[1]).unwrap();
     match table {
-        "function" => entry.functions.get(name).map(|(address, _)| Value::Int(*address as i64)),
+        "function" => entry
+            .functions
+            .get(name)
+            .map(|(address, _)| Value::Int(*address as i64)),
         "constant" => entry.constants.get(name).map(|value| Value::Int(*value)),
-        _ => entry.types.get(name).map(|layout| Value::Str(layout.clone())),
+        _ => entry
+            .types
+            .get(name)
+            .map(|layout| Value::Str(layout.clone())),
     }
     .ok_or_else(|| {
         fail(
@@ -195,7 +201,9 @@ fn dependencies(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnos
     }
     let (_, entry) = entry(&args[0], "nativeModuleDependencies", line, column)?;
     let names = elf_needed(&entry.path).unwrap_or_default();
-    Ok(Value::List(Rc::new(names.into_iter().map(Value::Str).collect())))
+    Ok(Value::List(Rc::new(
+        names.into_iter().map(Value::Str).collect(),
+    )))
 }
 
 fn close(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
@@ -226,9 +234,7 @@ fn elf_needed(path: &str) -> Option<Vec<String>> {
     if bytes.len() < 64 || &bytes[..4] != b"\x7fELF" || bytes[4] != 2 || bytes[5] != 1 {
         return None;
     }
-    let u16_at = |offset: usize| {
-        u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) as usize
-    };
+    let u16_at = |offset: usize| u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) as usize;
     let u64_at = |offset: usize| -> Option<usize> {
         if offset.checked_add(8)? > bytes.len() {
             return None;
@@ -291,12 +297,21 @@ fn elf_needed(path: &str) -> Option<Vec<String>> {
 }
 
 /// Dispatch a native-module builtin, returning `None` for other names.
-pub fn call(name: &str, args: &[Value], line: i32, column: i32) -> Result<Option<Value>, Diagnostic> {
+pub fn call(
+    name: &str,
+    args: &[Value],
+    line: i32,
+    column: i32,
+) -> Result<Option<Value>, Diagnostic> {
     let value = match name {
         "nativeModuleLoad" => load(args, line, column)?,
         "nativeModuleName" => module_name_builtin(args, line, column)?,
-        "nativeModuleFunction" => named_lookup(args, "nativeModuleFunction", "function", line, column)?,
-        "nativeModuleConstant" => named_lookup(args, "nativeModuleConstant", "constant", line, column)?,
+        "nativeModuleFunction" => {
+            named_lookup(args, "nativeModuleFunction", "function", line, column)?
+        }
+        "nativeModuleConstant" => {
+            named_lookup(args, "nativeModuleConstant", "constant", line, column)?
+        }
         "nativeModuleType" => named_lookup(args, "nativeModuleType", "type", line, column)?,
         "nativeModuleError" => error(args, line, column)?,
         "nativeModuleDependencies" => dependencies(args, line, column)?,
