@@ -487,7 +487,11 @@ jobs:
       - name: Install native module test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++ make pkg-config libffi-dev libasound2-dev
+          sudo apt-get install -y --no-install-recommends \
+            g++ make cmake pkg-config libffi-dev libasound2-dev \
+            libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxi-dev \
+            libxinerama-dev libxcursor-dev libxxf86vm-dev libxkbcommon-dev \
+            libwayland-dev libudev-dev
       - name: Build native test modules
         run: |
           make -j"$(nproc)" lynxer/stdlib/fileIO.so lynxer/examples/native_signatures.so

@@ -1199,6 +1199,7 @@ fn managed_process_builtins_match_the_cpp_fixture() {
     assert_eq!(stdout(&output), std::fs::read_to_string(expected).unwrap());
 }
 
+#[cfg(unix)]
 #[test]
 fn managed_networking_builtins_match_the_cpp_fixture() {
     let root = repo_root();
@@ -1217,6 +1218,7 @@ fn managed_networking_builtins_match_the_cpp_fixture() {
     assert_eq!(stdout(&output), std::fs::read_to_string(expected).unwrap());
 }
 
+#[cfg(unix)]
 #[test]
 fn ffi_and_native_module_builtins_match_the_cpp_fixtures() {
     let root = repo_root();
@@ -1291,6 +1293,7 @@ fn async_and_thread_builtins_match_the_cpp_fixtures() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn managed_sound_builtins_match_the_cpp_fixture() {
     let root = repo_root();
