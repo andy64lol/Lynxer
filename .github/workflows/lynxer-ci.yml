@@ -101,6 +101,7 @@ jobs:
             lynxer/lynxer.h
             lynxer/tool_abi.h
             lynxer/ffi_abi.h
+            lynxer/examples/native_signatures.so
           if-no-files-found: error
       - name: Upload Linux Lynxer Arch package
         uses: actions/upload-artifact@v7
@@ -463,6 +464,7 @@ jobs:
 
   build-rust-lynxer-linux:
     name: Rust Lynxer on ${{ matrix.target }}
+    needs: build-linux
     strategy:
       fail-fast: false
       matrix:
@@ -475,14 +477,21 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+      - name: Download Linux Lynxer runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: lynxer-${{ matrix.target }}
+          path: .
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust-lynxer -> target
+          workspaces: |
+            rust-lynxer -> target
       - name: Build and test the pure-Rust interpreter
         run: |
+          chmod +x lynxer/lynxer lynxer/examples/native_signatures.so 2>/dev/null || true
           cargo build --release --manifest-path rust-lynxer/Cargo.toml
           cargo test --manifest-path rust-lynxer/Cargo.toml
       - name: Package the Rust interpreter
