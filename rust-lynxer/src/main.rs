@@ -284,8 +284,8 @@ fn lsp_position_offset(text: &str, line: usize, character: usize) -> usize {
     let last = lines.len().saturating_sub(1);
     let line = line.min(last);
     let mut offset = 0usize;
-    for index in 0..line {
-        offset += lines[index].chars().count() + 1;
+    for l in lines.iter().take(line) {
+        offset += l.chars().count() + 1;
     }
     offset + character.min(lines[line].chars().count())
 }
@@ -629,8 +629,10 @@ fn lsp_occurrences(text: &str, name: &str) -> Vec<(usize, usize, usize)> {
             if chars[start..start + name_chars.len()] == name_chars[..] {
                 let before = if start > 0 { chars[start - 1] } else { ' ' };
                 let after = chars.get(start + name_chars.len()).copied().unwrap_or(' ');
-                if !(before.is_alphanumeric() || before == '_')
-                    && !(after.is_alphanumeric() || after == '_')
+                if !before.is_alphanumeric()
+                    && before != '_'
+                    && !after.is_alphanumeric()
+                    && after != '_'
                 {
                     out.push((line_index, start, start + name_chars.len()));
                 }
