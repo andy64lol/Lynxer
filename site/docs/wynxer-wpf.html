@@ -212,12 +212,30 @@ page index {
 <ul>
 <li><code>text = {count};</code> emits a <code>data-wynx-bind</code> attribute for the JS glue.</li>
 <li><code>-&gt; onClick;</code> emits <code>onclick=&quot;onClick()&quot;</code>.</li>
-<li><code>component card(&quot;Title&quot;);</code> marks a reusable page fragment.</li>
+<li><code>component card(&quot;Title&quot;);</code> uses a reusable page fragment.</li>
 <li>Generated CSS gives layout kinds <code>wynx-row</code>/<code>wynx-column</code>/<code>wynx-grid</code>/ <code>wynx-stack</code> classes, with light/dark tokens and a mobile breakpoint.</li>
 </ul>
+<h3 id="components">Components</h3>
+<p>Declare a fragment at file level (shared by every page) or inside a page:</p>
+<pre><code>component card(title, body) {
+  element.card {
+    element.header3(title);
+    element.text(body);
+  }
+}
+
+page index {
+  page.title = &quot;Components&quot;;
+  contents {
+    component card(&quot;Hello&quot;, &quot;Reusable markup&quot;);
+  }
+}</code></pre>
+<p>Parameters are positional. The compiler expands the component while lowering to the IR, so the emitted HTML contains the real elements. Unknown components and arity mismatches fail <code>check</code>, <code>lint --wpf</code> and <code>build</code>.</p>
+<h3 id="multiple-pages">Multiple pages</h3>
+<p>Every page in the file is built. The first becomes <code>build/index.html</code>; the others become <code>build/&lt;page&gt;.html</code> (sanitised). <code>wynxer serve</code> resolves clean URLs such as <code>/about</code> to <code>about.html</code>.</p>
 <p>Validate a single page with <code>wynxer --wpf page.wpf</code>. A full showcase lives in <code>wynxer/examples/syntax.wpf</code>.</p>
 <h2 id="void-elements">Void elements</h2>
-<p>Write <code>element.newline();</code> instead of <code>&lt;br&gt;</code> in HTML. The void kinds (<code>br</code>, <code>hr</code>, <code>input</code>, <code>img</code>, plus <code>newline</code>, <code>divider</code>, <code>spacer</code>) need no content and are emitted self-closing.</p>
+<p>Write <code>element.newline();</code> instead of <code>&lt;br&gt;</code> in HTML. The void kinds (<code>br</code>, <code>hr</code>, <code>input</code>, <code>img</code>, plus <code>newline</code> and <code>divider</code>) need no content and are emitted self-closing. <code>spacer</code> renders as an empty block with the generated <code>wynx-spacer</code> class.</p>
 <h2 id="special-kinds">Special kinds</h2>
 <p><code>checkbox</code> / <code>radio</code> / <code>submit</code> get a <code>type</code> attribute; <code>image</code> / <code>avatar</code> get <code>alt=&quot;&quot;</code>; <code>input</code> uses argument 1 as <code>value</code>.</p>
 <h2 id="build-output">Build output</h2>

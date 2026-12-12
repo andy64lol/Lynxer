@@ -59,173 +59,10 @@ pub fn find_styles(dir: &Path) -> Vec<std::path::PathBuf> {
     out
 }
 
-/// Map a WPF element kind to an HTML tag.
-pub fn element_tag(kind: &str) -> &'static str {
-    match kind {
-        "header1" => "h1",
-        "header2" => "h2",
-        "header3" => "h3",
-        "header4" => "h4",
-        "header5" => "h5",
-        "header6" => "h6",
-        "header" => "header",
-        "text" => "p",
-        "paragraph" => "p",
-        "span" => "span",
-        "label" => "label",
-        "caption" => "figcaption",
-        "quote" => "blockquote",
-        "code" => "code",
-        "button" => "button",
-        "link" => "a",
-        "input" => "input",
-        "textarea" => "textarea",
-        "checkbox" => "input",
-        "radio" => "input",
-        "submit" => "input",
-        "div" => "div",
-        "section" => "section",
-        "article" => "article",
-        "footer" => "footer",
-        "nav" => "nav",
-        "aside" => "aside",
-        "main" => "main",
-        "column" => "div",
-        "row" => "div",
-        "grid" => "div",
-        "stack" => "div",
-        "container" => "div",
-        "card" => "article",
-        "panel" => "section",
-        "image" => "img",
-        "video" => "video",
-        "audio" => "audio",
-        "icon" => "span",
-        "avatar" => "img",
-        "list" => "ul",
-        "orderedList" => "ol",
-        "listItem" => "li",
-        "table" => "table",
-        "thead" => "thead",
-        "tbody" => "tbody",
-        "tr" => "tr",
-        "th" => "th",
-        "td" => "td",
-        "newline" => "br",
-        "spacer" => "div",
-        "divider" | "hr" => "hr",
-        "br" => "br",
-        _ => "div",
-    }
-}
-
-fn html_escape(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('"', "&quot;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
-/// Render a WPF element to an HTML string.
+/// Render a WPF element to an HTML fragment. Kept as a thin wrapper so
+/// callers (and tests) can render one element without building a page.
 pub fn render_element(elem: &wpf::Element) -> String {
-    let tag = element_tag(&elem.kind);
-    let mut html = String::new();
-    // Self-closing / void elements.
-    let void_elem = matches!(tag, "br" | "hr" | "input" | "img");
-    // Attributes.
-    let mut attrs = String::new();
-    if elem.kind == "checkbox" {
-        attrs.push_str(" type=\"checkbox\"");
-    } else if elem.kind == "radio" {
-        attrs.push_str(" type=\"radio\"");
-    } else if elem.kind == "submit" {
-        attrs.push_str(" type=\"submit\"");
-    } else if elem.kind == "image" || elem.kind == "avatar" {
-        attrs.push_str(" alt=\"\"");
-    }
-    // Event handler binding: second arg like app.onClick or local.main.
-    let mut onclick = String::new();
-    if elem.args.len() >= 2 {
-        let handler = elem.args[1].trim();
-        if handler.starts_with("app.") {
-            onclick = format!(" onclick=\"{}()\"", handler.trim_start_matches("app."));
-        } else if handler.starts_with("local.") {
-            onclick = format!(" onclick=\"{}()\"", handler.trim_start_matches("local."));
-        }
-    }
-    if !onclick.is_empty() {
-        attrs.push_str(&onclick);
-    }
-    // Event bindings (`-> onClick;`) become handlers too.
-    for (event, handler) in &elem.events {
-        let name = handler.trim_start_matches("app.").trim_start_matches("local.");
-        let attribute = if event.to_ascii_lowercase().starts_with("on") {
-            event.to_ascii_lowercase()
-        } else {
-            format!("on{}", event.to_ascii_lowercase())
-        };
-        attrs.push_str(&format!(" {}=\"{}()\"", attribute, name));
-    }
-    // State bindings (`text = {count};`) are emitted as data attributes so the
-    // generated JS glue can update them without a virtual DOM.
-    for (key, expression) in &elem.bindings {
-        attrs.push_str(&format!(
-            " data-wynx-bind=\"{}={}\"",
-            html_escape(key),
-            html_escape(expression)
-        ));
-    }
-    // Layout primitives get generated classes so backend/css.rs applies
-    // flex/grid rules. Style bindings add a user class alongside them.
-    if matches!(
-        elem.kind.as_str(),
-        "row" | "column" | "grid" | "stack" | "container" | "card" | "panel"
-    ) {
-        attrs.push_str(&format!(" class=\"wynx-{}\"", elem.kind));
-    }
-    if let Some(style) = &elem.style {
-        let class_name = style.rsplit('.').next().unwrap_or(style).to_string();
-        if attrs.contains("class=") {
-            // Append to the generated class attribute.
-            if let Some(start) = attrs.rfind("class=\"") {
-                let insert = start + "class=\"".len();
-                if let Some(end) = attrs[insert..].find('"') {
-                    attrs.insert_str(insert + end, &format!(" {}", class_name));
-                }
-            }
-        } else {
-            attrs.push_str(&format!(" class=\"{}\"", class_name));
-        }
-    }
-    // Text content (first arg, if it looks like a string literal).
-    let text = elem.args.first().map(|a| a.trim()).unwrap_or("");
-    let text = text.trim_matches('"');
-
-    if void_elem {
-        html.push_str(&format!("<{}{} />", tag, attrs));
-    } else if tag == "input" {
-        html.push_str(&format!("<input{} value=\"{}\" />", attrs, text));
-    } else if tag == "img" {
-        html.push_str(&format!("<img src=\"\" alt=\"{}\"{} />", text, attrs));
-    } else {
-        let mut inner = html_escape(text);
-        // Accessibility: give icon-only buttons and images a usable label.
-        if elem.kind == "button" && text.is_empty() {
-            attrs.push_str(" aria-label=\"button\"");
-        }
-        if elem.kind == "link" {
-            let href = elem.args.get(1).map(|a| a.trim().trim_matches('"')).unwrap_or("#");
-            attrs.push_str(&format!(" href=\"{}\"", html_escape(href)));
-        }
-        for child in &elem.children {
-            if let wpf::Content::Element(child) = child {
-                inner.push_str(&render_element(child));
-            }
-        }
-        html.push_str(&format!("<{}{}>{}</{}>", tag, attrs, inner, tag));
-    }
-    html
+    crate::backend::html::render_node(&crate::ir::lower_element(elem, &[]))
 }
 
 /// JS runtime that binds `data-wynx-bind` attributes to a Wynxer state object.
@@ -236,6 +73,7 @@ pub fn state_runtime() -> String {
        const values = {};\n\
        const bound = [];\n\
        function collect() {\n\
+         bound.length = 0;\n\
          document.querySelectorAll('[data-wynx-bind]').forEach((element) => {\n\
            element.getAttribute('data-wynx-bind').split(',').forEach((pair) => {\n\
              const [key, expression] = pair.split('=');\n\
@@ -247,15 +85,16 @@ pub fn state_runtime() -> String {
          const trimmed = expression.trim().replace(/^\\{|\\}$/g, '');\n\
          return Object.prototype.hasOwnProperty.call(values, trimmed) ? values[trimmed] : '';\n\
        }\n\
-       function render(key) {\n\
-         bound.filter((entry) => entry.key === key).forEach(({ element, expression }) => {\n\
+       function render() {\n\
+         bound.forEach(({ element, expression }) => {\n\
            const value = resolve(expression);\n\
-           if (element.tagName === 'INPUT') element.value = value;\n\
+           if (element.tagName === 'INPUT' && element.type === 'checkbox') element.checked = Boolean(value);\n\
+           else if (element.tagName === 'INPUT') element.value = value;\n\
            else element.textContent = String(value);\n\
          });\n\
        }\n\
        return {\n\
-         set(key, value) { values[key] = value; render(key); },\n\
+         set(key, value) { values[key] = value; render(); },\n\
          get(key) { return values[key]; },\n\
          mount() { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', collect); else collect(); }\n\
        };\n\
@@ -266,8 +105,8 @@ pub fn state_runtime() -> String {
 /// Render a debug harness: the normal page plus a source panel and console
 /// bridge so browser devtools can step through generated code with the
 /// `app.js.map` line index.
-pub fn render_debug_page(page: &wpf::Page, css: &str, js: &str, source: &str) -> String {
-    let inner = render_page_inline(page, css, js);
+pub fn render_debug_page(page: &crate::ir::IrPage, css: &str, js: &str, source: &str) -> String {
+    let inner = crate::backend::html::render_page_inline(page, css, js);
     inner.replace(
         "</body>",
         &format!(
@@ -277,54 +116,23 @@ pub fn render_debug_page(page: &wpf::Page, css: &str, js: &str, source: &str) ->
                  console.warn('[wynxer] source map: app.js.map', event.filename, event.lineno);\n\
                }});\n\
              </script>\n</body>",
-            html_escape(source)
+            crate::backend::html::escape_text(source)
         ),
     )
 }
 
 /// Render a WPF page to a complete HTML document.
+///
+/// Components declared in the page are not available through this helper;
+/// the build pipeline lowers the whole file (including file-level components)
+/// and calls [`crate::backend::html::render_page`] directly.
 pub fn render_page(page: &wpf::Page, css_href: &str, js_href: &str) -> String {
-    let title = page.title.clone().unwrap_or_else(|| page.name.clone());
-    let mut body = String::new();
-    for content in &page.contents {
-        match content {
-            wpf::Content::Element(e) => {
-                body.push_str("    ");
-                body.push_str(&render_element(e));
-                body.push('\n');
-            }
-            wpf::Content::Ignore(_) => {}
-            wpf::Content::Assignment { .. } => {}
-            wpf::Content::Component { name, args } => {
-                body.push_str(&format!(
-                    "    <!-- component {}({}) -->\n",
-                    name,
-                    args.join(", ")
-                ));
-            }
-        }
-    }
-    format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n  <title>{}</title>\n  <link rel=\"stylesheet\" href=\"{}\" />\n</head>\n<body>\n{}\n  <script src=\"{}\"></script>\n</body>\n</html>\n",
-        title, css_href, body, js_href
-    )
+    crate::backend::html::render_page(&crate::ir::lower_page(page, &[]), css_href, js_href)
 }
 
 /// Render a page with CSS and JS inlined — the `--compile` output.
 pub fn render_page_inline(page: &wpf::Page, css: &str, js: &str) -> String {
-    let title = page.title.clone().unwrap_or_else(|| page.name.clone());
-    let mut body = String::new();
-    for content in &page.contents {
-        if let wpf::Content::Element(element) = content {
-            body.push_str("    ");
-            body.push_str(&render_element(element));
-            body.push('\n');
-        }
-    }
-    format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n  <title>{}</title>\n  <style>\n{}\n  </style>\n</head>\n<body>\n{}\n  <script>\n{}\n  </script>\n</body>\n</html>\n",
-        title, css, body, js
-    )
+    crate::backend::html::render_page_inline(&crate::ir::lower_page(page, &[]), css, js)
 }
 
 /// Transpile a Wynxer script (.wynx) to JavaScript (best-effort).
@@ -351,10 +159,12 @@ pub fn target_from_dir(dir: &Path) -> crate::jsabi::Target {
     use crate::jsabi::Target;
     let config = crate::init::read_config(dir);
     match crate::init::config_get(&config, "target", "browser") {
-        "node" | "nodejs" | "nodejs-esm" => match crate::init::config_get(&config, "type", "commonjs") {
-            "module" | "esm" => Target::NodeModule,
-            _ => Target::NodeCommonJs,
-        },
+        "node" | "nodejs" | "nodejs-esm" => {
+            match crate::init::config_get(&config, "type", "commonjs") {
+                "module" | "esm" => Target::NodeModule,
+                _ => Target::NodeCommonJs,
+            }
+        }
         _ => Target::Browser,
     }
 }
@@ -414,11 +224,28 @@ pub fn build_project_with(dir: &Path, compile: bool, no_opt: bool) -> Result<(),
     let page_path = find_entry_page(dir).ok_or("no .wpf entry page found")?;
     let source = fs::read_to_string(&page_path).map_err(|e| e.to_string())?;
     let file = wpf::parse(&source).map_err(|e| e.to_string())?;
-    let page = file.pages.first().ok_or("no page declared")?;
+    if file.pages.is_empty() {
+        return Err("no page declared".into());
+    }
+
+    // Component usage is validated before lowering so a typo is a build error
+    // instead of silently missing markup.
+    let unknown = crate::ir::unknown_components(&file);
+    if !unknown.is_empty() {
+        return Err(format!("unknown component(s): {}", unknown.join(", ")));
+    }
+    let arity = crate::ir::component_arity_errors(&file);
+    if !arity.is_empty() {
+        return Err(arity.join("; "));
+    }
 
     // CSS: generated foundation from the IR, then user stylesheets.
     let ir = crate::ir::lower_wpf(&file);
-    let mut css = if no_opt { String::new() } else { crate::backend::css::emit(&ir) };
+    let mut css = if no_opt {
+        String::new()
+    } else {
+        crate::backend::css::emit(&ir)
+    };
     for p in find_styles(dir) {
         if let Ok(c) = fs::read_to_string(&p) {
             css.push_str(&c);
@@ -458,7 +285,10 @@ pub fn build_project_with(dir: &Path, compile: bool, no_opt: bool) -> Result<(),
         if let Ok(src) = fs::read_to_string(&script_path) {
             mappings.push(format!(
                 "{{\"source\":\"{}\",\"generatedLine\":1,\"sourceLine\":1,\"sourceLines\":{}}}",
-                script_path.file_name().and_then(|n| n.to_str()).unwrap_or("app.wynx"),
+                script_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("app.wynx"),
                 src.lines().count()
             ));
         }
@@ -478,8 +308,15 @@ pub fn build_project_with(dir: &Path, compile: bool, no_opt: bool) -> Result<(),
         }
         if matches!(
             path.extension().and_then(|ext| ext.to_str()),
-            Some("png") | Some("jpg") | Some("jpeg") | Some("gif") | Some("svg")
-                | Some("webp") | Some("woff") | Some("woff2") | Some("ttf")
+            Some("png")
+                | Some("jpg")
+                | Some("jpeg")
+                | Some("gif")
+                | Some("svg")
+                | Some("webp")
+                | Some("woff")
+                | Some("woff2")
+                | Some("ttf")
         ) {
             fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
             if let Some(name) = path.file_name() {
@@ -488,17 +325,52 @@ pub fn build_project_with(dir: &Path, compile: bool, no_opt: bool) -> Result<(),
         }
     }
 
-    // HTML. `--compile` inlines CSS and JS into one self-contained document.
-    let html = if compile {
-        render_page_inline(page, &css, &js)
-    } else {
-        render_page(page, "styles.css", "app.js")
-    };
-    fs::write(out_dir.join("index.html"), html).map_err(|e| e.to_string())?;
+    // HTML. The first page is served as index.html; every additional page is
+    // emitted as `<name>.html` in the same build directory. `--compile`
+    // inlines CSS and JS into each self-contained document.
+    let mut written = Vec::new();
+    for (index, page) in ir.pages.iter().enumerate() {
+        let file_name = if index == 0 {
+            "index.html".to_string()
+        } else {
+            format!("{}.html", sanitize_page_name(&page.name))
+        };
+        let html = if compile {
+            crate::backend::html::render_page_inline(page, &css, &js)
+        } else {
+            crate::backend::html::render_page(page, "styles.css", "app.js")
+        };
+        fs::write(out_dir.join(&file_name), html).map_err(|e| e.to_string())?;
+        written.push(file_name);
+    }
 
-    // Copy the entry page name info.
-    println!("wynxer: built {} -> {}", page_path.display(), out_dir.display());
+    println!(
+        "wynxer: built {} -> {} ({} page(s): {})",
+        page_path.display(),
+        out_dir.display(),
+        written.len(),
+        written.join(", ")
+    );
     Ok(())
+}
+
+/// Turn a page name into a safe output filename stem.
+fn sanitize_page_name(name: &str) -> String {
+    let stem: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    if stem.is_empty() {
+        "page".to_string()
+    } else {
+        stem
+    }
 }
 
 /// Lint a `.wpf` file: unknown tags, duplicate ids, missing title.
@@ -507,7 +379,11 @@ pub fn lint_wpf_file(path: &std::path::Path) -> Result<Vec<String>, String> {
     let file = wpf::parse(&source).map_err(|e| e.to_string())?;
     let mut warnings = Vec::new();
 
-    fn walk(contents: &[wpf::Content], warnings: &mut Vec<String>, ids: &mut std::collections::HashSet<String>) {
+    fn walk(
+        contents: &[wpf::Content],
+        warnings: &mut Vec<String>,
+        ids: &mut std::collections::HashSet<String>,
+    ) {
         for content in contents {
             if let wpf::Content::Element(element) = content {
                 if !wpf::is_element_kind(&element.kind) {
@@ -526,6 +402,11 @@ pub fn lint_wpf_file(path: &std::path::Path) -> Result<Vec<String>, String> {
         }
     }
 
+    for name in crate::ir::unknown_components(&file) {
+        warnings.push(format!("unknown component '{}'", name));
+    }
+    warnings.extend(crate::ir::component_arity_errors(&file));
+
     let mut ids = std::collections::HashSet::new();
     for page in &file.pages {
         if page.title.is_none() {
@@ -542,7 +423,8 @@ pub fn build_debug_harness(dir: &std::path::Path) -> Result<(), String> {
     let page_path = find_entry_page(dir).ok_or("no .wpf entry page found")?;
     let source = fs::read_to_string(&page_path).map_err(|e| e.to_string())?;
     let file = wpf::parse(&source).map_err(|e| e.to_string())?;
-    let page = file.pages.first().ok_or("no page declared")?;
+    let ir = crate::ir::lower_wpf(&file);
+    let page = ir.pages.first().ok_or("no page declared")?;
 
     let css = fs::read_to_string(out_dir.join("styles.css")).unwrap_or_default();
     let js = fs::read_to_string(out_dir.join("app.js")).unwrap_or_default();
@@ -558,33 +440,216 @@ pub fn build_debug_harness(dir: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Check a project directory.
+/// Check a project directory: nested elements, components, ids and scripts.
 pub fn check_project(dir: &Path) -> Result<(), String> {
     let page_path = find_entry_page(dir).ok_or("no .wpf entry page found")?;
     let source = fs::read_to_string(&page_path).map_err(|e| e.to_string())?;
     let file = wpf::parse(&source).map_err(|e| e.to_string())?;
+
+    let mut errors = Vec::new();
+    let mut warnings = Vec::new();
+
+    for name in crate::ir::unknown_components(&file) {
+        errors.push(format!("unknown component '{}'", name));
+    }
+    errors.extend(crate::ir::component_arity_errors(&file));
+
+    let mut ids = std::collections::HashSet::new();
     for page in &file.pages {
-        for content in &page.contents {
-            if let wpf::Content::Element(e) = content {
-                if !wpf::is_element_kind(&e.kind) {
-                    return Err(format!("unknown element kind '{}'", e.kind));
+        if page.title.is_none() {
+            warnings.push(format!("page '{}' has no title", page.name));
+        }
+        check_contents(&page.contents, &mut errors, &mut warnings, &mut ids);
+    }
+    for component in &file.components {
+        check_contents(&component.body, &mut errors, &mut warnings, &mut ids);
+    }
+    for page in &file.pages {
+        for component in &page.components {
+            check_contents(&component.body, &mut errors, &mut warnings, &mut ids);
+        }
+    }
+
+    // Parse every script so syntax errors surface in `check` rather than at
+    // build time, and collect handler names for event validation.
+    let mut handlers = std::collections::HashSet::new();
+    if let Some(script_path) = find_script(dir) {
+        let source = fs::read_to_string(&script_path).map_err(|e| e.to_string())?;
+        match crate::parser::parse_module(&source) {
+            Ok(module) => {
+                for function in &module.functions {
+                    handlers.insert(function.name.clone());
                 }
+                handlers.extend(module.exports.iter().cloned());
+            }
+            Err(error) => errors.push(format!("{}: {}", script_path.display(), error)),
+        }
+    }
+    for page in &file.pages {
+        for script in &page.scripts {
+            match crate::parser::parse_module(&script.source) {
+                Ok(module) => {
+                    for function in &module.functions {
+                        handlers.insert(function.name.clone());
+                    }
+                    handlers.extend(module.exports.iter().cloned());
+                }
+                Err(error) => errors.push(format!("page '{}': {}", page.name, error)),
             }
         }
     }
-    // Typecheck scripts: ensure every element handler references a known export.
-    // (Lightweight: just parse, no full typecheck yet.)
+
+    for page in &file.pages {
+        check_handlers(&page.contents, &handlers, &mut warnings);
+    }
+    for component in &file.components {
+        check_handlers(&component.body, &handlers, &mut warnings);
+    }
+    for page in &file.pages {
+        for component in &page.components {
+            check_handlers(&component.body, &handlers, &mut warnings);
+        }
+    }
+
+    if !errors.is_empty() {
+        return Err(errors.join("; "));
+    }
+    for warning in &warnings {
+        println!("wynxer: warning: {}", warning);
+    }
     println!("wynxer: check passed for {}", page_path.display());
     Ok(())
+}
+
+fn check_contents(
+    contents: &[wpf::Content],
+    errors: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+    ids: &mut std::collections::HashSet<String>,
+) {
+    for content in contents {
+        match content {
+            wpf::Content::Element(element) => {
+                if !wpf::is_element_kind(&element.kind) {
+                    errors.push(format!("unknown element kind '{}'", element.kind));
+                }
+                if matches!(element.kind.as_str(), "image" | "avatar") {
+                    if element.args.is_empty() {
+                        warnings.push(format!("element.{} has no src", element.kind));
+                    } else if element.args.len() < 2 {
+                        warnings.push(format!("element.{} has no alt text", element.kind));
+                    }
+                }
+                for arg in &element.args {
+                    if let Some(id) = arg.strip_prefix('#') {
+                        if !ids.insert(id.to_string()) {
+                            errors.push(format!("duplicate id '{}'", id));
+                        }
+                    }
+                }
+                check_contents(&element.children, errors, warnings, ids);
+            }
+            wpf::Content::Component { .. } => {}
+            _ => {}
+        }
+    }
+}
+
+fn check_handlers(
+    contents: &[wpf::Content],
+    handlers: &std::collections::HashSet<String>,
+    warnings: &mut Vec<String>,
+) {
+    for content in contents {
+        if let wpf::Content::Element(element) = content {
+            if let Some(value) = element.args.get(1) {
+                if crate::ir::is_handler(value) {
+                    let name = value
+                        .trim()
+                        .trim_start_matches("app.")
+                        .trim_start_matches("local.");
+                    if !handlers.contains(name) {
+                        warnings.push(format!("event handler '{}' is not defined", name));
+                    }
+                }
+            }
+            for (_, handler) in &element.events {
+                let name = handler
+                    .trim()
+                    .trim_start_matches("app.")
+                    .trim_start_matches("local.");
+                if !handlers.contains(name) {
+                    warnings.push(format!("event handler '{}' is not defined", name));
+                }
+            }
+            check_handlers(&element.children, handlers, warnings);
+        }
+    }
+}
+
+/// Map a request path to a file inside `dir`.
+///
+/// Supports clean URLs (`/about` -> `about.html`), directory indexes and a
+/// basic traversal guard. Returns `None` for a forbidden path.
+fn resolve_served_path(dir: &Path, request_path: &str) -> Option<std::path::PathBuf> {
+    let path = request_path
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("/")
+        .trim_start_matches('/');
+    if path.split('/').any(|segment| segment == "..") {
+        return None;
+    }
+    let path = if path.is_empty() { "index.html" } else { path };
+    let candidate = dir.join(path);
+    if candidate.is_dir() {
+        let index = candidate.join("index.html");
+        if index.is_file() {
+            return Some(index);
+        }
+    }
+    if candidate.is_file() {
+        return Some(candidate);
+    }
+    if candidate.extension().is_none() {
+        let html = candidate.with_extension("html");
+        if html.is_file() {
+            return Some(html);
+        }
+    }
+    Some(candidate)
+}
+
+fn content_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|s| s.to_str()) {
+        Some("html") => "text/html; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("js") | Some("mjs") => "application/javascript; charset=utf-8",
+        Some("json") => "application/json; charset=utf-8",
+        Some("wasm") => "application/wasm",
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("svg") => "image/svg+xml",
+        Some("webp") => "image/webp",
+        Some("woff") => "font/woff",
+        Some("woff2") => "font/woff2",
+        Some("ttf") => "font/ttf",
+        Some("map") => "application/json",
+        _ => "application/octet-stream",
+    }
 }
 
 /// A minimal HTTP dev server. Serves files from `dir`.
 pub fn serve(dir: &Path, port: u16) -> Result<(), String> {
     use std::io::{Read, Write};
     use std::net::TcpListener;
-    let listener = TcpListener::bind(format!("127.0.0.1:{}", port))
-        .map_err(|e| e.to_string())?;
-    println!("wynxer: serving {} on http://localhost:{}", dir.display(), port);
+    let listener = TcpListener::bind(format!("127.0.0.1:{}", port)).map_err(|e| e.to_string())?;
+    println!(
+        "wynxer: serving {} on http://localhost:{}",
+        dir.display(),
+        port
+    );
     println!("wynxer: press Ctrl+C to stop");
     for stream in listener.incoming() {
         let mut stream = match stream {
@@ -593,34 +658,30 @@ pub fn serve(dir: &Path, port: u16) -> Result<(), String> {
         };
         let mut buf = [0u8; 4096];
         let n = stream.read(&mut buf).unwrap_or(0);
-        let req = String::from_utf8_lossy(&buf[..n]);
-        let path = req.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("/");
-        let path = path.trim_start_matches('/');
-        let path = if path.is_empty() { "index.html" } else { path };
-        let file_path = dir.join(path);
-        let (status, body, ctype) = if file_path.is_file() {
-            let body = fs::read(&file_path).unwrap_or_default();
-            let ctype = match file_path.extension().and_then(|s| s.to_str()) {
-                Some("html") => "text/html; charset=utf-8",
-                Some("css") => "text/css; charset=utf-8",
-                Some("js") => "application/javascript; charset=utf-8",
-                Some("json") => "application/json; charset=utf-8",
-                Some("wasm") => "application/wasm",
-                Some("png") => "image/png",
-                Some("jpg") | Some("jpeg") => "image/jpeg",
-                Some("svg") => "image/svg+xml",
-                _ => "application/octet-stream",
-            };
-            ("200 OK", body, ctype)
-        } else {
-            ("404 Not Found", b"Not found".to_vec(), "text/plain")
+        let request = String::from_utf8_lossy(&buf[..n]);
+        let mut request_line = request.lines().next().unwrap_or("").split_whitespace();
+        let method = request_line.next().unwrap_or("GET");
+        let request_path = request_line.next().unwrap_or("/");
+
+        let (status, body, ctype) = match resolve_served_path(dir, request_path) {
+            None => ("403 Forbidden", b"Forbidden".to_vec(), "text/plain"),
+            Some(path) if path.is_file() => (
+                "200 OK",
+                fs::read(&path).unwrap_or_default(),
+                content_type(&path),
+            ),
+            Some(_) => ("404 Not Found", b"Not found".to_vec(), "text/plain"),
         };
         let header = format!(
-            "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-            status, ctype, body.len()
+            "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+            status,
+            ctype,
+            body.len()
         );
         let _ = stream.write_all(header.as_bytes());
-        let _ = stream.write_all(&body);
+        if method != "HEAD" {
+            let _ = stream.write_all(&body);
+        }
     }
     Ok(())
 }
@@ -629,6 +690,115 @@ pub fn serve(dir: &Path, port: u16) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::fs;
+
+    fn temp_project(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "wynxer-{}-{}-{}",
+            name,
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|value| value.as_nanos())
+                .unwrap_or_default()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn builds_every_page_and_expands_components() {
+        let dir = temp_project("pages");
+        fs::write(
+            dir.join("index.wpf"),
+            "component card(title) {\n element.card {\n  element.header3(title);\n  element.image(\"photo.png\", \"A photo\");\n }\n}\n\
+             page home {\n page.title = \"Home\";\n contents {\n  component card(\"Hello\");\n }\n}\n\
+             page about {\n page.title = \"About\";\n contents {\n  element.paragraph(\"About\");\n }\n}\n",
+        )
+        .unwrap();
+        fs::write(dir.join("styles.css"), "body { margin: 0; }\n").unwrap();
+
+        build_project_with(&dir, false, false).unwrap();
+
+        let index = fs::read_to_string(dir.join("build/index.html")).unwrap();
+        assert!(index.contains("<article class=\"wynx-card\">"));
+        assert!(index.contains("<h3>Hello</h3>"));
+        assert!(index.contains("<img src=\"photo.png\" alt=\"A photo\" />"));
+        assert!(fs::read_to_string(dir.join("build/about.html"))
+            .unwrap()
+            .contains("<p>About</p>"));
+        assert!(fs::read_to_string(dir.join("build/app.js"))
+            .unwrap()
+            .contains("WynxerState"));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn check_rejects_nested_unknown_elements() {
+        let dir = temp_project("nested");
+        fs::write(
+            dir.join("index.wpf"),
+            "page index {\n contents {\n  element.row {\n   element.nope(\"x\");\n  }\n }\n}\n",
+        )
+        .unwrap();
+        let error = check_project(&dir).unwrap_err();
+        assert!(error.contains("unknown element kind 'nope'"), "{error}");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn build_rejects_unknown_components() {
+        let dir = temp_project("component");
+        fs::write(
+            dir.join("index.wpf"),
+            "page index {\n contents {\n  component missing(\"x\");\n }\n}\n",
+        )
+        .unwrap();
+        let error = build_project_with(&dir, false, false).unwrap_err();
+        assert!(error.contains("unknown component(s): missing"), "{error}");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn lint_reports_unknown_components() {
+        let dir = temp_project("lintcomponent");
+        let path = dir.join("index.wpf");
+        fs::write(
+            &path,
+            "page index {\n page.title = \"x\";\n contents {\n  component missing(\"x\");\n }\n}\n",
+        )
+        .unwrap();
+        let warnings = lint_wpf_file(&path).unwrap();
+        assert!(warnings
+            .iter()
+            .any(|warning| warning.contains("unknown component 'missing'")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn resolves_clean_urls_and_blocks_traversal() {
+        let dir = temp_project("serve");
+        fs::write(dir.join("index.html"), "<h1>home</h1>").unwrap();
+        fs::write(dir.join("about.html"), "<h1>about</h1>").unwrap();
+        fs::create_dir_all(dir.join("docs")).unwrap();
+        fs::write(dir.join("docs/index.html"), "<h1>docs</h1>").unwrap();
+
+        assert_eq!(
+            resolve_served_path(&dir, "/").unwrap(),
+            dir.join("index.html")
+        );
+        assert_eq!(
+            resolve_served_path(&dir, "/about?x=1").unwrap(),
+            dir.join("about.html")
+        );
+        assert_eq!(
+            resolve_served_path(&dir, "/docs/").unwrap(),
+            dir.join("docs/index.html")
+        );
+        assert!(resolve_served_path(&dir, "/../secrets").is_none());
+        assert_eq!(content_type(Path::new("app.wasm")), "application/wasm");
+
+        fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn test_target_from_dir() {

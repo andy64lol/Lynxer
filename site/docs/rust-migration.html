@@ -219,8 +219,10 @@
 <li><code>make diffRustLynxer</code> — <code>rust-lynxer/scripts/differential.py</code>, generating random valid programs and comparing stdout/stderr/exit against C++.</li>
 <li><code>make fuzzRustLynxer</code> — <code>rust-lynxer/scripts/fuzz_parser.py</code>, mutating inputs for the interpreter, <code>--lint</code>, and <code>--format</code>.</li>
 <li><code>make benchRustLynxer</code> — <code>rust-lynxer/scripts/bench.py</code>, startup/loop timings.</li>
+<li><code>make stageRustLynxer</code> — builds both interpreters and copies <code>liblynxer</code> and <code>lynxer.config</code> beside the Rust binary so it can drive the C++ tools without a separate <code>lynxer</code> executable.</li>
+<li><code>make distRustLynxer</code> — <code>rust-lynxer/scripts/bundle.py</code>, packages the Rust binary with <code>liblynxer</code>, the config, the stdlib modules and the public headers into <code>dist/lynxer-rust-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;.tar.gz</code> (<code>.zip</code> on Windows). CI uploads that bundle for every target and the release job publishes it.</li>
 </ul>
-<p>When a C++ <code>lynxer</code> binary is on the search path the Rust CLI delegates the tooling commands (<code>--debug</code>, <code>--lsp</code>, <code>--lint</code>, <code>--format</code>, <code>--validate-executeable</code>) to it. Set <code>LYNXER_RUST_NO_DELEGATE=1</code> to force the built-in Rust implementations, which is what the fuzz/differential harnesses do.</p>
+<p>When a C++ <code>liblynxer.so</code>/<code>lynxer.dll</code> is installed the Rust CLI calls the tooling commands (<code>--debug</code>, <code>--lint</code>, <code>--format</code>, <code>--validate-executeable</code>) in-process through <code>lynxer/tool_abi.h</code>, so the C++ implementations are reused without a separate <code>lynxer</code> executable. If only a C++ <code>lynxer</code> binary is on the search path it spawns that instead; <code>--lsp</code> is always the Rust server because the C++ shell has no <code>--lsp</code> mode. Set <code>LYNXER_RUST_NO_DELEGATE=1</code> to force the built-in Rust implementations, which is what the fuzz/differential harnesses do.</p>
     </main>
 </div>
 

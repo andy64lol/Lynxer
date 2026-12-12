@@ -64,7 +64,9 @@ fn onClick() {
 ```
 
 `wynxer build` turns these into `build/index.html`, `build/app.js` and
-`build/styles.css`.
+`build/styles.css`. If the file declares more pages, each is emitted as
+`build/<page>.html`. Components declared with `component name(params) { ... }`
+are expanded into the page markup at build time.
 
 ## Where to go next
 
@@ -84,6 +86,8 @@ on Linux AMD64/ARM64 and Windows AMD64/ARM64
 
 ## Status
 
-Pre-alpha. The parser, AST, lexer, WPF parser, build pipeline and CLI are
-working; the WebAssembly backend and the web standard library are planned.
-See `wynxer/todo.md` in the repository for the full roadmap.
+Pre-1.0. The lexer, parser, AST, WPF parser, IR, HTML/CSS/JS backends, build
+pipeline, component expansion, formatter, linter, LSP diagnostics and dev
+server are working. The WebAssembly binary is built by the separate
+`wynxer/wasm` crate and is not yet copied into `build/`. See
+`wynxer/docs/limitations.md` and `wynxer/todo.md` for the remaining work.

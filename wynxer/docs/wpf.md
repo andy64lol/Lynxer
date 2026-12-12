@@ -51,7 +51,46 @@ An element is written `element.<kind>("text", handler){style};`. The text and
 handler are optional depending on the kind; the style binding is optional and
 references an imported stylesheet (`styles.blue-text`) or a local class.
 
+Media elements take their source as the first argument and alt text as the
+second: `element.image("photo.png", "A photo");`. Inputs take their value:
+`element.input("default");`. Links take their label and href:
+`element.link("Docs", "https://example.com");`.
+
 See [elements.md](elements.md) for the complete list of kinds.
+
+## Components
+
+A component is a reusable fragment declared at file level (shared by every
+page) or inside a page. Parameters are positional and substituted into the
+body when the component is used.
+
+```wpf
+component card(title, body) {
+    element.card {
+        element.header3(title);
+        element.text(body);
+    }
+}
+
+page index {
+    page.title = "Components";
+    contents {
+        component card("Hello", "Reusable markup");
+    }
+}
+```
+
+The compiler expands components while lowering to the IR, so the generated
+HTML contains the real elements, not a placeholder or a client-side runtime.
+Unknown component names and the wrong number of arguments are reported by
+`wynxer check`, `wynxer lint --wpf` and `wynxer build`.
+
+## Multiple pages
+
+Every `page` is emitted. The first page becomes `build/index.html`; the others
+become `build/<page>.html` (the name is sanitised to a safe filename). All
+pages share `app.js` and `styles.css`, and `wynxer serve` resolves clean URLs
+such as `/about` to `about.html`.
 
 ## Styling
 

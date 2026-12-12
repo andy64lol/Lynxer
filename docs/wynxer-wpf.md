@@ -63,9 +63,39 @@ element.row {
 
 - `text = {count};` emits a `data-wynx-bind` attribute for the JS glue.
 - `-> onClick;` emits `onclick="onClick()"`.
-- `component card("Title");` marks a reusable page fragment.
+- `component card("Title");` uses a reusable page fragment.
 - Generated CSS gives layout kinds `wynx-row`/`wynx-column`/`wynx-grid`/
   `wynx-stack` classes, with light/dark tokens and a mobile breakpoint.
+
+### Components
+
+Declare a fragment at file level (shared by every page) or inside a page:
+
+```wpf
+component card(title, body) {
+  element.card {
+    element.header3(title);
+    element.text(body);
+  }
+}
+
+page index {
+  page.title = "Components";
+  contents {
+    component card("Hello", "Reusable markup");
+  }
+}
+```
+
+Parameters are positional. The compiler expands the component while lowering
+to the IR, so the emitted HTML contains the real elements. Unknown components
+and arity mismatches fail `check`, `lint --wpf` and `build`.
+
+### Multiple pages
+
+Every page in the file is built. The first becomes `build/index.html`; the
+others become `build/<page>.html` (sanitised). `wynxer serve` resolves clean
+URLs such as `/about` to `about.html`.
 
 Validate a single page with `wynxer --wpf page.wpf`. A full showcase lives in
 `wynxer/examples/syntax.wpf`.
@@ -73,8 +103,9 @@ Validate a single page with `wynxer --wpf page.wpf`. A full showcase lives in
 ## Void elements
 
 Write `element.newline();` instead of `<br>` in HTML. The void kinds
-(`br`, `hr`, `input`, `img`, plus `newline`, `divider`, `spacer`) need no
-content and are emitted self-closing.
+(`br`, `hr`, `input`, `img`, plus `newline` and `divider`) need no content
+and are emitted self-closing. `spacer` renders as an empty block with the
+generated `wynx-spacer` class.
 
 ## Special kinds
 

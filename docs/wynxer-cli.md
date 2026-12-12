@@ -11,9 +11,9 @@ The `wynxer` binary is built from `wynxer/` with `cargo build --release`.
 | `wynxer elements` | List all 56 element kinds |
 | `wynxer parse <file>` | Parse a `.wpf` or `.wynx` file and print its structure |
 | `wynxer ast <file>` | Dump the full parsed AST |
-| `wynxer build [path]` | Generate `build/index.html`, `app.js`, `styles.css` |
-| `wynxer check [path]` | Parse + validate element kinds |
-| `wynxer serve [path] [--port N]` | Serve the build directory |
+| `wynxer build [path]` | Generate `build/index.html`, every additional `<page>.html`, `app.js`, `styles.css` |
+| `wynxer check [path]` | Parse + validate nested elements, components, ids, scripts and handler names |
+| `wynxer serve [path] [--port N]` | Serve the build directory with clean URLs (`/about` → `about.html`), `HEAD` support and `..` rejection |
 | `wynxer run [path] [--port N]` | Build, then serve on the port from `.wynxcfg` |
 | `wynxer init [name]` | Scaffold a project (refuses to overwrite) |
 | `wynxer lint <file>` | Lint a script/page |

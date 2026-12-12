@@ -5,6 +5,13 @@ import styles styles;
 page showcase {
   page.title = "Wynxer syntax showcase";
 
+  component reusable(label) {
+    element.card {
+      element.header3(label);
+      element.text("A reusable fragment declared in this page");
+    }
+  }
+
   contents {
     element.header1("Wynxer WPF showcase");
     element.paragraph("Typed declarations, no let. This file demonstrates every syntax group.");

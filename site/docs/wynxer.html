@@ -201,7 +201,7 @@ page index {
 <pre><code>fn onClick() {
     int x = 5;
 }</code></pre>
-<p><code>wynxer build</code> turns these into <code>build/index.html</code>, <code>build/app.js</code> and <code>build/styles.css</code>.</p>
+<p><code>wynxer build</code> turns these into <code>build/index.html</code>, <code>build/app.js</code> and <code>build/styles.css</code>. If the file declares more pages, each is emitted as <code>build/&lt;page&gt;.html</code>. Components declared with <code>component name(params) { ... }</code> are expanded into the page markup at build time.</p>
 <h2 id="where-to-go-next">Where to go next</h2>
 <table>
 <tr><th>Page</th><th>Contents</th></tr>
@@ -213,7 +213,7 @@ page index {
 <h2 id="ci">CI</h2>
 <p>Four workflows under <code>.github/workflows/</code> build, test and upload the binary on Linux AMD64/ARM64 and Windows AMD64/ARM64 (<code>build-wynxer-&lt;platform&gt;-&lt;arch&gt;.yml</code>). They call the same <code>make buildWynxer</code>, <code>testWynxer</code> and <code>checkWynxer</code> targets documented above.</p>
 <h2 id="status">Status</h2>
-<p>Pre-alpha. The parser, AST, lexer, WPF parser, build pipeline and CLI are working; the WebAssembly backend and the web standard library are planned. See <code>wynxer/todo.md</code> in the repository for the full roadmap.</p>
+<p>Pre-1.0. The lexer, parser, AST, WPF parser, IR, HTML/CSS/JS backends, build pipeline, component expansion, formatter, linter, LSP diagnostics and dev server are working. The WebAssembly binary is built by the separate <code>wynxer/wasm</code> crate and is not yet copied into <code>build/</code>. See <code>wynxer/docs/limitations.md</code> and <code>wynxer/todo.md</code> for the remaining work.</p>
     </main>
 </div>
 

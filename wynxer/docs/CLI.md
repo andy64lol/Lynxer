@@ -16,8 +16,8 @@ wynxer --version
 | `wynxer version` | Print the version and exit |
 | `wynxer elements` | List every element kind Wynxer understands (56 kinds) |
 | `wynxer parse <file.wpf>` | Parse a `.wpf` file and print its structure |
-| `wynxer build [path]` | Compile a project into `build/` (JS, WASM, HTML, CSS) |
-| `wynxer serve [path] [--port N]` | Dev server serving the build directory |
+| `wynxer build [path]` | Compile a project into `build/` (JS, WASM, HTML, CSS). Every `.wpf` page is emitted: the first as `index.html`, the rest as `<page>.html`. |
+| `wynxer serve [path] [--port N]` | Dev server serving the build directory; resolves clean URLs (`/about` → `about.html`), supports `HEAD`, and refuses `..` traversal. |
 | `wynxer check [path]` | Parse + validate element kinds |
 | `wynxer init [name]` | Scaffold a new project in the current directory |
 | `wynxer run [path] [--port N]` | Build, then serve on the port from `.wynxcfg` |

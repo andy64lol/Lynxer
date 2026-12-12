@@ -30,16 +30,19 @@ Wynxer is a separate binary from `lynxer` and ships its own version
 ## Build and run
 
 ```bash
-make buildWynxer   # (planned) interpreter + every backend
+make buildWynxer
 wynxer --version
-wynxer build       # compile a project into build/
-wynxer serve       # dev server with live reload
-wynxer check       # parse + typecheck + WPF validation
-wynxer parse page.wpf   # parse a .wpf file and print its structure
-wynxer elements    # list every element kind Wynxer understands
+wynxer init my-app
+cd my-app
+wynxer build       # emit index.html (and any other pages), app.js, styles.css
+wynxer run         # build, then serve on the configured port
+wynxer check       # parse + validate elements, components, scripts, handlers
+wynxer parse page.wpf
+wynxer elements
 ```
 
-## Standard library modules (planned)
+## Standard library
 
-Wynxer will ship a web-focused standard library: DOM helpers, fetch, storage,
-routing, forms, animation. See `todo.md` for the roadmap.
+Wynxer ships web-facing wrappers in `wynxer/stdlib/` (DOM, fetch, storage,
+router, forms, animation). The WASM-side helpers live in the separate
+`wynxer/wasm/` crate. See `todo.md` for the remaining gaps.

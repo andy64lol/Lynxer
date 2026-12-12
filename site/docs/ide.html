@@ -188,7 +188,7 @@
 <tr><td><code>WYNXER_IDE</code></td><td>Same, for Wynxer's launcher</td></tr>
 <tr><td><code>LYNXER_IDE</code></td><td>Legacy override, still honoured by Lynxer</td></tr>
 </table>
-<p>Otherwise they look beside the running executable, under <code>&lt;prefix&gt;/lib/lynxer</code>, and in <code>bobcat/{cli,ide}/target/{release,debug}</code> relative to the repository. Build the IDEs with <code>make buildBobcat</code> from the repo root.</p>
+<p>Otherwise they look beside the running executable, under <code>&lt;prefix&gt;/lib/lynxer</code>, in <code>bobcat/target/{release,debug}</code> relative to the repository, and finally in <code>PATH</code>. Build the IDEs with <code>make buildBobcat</code> from the repo root; installing the <code>bobcat</code> package is enough for an installed <code>lynxer</code> to find it.</p>
 <h2 id="key-bindings">Key bindings</h2>
 <p>See <a href="bobcat-cli.html">bobcat-cli</a> and <a href="bobcat-ide.html">bobcat-ide</a>.</p>
     </main>

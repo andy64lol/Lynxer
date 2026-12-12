@@ -6,9 +6,9 @@
 
 use crate::ir::{IrModule, IrNode};
 
-fn has_kind(nodes: &[IrNode], kinds: &[&str]) -> bool {
+fn has_class(nodes: &[IrNode], class: &str) -> bool {
     nodes.iter().any(|node| {
-        kinds.contains(&node.tag.as_str()) || has_kind(&node.children, kinds)
+        node.classes.iter().any(|value| value == class) || has_class(&node.children, class)
     })
 }
 
@@ -41,18 +41,33 @@ pub fn emit(module: &IrModule) -> String {
         .flat_map(|page| page.root.iter().cloned())
         .collect();
 
-    if has_kind(&all_nodes, &["row", "column", "grid", "stack"]) {
-        out.push_str(".wynx-row {\n  display: flex; flex-direction: row; gap: var(--wynx-gap);\n}\n");
-        out.push_str(".wynx-column {\n  display: flex; flex-direction: column; gap: var(--wynx-gap);\n}\n");
+    if ["wynx-row", "wynx-column", "wynx-grid", "wynx-stack"]
+        .iter()
+        .any(|class| has_class(&all_nodes, class))
+    {
+        out.push_str(
+            ".wynx-row {\n  display: flex; flex-direction: row; gap: var(--wynx-gap);\n}\n",
+        );
+        out.push_str(
+            ".wynx-column {\n  display: flex; flex-direction: column; gap: var(--wynx-gap);\n}\n",
+        );
         out.push_str(".wynx-grid {\n  display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--wynx-gap);\n}\n");
-        out.push_str(".wynx-stack {\n  display: flex; flex-direction: column; gap: var(--wynx-gap);\n}\n\n");
+        out.push_str(
+            ".wynx-stack {\n  display: flex; flex-direction: column; gap: var(--wynx-gap);\n}\n\n",
+        );
     }
-    if has_kind(&all_nodes, &["container", "card", "panel"]) {
+    if ["wynx-container", "wynx-card", "wynx-panel"]
+        .iter()
+        .any(|class| has_class(&all_nodes, class))
+    {
         out.push_str(".wynx-container, .wynx-card, .wynx-panel {\n");
         out.push_str("  border-radius: var(--wynx-radius);\n");
         out.push_str("  padding: var(--wynx-gap);\n");
         out.push_str("  border: 1px solid var(--wynx-accent);\n");
         out.push_str("}\n");
+    }
+    if has_class(&all_nodes, "wynx-spacer") {
+        out.push_str(".wynx-spacer {\n  flex: 1;\n  min-height: var(--wynx-gap);\n}\n");
     }
     out.push_str("@media (max-width: 640px) {\n");
     out.push_str("  body { margin: 1rem; }\n");
@@ -64,7 +79,7 @@ pub fn emit(module: &IrModule) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{IrPage, IrNode};
+    use crate::ir::{IrNode, IrPage};
 
     #[test]
     fn emits_tokens_and_layout_for_layout_pages() {
@@ -74,11 +89,11 @@ mod tests {
                 name: "index".into(),
                 title: "Index".into(),
                 root: vec![IrNode {
-                    tag: "row".into(),
+                    tag: "div".into(),
                     text: String::new(),
                     attributes: Vec::new(),
                     bindings: Vec::new(),
-                    classes: Vec::new(),
+                    classes: vec!["wynx-row".into()],
                     children: Vec::new(),
                 }],
             }],

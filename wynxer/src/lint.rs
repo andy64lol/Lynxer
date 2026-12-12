@@ -20,8 +20,10 @@ pub fn lint_script(source: &str, file: Option<&str>) -> (Vec<Diagnostic>, bool) 
         let trimmed = line.trim_start();
         if trimmed.starts_with("let ") || trimmed.starts_with("let\t") {
             diagnostics.push(
-                Diagnostic::warning("Wynxer uses typed declarations (e.g. `int x = 5;`), not `let`")
-                    .at(file, idx + 1, line.find("let").unwrap_or(0) + 1),
+                Diagnostic::warning(
+                    "Wynxer uses typed declarations (e.g. `int x = 5;`), not `let`",
+                )
+                .at(file, idx + 1, line.find("let").unwrap_or(0) + 1),
             );
         }
     }
@@ -67,7 +69,11 @@ fn lint_module(module: &Module, file: Option<&str>) -> Vec<Diagnostic> {
 fn collect_declarations(stmt: &Stmt, out: &mut Vec<(String, usize)>, _depth: usize) {
     match stmt {
         Stmt::Var { name, .. } => out.push((name.clone(), 0)),
-        Stmt::If { then_branch, else_branch, .. } => {
+        Stmt::If {
+            then_branch,
+            else_branch,
+            ..
+        } => {
             for s in then_branch {
                 collect_declarations(s, out, 0);
             }
@@ -102,7 +108,11 @@ fn collect_uses(stmt: &Stmt, out: &mut Vec<String>) {
         Stmt::Var { value, .. } => collect_expr_uses(value, out),
         Stmt::Assign { value, .. } => collect_expr_uses(value, out),
         Stmt::Expr(e) => collect_expr_uses(e, out),
-        Stmt::If { cond, then_branch, else_branch } => {
+        Stmt::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => {
             collect_expr_uses(cond, out);
             for s in then_branch {
                 collect_uses(s, out);
@@ -117,7 +127,12 @@ fn collect_uses(stmt: &Stmt, out: &mut Vec<String>) {
                 collect_uses(s, out);
             }
         }
-        Stmt::For { init, cond, step, body } => {
+        Stmt::For {
+            init,
+            cond,
+            step,
+            body,
+        } => {
             if let Some(init) = init {
                 collect_uses(init, out);
             }
@@ -188,7 +203,11 @@ fn collect_expr_uses(expr: &Expr, out: &mut Vec<String>) {
                 collect_uses(s, out);
             }
         }
-        Expr::Ternary { cond, then_expr, else_expr } => {
+        Expr::Ternary {
+            cond,
+            then_expr,
+            else_expr,
+        } => {
             collect_expr_uses(cond, out);
             collect_expr_uses(then_expr, out);
             collect_expr_uses(else_expr, out);
@@ -197,7 +216,8 @@ fn collect_expr_uses(expr: &Expr, out: &mut Vec<String>) {
     }
 }
 
-/// Lint a WPF source for unknown element kinds. Returns (diagnostics, had_error).
+/// Lint a WPF source: unknown elements, unknown components, arity mismatches,
+/// duplicate ids and missing titles. Returns (diagnostics, had_error).
 pub fn lint_wpf(source: &str, file: Option<&str>) -> (Vec<Diagnostic>, bool) {
     let mut diagnostics = Vec::new();
     let mut had_error = false;
@@ -210,11 +230,42 @@ pub fn lint_wpf(source: &str, file: Option<&str>) -> (Vec<Diagnostic>, bool) {
                 .collect();
             if !kind.is_empty() && !crate::wpf::is_element_kind(&kind) {
                 diagnostics.push(
-                    Diagnostic::error(format!("unknown element kind '{}'", kind))
-                        .at(file, idx + 1, trimmed.find("element.").unwrap_or(0) + 1),
+                    Diagnostic::error(format!("unknown element kind '{}'", kind)).at(
+                        file,
+                        idx + 1,
+                        trimmed.find("element.").unwrap_or(0) + 1,
+                    ),
                 );
                 had_error = true;
             }
+        }
+    }
+
+    match crate::wpf::parse(source) {
+        Ok(parsed) => {
+            for name in crate::ir::unknown_components(&parsed) {
+                diagnostics.push(
+                    Diagnostic::error(format!("unknown component '{}'", name)).at(file, 0, 0),
+                );
+                had_error = true;
+            }
+            for error in crate::ir::component_arity_errors(&parsed) {
+                diagnostics.push(Diagnostic::error(error).at(file, 0, 0));
+                had_error = true;
+            }
+            for page in &parsed.pages {
+                if page.title.is_none() {
+                    diagnostics.push(
+                        Diagnostic::warning(format!("page '{}' has no title", page.name))
+                            .at(file, 0, 0),
+                    );
+                }
+            }
+        }
+        Err(error) => {
+            let (message, line, column) = crate::diagnostic::extract_location(&error);
+            diagnostics.push(Diagnostic::error(message).at(file, line, column));
+            had_error = true;
         }
     }
     (diagnostics, had_error)
@@ -248,6 +299,26 @@ mod tests {
     fn test_unknown_element() {
         let (diags, err) = lint_wpf("element.foo(\"x\");\n", Some("x.wpf"));
         assert!(err);
-        assert!(diags.iter().any(|d| d.message.contains("unknown element kind")));
+        assert!(diags
+            .iter()
+            .any(|d| d.message.contains("unknown element kind")));
+    }
+
+    #[test]
+    fn test_unknown_component() {
+        let source = "page index {\n contents {\n  component missing(\"x\");\n }\n}\n";
+        let (diags, err) = lint_wpf(source, Some("x.wpf"));
+        assert!(err);
+        assert!(diags
+            .iter()
+            .any(|d| d.message.contains("unknown component 'missing'")));
+    }
+
+    #[test]
+    fn test_missing_title_is_a_warning() {
+        let source = "page index {\n contents {\n  element.text(\"x\");\n }\n}\n";
+        let (diags, err) = lint_wpf(source, Some("x.wpf"));
+        assert!(!err);
+        assert!(diags.iter().any(|d| d.message.contains("has no title")));
     }
 }

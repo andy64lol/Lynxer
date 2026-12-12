@@ -10,8 +10,10 @@ backend to generate everything.
 
 ## Status
 
-Pre-alpha. The command-line shell is wired up; the compiler pipeline is
-scaffolding. See `todo.md` for the roadmap.
+Pre-1.0. The language parser, WPF parser, IR, HTML/CSS/JS backends, component
+expansion, build/check/serve pipeline, formatter, linter and LSP diagnostics
+are implemented. See `docs/limitations.md` and `todo.md` for what is still
+missing.
 
 ## Build
 

@@ -174,9 +174,9 @@
 <tr><td><code>wynxer elements</code></td><td>List all 56 element kinds</td></tr>
 <tr><td><code>wynxer parse &lt;file&gt;</code></td><td>Parse a <code>.wpf</code> or <code>.wynx</code> file and print its structure</td></tr>
 <tr><td><code>wynxer ast &lt;file&gt;</code></td><td>Dump the full parsed AST</td></tr>
-<tr><td><code>wynxer build [path]</code></td><td>Generate <code>build/index.html</code>, <code>app.js</code>, <code>styles.css</code></td></tr>
-<tr><td><code>wynxer check [path]</code></td><td>Parse + validate element kinds</td></tr>
-<tr><td><code>wynxer serve [path] [--port N]</code></td><td>Serve the build directory</td></tr>
+<tr><td><code>wynxer build [path]</code></td><td>Generate <code>build/index.html</code>, every additional <code>&lt;page&gt;.html</code>, <code>app.js</code>, <code>styles.css</code></td></tr>
+<tr><td><code>wynxer check [path]</code></td><td>Parse + validate nested elements, components, ids, scripts and handler names</td></tr>
+<tr><td><code>wynxer serve [path] [--port N]</code></td><td>Serve the build directory with clean URLs (<code>/about</code> → <code>about.html</code>), <code>HEAD</code> support and <code>..</code> rejection</td></tr>
 <tr><td><code>wynxer run [path] [--port N]</code></td><td>Build, then serve on the port from <code>.wynxcfg</code></td></tr>
 <tr><td><code>wynxer init [name]</code></td><td>Scaffold a project (refuses to overwrite)</td></tr>
 <tr><td><code>wynxer lint &lt;file&gt;</code></td><td>Lint a script/page</td></tr>

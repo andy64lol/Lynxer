@@ -147,3 +147,57 @@ All tracked items are now checked. Notes on the last five:
 - E2E: `wynxer/tests/e2e.sh` builds, serves and checks the DOM with a
   headless browser. It skips explicitly when no browser can dump a DOM
   (this host's Firefox compositor is broken), so no false green result.
+
+## Session updates (2026-12-12)
+
+- [x] Replace the duplicated `build.rs` HTML emitter with an IR-driven
+      `backend/html.rs`; `.wpf` is lowered once and every page uses the same
+      renderer.
+- [x] Expand reusable components during lowering: file-level and page-level
+      `component name(params) { ... }`, positional substitution, recursion cap.
+- [x] Report unknown components and arity mismatches in `check`, `lint --wpf`
+      and `build`.
+- [x] Fix media/input rendering: images now emit `src` and `alt`, inputs emit
+      `value`, links emit `href`, and multiple bindings share one
+      `data-wynx-bind` attribute.
+- [x] Fix the state runtime so `WynxerState.set()` re-renders every binding
+      (it previously matched the attribute name instead of the bound variable)
+      and handles checkbox `checked`.
+- [x] Emit every page: first as `index.html`, the rest as `<page>.html`;
+      sanitise page names and print the written files.
+- [x] Make `check` recursive (nested elements, duplicate ids), parse every
+      script and warn about undefined event handlers.
+- [x] Dev server: clean URLs (`/about` → `about.html`), directory indexes,
+      `HEAD`, extra MIME types, `Cache-Control: no-store` and `..` traversal
+      rejection.
+- [x] Add tests for component expansion, multi-page builds, nested check
+      errors, unknown components and path resolution.
+- [x] Rewrite `docs/limitations.md` so it describes the real implementation.
+
+## Next up
+
+- [ ] Full static type checker: infer expression types, validate `return`,
+      function arguments, struct fields/enums and report type errors from
+      `wynxer check` / LSP with ranges.
+- [ ] LSP beyond diagnostics: hover, completion, go to definition, rename,
+      semantic tokens, document symbols, formatting and code actions.
+- [ ] Component ergonomics: named arguments, default values, slots, scoped
+      styles and a clear diagnostic for recursive components.
+- [ ] Routing and navigation: a route table for multi-page builds, generated
+      links/nav, per-page JS/CSS splitting and 404 handling in `serve`.
+- [ ] Dev server watch mode: rebuild on `.wpf`/`.wynx`/`.css` changes, live
+      reload, optional HMR, concurrency and graceful shutdown.
+- [ ] Real source maps: emit VLQ `mappings`, include original source content
+      and wire the debug harness to them.
+- [ ] WPF formatter and lint depth: format `.wpf` (elements, bindings,
+      components), and add control-flow/security lint rules.
+- [ ] WASM build integration: copy `app.wasm` into `build/`, emit the glue
+      automatically and enforce the size budget at build time.
+- [ ] Asset pipeline: recursive asset directories, hashed filenames,
+      minification/tree-shaking and `--compile` inlining of local assets.
+- [ ] Accessibility/i18n: audit command, message catalogue, RTL layout and
+      stricter alt/aria validation.
+- [ ] Browser E2E in CI: run the e2e script with a real headless browser in a
+      dedicated job so DOM regressions fail the build.
+- [ ] Windows installer and Arch/AUR package refresh for the current feature
+      set, plus a `wynxer-bin` prebuilt package.
