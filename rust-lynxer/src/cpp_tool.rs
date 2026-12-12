@@ -82,6 +82,22 @@ pub fn delegate(args: &[String]) -> Option<i32> {
     let mut pointers: Vec<*const c_char> = strings.iter().map(|value| value.as_ptr()).collect();
     pointers.push(std::ptr::null());
 
+    // On Windows the MinGW-built DLL may depend on runtime DLLs placed next to
+    // it (libstdc++/libgcc/libwinpthread). The loader searches the executable
+    // directory, not the DLL's directory, so make the DLL's directory visible.
+    #[cfg(windows)]
+    if let Some(dir) = library_path.parent() {
+        if let Some(old) = std::env::var_os("PATH") {
+            let mut paths = vec![dir.to_path_buf()];
+            paths.extend(std::env::split_paths(&old));
+            if let Ok(joined) = std::env::join_paths(paths) {
+                std::env::set_var("PATH", joined);
+            }
+        } else {
+            std::env::set_var("PATH", dir);
+        }
+    }
+
     // SAFETY: the symbol is resolved from a library that stays loaded for the
     // rest of the process, and every pointer comes from a live `CString`.
     let library = unsafe { libloading::Library::new(&library_path) }.ok()?;
