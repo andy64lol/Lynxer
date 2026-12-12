@@ -99,7 +99,11 @@ Harnesses:
   interpreter, `--lint`, and `--format`.
 - `make benchRustLynxer` — `rust-lynxer/scripts/bench.py`, startup/loop timings.
 
-When a C++ `lynxer` binary is on the search path the Rust CLI delegates the
-tooling commands (`--debug`, `--lsp`, `--lint`, `--format`,
-`--validate-executeable`) to it. Set `LYNXER_RUST_NO_DELEGATE=1` to force the
-built-in Rust implementations, which is what the fuzz/differential harnesses do.
+When a C++ `liblynxer.so`/`lynxer.dll` is installed the Rust CLI calls the
+tooling commands (`--debug`, `--lint`, `--format`,
+`--validate-executeable`) in-process through `lynxer/tool_abi.h`, so the C++
+implementations are reused without a separate `lynxer` executable. If only a
+C++ `lynxer` binary is on the search path it spawns that instead; `--lsp` is
+always the Rust server because the C++ shell has no `--lsp` mode. Set
+`LYNXER_RUST_NO_DELEGATE=1` to force the built-in Rust implementations, which
+is what the fuzz/differential harnesses do.

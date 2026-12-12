@@ -1,5 +1,7 @@
 use std::process::ExitCode;
 
+mod cpp_tool;
+
 use lynxer_config::Config;
 use lynxer_lexer::{Lexer, TokenKind};
 use lynxer_rust::{
@@ -615,8 +617,20 @@ extern "C" {
     fn lynxer_cpp_run_tool(exe: *const std::os::raw::c_char, argv: *const *const std::os::raw::c_char) -> std::os::raw::c_int;
 }
 
-#[cfg(unix)]
 fn delegate_to_cpp(args: &[String]) -> Option<i32> {
+    if delegation_disabled() {
+        return None;
+    }
+    // Prefer the tool ABI inside `liblynxer`: no fork, and a Rust-only install
+    // still gets the complete C++ linter, formatter and debugger.
+    if let Some(code) = cpp_tool::delegate(args) {
+        return Some(code);
+    }
+    delegate_to_cpp_process(args)
+}
+
+#[cfg(unix)]
+fn delegate_to_cpp_process(args: &[String]) -> Option<i32> {
     let cpp = find_cpp_lynxer()?;
     let exe = std::ffi::CString::new(cpp.to_string_lossy().as_bytes()).ok()?;
     let mut cargs: Vec<std::ffi::CString> = Vec::new();
@@ -632,7 +646,7 @@ fn delegate_to_cpp(args: &[String]) -> Option<i32> {
 }
 
 #[cfg(not(unix))]
-fn delegate_to_cpp(args: &[String]) -> Option<i32> {
+fn delegate_to_cpp_process(args: &[String]) -> Option<i32> {
     let cpp = find_cpp_lynxer()?;
     let status = std::process::Command::new(cpp).args(args).status().ok()?;
     Some(status.code().unwrap_or(1))
@@ -2056,7 +2070,8 @@ fn main() -> ExitCode {
         }
     }
     if arguments[0] == "--lsp" {
-        if let Some(code) = delegate_to_cpp(&arguments) { return if code == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }; }
+        // The C++ interpreter has no `--lsp` command (its LSP is the Python
+        // `lynxer/lsp.py`), so this always uses the Rust language server.
         return if lsp_server(&config) == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if arguments[0] == "--emit-library" {

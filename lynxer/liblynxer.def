@@ -4,3 +4,4 @@ EXPORTS
     lynxer_embed_call
     lynxer_embed_last_error
     lynxer_embed_reset_error
+    lynxer_run_tool

@@ -86,7 +86,7 @@ interpreters and run it.
 - Local variadic token macros, caller-supplied codeblocks, and recursive
   expansion, including `pub macro` definitions imported from source modules.
 - Export declarations with parse-time C ABI signature and type compatibility
-  checks; emitting an embedding library remains unfinished.
+  checks; `--emit-library` emits a C++ shim over the Rust embedding runtime.
 - Diagnostics: `LE###` codes, source snippet with caret, `help:` tips, parser
   warnings, the exact C++ error text for the implemented checks.
 
@@ -286,8 +286,10 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] `--run-project`/`-run`, `--build`, `--init`, `--install`/`--uninstall`,
       basic `lynxer.toml` project config (entry/name scaffold + run/build)
 - [x] Language server mode, debugger (`--debug`), REPL if present
-      (no C++ `--lsp` shell mode; Rust adds `--repl`; `--debug` runs the program
-      with a clear notice, full interactive debugger not ported)
+      (the C++ shell has no `--lsp` mode, so `--lsp` always uses the Rust port
+      of `lynxer/lsp.py`; `--debug` uses the C++ debugger through the in-process
+      tool ABI when `liblynxer` is installed and otherwise the Rust fallback;
+      Rust also adds `--repl`)
 - [x] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`) (diagnostic report; optimizer pass integration remains in section 7)
 - [x] Bytecode flag rejection parity (`--compile` replaced bytecode)
 - [x] Every usage/status/error message through `lynxer.config`
@@ -431,12 +433,12 @@ are not currently captured by the fixture harness (or are by-design):
   stdin/stdout; Unix hosts have fd-level capture helpers
   (`execute_source_captured*`) for stdin/stdout/stderr, but there is no portable
   non-Unix capture path or custom sink callback yet.
-- `--debug` and `--lsp`, plus `--lint`/`--format`/`--validate-executeable`,
-  delegate to C++ via the C ABI bridge (`rust-lynxer/cpp/lynxer_bridge.cpp`,
-  built by `build.rs`) when a C++ `lynxer` binary is available. The bridge uses
-  POSIX `fork`/`execv`, so Windows uses a Rust `Command` fallback. The `--lsp`
-  built-in Rust fallback now ports the C++ `lynxer/lsp.py` implementation (see
-  section 7); the `--debug` built-in Rust fallback remains lighter than C++.
+- `--debug`, `--lint`, `--format` and `--validate-executeable` prefer the C++
+  implementation through the in-process `liblynxer` tool ABI
+  (`lynxer/tool_abi.h`, called from `src/cpp_tool.rs`). When no library is
+  installed they fall back to spawning a C++ `lynxer` binary, then to the Rust
+  implementations. `--lsp` is never delegated: the C++ shell has no `--lsp`
+  mode (its server is `lynxer/lsp.py`), so the Rust port is authoritative.
 - The optimizer is a conservative constant-fold + dead-`if` pruning pass, not
   full C++ optimizer parity.
 

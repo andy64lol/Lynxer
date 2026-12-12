@@ -602,7 +602,7 @@ int installBinary(const char* argv0) {
                       << " not found; install it to "
                          "use --emit-library\n";
         }
-        for (const char* header : {"lynxer.h", "ffi_abi.h"}) {
+        for (const char* header : {"lynxer.h", "tool_abi.h", "ffi_abi.h"}) {
             const std::filesystem::path sourceHeader = sourceDirectory / header;
             std::error_code headerError;
             if (std::filesystem::is_regular_file(sourceHeader, headerError) &&
