@@ -502,7 +502,8 @@ are not currently captured by the fixture harness (or are by-design):
       tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
       (`execute_source_captured`, `execute_source_captured_with_input`,
       `execute_source_captured_from`, `execute_source_captured_from_with_input`)
-      with stdin/stdout/stderr redirection; still needs a non-Unix/portable path.
+      with stdin/stdout/stderr redirection. Non-Unix builds now have API stubs that
+      return a clear unsupported diagnostic; still needs a real Windows/portable capture path.
 - [~] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
       differential runs on real programs, platform-specific fixture coverage).
       Added `rust-lynxer/scripts/differential.py` (generated-program differential runs,
