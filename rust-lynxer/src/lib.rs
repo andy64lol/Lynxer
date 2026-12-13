@@ -45,12 +45,38 @@ use std::sync::{
 };
 
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    static NATIVE_THREAD_CALLBACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static EXIT_REQUESTED_ON_CURRENT_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 pub fn was_interrupted() -> bool {
     INTERRUPTED.load(Ordering::SeqCst)
 }
+pub fn request_interrupt() {
+    INTERRUPTED.store(true, Ordering::SeqCst);
+}
 pub fn clear_interrupted() {
     INTERRUPTED.store(false, Ordering::SeqCst);
+}
+
+pub fn enter_native_thread_callback() {
+    NATIVE_THREAD_CALLBACK.with(|v| v.set(true));
+    EXIT_REQUESTED_ON_CURRENT_THREAD.with(|v| v.set(false));
+}
+
+pub fn leave_native_thread_callback() {
+    NATIVE_THREAD_CALLBACK.with(|v| v.set(false));
+    EXIT_REQUESTED_ON_CURRENT_THREAD.with(|v| v.set(false));
+}
+
+pub fn mark_exit_requested_on_current_thread() {
+    EXIT_REQUESTED_ON_CURRENT_THREAD.with(|v| v.set(true));
+}
+
+pub fn suppress_exit_request_on_current_thread() -> bool {
+    NATIVE_THREAD_CALLBACK.with(|cb| cb.get())
+        && !EXIT_REQUESTED_ON_CURRENT_THREAD.with(|ex| ex.get())
 }
 
 #[cfg(unix)]
