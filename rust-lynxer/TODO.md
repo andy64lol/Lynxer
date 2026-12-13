@@ -40,7 +40,7 @@ interpreters and run it.
 ## Goals
 
 - [ ] Make `lynxer-rust` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
-- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local run on Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI now runs parity on Linux (amd64/arm64) in `build-linux`; Windows/ARM64 real-host coverage still pending. Native-module suffix fallback preserves the original error message to avoid parity regressions.
+- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and recent pushes are green. Native-module suffix fallback preserves the original error message to avoid parity regressions. Windows parity gate still pending (real Windows mismatch triage needed).
 - [x] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `rust-lynxer`).
 - [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
 - [ ] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
