@@ -866,7 +866,7 @@ fn lsp_server(_config: &Config) -> i32 {
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
-                let result = r#"{"capabilities":{"textDocumentSync":1,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
+                let result = r#"{"capabilities":{"textDocumentSync":1,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"documentFormattingProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
                 if let Some(id) = id {
                     lsp_send(&format!(
                         "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
@@ -923,6 +923,45 @@ fn lsp_server(_config: &Config) -> i32 {
                 if !uri.is_empty() {
                     open_docs.remove(&uri);
                     lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":\"{}\",\"diagnostics\":[]}}}}", json_escape(&uri)));
+                }
+            }
+            "textDocument/formatting" => {
+                let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
+                let text = open_docs
+                    .get(&uri)
+                    .map(|document| document.text.clone())
+                    .unwrap_or_default();
+                if let Some(id) = id {
+                    if text.is_empty() {
+                        lsp_send(&format!(
+                            "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[]}}",
+                            id
+                        ));
+                    } else {
+                        match formatter::format_source(&text, &uri, false) {
+                            Ok(formatted) => {
+                                let line_count = text.lines().count().max(1);
+                                let end_char =
+                                    text.lines().last().map(|l| l.chars().count()).unwrap_or(0);
+                                let result = format!(
+                                    "[{{\"range\":{{\"start\":{{\"line\":0,\"character\":0}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}]",
+                                    line_count.saturating_sub(1),
+                                    end_char,
+                                    json_escape(&formatted)
+                                );
+                                lsp_send(&format!(
+                                    "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
+                                    id, result
+                                ));
+                            }
+                            Err(_) => {
+                                lsp_send(&format!(
+                                    "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[]}}",
+                                    id
+                                ));
+                            }
+                        }
+                    }
                 }
             }
             "textDocument/completion" => {
