@@ -509,4 +509,5 @@ are not currently captured by the fixture harness (or are by-design):
       `make diffRustLynxer`) which already caught and fixed an optimizer bug
       where a literal-`true` `elif` discarded preceding branches. Native module
       loading now falls back across `.so`/`.dll`/`.dylib` suffixes for Windows
-      compat. Still needs larger/real-program corpora and arm64/platform-specific coverage.
+      compat. Local differential runs: 130 generated programs, 0 divergences.
+      Still needs larger/real-program corpora and arm64/platform-specific coverage.
