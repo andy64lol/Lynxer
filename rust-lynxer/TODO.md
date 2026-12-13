@@ -494,7 +494,10 @@ are not currently captured by the fixture harness (or are by-design):
 - [~] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
       `make distRustLynxer` and CI now ship a pure-Rust `lynxer-rust` binary on
-      Linux/Windows amd64/arm64; dedicated Arch/AUR and installer manifests remain.
+      Linux/Windows amd64/arm64 and include `stdlib/*.lynx`, native modules when
+      present, and `lynxer.config`. Runtime stdlib search also checks
+      `lib/lynxer-rust/stdlib`. Dedicated Arch/AUR publish/install wiring and
+      Windows installer/manifests remain.
 - [~] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
       tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
       (`execute_source_captured`, `execute_source_captured_with_input`,
