@@ -1,0 +1,28 @@
+# Maintainer: Andy <andy64lolxd@gmail.com>
+pkgname=lynxer-rust-bin
+pkgver=0.1.9b3.1
+pkgrel=2
+pkgdesc="Lynxer programming language interpreter (pure Rust port, prebuilt)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/andy64lol/Lynxer"
+license=('MIT')
+depends=('gcc-libs' 'glibc')
+provides=('lynxer-rust')
+conflicts=('lynxer-rust')
+options=('!strip')
+_gh="https://github.com/andy64lol/Lynxer/releases/download/v$pkgver"
+
+source=("LICENSE::https://raw.githubusercontent.com/andy64lol/Lynxer/v$pkgver/LICENSE")
+sha256sums=('SKIP')
+source_x86_64=("lynxer-rust-linux-amd64.tar.gz::$_gh/lynxer-rust-linux-amd64.tar.gz")
+sha256sums_x86_64=('SKIP')
+source_aarch64=("lynxer-rust-linux-arm64.tar.gz::$_gh/lynxer-rust-linux-arm64.tar.gz")
+sha256sums_aarch64=('SKIP')
+
+package() {
+  local bin
+  bin="$(find "$srcdir" -type f -name 'lynxer-rust' | head -n1)"
+  install -d "$pkgdir/usr/bin"
+  install -m755 "$bin" "$pkgdir/usr/bin/lynxer-rust"
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

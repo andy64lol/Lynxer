@@ -1,0 +1,21 @@
+pkgbase = lynxer-rust-bin
+	pkgdesc = Lynxer programming language interpreter (pure Rust port, prebuilt)
+	pkgver = 0.1.9b3.1
+	pkgrel = 2
+	url = https://github.com/andy64lol/Lynxer
+	arch = x86_64
+	arch = aarch64
+	license = MIT
+	depends = gcc-libs
+	depends = glibc
+	provides = lynxer-rust
+	conflicts = lynxer-rust
+	options = !strip
+	source = LICENSE::https://raw.githubusercontent.com/andy64lol/Lynxer/v0.1.9b3.1/LICENSE
+	sha256sums = SKIP
+	source_x86_64 = lynxer-rust-linux-amd64.tar.gz::https://github.com/andy64lol/Lynxer/releases/download/v0.1.9b3.1/lynxer-rust-linux-amd64.tar.gz
+	sha256sums_x86_64 = SKIP
+	source_aarch64 = lynxer-rust-linux-arm64.tar.gz::https://github.com/andy64lol/Lynxer/releases/download/v0.1.9b3.1/lynxer-rust-linux-arm64.tar.gz
+	sha256sums_aarch64 = SKIP
+
+pkgname = lynxer-rust-bin
