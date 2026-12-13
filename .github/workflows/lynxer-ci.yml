@@ -226,6 +226,11 @@ jobs:
           fi
           make buildLynxer LYNXER_CXX=${{ matrix.compiler }}
           make testLynxer LYNXER_CXX=${{ matrix.compiler }}
+      - name: Rust/C++ parity harness
+        shell: msys2 {0}
+        run: |
+          cargo build --release --manifest-path rust-lynxer/Cargo.toml
+          python3 rust-lynxer/scripts/parity.py
       - name: Test Windows shared-library embedding
         shell: msys2 {0}
         run: |
