@@ -178,22 +178,53 @@ pub fn load(path: &str) -> Result<NativeModule, String> {
     load_with_host(path, None)
 }
 
+fn native_load_candidates(path: &str) -> Vec<String> {
+    let mut out = vec![path.to_string()];
+    let p = std::path::Path::new(path);
+    if let Some(ext) = p.extension().and_then(|s| s.to_str()) {
+        let base = p.with_extension("");
+        let alts: &[&str] = match ext {
+            "so" => &["dll", "dylib"],
+            "dll" => &["so", "dylib"],
+            "dylib" => &["so", "dll"],
+            _ => &[],
+        };
+        for alt in alts {
+            out.push(base.with_extension(alt).to_string_lossy().to_string());
+        }
+    }
+    out
+}
+
 pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<NativeModule, String> {
     unsafe {
-        let library = libloading::Library::new(path).map_err(|error| {
-            let name = std::path::Path::new(path)
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or(path);
-            let msg = error.to_string();
-            let msg = if msg.contains("No such file or directory") {
-                format!("{path}: cannot open shared object file: No such file or directory")
-            } else if msg.starts_with(name) && !msg.starts_with(path) {
-                format!("{path}: {}", msg[name.len()..].trim_start_matches(": "))
-            } else {
-                msg
-            };
-            format!("could not load native module '{name}': {msg}")
+        let mut last_error: Option<String> = None;
+        let mut library_opt: Option<libloading::Library> = None;
+        for candidate in native_load_candidates(path) {
+            match libloading::Library::new(&candidate) {
+                Ok(lib) => {
+                    library_opt = Some(lib);
+                    break;
+                }
+                Err(error) => {
+                    let name = std::path::Path::new(path)
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or(path);
+                    let msg = error.to_string();
+                    let msg = if msg.contains("No such file or directory") {
+                        format!("{candidate}: cannot open shared object file: No such file or directory")
+                    } else if msg.starts_with(name) && !msg.starts_with(path) {
+                        format!("{candidate}: {}", msg[name.len()..].trim_start_matches(": "))
+                    } else {
+                        msg
+                    };
+                    last_error = Some(format!("could not load native module '{name}': {msg}"));
+                }
+            }
+        }
+        let library = library_opt.ok_or_else(|| {
+            last_error.unwrap_or_else(|| format!("could not load native module '{path}'"))
         })?;
         let initializer: libloading::Symbol<Initializer> =
             library.get(b"lynxer_module_init_v1\0").map_err(|_| {
