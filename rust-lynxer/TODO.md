@@ -470,9 +470,9 @@ are not currently captured by the fixture harness (or are by-design):
 - [~] Full `--lsp` parity (richer completion/hover, robust incremental
       sync/framing, workspace-wide references). Rust LSP now supports
       hover with declared signatures, definition, references, document
-      symbols, completion, `textDocument/rename`, and `workspace/symbol` (all
-      covered by CLI tests). Incremental-sync robustness and cross-file
-      references remain incomplete.
+      symbols, completion, `textDocument/rename`, `workspace/symbol`, and
+      `textDocument/formatting`; Content-Length header parsing is case-insensitive.
+      Incremental-sync robustness and cross-file references remain incomplete.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
