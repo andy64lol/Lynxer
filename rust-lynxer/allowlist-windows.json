@@ -1,0 +1,7 @@
+[
+  "amd64Syscalls.lynx",
+  "arm64Syscalls.lynx",
+  "builtin_ffi.lynx",
+  "builtin_ffi_errors.lynx",
+  "builtin_process.lynx"
+]
