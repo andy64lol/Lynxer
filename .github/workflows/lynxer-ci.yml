@@ -54,6 +54,10 @@ jobs:
         run: make -j"$(nproc)" buildLynxer LYNXER_BASELINE_ISA=${{ matrix.baseline_isa }}
       - name: Test Lynxer on Linux
         run: make testLynxer
+      - name: Rust/C++ parity harness
+        run: |
+          cargo build --release --manifest-path rust-lynxer/Cargo.toml
+          python3 rust-lynxer/scripts/parity.py
       - name: Test ARM64 syscalls
         run: |
           if [ "$(uname -m)" = aarch64 ]; then
