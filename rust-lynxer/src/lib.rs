@@ -854,6 +854,35 @@ pub fn execute_source_captured(source: &str) -> CapturedOutput {
     execute_source_captured_from(source, std::path::Path::new("."))
 }
 
+#[cfg(not(unix))]
+pub fn execute_source_captured_with_input(source: &str, input: &str) -> CapturedOutput {
+    execute_source_captured_from_with_input(source, std::path::Path::new("."), input)
+}
+#[cfg(not(unix))]
+pub fn execute_source_captured_from(
+    source: &str,
+    source_directory: &std::path::Path,
+) -> CapturedOutput {
+    execute_source_captured_from_with_input(source, source_directory, "")
+}
+#[cfg(not(unix))]
+pub fn execute_source_captured_from_with_input(
+    _source: &str,
+    _source_directory: &std::path::Path,
+    _input: &str,
+) -> CapturedOutput {
+    CapturedOutput {
+        stdout: String::new(),
+        stderr: String::new(),
+        warnings: Vec::new(),
+        result: Err(Diagnostic::new(
+            "execute_source_captured is not implemented on this platform".to_string(),
+            0,
+            0,
+        )),
+    }
+}
+
 /// Run source with the given stdin contents and capture stdout/stderr.
 #[cfg(unix)]
 pub fn execute_source_captured_with_input(source: &str, input: &str) -> CapturedOutput {
