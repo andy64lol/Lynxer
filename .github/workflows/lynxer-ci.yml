@@ -511,8 +511,10 @@ jobs:
         run: |
           mkdir -p dist
           rm -rf dist/lynxer-rust-${{ matrix.target }}
-          mkdir -p dist/lynxer-rust-${{ matrix.target }}
+          mkdir -p dist/lynxer-rust-${{ matrix.target }}/stdlib
           cp rust-lynxer/target/release/lynxer-rust dist/lynxer-rust-${{ matrix.target }}/
+          cp lynxer/stdlib/*.lynx dist/lynxer-rust-${{ matrix.target }}/stdlib/
+          cp lynxer/lynxer.config dist/lynxer-rust-${{ matrix.target }}/
           tar -C dist -czf dist/lynxer-rust-${{ matrix.target }}.tar.gz lynxer-rust-${{ matrix.target }}
       - name: Upload the Rust interpreter bundle
         uses: actions/upload-artifact@v7
@@ -581,8 +583,10 @@ jobs:
       - name: Package the Rust interpreter
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist/lynxer-rust-${{ matrix.target }} | Out-Null
+          New-Item -ItemType Directory -Force dist/lynxer-rust-${{ matrix.target }}/stdlib | Out-Null
           Copy-Item rust-lynxer/target/release/lynxer-rust.exe dist/lynxer-rust-${{ matrix.target }}/lynxer-rust.exe -Force
+          Copy-Item lynxer/stdlib/*.lynx dist/lynxer-rust-${{ matrix.target }}/stdlib/ -Force
+          Copy-Item lynxer/lynxer.config dist/lynxer-rust-${{ matrix.target }}/lynxer.config -Force
           Compress-Archive -Path dist/lynxer-rust-${{ matrix.target }}/* -DestinationPath dist/lynxer-rust-${{ matrix.target }}.zip -Force
       - name: Upload the Rust interpreter bundle
         uses: actions/upload-artifact@v7

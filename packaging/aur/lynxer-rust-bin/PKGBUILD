@@ -20,9 +20,16 @@ source_aarch64=("lynxer-rust-linux-arm64.tar.gz::$_gh/lynxer-rust-linux-arm64.ta
 sha256sums_aarch64=('SKIP')
 
 package() {
-  local bin
-  bin="$(find "$srcdir" -type f -name 'lynxer-rust' | head -n1)"
-  install -d "$pkgdir/usr/bin"
+  local root bin
+  root="$(find "$srcdir" -type f -name 'lynxer-rust' -printf '%h\n' | head -n1)"
+  bin="$root/lynxer-rust"
+  install -d "$pkgdir/usr/bin" "$pkgdir/usr/lib/lynxer-rust"
   install -m755 "$bin" "$pkgdir/usr/bin/lynxer-rust"
+  if [ -d "$root/stdlib" ]; then
+    cp -r "$root/stdlib" "$pkgdir/usr/lib/lynxer-rust/stdlib"
+  fi
+  if [ -f "$root/lynxer.config" ]; then
+    install -m644 "$root/lynxer.config" "$pkgdir/usr/lib/lynxer-rust/lynxer.config"
+  fi
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
