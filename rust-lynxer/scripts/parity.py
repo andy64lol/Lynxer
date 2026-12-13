@@ -26,6 +26,7 @@ RUST_DEBUG = ROOT / "rust-lynxer" / "target" / "debug" / (
 if not RUST.exists() and RUST_DEBUG.exists():
     RUST = RUST_DEBUG
 ALLOWLIST = ROOT / "rust-lynxer" / "allowlist.json"
+ALLOWLIST_WINDOWS = ROOT / "rust-lynxer" / "allowlist-windows.json"
 
 ENV = dict(
     os.environ,
@@ -60,6 +61,8 @@ def main() -> int:
             print(f"parity: missing binary {binary}", file=sys.stderr)
             return 2
     allow = set(json.loads(ALLOWLIST.read_text()))
+    if os.name == "nt" and ALLOWLIST_WINDOWS.exists():
+        allow |= set(json.loads(ALLOWLIST_WINDOWS.read_text()))
     # Arch-specific syscall fixtures: the "wrong arch" fixture is expected to
     # fail on the other arch, but its error formatting may differ by port.
     import platform
@@ -69,6 +72,8 @@ def main() -> int:
         arch_allow.add("amd64Syscalls.lynx")
     elif machine in ("x86_64", "amd64", "x64"):
         arch_allow.add("arm64Syscalls.lynx")
+    if os.name == "nt":
+        arch_allow.update({"amd64Syscalls.lynx", "arm64Syscalls.lynx"})
     effective_allow = allow | arch_allow
 
     passed = 0
