@@ -786,17 +786,17 @@ fn find_bobcat_ide() -> Option<std::path::PathBuf> {
 fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i32 {
     let flag = if terminal { "--cli-ide" } else { "--gui-ide" };
     if !terminal && !arguments.is_empty() {
-        eprintln!("lynxer: {flag} takes no arguments");
+        eprintln!("{}", config.format("error.flag_takes_no_arguments", "lynxer: {0} takes no arguments", "{0}", flag));
         return 1;
     }
     if terminal && arguments.len() > 1 {
-        eprintln!("lynxer: {flag} takes at most one file");
+        eprintln!("{}", config.format("error.flag_takes_at_most_one_file", "lynxer: {0} takes at most one file", "{0}", flag));
         return 1;
     }
 
     let Some(ide) = find_bobcat_ide() else {
-        eprintln!("lynxer: Bobcat ('{}') was not found beside the interpreter, in <prefix>/lib/lynxer, in bobcat/target/{{release,debug}}, or in PATH", bobcat_ide_name());
-        eprintln!("lynxer: build it with 'make buildBobcat' from the repo root, or set BOBCAT_IDE to its path");
+        eprintln!("{}", config.format("error.bobcat_not_found", "lynxer: Bobcat ('{0}') was not found beside the interpreter, in <prefix>/lib/lynxer, in bobcat/target/{release,debug}, or in PATH", "{0}", &bobcat_ide_name()));
+        eprintln!("{}", config.get("error.bobcat_not_found_help", "lynxer: build it with 'make buildBobcat' from the repo root, or set BOBCAT_IDE to its path"));
         return 1;
     };
 
