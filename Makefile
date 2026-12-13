@@ -607,6 +607,8 @@ distRustLynxer: buildRustLynxer
 	@mkdir -p $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/stdlib
 	@cp $(RUST_LYNXER_BIN) $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/
 	@cp -r $(LYNXER_DIR)/stdlib/*.lynx $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/stdlib/
+	@cp $(LYNXER_DIR)/stdlib/*.so $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/stdlib/ 2>/dev/null || true
+	@cp $(LYNXER_DIR)/stdlib/*.dll $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/stdlib/ 2>/dev/null || true
 	@if [ -f $(LYNXER_DIR)/lynxer.config ]; then cp $(LYNXER_DIR)/lynxer.config $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/; fi
 	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME).tar.gz $(RUST_LYNXER_DIST_NAME)
 	@echo "OK: Rust Lynxer bundle at $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME).tar.gz"
