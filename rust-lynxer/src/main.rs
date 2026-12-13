@@ -97,10 +97,8 @@ fn lsp_read_message() -> Option<String> {
     let headers = String::from_utf8_lossy(&buf).to_string();
     let mut content_length: usize = 0;
     for line in headers.lines() {
-        if let Some(v) = line
-            .strip_prefix("Content-Length:")
-            .or_else(|| line.strip_prefix("Content-Length: "))
-        {
+        let lower = line.to_ascii_lowercase();
+        if let Some(v) = lower.strip_prefix("content-length:") {
             content_length = v.trim().parse().unwrap_or(0);
         }
     }
