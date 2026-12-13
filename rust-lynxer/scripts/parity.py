@@ -93,8 +93,17 @@ def main() -> int:
         differing += 1
         if fixture.name not in effective_allow:
             unexpected.append(fixture.name)
+            reasons = []
+            if left[0] != right[0]:
+                reasons.append("stdout")
+            if left[1] != right[1]:
+                reasons.append("stderr")
+            if left[2] != right[2]:
+                reasons.append(f"exit {left[2]}!={right[2]}")
+            detail = ",".join(reasons) if reasons else "diff"
             message = right[1].decode("utf-8", "replace").strip().splitlines()
-            print(f"UNEXPECTED {fixture.name}: {message[0] if message else 'output differs'}")
+            hint = message[0] if message else (right[0].decode("utf-8", "replace").strip().splitlines()[:1] or ["output differs"])[0]
+            print(f"UNEXPECTED {fixture.name} [{detail}]: {hint}")
 
     print(f"parity: {passed} identical, {differing} known-different, "
           f"{len(unexpected)} unexpected, {len(stale)} stale allowlist entries")
