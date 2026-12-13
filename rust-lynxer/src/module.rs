@@ -242,12 +242,14 @@ fn stdlib_roots() -> Vec<PathBuf> {
         if let Some(parent) = executable.parent() {
             add(parent.join("stdlib"));
             add(parent.join("lib/lynxer/stdlib"));
+            add(parent.join("lib/lynxer-rust/stdlib"));
             // `rust-lynxer/target/<profile>/lynxer-rust` in the source tree.
             let mut ancestor = Some(parent);
             for _ in 0..4 {
                 let Some(directory) = ancestor else { break };
                 add(directory.join("lynxer/stdlib"));
                 add(directory.join("rust-lynxer/stdlib"));
+                add(directory.join("lib/lynxer-rust/stdlib"));
                 ancestor = directory.parent();
             }
         }
