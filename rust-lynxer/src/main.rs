@@ -830,7 +830,7 @@ fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i
     match command.status() {
         Ok(status) => status.code().unwrap_or(1),
         Err(_) => {
-            eprintln!("lynxer: could not start the IDE at '{}'", ide.display());
+            eprintln!("{}", config.format("error.ide_start_failed", "lynxer: could not start the IDE at '{0}'", "{0}", &ide.display().to_string()));
             1
         }
     }
