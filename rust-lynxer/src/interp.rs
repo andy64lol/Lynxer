@@ -696,6 +696,22 @@ impl<'a> Interpreter<'a> {
                         eprintln!("no local named '{name}'");
                     }
                 }
+                ["p"] | ["print"] => {
+                    if let Some(frame) = selected.and_then(|i| self.frames.get(i)) {
+                        let mut names: Vec<_> = frame.keys().cloned().collect();
+                        names.sort();
+                        for name in names {
+                            if let Some(var) = frame.get(&name) {
+                                eprintln!(
+                                    "  {}: {} = {}",
+                                    name,
+                                    var.type_name,
+                                    crate::value::value_to_string(&var.value)
+                                );
+                            }
+                        }
+                    }
+                }
                 ["break", _] => {
                     if let Ok(n) = parts[1].parse::<i32>() {
                         self.debug_breakpoints.insert(n);
