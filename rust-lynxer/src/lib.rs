@@ -848,7 +848,6 @@ pub extern "C" fn lynxer_embed_reset_error() {
     clear_embed_error();
 }
 
-#[cfg(unix)]
 #[derive(Debug)]
 pub struct CapturedOutput {
     pub stdout: String,
