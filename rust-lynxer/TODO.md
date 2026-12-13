@@ -488,8 +488,9 @@ are not currently captured by the fixture harness (or are by-design):
       The Rust port now mirrors the C++ `lynxer/interrupt.cpp` installation
       (`sigaction` with `sa_flags = 0`, deliberately no `SA_RESTART`, so a
       blocking read returns EINTR and the interpreter can turn it into an
-      `InterruptError`); the thread-local native-callback/exit-request
-      suppression state machine remains fallback-side.
+      `InterruptError`). A thread-local native-callback/exit-request suppression
+      state machine exists in Rust; wiring into all native callback/exit paths
+      still needs parity verification.
 - [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
 - [~] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
