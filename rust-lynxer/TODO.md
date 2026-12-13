@@ -480,10 +480,9 @@ are not currently captured by the fixture harness (or are by-design):
 - [~] Full config/message parity for every remaining Rust-only literal CLI/error
       message through `lynxer.config`. Most CLI literals in `main.rs` now go
       through `config.get`/`config.format` (with unchanged defaults); a few
-      Rust-only error strings elsewhere remain. Progress this session: the
-      `--compile` success line now goes through `status.compile_ok` and the
-      `--init` output mirrors the C++ `Initialized Lynxer project '...' in ...`
-      lines.
+      Rust-only error strings elsewhere remain. Progress: `--compile` success
+      line uses `status.compile_ok`; `--init` mirrors C++ output; REPL banner/help
+      and IDE/startup arg errors now use config keys.
 - [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during
       statement execution; not full C++ signal/exit parity across platforms).
       The Rust port now mirrors the C++ `lynxer/interrupt.cpp` installation
@@ -505,5 +504,6 @@ are not currently captured by the fixture harness (or are by-design):
       differential runs on real programs, platform-specific fixture coverage).
       Added `rust-lynxer/scripts/differential.py` (generated-program differential runs,
       `make diffRustLynxer`) which already caught and fixed an optimizer bug
-      where a literal-`true` `elif` discarded preceding branches. Still needs
-      larger/real-program corpora and arm64/platform-specific coverage.
+      where a literal-`true` `elif` discarded preceding branches. Native module
+      loading now falls back across `.so`/`.dll`/`.dylib` suffixes for Windows
+      compat. Still needs larger/real-program corpora and arm64/platform-specific coverage.
