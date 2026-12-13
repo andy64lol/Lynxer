@@ -215,7 +215,10 @@ pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<Native
                     let msg = if msg.contains("No such file or directory") {
                         format!("{candidate}: cannot open shared object file: No such file or directory")
                     } else if msg.starts_with(name) && !msg.starts_with(path) {
-                        format!("{candidate}: {}", msg[name.len()..].trim_start_matches(": "))
+                        format!(
+                            "{candidate}: {}",
+                            msg[name.len()..].trim_start_matches(": ")
+                        )
                     } else {
                         msg
                     };

@@ -786,11 +786,27 @@ fn find_bobcat_ide() -> Option<std::path::PathBuf> {
 fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i32 {
     let flag = if terminal { "--cli-ide" } else { "--gui-ide" };
     if !terminal && !arguments.is_empty() {
-        eprintln!("{}", config.format("error.flag_takes_no_arguments", "lynxer: {0} takes no arguments", "{0}", flag));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.flag_takes_no_arguments",
+                "lynxer: {0} takes no arguments",
+                "{0}",
+                flag
+            )
+        );
         return 1;
     }
     if terminal && arguments.len() > 1 {
-        eprintln!("{}", config.format("error.flag_takes_at_most_one_file", "lynxer: {0} takes at most one file", "{0}", flag));
+        eprintln!(
+            "{}",
+            config.format(
+                "error.flag_takes_at_most_one_file",
+                "lynxer: {0} takes at most one file",
+                "{0}",
+                flag
+            )
+        );
         return 1;
     }
 
@@ -830,7 +846,15 @@ fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i
     match command.status() {
         Ok(status) => status.code().unwrap_or(1),
         Err(_) => {
-            eprintln!("{}", config.format("error.ide_start_failed", "lynxer: could not start the IDE at '{0}'", "{0}", &ide.display().to_string()));
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.ide_start_failed",
+                    "lynxer: could not start the IDE at '{0}'",
+                    "{0}",
+                    &ide.display().to_string()
+                )
+            );
             1
         }
     }
