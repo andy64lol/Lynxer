@@ -8,9 +8,12 @@ use lynxer_rust::{
 };
 use lynxer_rust::{formatter, lint, validate};
 
-fn repl(_config: &Config) -> i32 {
+fn repl(config: &Config) -> i32 {
     use std::io::Write;
-    println!("Lynxer Rust REPL (type :quit to exit)");
+    println!(
+        "{}",
+        config.get("repl.banner", "Lynxer Rust REPL (type :quit to exit)")
+    );
     let mut buffer = String::new();
     loop {
         print!("lynxer> ");
@@ -27,7 +30,7 @@ fn repl(_config: &Config) -> i32 {
             break;
         }
         if trimmed == ":help" {
-            println!("Commands: :quit, :help");
+            println!("{}", config.get("repl.help", "Commands: :quit, :help"));
             continue;
         }
         buffer.push_str(&line);

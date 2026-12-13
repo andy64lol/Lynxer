@@ -37,6 +37,15 @@ failure fails the harness. Arch-specific wrong-arch syscall fixtures are
 handled automatically by the harness. Run `make checkRustLynxer` to build both
 interpreters and run it.
 
+## Goals
+
+- [ ] Make `lynxer-rust` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
+- [ ] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries.
+- [ ] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `rust-lynxer`).
+- [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
+- [ ] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
+- [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
+
 ## What runs today
 
 - `fn` declarations (and the deprecated `func` / `global` spellings with a
@@ -453,19 +462,17 @@ are not currently captured by the fixture harness (or are by-design):
       runtime LE012 warning, `-i64::MIN` and integer `**` are not folded, literal
       `if` conditions splice the taken arm, `while false` and non-positive
       `iterate` loops vanish. Remaining: C++ pass structure/propagation extras.
-- [x] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
+- [~] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
       supports it, better breakpoint/source mapping, stable behavior tests).
-      Rust fallback debugger now supports step/next/continue/backtrace/frame
+      Rust debugger supports step/next/continue/backtrace/frame
       selection/locals/print/list/break/delete/breaks/detach and a source dump;
-      richer command set/UX stays delegated to C++ via the C ABI bridge.
-      Standalone Rust parity for the rest is exercised through the fallback.
-- [x] Full `--lsp` parity (richer completion/hover, robust incremental
-      sync/framing, workspace-wide references). Rust fallback now supports
+      remaining: richer C++-level command set/UX and watch/expr parity.
+- [~] Full `--lsp` parity (richer completion/hover, robust incremental
+      sync/framing, workspace-wide references). Rust LSP now supports
       hover with declared signatures, definition, references, document
       symbols, completion, `textDocument/rename`, and `workspace/symbol` (all
-      covered by CLI tests); C++ LSP is used via C ABI delegation when
-      available. Incremental-sync robustness and cross-file references remain
-      incomplete in the Rust fallback.
+      covered by CLI tests). Incremental-sync robustness and cross-file
+      references remain incomplete.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
