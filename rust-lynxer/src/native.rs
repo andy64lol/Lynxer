@@ -198,7 +198,7 @@ fn native_load_candidates(path: &str) -> Vec<String> {
 
 pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<NativeModule, String> {
     unsafe {
-        let mut last_error: Option<String> = None;
+        let mut first_error: Option<String> = None;
         let mut library_opt: Option<libloading::Library> = None;
         for candidate in native_load_candidates(path) {
             match libloading::Library::new(&candidate) {
@@ -222,12 +222,15 @@ pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<Native
                     } else {
                         msg
                     };
-                    last_error = Some(format!("could not load native module '{name}': {msg}"));
+                    let err = format!("could not load native module '{name}': {msg}");
+                    if first_error.is_none() {
+                        first_error = Some(err);
+                    }
                 }
             }
         }
         let library = library_opt.ok_or_else(|| {
-            last_error.unwrap_or_else(|| format!("could not load native module '{path}'"))
+            first_error.unwrap_or_else(|| format!("could not load native module '{path}'"))
         })?;
         let initializer: libloading::Symbol<Initializer> =
             library.get(b"lynxer_module_init_v1\0").map_err(|_| {
