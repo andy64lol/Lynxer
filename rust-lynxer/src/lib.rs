@@ -803,7 +803,16 @@ pub extern "C" fn lynxer_run_embedded_archive(data: *const u8, len: usize) -> c_
     let bundle_directory = match materialize_archive(&archive) {
         Ok(directory) => directory,
         Err(error) => {
-            eprintln!("lynxer: compile failed: {error}");
+            let config = lynxer_config::Config::load_defaults_and_files();
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.compile_failed",
+                    "lynxer: compile failed: {0}",
+                    "{0}",
+                    &error.to_string()
+                )
+            );
             return 1;
         }
     };
