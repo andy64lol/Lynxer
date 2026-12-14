@@ -1635,31 +1635,41 @@ fn docstring(source: &str) -> Option<String> {
 }
 
 fn list_stdlibs() -> i32 {
-    let roots = [
-        std::path::PathBuf::from("stdlib"),
-        std::path::PathBuf::from("lynxer/stdlib"),
-        std::path::PathBuf::from("rust-lynxer/stdlib"),
-        std::path::PathBuf::from("../lynxer/stdlib"),
-        std::path::PathBuf::from("../rust-lynxer/stdlib"),
-        std::path::PathBuf::from("../../lynxer/stdlib"),
-        std::path::PathBuf::from("../../rust-lynxer/stdlib"),
-    ];
+    // Mirror C++ `listStdlibs`: resolve the bundled stdlib beside the
+    // executable (or `LYNXER_STDLIB`), not relative to the working directory.
+    let root = lynxer_rust::module::stdlib_directory();
+    if !root.is_dir() {
+        println!("No stdlib directory found.");
+        return 1;
+    }
+    let mut files = Vec::new();
+    match std::fs::read_dir(&root) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
+                    continue;
+                };
+                if name.ends_with(".lynx") && path.is_file() {
+                    files.push(name.to_string());
+                }
+            }
+        }
+        Err(error) => {
+            println!("Could not read stdlib directory: {error}");
+            return 1;
+        }
+    }
+    files.sort();
+    if files.is_empty() {
+        println!("No Lynxer stdlib modules found.");
+        return 0;
+    }
     let mut entries = std::collections::BTreeMap::<String, Option<String>>::new();
-    for root in roots {
-        let Ok(files) = std::fs::read_dir(root) else {
-            continue;
-        };
-        for file in files.flatten() {
-            let path = file.path();
-            let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
-                continue;
-            };
-            let stem = if name.ends_with(".lynx") || name.ends_with(".lynxc") {
-                name.rsplit_once('.').map(|(stem, _)| stem)
-            } else {
-                None
-            };
-            let Some(stem) = stem else {
+    for name in files {
+        let path = root.join(&name);
+        {
+            let Some(stem) = name.strip_suffix(".lynx") else {
                 continue;
             };
             let description = std::fs::read_to_string(&path).ok().and_then(|source| {

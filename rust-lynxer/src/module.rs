@@ -223,9 +223,54 @@ pub fn resolve_module_path(source_directory: &Path, requested: &str) -> Option<P
     None
 }
 
+/// The bundled stdlib directory, mirroring C++ `stdlibDirectory()`:
+/// `LYNXER_STDLIB` when it names an existing directory, then the directory
+/// beside the executable, then the installed `<prefix>/lib/lynxer{,-rust}`
+/// layouts, and finally the source tree above a cargo `target/<profile>`.
+/// Used by `--list-stdlibs`; imports additionally keep their project-relative
+/// search first (see [`stdlib_roots`]).
+pub fn stdlib_directory() -> PathBuf {
+    if let Ok(value) = std::env::var("LYNXER_STDLIB") {
+        if !value.is_empty() {
+            let path = PathBuf::from(value);
+            if path.is_dir() {
+                return path;
+            }
+        }
+    }
+    if let Ok(executable) = std::env::current_exe() {
+        if let Some(parent) = executable.parent() {
+            let primary = parent.join("stdlib");
+            if primary.is_dir() {
+                return primary;
+            }
+            for relative in ["lib/lynxer/stdlib", "lib/lynxer-rust/stdlib"] {
+                let candidate = parent.join(relative);
+                if candidate.is_dir() {
+                    return candidate;
+                }
+            }
+            let mut ancestor = Some(parent);
+            for _ in 0..4 {
+                let Some(directory) = ancestor else { break };
+                for relative in ["lynxer/stdlib", "rust-lynxer/stdlib"] {
+                    let candidate = directory.join(relative);
+                    if candidate.is_dir() {
+                        return candidate;
+                    }
+                }
+                ancestor = directory.parent();
+            }
+            return primary;
+        }
+    }
+    PathBuf::from("stdlib")
+}
+
 /// Standard-library search roots: the source tree layouts (working directory
-/// and its parents), the installed layouts next to the executable, and the
-/// development tree above a `target/<profile>` build directory.
+/// and its parents), the installed layouts next to the executable, the
+/// development tree above a `target/<profile>` build directory, and the
+/// `LYNXER_STDLIB` override as the final bundled fallback (mirroring C++).
 fn stdlib_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     let mut add = |path: PathBuf| {
@@ -251,6 +296,14 @@ fn stdlib_roots() -> Vec<PathBuf> {
                 add(directory.join("rust-lynxer/stdlib"));
                 add(directory.join("lib/lynxer-rust/stdlib"));
                 ancestor = directory.parent();
+            }
+        }
+    }
+    if let Ok(value) = std::env::var("LYNXER_STDLIB") {
+        if !value.is_empty() {
+            let path = PathBuf::from(value);
+            if path.is_dir() {
+                add(path);
             }
         }
     }

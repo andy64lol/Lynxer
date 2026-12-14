@@ -356,6 +356,57 @@ fn list_stdlibs_lists_installed_modules() {
 }
 
 #[test]
+fn list_stdlibs_finds_the_bundled_directory_from_any_cwd() {
+    let directory = std::env::temp_dir().join(format!(
+        "lynxer-rust-stdlib-cwd-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&directory).expect("create fixture directory");
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--list-stdlibs")
+        .current_dir(&directory)
+        .output()
+        .expect("run rust lynxer");
+    let _ = std::fs::remove_dir_all(&directory);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stdout(&output).contains("Available Lynxer stdlib modules:"),
+        "stdout: {}",
+        stdout(&output)
+    );
+    assert!(stdout(&output)
+        .lines()
+        .any(|line| line.trim() == "colorlib"));
+}
+
+#[test]
+fn list_stdlibs_honours_the_lynxer_stdlib_override() {
+    let directory = std::env::temp_dir().join(format!(
+        "lynxer-rust-stdlib-override-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&directory).expect("create fixture directory");
+    std::fs::write(
+        directory.join("custom.lynx"),
+        "////\nA custom module.\n////\nfn setup(){}\n",
+    )
+    .expect("write fixture module");
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--list-stdlibs")
+        .env("LYNXER_STDLIB", &directory)
+        .output()
+        .expect("run rust lynxer");
+    let _ = std::fs::remove_dir_all(&directory);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let text = stdout(&output);
+    assert!(text.contains("  custom\n"), "stdout: {text}");
+    assert!(text.contains("    A custom module."), "stdout: {text}");
+    assert!(!text.contains("colorlib"), "stdout: {text}");
+}
+
+#[test]
 fn source_modules_report_import_cycles() {
     let directory = std::env::temp_dir().join(format!("lynxer-rust-cycle-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create fixture directory");

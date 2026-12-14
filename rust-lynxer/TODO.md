@@ -510,7 +510,12 @@ are not currently captured by the fixture harness (or are by-design):
       through `config.get`/`config.format` (with unchanged defaults); a few
       Rust-only error strings elsewhere remain. Progress: `--compile` success
       line uses `status.compile_ok`; `--init` mirrors C++ output; REPL banner/help
-      and IDE/startup arg errors now use config keys.
+      and IDE/startup arg errors now use config keys; `--compile`/`--emit-library`
+      argument errors, positional output names, missing exports and `--debug`
+      source errors match the C++ shell. `--list-stdlibs` now resolves the
+      bundled stdlib beside the executable (or `LYNXER_STDLIB`) instead of the
+      working directory, and imports honour `LYNXER_STDLIB` as the final
+      bundled fallback like C++.
 - [x] Signal/interrupt handling and host exit requests. Unix SIGINT uses the
       C++ `lynxer/interrupt.cpp` installation (`sigaction` with `sa_flags = 0`,
       deliberately no `SA_RESTART`, so a blocking read returns EINTR) and the
