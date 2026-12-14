@@ -884,7 +884,15 @@ pub extern "C" fn lynxer_run_embedded_archive(data: *const u8, len: usize) -> c_
         .or_else(|| main_path.parent())
         .unwrap_or_else(|| std::path::Path::new("."))
         .to_path_buf();
-    interp::set_program_args(vec![archive.main_path.clone()]);
+    // A compiled executable reports its own argv (program path + arguments),
+    // matching the C++ shell; embedded hosts that never set arguments still get
+    // the archived program path.
+    let process_args: Vec<String> = std::env::args().collect();
+    if process_args.is_empty() {
+        interp::set_program_args(vec![archive.main_path.clone()]);
+    } else {
+        interp::set_program_args(process_args);
+    }
     let main_source = &archive.main_source;
     let code = match parse_source_from(main_source, main_path) {
         Ok(report) => match execute_program_from(&report.program, &source_directory) {
