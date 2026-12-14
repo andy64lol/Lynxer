@@ -492,7 +492,7 @@ are not currently captured by the fixture harness (or are by-design):
       `InterruptError`). A thread-local native-callback/exit-request suppression
       state machine exists in Rust; wiring into all native callback/exit paths
       still needs parity verification.
-- [ ] Linux arm64 real-host verification/CI run for ARM64 fixtures.
+- [~] Linux arm64 real-host verification/CI run for ARM64 fixtures. Linux arm64 CI runs build/test and Rust/C++ parity (`build-linux`/`build-rust-lynxer-linux` on `ubuntu-24.04-arm`); still needs explicit ARM64 fixture sign-off and any arm64-only fixture coverage gaps.
 - [~] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
       `make distRustLynxer` and CI now ship a pure-Rust `lynxer-rust` binary on
