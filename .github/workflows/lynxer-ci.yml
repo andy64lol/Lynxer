@@ -623,11 +623,11 @@ jobs:
           name: lynxer-rust-${{ matrix.target }}
           path: dist/rust-bundle
       - name: Arrange binaries for parity
-        shell: bash
+        shell: pwsh
         run: |
-          unzip -q -o "dist/rust-bundle/lynxer-rust-${{ matrix.target }}.zip" -d dist/rust-bundle/extracted
-          mkdir -p rust-lynxer/target/release
-          cp dist/rust-bundle/extracted/lynxer-rust.exe rust-lynxer/target/release/lynxer-rust.exe
+          Expand-Archive -Path "dist/rust-bundle/lynxer-rust-${{ matrix.target }}.zip" -DestinationPath dist/rust-bundle/extracted -Force
+          New-Item -ItemType Directory -Force rust-lynxer/target/release | Out-Null
+          Copy-Item dist/rust-bundle/extracted/lynxer-rust.exe rust-lynxer/target/release/lynxer-rust.exe -Force
       - name: Run Rust/C++ parity report (non-blocking)
         shell: bash
         continue-on-error: true
