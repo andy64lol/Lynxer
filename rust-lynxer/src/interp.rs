@@ -594,29 +594,16 @@ impl<'a> Interpreter<'a> {
         }
         self.debug_selected_frame = 0;
         if !self.debug_watches.is_empty() {
-            let selected = if self.frames.is_empty() {
-                None
-            } else {
-                Some(self.frames.len() - 1 - self.debug_selected_frame.min(self.frames.len() - 1))
-            };
-            for name in self.debug_watches.clone() {
-                let mut found = None;
-                let start = selected.unwrap_or(0);
-                for index in (0..=start).rev() {
-                    if let Some(frame) = self.frames.get(index) {
-                        if let Some(var) = frame.get(&name) {
-                            found = Some((
-                                var.type_name.clone(),
-                                crate::value::value_to_string(&var.value),
-                            ));
-                            break;
-                        }
-                    }
-                }
-                if let Some((ty, val)) = found {
-                    eprintln!("  watch {name}: {ty} = {val}");
-                } else {
-                    eprintln!("  watch {name}: <not in scope>");
+            for expression in self.debug_watches.clone() {
+                match crate::parser::parse_expression_text(&expression)
+                    .and_then(|parsed| self.evaluate(&parsed))
+                {
+                    Ok(value) => eprintln!(
+                        "  watch {expression}: {} = {}",
+                        value.type_name_owned(),
+                        crate::value::value_to_string(&value)
+                    ),
+                    Err(error) => eprintln!("  watch {expression}: error: {}", error.message),
                 }
             }
         }
@@ -725,6 +712,21 @@ impl<'a> Interpreter<'a> {
                         eprintln!("no local named '{name}'");
                     }
                 }
+                ["p", rest @ ..] | ["print", rest @ ..] | ["eval", rest @ ..]
+                    if !rest.is_empty() =>
+                {
+                    let text = rest.join(" ");
+                    match crate::parser::parse_expression_text(&text)
+                        .and_then(|parsed| self.evaluate(&parsed))
+                    {
+                        Ok(value) => eprintln!(
+                            "{} = {}",
+                            value.type_name_owned(),
+                            crate::value::value_to_string(&value)
+                        ),
+                        Err(error) => eprintln!("error: {}", error.message),
+                    }
+                }
                 ["p"] | ["print"] => {
                     if let Some(frame) = selected.and_then(|i| self.frames.get(i)) {
                         let mut names: Vec<_> = frame.keys().cloned().collect();
@@ -770,15 +772,17 @@ impl<'a> Interpreter<'a> {
                         eprintln!("  {b}");
                     }
                 }
-                ["watch", name] => {
-                    self.debug_watches.insert((*name).to_string());
-                    eprintln!("watch added: {name}");
+                ["watch", rest @ ..] if !rest.is_empty() => {
+                    let text = rest.join(" ");
+                    self.debug_watches.insert(text.clone());
+                    eprintln!("watch added: {text}");
                 }
-                ["unwatch", name] => {
-                    if self.debug_watches.remove(*name) {
-                        eprintln!("watch removed: {name}");
+                ["unwatch", rest @ ..] if !rest.is_empty() => {
+                    let text = rest.join(" ");
+                    if self.debug_watches.remove(&text) {
+                        eprintln!("watch removed: {text}");
                     } else {
-                        eprintln!("no watch named '{name}'");
+                        eprintln!("no watch named '{text}'");
                     }
                 }
                 ["watches"] => {
@@ -808,9 +812,10 @@ impl<'a> Interpreter<'a> {
                     eprintln!("  break <line>       set breakpoint");
                     eprintln!("  delete/clear [n]   remove one or all breakpoints");
                     eprintln!("  breaks             list breakpoints");
-                    eprintln!("  watch <name>       watch a local variable");
-                    eprintln!("  unwatch <name>     remove a watch");
+                    eprintln!("  watch <expr>       watch an expression");
+                    eprintln!("  unwatch <expr>     remove a watch");
                     eprintln!("  watches            list watches");
+                    eprintln!("  print/eval <expr>  evaluate an expression");
                     eprintln!("  q/quit/detach      detach and continue");
                 }
                 [] => {}

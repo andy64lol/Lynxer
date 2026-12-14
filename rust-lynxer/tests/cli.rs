@@ -1625,3 +1625,42 @@ fn debugger_supports_frame_selection_and_detach() {
     );
     assert!(stdout(&output).contains('2'), "stdout: {}", stdout(&output));
 }
+
+#[test]
+fn debugger_evaluates_expressions_and_watches() {
+    let path = std::env::temp_dir().join(format!(
+        "lynxer-rust-debug-eval-{}-{}.lynx",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::write(
+        &path,
+        "fn setup(){}\nfn main(){ int a = 2; int b = a + 1; println(b); }\n",
+    )
+    .expect("write debug fixture");
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--debug")
+        .arg(&path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn debugger");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(b"step\nprint a + 2\nwatch a + 2\nstep\ndetach\n")
+        .expect("write debug commands");
+    let output = child.wait_with_output().expect("debugger output");
+    let _ = std::fs::remove_file(&path);
+
+    let err = stderr(&output);
+    assert!(output.status.success(), "stderr: {err}");
+    // `print` evaluates an expression in the current frame.
+    assert!(err.contains("int = 4"), "stderr: {err}");
+    // Expression watches are re-evaluated at each stop.
+    assert!(err.contains("watch a + 2: int = 4"), "stderr: {err}");
+    assert!(stdout(&output).contains('3'), "stdout: {}", stdout(&output));
+}
