@@ -322,13 +322,13 @@ handles are also implemented. The managed `sound*` family bridges to
       forms, no DCE beyond obvious dead `if` branches, no C++ optimizer-pass
       structure/diagnostic parity).
 - [~] Debugger: breakpoints, step, frames, locals
-      (interactive `--debug` exists; when a C++ `lynxer` binary is available,
-      Rust delegates `--debug` to C++ via the C ABI bridge
-      `cpp/lynxer_bridge.cpp` for full C++ debugger behavior; the built-in Rust
-      fallback supports step/next/continue/backtrace/locals/break/delete/print/
-      list/out/finish plus `frame <n>` selection, `detach` (continue instead of
-      exiting), and clearing all breakpoints. A CLI test drives frame
-      selection and detach; richer C++ prompt formatting remains fallback-only).
+      (pure-Rust interactive `--debug` supports step/next/continue/backtrace/
+      locals/break/delete/breaks/print/list/out/finish plus `frame <n>`
+      selection, `detach` (continue instead of exiting), clearing all
+      breakpoints, expression `print`/`eval` in the selected frame, and
+      expression watches (`watch`/`unwatch`/`watches`). CLI tests drive frame
+      selection, detach, expression print and expression watches; richer C++
+      prompt formatting/source mapping remains to match).
 - [~] LSP: diagnostics, completion, hover, definition, references
       (Rust fallback `--lsp` server now ports the C++ `lynxer/lsp.py`
       implementation into the Rust counterpart: declaration scanning
@@ -341,12 +341,11 @@ handles are also implemented. The managed `sound*` family bridges to
       (single-match location response, array otherwise), references (whole-word
       scan across every open document), rename edits, workspace symbols,
       document symbols, initialize capabilities, didOpen/didChange/didSave/
-      didClose with document versions. A CLI test drives rename, references,
-      workspace symbols and hover). When a C++ `lynxer` binary is available Rust
-      delegates `--lsp` to C++ via the C ABI bridge for full C++ LSP behavior;
-      the built-in Rust fallback now carries the ported implementation. Remaining: cross-file
-      *rename* scoping beyond the cursor document and richer completion
-      ranking; full C++ parity via C ABI delegation when available.
+      didClose with document versions, including incremental range edits.
+      CLI tests drive rename, references, workspace symbols, hover and
+      incremental sync). The server is pure Rust. Remaining: workspace files
+      that are not open in the editor still need indexing for references/
+      rename, plus richer completion ranking.
 - [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
 - [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
@@ -462,20 +461,21 @@ are not currently captured by the fixture harness (or are by-design):
       runtime LE012 warning, `-i64::MIN` and integer `**` are not folded, literal
       `if` conditions splice the taken arm, `while false` and non-positive
       `iterate` loops vanish. Remaining: C++ pass structure/propagation extras.
-- [~] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
-      supports it, better breakpoint/source mapping, stable behavior tests).
-      Rust debugger supports step/next/continue/backtrace/frame
-      selection/locals/print/list/break/delete/breaks/detach, name watches
-      (`watch`/`unwatch`/`watches`), and a source dump; remaining: expression
-      watches/eval and richer C++-level command set/UX.
-- [~] Full `--lsp` parity (richer completion/hover, robust incremental
-      sync/framing, workspace-wide references). Rust LSP now supports
-      hover with declared signatures, definition, references, document
-      symbols, completion, `textDocument/rename`, `workspace/symbol`, and
-      `textDocument/formatting`; Content-Length header parsing is case-insensitive;
-      definition/references/rename search across open documents; didChange applies
-      full and incremental (`contentChanges` ranges, UTF-16 aware) updates. Workspace
-      files that are not open in the editor still need indexing for references/rename.
+- [~] Full `--debug` parity (richer command set/UX, better breakpoint/source
+      mapping, stable behavior tests). Rust debugger supports
+      step/next/continue/backtrace/frame selection/locals/print/list/break/
+      delete/breaks/detach, expression print/eval, expression watches
+      (`watch`/`unwatch`/`watches`), and a source dump; remaining: richer
+      C++-level command set/UX and source mapping.
+- [~] Full `--lsp` parity (richer completion/hover, workspace-wide
+      references). Rust LSP supports hover with declared signatures,
+      definition, references, document symbols, completion,
+      `textDocument/rename`, `workspace/symbol`, and
+      `textDocument/formatting`; Content-Length header parsing is
+      case-insensitive; definition/references/rename search across open
+      documents; didChange applies full and incremental (`contentChanges`
+      ranges, UTF-16 aware) updates. Workspace files that are not open in the
+      editor still need indexing for references/rename.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
