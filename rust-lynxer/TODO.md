@@ -465,8 +465,9 @@ are not currently captured by the fixture harness (or are by-design):
 - [~] Full `--debug` parity (richer command set/UX, watch/expr eval where C++
       supports it, better breakpoint/source mapping, stable behavior tests).
       Rust debugger supports step/next/continue/backtrace/frame
-      selection/locals/print/list/break/delete/breaks/detach and a source dump;
-      remaining: richer C++-level command set/UX and watch/expr parity.
+      selection/locals/print/list/break/delete/breaks/detach, name watches
+      (`watch`/`unwatch`/`watches`), and a source dump; remaining: expression
+      watches/eval and richer C++-level command set/UX.
 - [~] Full `--lsp` parity (richer completion/hover, robust incremental
       sync/framing, workspace-wide references). Rust LSP now supports
       hover with declared signatures, definition, references, document
