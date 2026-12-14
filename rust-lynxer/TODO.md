@@ -298,7 +298,13 @@ handles are also implemented. The managed `sound*` family bridges to
       Nested relative imports and `bundledFile` assets are covered by manual
       compile checks)
 - [x] `--run-project`/`-run`, `--build`, `--init`, `--install`/`--uninstall`,
-      basic `lynxer.toml` project config (entry/name scaffold + run/build)
+      basic `lynxer.toml` project config (entry/name scaffold + run/build).
+      Rust `--install` mirrors the C++ self-contained layout under
+      `LYNXER_PREFIX` (default `/usr`, per-user on Windows):
+      `lib/lynxer-rust/lynxer-rust` + `stdlib/` + `lynxer.config` + embedding
+      runtime/headers, and `bin/lynxer-rust` link; `--uninstall` removes both.
+      A CLI test installs into a temp prefix and runs a stdlib import from a
+      different working directory.
 - [x] Language server mode, debugger (`--debug`), REPL if present
       (the C++ shell has no `--lsp` mode, so `--lsp` always uses the Rust port
       of `lynxer/lsp.py`; `--debug` uses the C++ debugger through the in-process
@@ -509,8 +515,9 @@ are not currently captured by the fixture harness (or are by-design):
       `make distRustLynxer` and CI now ship a pure-Rust `lynxer-rust` binary on
       Linux/Windows amd64/arm64 and include `stdlib/*.lynx`, native modules when
       present, and `lynxer.config`. Runtime stdlib search also checks
-      `lib/lynxer-rust/stdlib`. Dedicated Arch/AUR publish/install wiring and
-      Windows installer/manifests remain.
+      `lib/lynxer-rust/stdlib`. `--install` now writes the same self-contained
+      layout under a prefix, and `publish-aur.sh` stages `lynxer-rust-bin`.
+      Windows installer manifests and full cross-matrix artifact naming remain.
 - [~] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
       tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
       (`execute_source_captured`, `execute_source_captured_with_input`,
