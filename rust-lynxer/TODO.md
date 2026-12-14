@@ -297,8 +297,12 @@ handles are also implemented. The managed `sound*` family bridges to
       with native libraries and data assets materialized to a temp directory.
       Nested relative imports and `bundledFile` assets are covered by manual
       compile checks)
-- [x] `--run-project`/`-run`, `--build`, `--init`, `--install`/`--uninstall`,
-      basic `lynxer.toml` project config (entry/name scaffold + run/build).
+- [x] `--run-project`/`-run`/`--run`, `--build`, `--init`,
+      `--install`/`--uninstall`, and the C++ `lynxer.config` project format.
+      `--init` now scaffolds the same `README`, `src/main.lynx`, `lynxer.config`,
+      `.gitignore` and `build/` tree as C++; `--build` compiles the configured
+      entry to `build/<name>` and `--run` builds then spawns it, propagating its
+      exit code. A CLI test covers scaffolding, no-overwrite, build and run.
       Rust `--install` mirrors the C++ self-contained layout under
       `LYNXER_PREFIX` (default `/usr`, per-user on Windows):
       `lib/lynxer-rust/lynxer-rust` + `stdlib/` + `lynxer.config` + embedding

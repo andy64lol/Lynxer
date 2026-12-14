@@ -2906,47 +2906,81 @@ fn init_project(name: Option<&str>, config: &Config) -> i32 {
     let project_name = name.map(|s| s.to_string()).unwrap_or_else(|| {
         dir.file_name()
             .and_then(|s| s.to_str())
-            .unwrap_or("lynxer_project")
+            .filter(|s| !s.is_empty())
+            .unwrap_or("lynxer-project")
             .to_string()
     });
-    let main_path = dir.join("main.lynx");
-    let config_path = dir.join("lynxer.toml");
-    if main_path.exists() || config_path.exists() {
+    if project_name.is_empty()
+        || project_name == "."
+        || project_name == ".."
+        || project_name == "/"
+        || project_name.contains('/')
+        || project_name.contains('\\')
+    {
         eprintln!(
             "{}",
             config.format(
-                "error.init_exists",
-                "lynxer: '{0}' already exists; --init will not overwrite files",
+                "error.invalid_project_name",
+                "lynxer: invalid project name '{0}'",
                 "{0}",
-                &main_path.display().to_string()
+                &project_name
             )
         );
         return 1;
     }
-    let main_source = "fn setup(){\n}\n\nfn main(){\n    println(\"Hello from Lynxer\");\n}\n";
-    let toml = format!(
-        "[project]\nname = \"{project_name}\"\nversion = \"0.1.0\"\nentry = \"main.lynx\"\n"
+
+    let targets = ["README", "src/main.lynx", "lynxer.config", ".gitignore"];
+    for target in targets {
+        if dir.join(target).exists() {
+            eprintln!("lynxer: '{target}' already exists; --init will not overwrite files");
+            return 1;
+        }
+    }
+
+    for directory in ["src", "build"] {
+        if let Err(error) = std::fs::create_dir_all(dir.join(directory)) {
+            eprintln!(
+                "{}",
+                config
+                    .format(
+                        "error.could_not_create_dir",
+                        "lynxer: cannot create {0}/: {1}",
+                        "{0}",
+                        directory
+                    )
+                    .replace("{1}", &error.to_string())
+            );
+            return 1;
+        }
+    }
+
+    let main_source = "fn setup(){}\n\nfn main(){\n    println(\"Hello, Lynxer!\");\n}\n";
+    let project_config = format!(
+        "# Lynxer project configuration.\n# entry: source file compiled by --build and executed by --run.\n# name:  executable name produced inside build/.\nname = {project_name}\nentry = src/main.lynx\n"
     );
-    if let Err(e) = std::fs::write(&main_path, main_source) {
-        eprintln!(
-            "{}",
-            config.get(
-                "error.cannot_write",
-                &format!("lynxer: cannot write '{}': {e}", main_path.display())
-            )
-        );
-        return 1;
+    let readme = format!(
+        "# {project_name}\n\nA Lynxer project.\n\nLayout:\n  README            this file\n  src/main.lynx     program entry point\n  lynxer.config     project settings (name, entry)\n  .gitignore        ignores build/\n  build/            compiled executables\n\nCommands:\n  lynxer --build    compile the entry into build/\n  lynxer --run      build, then run the result\n\nEdit src/main.lynx; change the entry point in lynxer.config.\n"
+    );
+    let gitignore = "build/\n";
+
+    for (path, content) in [
+        ("README", readme.as_str()),
+        ("src/main.lynx", main_source),
+        ("lynxer.config", project_config.as_str()),
+        (".gitignore", gitignore),
+    ] {
+        if let Err(error) = std::fs::write(dir.join(path), content) {
+            eprintln!(
+                "lynxer: {}",
+                config
+                    .format("error.cannot_write", "cannot write '{0}'", "{0}", path)
+                    .replace("lynxer: ", "")
+            );
+            let _ = error;
+            return 1;
+        }
     }
-    if let Err(e) = std::fs::write(&config_path, toml) {
-        eprintln!(
-            "{}",
-            config.get(
-                "error.cannot_write",
-                &format!("lynxer: cannot write '{}': {e}", config_path.display())
-            )
-        );
-        return 1;
-    }
+
     println!(
         "Initialized Lynxer project '{}' in {}",
         project_name,
@@ -2957,65 +2991,135 @@ fn init_project(name: Option<&str>, config: &Config) -> i32 {
     0
 }
 
+fn read_project_config(
+    path: &std::path::Path,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let text = std::fs::read_to_string(path).map_err(|_| {
+        format!(
+            "no {} in the current directory (run 'lynxer --init' first)",
+            path.display()
+        )
+    })?;
+    let mut values = std::collections::HashMap::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some((key, value)) = line.split_once('=') {
+            values.insert(key.trim().to_string(), value.trim().to_string());
+        }
+    }
+    Ok(values)
+}
+
+fn project_base_name(path: &str) -> String {
+    std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(path)
+        .to_string()
+}
+
 fn run_project(_arguments: &[String], config: &Config) -> i32 {
+    build_project(true, config)
+}
+
+fn build_project(run: bool, config: &Config) -> i32 {
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let manifest = dir.join("lynxer.toml");
-    if !manifest.exists() {
+    let values = match read_project_config(&dir.join("lynxer.config")) {
+        Ok(values) => values,
+        Err(error) => {
+            eprintln!("lynxer: {error}");
+            return 1;
+        }
+    };
+
+    let mut entry = values.get("entry").cloned().unwrap_or_default();
+    if entry.is_empty() {
+        entry = values.get("main").cloned().unwrap_or_default();
+    }
+    if entry.is_empty() {
         eprintln!(
             "{}",
             config.get(
-                "error.no_lynxer_toml",
-                "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"
+                "error.project_no_entry",
+                "lynxer: lynxer.config has no 'entry' key (expected e.g. 'entry = src/main.lynx')"
             )
         );
         return 1;
     }
-    let text = std::fs::read_to_string(&manifest).unwrap_or_default();
-    let mut entry = String::from("main.lynx");
-    let mut in_project = false;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_project = line == "[project]";
-            continue;
-        }
-        if in_project {
-            if let Some((k, v)) = line.split_once('=') {
-                if k.trim() == "entry" {
-                    let v = v.trim().trim_matches('"').trim_matches('\'');
-                    if !v.is_empty() {
-                        entry = v.to_string();
-                    }
-                }
-            }
+    if !entry.ends_with(".lynx") {
+        eprintln!("lynxer: project entry '{entry}' is not a .lynx file");
+        return 1;
+    }
+    if !dir.join(&entry).is_file() {
+        eprintln!(
+            "{}",
+            config.format(
+                "error.project_entry_not_found",
+                "lynxer: project entry not found: '{0}'",
+                "{0}",
+                &entry
+            )
+        );
+        return 1;
+    }
+
+    let mut name = values.get("name").cloned().unwrap_or_default();
+    if name.is_empty() {
+        name = project_base_name(&entry);
+        if name.ends_with(".lynx") {
+            name.truncate(name.len() - 5);
         }
     }
-    let entry_path = dir.join(&entry);
-    let display = entry_path.to_string_lossy().to_string();
-    let source = match read_source(&display, config) {
-        Ok(s) => s,
-        Err(m) => {
-            eprintln!("{m}");
-            return 1;
-        }
-    };
-    let (warnings, report) = parse_source_with_warnings(&source, &entry_path);
-    for warning in &warnings {
-        eprintln!("{}", render_warning(&display, warning));
+    if name.is_empty() || name == "." || name == ".." || name.contains('/') || name.contains('\\') {
+        eprintln!("lynxer: invalid project name '{name}' in lynxer.config");
+        return 1;
     }
-    match report {
-        Ok(report) => {
-            lynxer_rust::report_optimization();
-            match execute_program_from(&report.program, &dir) {
-                Ok(()) => 0,
-                Err(error) => {
-                    eprintln!("{}", render_error(&display, &source, &error));
-                    1
-                }
-            }
-        }
-        Err(error) => {
-            eprintln!("{}", render_error(&display, &source, &error));
+
+    if let Err(error) = std::fs::create_dir_all(dir.join("build")) {
+        eprintln!(
+            "{}",
+            config
+                .format(
+                    "error.could_not_create_dir",
+                    "lynxer: cannot create {0}/: {1}",
+                    "{0}",
+                    "build"
+                )
+                .replace("{1}", &error.to_string())
+        );
+        return 1;
+    }
+    let extension = if cfg!(windows) { ".exe" } else { "" };
+    let output_path = format!("build/{name}{extension}");
+    let status = compile_program(&[entry, "-o".to_string(), output_path.clone()], config);
+    if status != 0 {
+        return status;
+    }
+    if !run {
+        return 0;
+    }
+
+    let absolute = std::fs::canonicalize(&output_path).unwrap_or_else(|_| dir.join(&output_path));
+    match std::process::Command::new(&absolute)
+        .stdin(std::process::Stdio::inherit())
+        .stdout(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::inherit())
+        .status()
+    {
+        Ok(status) => status.code().unwrap_or(1),
+        Err(_) => {
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.could_not_run_output",
+                    "lynxer: could not run '{0}'",
+                    "{0}",
+                    &output_path
+                )
+            );
             1
         }
     }
@@ -3444,49 +3548,13 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         };
     }
-    if arguments[0] == "--run-project" || arguments[0] == "-run" {
-        return if run_project(&arguments[1..], &config) == 0 {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        };
+    if arguments[0] == "--run-project" || arguments[0] == "-run" || arguments[0] == "--run" {
+        let code = run_project(&arguments[1..], &config);
+        return ExitCode::from(code.clamp(0, 255) as u8);
     }
     if arguments[0] == "--build" {
-        // Minimal: run project build by compiling entry from lynxer.toml.
-        let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-        let manifest = dir.join("lynxer.toml");
-        if !manifest.exists() {
-            eprintln!("{}", config.get("error.no_lynxer_toml", "lynxer: no lynxer.toml found in the current directory (run 'lynxer --init' first)"));
-            return ExitCode::FAILURE;
-        }
-        let text = std::fs::read_to_string(&manifest).unwrap_or_default();
-        let mut entry = String::from("main.lynx");
-        let mut in_project = false;
-        for line in text.lines() {
-            let line = line.trim();
-            if line.starts_with('[') {
-                in_project = line == "[project]";
-                continue;
-            }
-            if in_project {
-                if let Some((k, v)) = line.split_once('=') {
-                    if k.trim() == "entry" {
-                        let v = v.trim().trim_matches('"').trim_matches('\'');
-                        if !v.is_empty() {
-                            entry = v.to_string();
-                        }
-                    }
-                }
-            }
-        }
-        let entry = dir.join(entry).to_string_lossy().to_string();
-        let mut args = vec![entry];
-        args.extend(arguments[1..].iter().cloned());
-        return if compile_program(&args, &config) == 0 {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        };
+        let code = build_project(false, &config);
+        return ExitCode::from(code.clamp(0, 255) as u8);
     }
     if arguments[0] == "--install" || arguments[0] == "--uninstall" {
         return if install_binary(arguments[0] == "--uninstall", &config) == 0 {

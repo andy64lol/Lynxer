@@ -2006,3 +2006,84 @@ fn install_and_uninstall_use_a_self_contained_prefix() {
     );
     let _ = std::fs::remove_dir_all(&prefix);
 }
+
+#[test]
+fn init_build_and_run_scaffold_a_cpp_compatible_project() {
+    let dir = std::env::temp_dir().join(format!(
+        "lynxer-rust-project-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create project dir");
+
+    let init = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--init")
+        .arg("demo")
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run init");
+    assert!(init.status.success(), "stderr: {}", stderr(&init));
+    assert!(stdout(&init).contains("Initialized Lynxer project 'demo'"));
+
+    let readme = std::fs::read_to_string(dir.join("README")).expect("read README");
+    assert!(readme.starts_with("# demo\n"), "README: {readme}");
+    assert!(readme.contains("lynxer --build"));
+    assert_eq!(
+        std::fs::read_to_string(dir.join(".gitignore")).expect("read gitignore"),
+        "build/\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("lynxer.config")).expect("read config"),
+        "# Lynxer project configuration.\n# entry: source file compiled by --build and executed by --run.\n# name:  executable name produced inside build/.\nname = demo\nentry = src/main.lynx\n"
+    );
+    let main = std::fs::read_to_string(dir.join("src/main.lynx")).expect("read main");
+    assert_eq!(
+        main,
+        "fn setup(){}\n\nfn main(){\n    println(\"Hello, Lynxer!\");\n}\n"
+    );
+    assert!(dir.join("build").is_dir());
+
+    // A second init refuses to overwrite.
+    let again = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--init")
+        .arg("demo")
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run second init");
+    assert!(!again.status.success());
+    assert!(
+        stderr(&again).contains("already exists; --init will not overwrite files"),
+        "stderr: {}",
+        stderr(&again)
+    );
+
+    let build = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--build")
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run build");
+    assert!(build.status.success(), "stderr: {}", stderr(&build));
+    let executable = dir
+        .join("build")
+        .join(if cfg!(windows) { "demo.exe" } else { "demo" });
+    assert!(executable.is_file(), "stdout: {}", stdout(&build));
+
+    let run = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--run")
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run project");
+    assert!(run.status.success(), "stderr: {}", stderr(&run));
+    assert!(
+        stdout(&run).contains("Hello, Lynxer!"),
+        "stdout: {}",
+        stdout(&run)
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
