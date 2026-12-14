@@ -616,7 +616,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: lynxer-${{ matrix.target }}-runtime
-          path: .
+          path: lynxer
       - name: Download Windows Rust Lynxer bundle
         uses: actions/download-artifact@v8
         with:
