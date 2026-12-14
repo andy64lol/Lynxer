@@ -2811,6 +2811,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
             }
         }
     }
+    let mut used_shared_runtime: Option<std::path::PathBuf> = None;
     if !linked {
         let Some(runtime_path) = shared_runtime else {
             eprintln!(
@@ -2827,6 +2828,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         match try_link(&runtime_path) {
             Ok(true) => {
                 linked = true;
+                used_shared_runtime = Some(runtime_path.clone());
             }
             Ok(false) => {
                 eprintln!(
@@ -2853,7 +2855,33 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
         }
     }
 
+    #[cfg(not(windows))]
+    let _ = &used_shared_runtime;
     if linked {
+        // A shared-runtime executable needs the DLL beside it on Windows.
+        #[cfg(windows)]
+        if let Some(runtime_path) = &used_shared_runtime {
+            if let (Some(name), Some(directory)) = (
+                runtime_path.file_name(),
+                std::path::Path::new(&out).parent(),
+            ) {
+                let destination = directory.join(name);
+                if destination != *runtime_path {
+                    if let Err(error) = std::fs::copy(runtime_path, &destination) {
+                        eprintln!(
+                            "{}",
+                            config.format(
+                                "error.compile_failed",
+                                "lynxer: compile failed: {0}",
+                                "{0}",
+                                &error.to_string()
+                            )
+                        );
+                        return 1;
+                    }
+                }
+            }
+        }
         let _ = std::fs::remove_file(&cpp_path);
         let _ = std::fs::remove_dir(&temp_dir);
         println!(
