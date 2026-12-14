@@ -597,6 +597,51 @@ jobs:
           path: dist/lynxer-rust-${{ matrix.target }}.zip
           if-no-files-found: error
 
+  parity-rust-lynxer-windows:
+    name: Rust/C++ parity report on ${{ matrix.target }}
+    needs: [ build-windows, build-rust-lynxer-windows ]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-amd64
+            runs_on: windows-latest
+          - target: windows-arm64
+            runs_on: windows-11-arm
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download Windows Lynxer runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: lynxer-${{ matrix.target }}-runtime
+          path: .
+      - name: Download Windows Rust Lynxer bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: lynxer-rust-${{ matrix.target }}
+          path: dist/rust-bundle
+      - name: Arrange binaries for parity
+        shell: bash
+        run: |
+          unzip -q -o "dist/rust-bundle/lynxer-rust-${{ matrix.target }}.zip" -d dist/rust-bundle/extracted
+          mkdir -p rust-lynxer/target/release
+          cp dist/rust-bundle/extracted/lynxer-rust.exe rust-lynxer/target/release/lynxer-rust.exe
+      - name: Run Rust/C++ parity report (non-blocking)
+        shell: bash
+        continue-on-error: true
+        run: |
+          mkdir -p dist
+          set -o pipefail
+          python rust-lynxer/scripts/parity.py | tee "dist/parity-rust-${{ matrix.target }}.txt"
+      - name: Upload Rust/C++ parity report
+        uses: actions/upload-artifact@v7
+        with:
+          name: lynxer-rust-parity-${{ matrix.target }}
+          path: dist/parity-rust-${{ matrix.target }}.txt
+          if-no-files-found: warn
+
   native-module-msvc:
     name: MSVC native-module check on ${{ matrix.target }}
     strategy:
