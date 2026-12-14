@@ -40,10 +40,13 @@ interpreters and run it.
 ## Goals
 
 - [ ] Make `lynxer-rust` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
-- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and recent pushes are green. Native-module suffix fallback preserves the original error message to avoid parity regressions. Windows parity gate still pending (real Windows mismatch triage needed).
+- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and recent pushes are green. Native-module suffix fallback preserves the original error message to avoid parity regressions. A non-blocking Windows Rust/C++ parity report now runs on amd64/arm64 (`parity-rust-lynxer-windows`) with `allowlist-windows.json` for known platform-only fixtures; promoting it to a hard gate needs triage of the report.
 - [x] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `rust-lynxer`).
 - [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
-- [ ] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
+- [~] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
+      Linux amd64/arm64 CI parity is green; Windows has a non-blocking parity
+      report plus a Windows-only allowlist, and ARM64 fixture sign-off is still
+      tracked below.
 - [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
 
 ## What runs today
@@ -352,12 +355,14 @@ handles are also implemented. The managed `sound*` family bridges to
 
 ## 8. Platforms and packaging
 
-- [x] Windows: path separator, `SearchPath`, console/UTF-8 handling, DLL
+- [~] Windows: path separator, `SearchPath`, console/UTF-8 handling, DLL
       runtime collection, installer payload, MSVC native-module checks
       (Rust uses std::path; Windows console set to UTF-8 at startup; DLL/runtime
-      packaging remains handled by existing C++ release pipeline)
-- [ ] Linux arm64: build and run the ARM64 fixtures on an arm64 host
-      (requires an arm64 host/CI runner)
+      packaging remains handled by existing C++ release pipeline; a non-blocking
+      Rust/C++ parity report runs on Windows amd64/arm64, hard-gate triage pending)
+- [~] Linux arm64: build and run the ARM64 fixtures on an arm64 host
+      (`ubuntu-24.04-arm` builds/tests and runs parity; explicit ARM64 fixture
+      sign-off remains)
 - [x] Cross-build support and baseline ISA flags
       (Makefile supports `RUST_LYNXER_TARGET` / `CARGO_TARGET_*`/RUSTFLAGS; full
       release cross-matrix still follows C++ pipeline)
