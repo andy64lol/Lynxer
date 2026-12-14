@@ -1,5 +1,5 @@
 use crate::ast::{Expression, Program, Statement, StatementKind};
-use crate::ops::apply_binary;
+use crate::ops::{apply_binary, apply_unary};
 use crate::value::Value;
 
 #[derive(Debug, Clone, Default)]
@@ -14,7 +14,7 @@ pub struct Stats {
 pub fn optimize_program(program: &mut Program) -> Stats {
     let mut stats = Stats::default();
     for function in program.functions.values_mut() {
-        optimize_statements(&mut function.statements, &mut stats);
+        optimize_function(function, &mut stats);
     }
     for class in program.classes.values_mut() {
         for method in &mut class.methods {
@@ -39,6 +39,15 @@ pub fn optimize_program(program: &mut Program) -> Stats {
     stats
 }
 
+fn optimize_function(function: &mut crate::ast::Function, stats: &mut Stats) {
+    for parameter in &mut function.parameters {
+        if let Some(default) = &mut parameter.default {
+            fold_expr(default, stats);
+        }
+    }
+    optimize_statements(&mut function.statements, stats);
+}
+
 fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
     let mut out = Vec::with_capacity(statements.len());
     for mut stmt in statements.drain(..) {
@@ -51,21 +60,23 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
                 let mut new_branches = Vec::new();
                 let mut always_taken: Option<Vec<Statement>> = None;
                 for (cond, body) in branches.drain(..) {
-                    match &cond {
-                        // A literal `true` branch always executes when control
-                        // reaches it, so the branches before it fall through to
-                        // this body as their `else`. If it is the first branch
-                        // the whole `if` collapses into the body below.
-                        Expression::Bool(true) => {
+                    // A truthy literal branch always executes when control
+                    // reaches it, so the branches before it fall through to
+                    // this body as their `else`. If it is the first branch the
+                    // whole `if` collapses into the body below. A falsy literal
+                    // branch can never run. This mirrors the C++ rewrite, which
+                    // uses `isTruthy` rather than only matching `true`/`false`.
+                    match literal_value(&cond) {
+                        Some(value) if value.is_truthy() => {
                             stats.dead_branches += 1;
                             always_taken = Some(body);
                             break;
                         }
-                        Expression::Bool(false) => {
+                        Some(_) => {
                             stats.dead_branches += 1;
                             continue;
                         }
-                        _ => new_branches.push((cond, body)),
+                        None => new_branches.push((cond, body)),
                     }
                 }
                 if let Some(body) = always_taken {
@@ -86,7 +97,7 @@ fn optimize_statements(statements: &mut Vec<Statement>, stats: &mut Stats) {
                 *branches = new_branches;
             }
             StatementKind::While { condition, body } => {
-                if matches!(condition, Expression::Bool(false)) {
+                if literal_value(condition).is_some_and(|value| !value.is_truthy()) {
                     stats.dead_branches += 1;
                     continue; // dead loop
                 }
@@ -207,7 +218,7 @@ fn optimize_stmt(stmt: &mut Statement, stats: &mut Stats) {
             }
         }
         StatementKind::Import { .. } => {}
-        StatementKind::NestedFunction(func) => optimize_statements(&mut func.statements, stats),
+        StatementKind::NestedFunction(func) => optimize_function(func, stats),
         StatementKind::SuperConstructor { arguments, .. } => {
             for a in arguments {
                 fold_expr(a, stats);
@@ -261,13 +272,7 @@ fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
     let replacement = match expr {
         Expression::Unary {
             operation, operand, ..
-        } => match (operation.as_str(), &**operand) {
-            // Negating i64::MIN overflows; leave it to the runtime to raise.
-            ("-", Expression::Int(n)) if *n != i64::MIN => Some(Expression::Int(n.wrapping_neg())),
-            ("-", Expression::Float(n)) => Some(Expression::Float(-*n)),
-            ("not" | "!", Expression::Bool(b)) => Some(Expression::Bool(!*b)),
-            _ => None,
-        },
+        } => fold_unary(operation, operand),
         Expression::Binary {
             operation,
             left,
@@ -331,25 +336,51 @@ fn value_to_expr(value: &Value) -> Option<Expression> {
     }
 }
 
-fn fold_binary(op: &str, left: &Expression, right: &Expression) -> Option<Expression> {
-    // Don't fold deprecated operators; the runtime emits deprecation warnings.
-    if is_deprecated_binary(op) {
+/// Deprecated unary spellings must reach the runtime so it still emits the
+/// LE012 warning; folding them here would silently drop that warning.
+fn is_deprecated_unary(op: &str) -> bool {
+    matches!(op, "!!" | "~" | "bitnot")
+}
+
+fn fold_unary(op: &str, operand: &Expression) -> Option<Expression> {
+    if is_deprecated_unary(op) {
         return None;
     }
+    let value = literal_value(operand)?;
+    // Negating i64::MIN is signed overflow; leave it to the runtime to raise.
+    if op == "-" && matches!(value, Value::Int(i64::MIN)) {
+        return None;
+    }
+    match apply_unary(op, value, 0, 0) {
+        Ok(value) => value_to_expr(&value),
+        // A literal-only operation that raises stays a runtime error.
+        Err(_) => None,
+    }
+}
 
+fn fold_binary(op: &str, left: &Expression, right: &Expression) -> Option<Expression> {
     // `and`/`or` short-circuit in the runtime, so a literal left operand that
     // decides the result can be folded even when the right side is dynamic.
-    if matches!(op, "and" | "or") {
+    // The C++ pass handles the deprecated `&&`/`||` spellings here too, before
+    // the deprecation guard, so folding them drops the warning exactly like C++.
+    let is_and = matches!(op, "and" | "&&");
+    let is_or = matches!(op, "or" | "||");
+    if is_and || is_or {
         let left_value = literal_value(left)?;
-        let decides =
-            (op == "and" && !left_value.is_truthy()) || (op == "or" && left_value.is_truthy());
+        let decides = (is_and && !left_value.is_truthy()) || (is_or && left_value.is_truthy());
         if decides {
-            return Some(Expression::Bool(op == "or"));
+            return Some(Expression::Bool(is_or));
         }
         // With both literals the result is the truthiness of the right side,
         // exactly like `applyBinary`'s `and`/`or` handling.
         let right_value = literal_value(right)?;
         return Some(Expression::Bool(right_value.is_truthy()));
+    }
+
+    // Don't fold other deprecated operators; the runtime emits deprecation
+    // warnings for them.
+    if is_deprecated_binary(op) {
+        return None;
     }
 
     // Integer exponentiation can overflow (signed UB) or loop for a very long
@@ -492,6 +523,121 @@ mod tests {
                 "iterate({count}) should be removed"
             );
         }
+    }
+
+    #[test]
+    fn falsy_literal_if_branches_are_dropped() {
+        for condition in [
+            Expression::Int(0),
+            Expression::Float(0.0),
+            Expression::Str(String::new()),
+            Expression::None,
+        ] {
+            let mut program = program_with(vec![if_stmt(vec![(condition, vec![expr_stmt(1)])])]);
+            optimize_program(&mut program);
+            assert!(
+                program.functions["main"].statements.is_empty(),
+                "falsy literal if should be removed"
+            );
+        }
+    }
+
+    #[test]
+    fn truthy_literal_if_collapses_to_body() {
+        for condition in [Expression::Int(1), Expression::Str("x".to_string())] {
+            let mut program = program_with(vec![if_stmt(vec![(condition, vec![expr_stmt(9)])])]);
+            optimize_program(&mut program);
+            let statements = &program.functions["main"].statements;
+            assert_eq!(statements.len(), 1);
+            assert!(matches!(
+                statements[0].kind,
+                StatementKind::Expression(Expression::Int(9))
+            ));
+        }
+    }
+
+    #[test]
+    fn falsy_literal_while_is_dropped() {
+        for condition in [Expression::Bool(false), Expression::Int(0)] {
+            let mut program = program_with(vec![Statement {
+                kind: StatementKind::While {
+                    condition,
+                    body: vec![expr_stmt(1)],
+                },
+                line: 1,
+                column: 1,
+            }]);
+            optimize_program(&mut program);
+            assert!(program.functions["main"].statements.is_empty());
+        }
+    }
+
+    #[test]
+    fn not_folds_over_non_boolean_literals() {
+        let mut stats = Stats::default();
+        let mut expr = Expression::Unary {
+            operation: "not".to_string(),
+            operand: Box::new(Expression::Int(0)),
+            line: 1,
+            column: 1,
+        };
+        fold_expr(&mut expr, &mut stats);
+        assert!(matches!(expr, Expression::Bool(true)), "got {expr:?}");
+    }
+
+    #[test]
+    fn function_defaults_are_folded() {
+        let mut function = Function {
+            name: "main".to_string(),
+            parameters: vec![crate::ast::Parameter {
+                type_name: "int".to_string(),
+                name: "value".to_string(),
+                default: Some(Expression::Binary {
+                    operation: "+".to_string(),
+                    left: Box::new(Expression::Int(1)),
+                    right: Box::new(Expression::Int(2)),
+                    line: 1,
+                    column: 1,
+                }),
+                infers_generic_type: false,
+            }],
+            codeblock_parameters: Vec::new(),
+            return_type: None,
+            export_signature: None,
+            statements: Vec::new(),
+            line: 1,
+            column: 1,
+        };
+        let mut stats = Stats::default();
+        optimize_function(&mut function, &mut stats);
+        assert!(matches!(
+            function.parameters[0].default,
+            Some(Expression::Int(3))
+        ));
+    }
+
+    #[test]
+    fn deprecated_short_circuit_spellings_fold_like_cpp() {
+        let mut stats = Stats::default();
+        let mut expr = Expression::Binary {
+            operation: "&&".to_string(),
+            left: Box::new(Expression::Bool(false)),
+            right: Box::new(variable("side_effect")),
+            line: 1,
+            column: 1,
+        };
+        fold_expr(&mut expr, &mut stats);
+        assert!(matches!(expr, Expression::Bool(false)), "got {expr:?}");
+
+        let mut both = Expression::Binary {
+            operation: "||".to_string(),
+            left: Box::new(Expression::Int(1)),
+            right: Box::new(Expression::Int(0)),
+            line: 1,
+            column: 1,
+        };
+        fold_expr(&mut both, &mut stats);
+        assert!(matches!(both, Expression::Bool(true)), "got {both:?}");
     }
 
     #[test]

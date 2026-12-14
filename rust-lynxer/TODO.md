@@ -329,13 +329,14 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] Linter (`lint.cpp`): unused variables/parameters, unreachable code,
       type mismatch hints, conversion warnings
 - [x] Formatter (`formatter.cpp`): canonical layout, idempotence, one-line mode
-- [~] Optimizer: integrate `lynxer/rust/optimizer` (it only folds literals
-      today); the full pass must stay semantically neutral
-      (wired into Rust execution path with `--no-opt`/`LYNXER_OPT_REPORT`; Rust
-      now has a conservative constant-fold + dead-`if` pruning pass. Still not
-      full C++ optimizer parity: no full AST walk over all statement/expression
-      forms, no DCE beyond obvious dead `if` branches, no C++ optimizer-pass
-      structure/diagnostic parity).
+- [x] Optimizer: integrate `lynxer/rust/optimizer`; the full pass must stay
+      semantically neutral (wired into Rust execution path with
+      `--no-opt`/`LYNXER_OPT_REPORT`; the pass now mirrors the C++ AST node
+      optimizer: literal truthiness for `if`/`while` rewrites, `iterate` pruning,
+      `and`/`or` short-circuits including deprecated `&&`/`||`, unary folding via
+      `apply_unary` for all non-deprecated literals, binary folding via
+      `apply_binary`, function parameter default folding, nested functions,
+      class/template methods and field initializers).
 - [~] Debugger: breakpoints, step, frames, locals
       (pure-Rust interactive `--debug` supports step/next/continue/backtrace/
       locals/break/delete/breaks/print/list/out/finish plus `frame <n>`
@@ -465,20 +466,25 @@ are not currently captured by the fixture harness (or are by-design):
   installed they fall back to spawning a C++ `lynxer` binary, then to the Rust
   implementations. `--lsp` is never delegated: the C++ shell has no `--lsp`
   mode (its server is `lynxer/lsp.py`), so the Rust port is authoritative.
-- The optimizer is a conservative constant-fold + dead-`if` pruning pass, not
-  full C++ optimizer parity.
+- The optimizer mirrors the C++ AST node pass (literal folds, truthy/falsy
+  branch rewrite, dead loops, parameter defaults); it intentionally makes the
+  same conservative choices as C++ (no integer `**` folding, deprecated
+  operators reach the runtime except the C++ short-circuit cases).
 
 ## Missing features / remaining work
 
 - [x] Full optimizer parity with C++ (broad AST fold/propagation, dead-code
       elimination beyond obvious dead `if`/loop branches, semantics-preserving
       coverage across statement/expression forms, parity tests). The Rust pass
-      now mirrors the C++ rewrites: constant folding reuses the runtime's own
-      `apply_binary` (mixed int/float, strings, bitwise agree with evaluation),
-      `and`/`or` short-circuit folds, deprecated spellings are left for the
-      runtime LE012 warning, `-i64::MIN` and integer `**` are not folded, literal
-      `if` conditions splice the taken arm, `while false` and non-positive
-      `iterate` loops vanish. Remaining: C++ pass structure/propagation extras.
+      mirrors the C++ rewrites: constant folding reuses the runtime's own
+      `apply_unary`/`apply_binary` (mixed int/float, strings, bitwise agree with
+      evaluation), `and`/`or` short-circuit folds including deprecated `&&`/`||`,
+      other deprecated spellings are left for the runtime LE012 warning,
+      `-i64::MIN` and integer `**` are not folded, literal truthy/falsy `if`
+      conditions splice/prune arms, falsy literal `while` loops and non-positive
+      `iterate` loops vanish, parameter defaults are folded, and nested
+      functions plus class/template fields and methods are traversed. Unit tests
+      cover each rewrite.
 - [~] Full `--debug` parity (richer command set/UX, better breakpoint/source
       mapping, stable behavior tests). Rust debugger supports
       step/next/continue/backtrace/frame selection/locals/print/list/break/
