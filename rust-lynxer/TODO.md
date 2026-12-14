@@ -275,10 +275,12 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] `lynxer.h` embedding API: `lynxer_ffi_call`, value conversion, host
       callbacks, thread safety/interpreter lock
 - [x] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
-      (Rust emits a C++ shim + `lynxer_export.h`, bundles the program archive,
-      links against `liblynxer_rust`, and the embedding runtime calls exports.
-      The collector now walks imports recursively like C++ `collectArchive`,
-      and `lynxer_embed_init` registers archived source modules in memory and
+      (Rust emits a C++ shim + `<library>.h` header matching the C++ shell's
+      naming, include guard, export declaration order and status lines, bundles
+      the program archive, links against `liblynxer_rust`, and the embedding
+      runtime calls exports. A CLI regression test checks header naming/order.
+      The collector walks imports recursively like C++ `collectArchive`, and
+      `lynxer_embed_init` registers archived source modules in memory and
       materializes native libraries/data assets, so exported programs with
       imports or bundled files work)
 - [x] `export` declarations wired to the embedding ABI
@@ -482,10 +484,11 @@ are not currently captured by the fixture harness (or are by-design):
       applies full and incremental (`contentChanges` ranges, UTF-16 aware)
       updates. The workspace index refreshes on `workspace/didChangeWatchedFiles`
       notifications. Remaining: richer completion ranking.
-- [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
+- [~] Native `--compile` packaging/runtime parity (tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
-      still required. Windows packaging/runtime bundling still incomplete).
+      still required. CLI test covers `--compile --include` + running the bundle.
+      Windows packaging/runtime bundling still incomplete).
 - [~] Full config/message parity for every remaining Rust-only literal CLI/error
       message through `lynxer.config`. Most CLI literals in `main.rs` now go
       through `config.get`/`config.format` (with unchanged defaults); a few
