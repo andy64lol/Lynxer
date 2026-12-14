@@ -294,6 +294,118 @@ fn lsp_apply_change(text: &str, change: &str) -> String {
     out
 }
 
+fn lsp_document_texts(
+    open_docs: &std::collections::BTreeMap<String, LspDocument>,
+    workspace_docs: &std::collections::BTreeMap<String, String>,
+) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (uri, document) in open_docs {
+        out.push((uri.clone(), document.text.clone()));
+    }
+    for (uri, text) in workspace_docs {
+        if !open_docs.contains_key(uri) {
+            out.push((uri.clone(), text.clone()));
+        }
+    }
+    out
+}
+
+fn lsp_percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            if let Ok(byte) = u8::from_str_radix(&value[index + 1..index + 3], 16) {
+                out.push(byte);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+fn lsp_uri_to_path(uri: &str) -> Option<std::path::PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+    let decoded = lsp_percent_decode(rest);
+    #[cfg(windows)]
+    {
+        Some(std::path::PathBuf::from(
+            decoded.strip_prefix('/').unwrap_or(&decoded),
+        ))
+    }
+    #[cfg(not(windows))]
+    {
+        Some(std::path::PathBuf::from(decoded))
+    }
+}
+
+fn lsp_path_to_uri(path: &std::path::Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let mut out = String::from("file://");
+    #[cfg(windows)]
+    out.push('/');
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' | b':' => {
+                out.push(byte as char)
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+fn lsp_scan_workspace(root: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut stack = vec![(root.to_path_buf(), 0usize)];
+    let mut files = 0usize;
+    while let Some((dir, depth)) = stack.pop() {
+        if depth > 32 || files >= 5000 {
+            break;
+        }
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let entry_type = match entry.file_type() {
+                Ok(entry_type) => entry_type,
+                Err(_) => continue,
+            };
+            if entry_type.is_dir() {
+                if name.starts_with('.')
+                    || matches!(
+                        name.as_str(),
+                        "target" | "node_modules" | "build" | "dist" | "__pycache__" | "venv"
+                    )
+                {
+                    continue;
+                }
+                stack.push((entry.path(), depth + 1));
+            } else if entry_type.is_file() && name.ends_with(".lynx") {
+                if entry
+                    .metadata()
+                    .map(|m| m.len() > 1_048_576)
+                    .unwrap_or(true)
+                {
+                    continue;
+                }
+                if let Ok(text) = std::fs::read_to_string(entry.path()) {
+                    out.insert(lsp_path_to_uri(&entry.path()), text);
+                    files += 1;
+                }
+            }
+        }
+    }
+    out
+}
+
 struct LspDocument {
     text: String,
     version: i64,
@@ -989,11 +1101,23 @@ fn launch_bobcat_ide(arguments: &[String], terminal: bool, config: &Config) -> i
 fn lsp_server(_config: &Config) -> i32 {
     let mut open_docs: std::collections::BTreeMap<String, LspDocument> =
         std::collections::BTreeMap::new();
+    let mut workspace_docs: std::collections::BTreeMap<String, String> =
+        std::collections::BTreeMap::new();
     while let Some(msg) = lsp_read_message() {
         let method = lsp_json_get_string(&msg, "method").unwrap_or_default();
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
+                let root = lsp_json_get_string(&msg, "rootUri")
+                    .and_then(|uri| lsp_uri_to_path(&uri))
+                    .or_else(|| {
+                        lsp_json_get_string(&msg, "rootPath").map(std::path::PathBuf::from)
+                    });
+                if let Some(root) = root {
+                    if root.is_dir() {
+                        workspace_docs = lsp_scan_workspace(&root);
+                    }
+                }
                 let result = r#"{"capabilities":{"textDocumentSync":2,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"documentFormattingProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
                 if let Some(id) = id {
                     lsp_send(&format!(
@@ -1177,8 +1301,8 @@ fn lsp_server(_config: &Config) -> i32 {
                     lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
                 let mut matches: Vec<String> = Vec::new();
-                for (doc_uri, document) in &open_docs {
-                    for declaration in lsp_declarations(doc_uri, &document.text) {
+                for (doc_uri, doc_text) in lsp_document_texts(&open_docs, &workspace_docs) {
+                    for declaration in lsp_declarations(&doc_uri, &doc_text) {
                         if declaration.name != name {
                             continue;
                         }
@@ -1226,11 +1350,11 @@ fn lsp_server(_config: &Config) -> i32 {
                     lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
                 let mut refs: Vec<String> = Vec::new();
-                for (doc_uri, document) in &open_docs {
-                    for (ref_line, start, end) in lsp_occurrences(&document.text, &name) {
+                for (doc_uri, doc_text) in lsp_document_texts(&open_docs, &workspace_docs) {
+                    for (ref_line, start, end) in lsp_occurrences(&doc_text, &name) {
                         refs.push(format!(
                             "{{\"uri\":\"{}\",\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}}}}",
-                            json_escape(doc_uri), ref_line, start, ref_line, end
+                            json_escape(&doc_uri), ref_line, start, ref_line, end
                         ));
                     }
                 }
@@ -1259,8 +1383,8 @@ fn lsp_server(_config: &Config) -> i32 {
                     "null".to_string()
                 } else {
                     let mut changes: Vec<String> = Vec::new();
-                    for (doc_uri, document) in &open_docs {
-                        let edits: Vec<String> = lsp_occurrences(&document.text, &name)
+                    for (doc_uri, doc_text) in lsp_document_texts(&open_docs, &workspace_docs) {
+                        let edits: Vec<String> = lsp_occurrences(&doc_text, &name)
                             .into_iter()
                             .map(|(line, start, end)| {
                                 format!("{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}", line, start, line, end, json_escape(&new_name))
@@ -1269,7 +1393,7 @@ fn lsp_server(_config: &Config) -> i32 {
                         if !edits.is_empty() {
                             changes.push(format!(
                                 "\"{}\": [{}]",
-                                json_escape(doc_uri),
+                                json_escape(&doc_uri),
                                 edits.join(",")
                             ));
                         }
@@ -1292,8 +1416,8 @@ fn lsp_server(_config: &Config) -> i32 {
                     .unwrap_or_default()
                     .to_lowercase();
                 let mut symbols: Vec<String> = Vec::new();
-                for (uri, document) in &open_docs {
-                    for declaration in lsp_declarations(uri, &document.text) {
+                for (uri, doc_text) in lsp_document_texts(&open_docs, &workspace_docs) {
+                    for declaration in lsp_declarations(&uri, &doc_text) {
                         if !query.is_empty() && !declaration.name.to_lowercase().contains(&query) {
                             continue;
                         }
@@ -1307,7 +1431,7 @@ fn lsp_server(_config: &Config) -> i32 {
                             declaration.character + declaration.name.len()
                         );
                         let mut location = String::from("{\"uri\":\"");
-                        location.push_str(&json_escape(uri));
+                        location.push_str(&json_escape(&uri));
                         location.push_str("\",\"range\":{\"start\":");
                         location.push_str(&start_json);
                         location.push_str(",\"end\":");

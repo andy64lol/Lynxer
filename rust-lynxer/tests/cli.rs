@@ -1586,6 +1586,79 @@ fn lsp_applies_incremental_document_changes() {
 }
 
 #[test]
+fn lsp_indexes_workspace_files_for_references_and_rename() {
+    fn frame(body: &str) -> String {
+        format!("Content-Length: {}\r\n\r\n{}", body.len(), body)
+    }
+
+    let dir = std::env::temp_dir().join(format!(
+        "lynxer-rust-lsp-ws-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).expect("create workspace dir");
+    let mod_path = dir.join("mod_a.lynx");
+    let main_path = dir.join("main.lynx");
+    std::fs::write(&mod_path, "fn helper(int x) -> int { return x + 1; }\n")
+        .expect("write module file");
+    let main_source = "fn main(){ println(helper(2)); }\n";
+    std::fs::write(&main_path, main_source).expect("write main file");
+    let root_uri = format!("file://{}", dir.display());
+    let main_uri = format!("{root_uri}/main.lynx");
+    let did_open = format!(
+        r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{}","languageId":"lynxer","version":1,"text":"{}"}}}}}}"#,
+        main_uri,
+        main_source.replace('\n', "\\n")
+    );
+    let initialize = format!(
+        r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"rootUri":"{}"}}}}"#,
+        root_uri
+    );
+    let definition = format!(
+        r#"{{"jsonrpc":"2.0","id":2,"method":"textDocument/definition","params":{{"textDocument":{{"uri":"{main_uri}"}},"position":{{"line":0,"character":20}}}}}}"#
+    );
+    let rename = format!(
+        r#"{{"jsonrpc":"2.0","id":3,"method":"textDocument/rename","params":{{"textDocument":{{"uri":"{main_uri}"}},"position":{{"line":0,"character":20}},"newName":"helper2"}}}}"#
+    );
+    let stdin = [
+        frame(&initialize),
+        frame(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#),
+        frame(&did_open),
+        frame(&definition),
+        frame(&rename),
+        frame(r#"{"jsonrpc":"2.0","id":4,"method":"shutdown","params":{}}"#),
+        frame(r#"{"jsonrpc":"2.0","method":"exit","params":{}}"#),
+    ]
+    .concat();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn lsp server");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(stdin.as_bytes())
+        .expect("write lsp messages");
+    let output = child.wait_with_output().expect("lsp output");
+    let _ = std::fs::remove_dir_all(&dir);
+    let text = stdout(&output);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    // Definition should resolve to the declaration in the unopened workspace file.
+    assert!(text.contains("mod_a.lynx"), "stdout: {text}");
+    // Rename should edit both the unopened declaration and the open call site.
+    assert_eq!(
+        text.matches("\"newText\":\"helper2\"").count(),
+        2,
+        "stdout: {text}"
+    );
+}
+
+#[test]
 fn debugger_supports_frame_selection_and_detach() {
     let path = std::env::temp_dir().join(format!(
         "lynxer-rust-debug-{}-{}.lynx",
