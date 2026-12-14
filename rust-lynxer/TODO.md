@@ -347,8 +347,9 @@ handles are also implemented. The managed `sound*` family bridges to
       didClose with document versions, including incremental range edits.
       CLI tests drive rename, references, workspace symbols, hover and
       incremental sync). The server is pure Rust and indexes workspace `.lynx`
-      files from `rootUri` for definition/references/rename/workspace symbols.
-      Remaining: live workspace index refresh and richer completion ranking.
+      files from `rootUri` for definition/references/rename/workspace symbols,
+      refreshing on `workspace/didChangeWatchedFiles`. Remaining: richer
+      completion ranking.
 - [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
 - [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
@@ -479,8 +480,8 @@ are not currently captured by the fixture harness (or are by-design):
       case-insensitive; definition/references/rename search across open
       documents and workspace `.lynx` files indexed from `rootUri`; didChange
       applies full and incremental (`contentChanges` ranges, UTF-16 aware)
-      updates. Remaining: richer completion ranking and live workspace index
-      refresh when files outside the editor change.
+      updates. The workspace index refreshes on `workspace/didChangeWatchedFiles`
+      notifications. Remaining: richer completion ranking.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
