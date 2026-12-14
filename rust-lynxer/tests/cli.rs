@@ -1535,6 +1535,57 @@ fn lsp_supports_rename_and_workspace_symbols() {
 }
 
 #[test]
+fn lsp_applies_incremental_document_changes() {
+    fn frame(body: &str) -> String {
+        format!("Content-Length: {}\r\n\r\n{}", body.len(), body)
+    }
+
+    let source = "fn helper(int x) -> int { return x + 1; }\n\
+                  fn main(){ println(helper(2)); }\n";
+    let updated = "fn renamed(int x) -> int { return x + 2; }\n\
+                   fn main(){ println(renamed(2)); }\n";
+    let did_open = format!(
+        r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"file:///tmp/lsp_incremental.lynx","languageId":"lynxer","version":1,"text":"{}"}}}}}}"#,
+        source.replace('\n', "\\n")
+    );
+    let did_change = format!(
+        r#"{{"jsonrpc":"2.0","method":"textDocument/didChange","params":{{"textDocument":{{"uri":"file:///tmp/lsp_incremental.lynx","version":2}},"contentChanges":[{{"range":{{"start":{{"line":0,"character":0}},"end":{{"line":2,"character":0}}}},"text":"{}"}}]}}}}"#,
+        updated.replace('\n', "\\n")
+    );
+    let stdin = [
+        frame(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#),
+        frame(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#),
+        frame(&did_open),
+        frame(&did_change),
+        frame(r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file:///tmp/lsp_incremental.lynx"},"position":{"line":0,"character":4}}}"#),
+        frame(r#"{"jsonrpc":"2.0","id":3,"method":"shutdown","params":{}}"#),
+        frame(r#"{"jsonrpc":"2.0","method":"exit","params":{}}"#),
+    ]
+    .concat();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn lsp server");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(stdin.as_bytes())
+        .expect("write lsp messages");
+    let output = child.wait_with_output().expect("lsp output");
+    let text = stdout(&output);
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(text.contains("\"textDocumentSync\":2"), "stdout: {text}");
+    // After the incremental edit the hover must reflect the new declaration.
+    assert!(text.contains("fn renamed(int x) -> int"), "stdout: {text}");
+    assert!(!text.contains("fn helper(int x) -> int"), "stdout: {text}");
+}
+
+#[test]
 fn debugger_supports_frame_selection_and_detach() {
     let path = std::env::temp_dir().join(format!(
         "lynxer-rust-debug-{}-{}.lynx",

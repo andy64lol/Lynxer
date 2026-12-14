@@ -166,6 +166,134 @@ fn lsp_json_get_int(json: &str, key: &str) -> Option<i64> {
     num.parse().ok()
 }
 
+fn lsp_json_array(json: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{}\"", key);
+    let pos = json.find(&needle)?;
+    let rest = &json[pos + needle.len()..];
+    let colon = rest.find(':')?;
+    let rest = &rest[colon + 1..];
+    let start = rest.find('[')?;
+    let mut depth = 0usize;
+    let mut in_str = false;
+    let mut esc = false;
+    for (i, c) in rest[start..].char_indices() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match c {
+            '"' => in_str = true,
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(rest[start + 1..start + i].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn lsp_split_objects(array: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut in_str = false;
+    let mut esc = false;
+    let mut start = None;
+    for (i, c) in array.char_indices() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match c {
+            '"' => in_str = true,
+            '{' => {
+                if depth == 0 {
+                    start = Some(i);
+                }
+                depth += 1;
+            }
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    if let Some(s) = start.take() {
+                        out.push(array[s..=i].to_string());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn lsp_position_to_offset(text: &str, line: usize, character: usize) -> usize {
+    let mut offset = 0usize;
+    let mut current = 0usize;
+    while current < line {
+        match text[offset..].find('\n') {
+            Some(i) => {
+                offset += i + 1;
+                current += 1;
+            }
+            None => return text.len(),
+        }
+    }
+    let mut units = 0usize;
+    for (idx, ch) in text[offset..].char_indices() {
+        if ch == '\n' || units >= character {
+            return offset + idx;
+        }
+        units += ch.len_utf16();
+        if units > character {
+            return offset + idx;
+        }
+    }
+    text.len()
+}
+
+fn lsp_apply_change(text: &str, change: &str) -> String {
+    let new_text = lsp_json_get_string(change, "text").unwrap_or_default();
+    let Some(range_pos) = change.find("\"range\"") else {
+        return new_text;
+    };
+    let range = &change[range_pos..];
+    let start_pos = range.find("\"start\"").unwrap_or(0);
+    let end_pos = range.find("\"end\"").unwrap_or(range.len());
+    let start_slice = &range[start_pos..end_pos];
+    let end_slice = &range[end_pos..];
+    let start_line = lsp_json_get_int(start_slice, "line").unwrap_or(0).max(0) as usize;
+    let start_char = lsp_json_get_int(start_slice, "character")
+        .unwrap_or(0)
+        .max(0) as usize;
+    let end_line = lsp_json_get_int(end_slice, "line").unwrap_or(0).max(0) as usize;
+    let end_char = lsp_json_get_int(end_slice, "character").unwrap_or(0).max(0) as usize;
+    let start = lsp_position_to_offset(text, start_line, start_char);
+    let end = lsp_position_to_offset(text, end_line, end_char);
+    if end < start || end > text.len() {
+        return new_text;
+    }
+    let mut out = String::with_capacity(text.len() + new_text.len());
+    out.push_str(&text[..start]);
+    out.push_str(&new_text);
+    out.push_str(&text[end..]);
+    out
+}
+
 struct LspDocument {
     text: String,
     version: i64,
@@ -866,7 +994,7 @@ fn lsp_server(_config: &Config) -> i32 {
         let id = lsp_json_get_int(&msg, "id");
         match method.as_str() {
             "initialize" => {
-                let result = r#"{"capabilities":{"textDocumentSync":1,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"documentFormattingProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
+                let result = r#"{"capabilities":{"textDocumentSync":2,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"documentFormattingProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
                 if let Some(id) = id {
                     lsp_send(&format!(
                         "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
@@ -900,16 +1028,27 @@ fn lsp_server(_config: &Config) -> i32 {
             }
             "textDocument/didChange" => {
                 let uri = lsp_json_get_string(&msg, "uri").unwrap_or_default();
-                let Some(text) = lsp_json_get_string(&msg, "text") else {
+                if uri.is_empty() {
                     continue;
+                }
+                let changes = lsp_json_array(&msg, "contentChanges")
+                    .map(|array| lsp_split_objects(&array))
+                    .unwrap_or_default();
+                let version = lsp_json_get_int(&msg, "version");
+                let updated = {
+                    let Some(document) = open_docs.get_mut(&uri) else {
+                        continue;
+                    };
+                    for change in &changes {
+                        document.text = lsp_apply_change(&document.text, change);
+                    }
+                    if let Some(version) = version {
+                        document.version = version;
+                    }
+                    Some((document.text.clone(), document.version))
                 };
-                if !uri.is_empty() {
-                    open_docs.insert(uri.clone(), LspDocument { text, version: 0 });
-                    let stored = open_docs
-                        .get(&uri)
-                        .map(|document| document.text.clone())
-                        .unwrap_or_default();
-                    lsp_publish_diagnostics(&uri, &stored, 0);
+                if let Some((stored, version)) = updated {
+                    lsp_publish_diagnostics(&uri, &stored, version);
                 }
             }
             "textDocument/didSave" => {
