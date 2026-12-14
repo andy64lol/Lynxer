@@ -467,16 +467,16 @@ checkErrorCodes:
 	@bash scripts/check-error-codes.sh
 
 checkAur:
-	@for pkg in lynxer lynxer-bin wynxer bobcat; do \
+	@for pkg in lynxer lynxer-bin lynxer-rust-bin wynxer bobcat; do \
 		(cd packaging/aur/$$pkg && bash -n PKGBUILD) || exit 1; \
 	done
 	@echo "✓ AUR PKGBUILDs parsed."
 
 srcinfo:
-	@for pkg in wynxer bobcat; do \
+	@for pkg in lynxer-rust-bin wynxer bobcat; do \
 		(cd packaging/aur/$$pkg && makepkg --printsrcinfo > .SRCINFO) || exit 1; \
 	done
-	@echo "✓ .SRCINFO regenerated for wynxer and bobcat."
+	@echo "✓ .SRCINFO regenerated for lynxer-rust-bin, wynxer and bobcat."
 
 # Conventional alias for a full build.
 all: build
