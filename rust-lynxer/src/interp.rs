@@ -762,7 +762,7 @@ impl<'a> Interpreter<'a> {
                         eprintln!("breakpoint removed at {n}");
                     }
                 }
-                ["breaks"] => {
+                ["breaks"] | ["info", "breakpoints"] => {
                     if self.debug_breakpoints.is_empty() {
                         eprintln!("(no breakpoints)");
                     }
