@@ -39,6 +39,9 @@ fn repl(config: &Config) -> i32 {
             Ok(report) => {
                 if let Err(error) = execute_program_from(&report.program, std::path::Path::new("."))
                 {
+                    if let Some(code) = requested_exit(&error) {
+                        return code;
+                    }
                     eprintln!("{}", render_error("<repl>", &source, &error));
                 }
                 buffer.clear();
@@ -3125,6 +3128,15 @@ fn build_project(run: bool, config: &Config) -> i32 {
     }
 }
 
+/// Return the status a native module requested, clearing the shared request so
+/// the process (or an embedding host) can run again, like the C++ shell's
+/// `clearExitRequest` after catching `ExitControl`.
+fn requested_exit(error: &lynxer_rust::Diagnostic) -> Option<i32> {
+    let code = error.exit_code?;
+    lynxer_rust::clear_exit_request(code);
+    Some(code)
+}
+
 fn install_prefix() -> std::path::PathBuf {
     if let Ok(prefix) = std::env::var("LYNXER_PREFIX") {
         if !prefix.is_empty() {
@@ -3415,6 +3427,9 @@ fn run_compiled_payload() -> Option<i32> {
             match execute_program_from(&report.program, std::path::Path::new(".")) {
                 Ok(()) => Some(0),
                 Err(error) => {
+                    if let Some(code) = requested_exit(&error) {
+                        return Some(code);
+                    }
                     eprintln!(
                         "{}",
                         render_error(&archive.main_path, &archive.main_source, &error)
@@ -3631,6 +3646,9 @@ fn main() -> ExitCode {
                 ) {
                     Ok(()) => return ExitCode::SUCCESS,
                     Err(error) => {
+                        if let Some(code) = requested_exit(&error) {
+                            return ExitCode::from(code.clamp(0, 255) as u8);
+                        }
                         eprintln!("{}", render_error(&display, &source, &error));
                         return ExitCode::FAILURE;
                     }
@@ -3954,6 +3972,9 @@ fn main() -> ExitCode {
                     ExitCode::SUCCESS
                 }
                 Err(error) => {
+                    if let Some(code) = requested_exit(&error) {
+                        return ExitCode::from(code.clamp(0, 255) as u8);
+                    }
                     eprintln!("{}", render_error(display, &source, &error));
                     ExitCode::FAILURE
                 }

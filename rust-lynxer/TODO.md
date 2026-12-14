@@ -511,14 +511,18 @@ are not currently captured by the fixture harness (or are by-design):
       Rust-only error strings elsewhere remain. Progress: `--compile` success
       line uses `status.compile_ok`; `--init` mirrors C++ output; REPL banner/help
       and IDE/startup arg errors now use config keys.
-- [~] Signal/interrupt handling (Unix SIGINT sets an interrupt flag checked during
-      statement execution; not full C++ signal/exit parity across platforms).
-      The Rust port now mirrors the C++ `lynxer/interrupt.cpp` installation
-      (`sigaction` with `sa_flags = 0`, deliberately no `SA_RESTART`, so a
-      blocking read returns EINTR and the interpreter can turn it into an
-      `InterruptError`). A thread-local native-callback/exit-request suppression
-      state machine exists in Rust; wiring into all native callback/exit paths
-      still needs parity verification.
+- [x] Signal/interrupt handling and host exit requests. Unix SIGINT uses the
+      C++ `lynxer/interrupt.cpp` installation (`sigaction` with `sa_flags = 0`,
+      deliberately no `SA_RESTART`, so a blocking read returns EINTR) and the
+      interrupt flag is checked during statement execution and exposed through
+      the host `interrupted` callback. Native-module `request_exit` calls now
+      record the first encoded status in shared process state, unwind execution
+      at statement/native-call boundaries without printing a diagnostic, and
+      the CLI returns the requested status and clears it like the C++ shell's
+      `ExitControl`/`clearExitRequest`. A thread-local native-thread-callback
+      suppression state machine prevents worker callbacks from stealing a
+      pending exit from the main thread; unit tests cover unwind, clearing and
+      suppression.
 - [~] Linux arm64 real-host verification/CI run for ARM64 fixtures. Linux arm64 CI runs build/test and Rust/C++ parity (`build-linux`/`build-rust-lynxer-linux` on `ubuntu-24.04-arm`); still needs explicit ARM64 fixture sign-off and any arm64-only fixture coverage gaps.
 - [~] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).

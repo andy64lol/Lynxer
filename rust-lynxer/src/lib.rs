@@ -40,11 +40,15 @@ pub mod value;
 use lynxer_lexer::Lexer;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicI64, Ordering},
     Mutex,
 };
 
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+// Encoded like the C++ shell: zero means "no request", anything else is the
+// requested status plus an offset so exit status 0 is distinguishable.
+const EXIT_CODE_OFFSET: i64 = 2_147_483_649;
+static PENDING_EXIT_CODE: AtomicI64 = AtomicI64::new(0);
 thread_local! {
     static NATIVE_THREAD_CALLBACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static EXIT_REQUESTED_ON_CURRENT_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -68,6 +72,38 @@ pub fn enter_native_thread_callback() {
 pub fn leave_native_thread_callback() {
     NATIVE_THREAD_CALLBACK.with(|v| v.set(false));
     EXIT_REQUESTED_ON_CURRENT_THREAD.with(|v| v.set(false));
+}
+
+/// Record the first process-exit request, like `lynxerHostRequestExit`.
+pub fn request_exit(code: i32) {
+    let encoded = EXIT_CODE_OFFSET + i64::from(code);
+    let _ = PENDING_EXIT_CODE.compare_exchange(0, encoded, Ordering::SeqCst, Ordering::SeqCst);
+}
+
+/// Clear a handled exit request so an embedding host can run another program.
+pub fn clear_exit_request(code: i32) {
+    let encoded = EXIT_CODE_OFFSET + i64::from(code);
+    let _ = PENDING_EXIT_CODE.compare_exchange(encoded, 0, Ordering::SeqCst, Ordering::SeqCst);
+}
+
+/// The pending process exit status, if a native module requested one.
+pub fn pending_exit_code() -> Option<i32> {
+    let encoded = PENDING_EXIT_CODE.load(Ordering::SeqCst);
+    if encoded == 0 {
+        None
+    } else {
+        Some((encoded - EXIT_CODE_OFFSET) as i32)
+    }
+}
+
+/// True when the pending exit request should unwind the current thread.
+pub fn exit_request_should_unwind() -> Option<i32> {
+    let code = pending_exit_code()?;
+    if suppress_exit_request_on_current_thread() {
+        None
+    } else {
+        Some(code)
+    }
 }
 
 pub fn mark_exit_requested_on_current_thread() {
@@ -1043,6 +1079,34 @@ mod embedding_tests {
             "hello-input\n",
         );
         assert!(out.result.is_ok(), "err: {:?}", out.result.err());
+    }
+
+    #[test]
+    fn requested_exit_unwinds_execution_and_clears() {
+        assert!(pending_exit_code().is_none());
+        let report = parse_source("fn setup(){}\nfn main(){ while (true) { println(1); } }\n")
+            .expect("parse loop");
+        request_exit(7);
+        let error = execute_program(&report.program).expect_err("exit should unwind");
+        assert_eq!(error.exit_code, Some(7));
+        clear_exit_request(7);
+        assert!(pending_exit_code().is_none());
+    }
+
+    #[test]
+    fn native_thread_callback_suppression_matches_cpp() {
+        clear_exit_request(0);
+        request_exit(3);
+        enter_native_thread_callback();
+        // A callback entered while an exit is already pending does not unwind
+        // until the request is marked on the callback's own thread.
+        assert_eq!(exit_request_should_unwind(), None);
+        mark_exit_requested_on_current_thread();
+        assert_eq!(exit_request_should_unwind(), Some(3));
+        leave_native_thread_callback();
+        assert_eq!(exit_request_should_unwind(), Some(3));
+        clear_exit_request(3);
+        assert!(pending_exit_code().is_none());
     }
 
     #[test]

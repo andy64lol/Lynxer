@@ -99,7 +99,6 @@ pub struct Interpreter<'a> {
     libraries: Vec<libloading::Library>,
     source_directory: PathBuf,
     module_loading: std::collections::HashSet<PathBuf>,
-    exit_request: Option<i64>,
     current_module: Option<String>,
     current_module_functions: HashMap<String, Function>,
     current_function: Option<String>,
@@ -182,7 +181,7 @@ extern "C" fn host_invoke(
 }
 
 extern "C" fn host_interrupted(_context: *mut c_void) -> c_int {
-    0
+    c_int::from(crate::was_interrupted())
 }
 
 extern "C" fn host_program_args(context: *mut c_void) -> *const c_char {
@@ -216,12 +215,8 @@ extern "C" fn host_blocking(
     0
 }
 
-extern "C" fn host_request_exit(context: *mut c_void, code: i64) -> c_int {
-    if context.is_null() {
-        return 1;
-    }
-    let interpreter = unsafe { &mut *(context as *mut Interpreter<'static>) };
-    interpreter.exit_request = Some(code);
+extern "C" fn host_request_exit(_context: *mut c_void, code: i64) -> c_int {
+    crate::request_exit(code as i32);
     0
 }
 
@@ -252,7 +247,6 @@ impl<'a> Interpreter<'a> {
             libraries: Vec::new(),
             source_directory: PathBuf::from("."),
             module_loading: std::collections::HashSet::new(),
-            exit_request: None,
             current_module: None,
             current_module_functions: HashMap::new(),
             current_function: None,
@@ -365,14 +359,8 @@ impl<'a> Interpreter<'a> {
             ));
         };
         self.invoke(entry, Vec::new(), 0, 0)?;
-        if let Some(code) = self.exit_request {
-            if code != 0 {
-                return Err(Diagnostic::new(
-                    format!("native module requested exit status {code}"),
-                    0,
-                    0,
-                ));
-            }
+        if let Some(code) = crate::exit_request_should_unwind() {
+            return Err(Diagnostic::new("", 0, 0).with_exit_code(code));
         }
         Ok(())
     }
@@ -833,6 +821,9 @@ impl<'a> Interpreter<'a> {
                 statement.line,
                 statement.column,
             ));
+        }
+        if let Some(code) = crate::exit_request_should_unwind() {
+            return Err(Diagnostic::new("", statement.line, statement.column).with_exit_code(code));
         }
         if self.debug_mode && statement.line > 0 {
             self.debug_pause(statement.line, statement.column);
@@ -2808,7 +2799,10 @@ impl<'a> Interpreter<'a> {
         let Value::Function(callable) = function else {
             return ("native thread callback failed".to_string(), None);
         };
-        match self.invoke_function_value(&callable, arguments, Vec::new(), 0, 0) {
+        crate::enter_native_thread_callback();
+        let outcome = self.invoke_function_value(&callable, arguments, Vec::new(), 0, 0);
+        crate::leave_native_thread_callback();
+        match outcome {
             Ok(value) => {
                 let status = "completed".to_string();
                 crate::tasks::finish_task(handle, Some(value.clone()), None);
@@ -3898,7 +3892,11 @@ impl<'a> Interpreter<'a> {
         line: i32,
         column: i32,
     ) -> Result<Value, Diagnostic> {
-        crate::ffi::call_native(address, signature, &arguments, line, column)
+        let result = crate::ffi::call_native(address, signature, &arguments, line, column)?;
+        if let Some(code) = crate::exit_request_should_unwind() {
+            return Err(Diagnostic::new("", line, column).with_exit_code(code));
+        }
+        Ok(result)
     }
 
     fn read_line(&self, line: i32, column: i32) -> Result<Value, Diagnostic> {

@@ -20,6 +20,10 @@ pub struct Diagnostic {
     pub code: Option<String>,
     pub source_name: Option<String>,
     pub source_text: Option<String>,
+    /// Set when execution stopped because the host requested a process exit.
+    /// The CLI uses this to return the requested status without printing a
+    /// diagnostic, mirroring the C++ `ExitControl` path.
+    pub exit_code: Option<i32>,
 }
 
 impl Diagnostic {
@@ -31,7 +35,13 @@ impl Diagnostic {
             code: None,
             source_name: None,
             source_text: None,
+            exit_code: None,
         }
+    }
+
+    pub fn with_exit_code(mut self, code: i32) -> Self {
+        self.exit_code = Some(code);
+        self
     }
 
     pub fn with_code(mut self, code: impl Into<String>) -> Self {
