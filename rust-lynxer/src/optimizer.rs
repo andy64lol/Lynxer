@@ -411,6 +411,7 @@ mod tests {
         );
         Program {
             functions,
+            function_order: vec!["main".to_string()],
             exports: HashMap::new(),
             enums: HashMap::new(),
             structs: HashMap::new(),

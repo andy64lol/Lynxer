@@ -118,6 +118,7 @@ impl Parser {
         let source_path = self.source_path.clone();
         self.tokens = expand_macros(std::mem::take(&mut self.tokens), source_path.as_deref())?;
         let mut functions: HashMap<String, Function> = HashMap::new();
+        let mut function_order: Vec<String> = Vec::new();
         while self.current().kind != TokenKind::End {
             let start = self.current().clone();
             let keyword = start.text.clone();
@@ -173,6 +174,7 @@ impl Parser {
                 }
                 let name = function.name.clone();
                 collect_nested_functions(&function, &name, &mut functions);
+                function_order.push(name.clone());
                 functions.insert(name, function);
                 continue;
             }
@@ -185,6 +187,7 @@ impl Parser {
                         function.column,
                     ));
                 }
+                function_order.push(function.name.clone());
                 functions.insert(function.name.clone(), function);
                 continue;
             }
@@ -203,10 +206,12 @@ impl Parser {
         }
         let exports = {
             let mut exports = HashMap::new();
-            for (name, function) in &functions {
-                if let Some(signature) = &function.export_signature {
-                    if let Ok(parsed) = parse_export_signature(signature) {
-                        exports.insert(name.clone(), parsed);
+            for name in &function_order {
+                if let Some(function) = functions.get(name) {
+                    if let Some(signature) = &function.export_signature {
+                        if let Ok(parsed) = parse_export_signature(signature) {
+                            exports.insert(name.clone(), parsed);
+                        }
                     }
                 }
             }
@@ -215,6 +220,7 @@ impl Parser {
         Ok(ParseOutput {
             program: Program {
                 functions,
+                function_order,
                 exports,
                 enums: std::mem::take(&mut self.enums),
                 structs: std::mem::take(&mut self.structs),

@@ -7,6 +7,8 @@ use std::collections::HashMap;
 #[derive(Debug, Clone)]
 pub struct Program {
     pub functions: HashMap<String, Function>,
+    /// Top-level functions in source declaration order (exports keep this order).
+    pub function_order: Vec<String>,
     pub exports: HashMap<String, ExportSignature>,
     pub enums: HashMap<String, EnumDefinition>,
     pub structs: HashMap<String, StructDefinition>,
