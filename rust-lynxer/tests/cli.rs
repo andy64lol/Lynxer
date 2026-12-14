@@ -2066,7 +2066,16 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
         .stdin(Stdio::null())
         .output()
         .expect("run build");
-    assert!(build.status.success(), "stderr: {}", stderr(&build));
+    if !build.status.success() {
+        let err = stderr(&build);
+        // `cargo test` alone does not build the cdylib runtime; CI runs
+        // `cargo build --release` first. Skip cleanly in that environment.
+        if err.contains("cannot find liblynxer_rust") {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        panic!("build stderr: {err}");
+    }
     let executable = dir
         .join("build")
         .join(if cfg!(windows) { "demo.exe" } else { "demo" });
@@ -2086,4 +2095,50 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
     );
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compile_accepts_a_positional_output_name_like_cpp() {
+    let root = repo_root();
+    let dir = std::env::temp_dir().join(format!(
+        "lynxer-rust-positional-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).expect("create output dir");
+    let output_path = dir.join("positional-out");
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--compile")
+        .arg(root.join("lynxer/examples/hello.lynx"))
+        .arg(&output_path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run positional compile");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    assert!(
+        stdout(&output).contains(&format!("Compiled: {}", output_path.display())),
+        "stdout: {}",
+        stdout(&output)
+    );
+    assert!(output_path.is_file(), "missing output executable");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn emit_library_reports_missing_exports_like_cpp() {
+    let root = repo_root();
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--emit-library")
+        .arg(root.join("lynxer/examples/hello.lynx"))
+        .stdin(Stdio::null())
+        .output()
+        .expect("run emit-library without exports");
+    assert!(!output.status.success());
+    let err = stderr(&output);
+    assert!(
+        err.contains(
+            "[LE000 lynxerEmitLibraryFailedTheProgramDeclaresNoExportedFunctions] lynxer: emit-library failed: the program declares no exported functions"
+        ),
+        "stderr: {err}"
+    );
 }

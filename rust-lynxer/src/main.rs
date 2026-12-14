@@ -1922,13 +1922,24 @@ fn find_runtime_named(
         }
         return None;
     }
-    let candidates = [
+    let mut candidates = vec![
         exe_dir.join(name),
         exe_dir.join("../lib").join(name),
         exe_dir.join("../lib/lynxer").join(name),
         std::path::PathBuf::from("rust-lynxer/target/release").join(name),
         std::path::PathBuf::from("target/release").join(name),
     ];
+    // `cargo test` runs the binary from `target/debug/deps`, while the cdylib
+    // may only have been built into `target/release` by an earlier step. Walk
+    // the ancestors so both cargo profiles and installed layouts are found.
+    let mut ancestor = Some(exe_dir);
+    for _ in 0..4 {
+        let Some(directory) = ancestor else { break };
+        for profile in ["release", "debug"] {
+            candidates.push(directory.join(profile).join(name));
+        }
+        ancestor = directory.parent();
+    }
     candidates.into_iter().find(|path| path.exists())
 }
 
@@ -2339,12 +2350,11 @@ fn emit_library(
         }
     };
     if report.program.exports.is_empty() {
-        eprintln!(
-            "{}",
-            config.get(
-                "error.emit_no_exports",
-                "lynxer: emit-library failed: the program declares no exports"
-            )
+        fail_with(
+            config,
+            "error.emit_library_failed",
+            "lynxer: emit-library failed: {0}",
+            "the program declares no exported functions",
         );
         return 1;
     }
@@ -2626,8 +2636,8 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
                     eprintln!(
                         "{}",
                         config.format(
-                            "error.option_requires_value",
-                            "lynxer: {0} requires a value",
+                            "error.requires_name",
+                            "lynxer: {0} requires a name",
                             "{0}",
                             arg
                         )
@@ -2638,7 +2648,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
                     eprintln!(
                         "{}",
                         config.get(
-                            "error.output_name_twice",
+                            "error.output_given_twice",
                             "lynxer: the output name was given twice"
                         )
                     );
@@ -2652,7 +2662,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
                     eprintln!(
                         "{}",
                         config.format(
-                            "error.option_requires_file",
+                            "error.requires_file",
                             "lynxer: {0} requires a file",
                             "{0}",
                             arg
@@ -2662,16 +2672,43 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
                 };
                 inputs.push(file.clone()); // treated as extra; main is first .lynx
             }
-            _ => inputs.push(arg.clone()),
+            value if value.ends_with(".lynx") || lynxer_rust::module::is_native_library(value) => {
+                inputs.push(value.to_string());
+            }
+            value => {
+                if output_name.is_some() {
+                    eprintln!(
+                        "{}",
+                        config.format(
+                            "error.unexpected_extra_argument",
+                            "lynxer: unexpected extra argument '{0}'",
+                            "{0}",
+                            value
+                        )
+                    );
+                    return 1;
+                }
+                output_name = Some(value.to_string());
+            }
         }
         index += 1;
     }
-    if inputs.is_empty() || !inputs[0].ends_with(".lynx") {
+    if inputs.is_empty() {
         eprintln!(
             "{}",
             config.get(
-                "error.compile_needs_lynx",
-                "lynxer: --compile requires a .lynx program file"
+                "error.compile_usage",
+                "lynxer: --compile requires a .lynx file, optionally followed by --include <file> inputs and an output name"
+            )
+        );
+        return 1;
+    }
+    if !inputs[0].ends_with(".lynx") {
+        eprintln!(
+            "{}",
+            config.get(
+                "error.first_input_not_lynx",
+                "lynxer: the first input must be a .lynx program file"
             )
         );
         return 1;
@@ -2998,10 +3035,11 @@ fn read_project_config(
     path: &std::path::Path,
 ) -> Result<std::collections::HashMap<String, String>, String> {
     let text = std::fs::read_to_string(path).map_err(|_| {
-        format!(
-            "no {} in the current directory (run 'lynxer --init' first)",
-            path.display()
-        )
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("lynxer.config");
+        format!("no {name} in the current directory (run 'lynxer --init' first)")
     })?;
     let mut values = std::collections::HashMap::new();
     for line in text.lines() {
@@ -3590,8 +3628,8 @@ fn main() -> ExitCode {
             eprintln!(
                 "{}",
                 config.format(
-                    "error.requires_one_file",
-                    "lynxer: {0} requires exactly one file argument",
+                    "error.requires_source_file",
+                    "lynxer: {0} requires a source file",
                     "{0}",
                     "--debug"
                 )
@@ -3618,8 +3656,8 @@ fn main() -> ExitCode {
             eprintln!(
                 "{}",
                 config.format(
-                    "error.requires_one_file",
-                    "lynxer: {0} requires exactly one file argument",
+                    "error.requires_source_file",
+                    "lynxer: {0} requires a source file",
                     "{0}",
                     "--debug"
                 )
@@ -3742,31 +3780,37 @@ fn main() -> ExitCode {
                     let Some(value) = arguments.get(index) else {
                         eprintln!(
                             "{}",
-                            config.get(
-                                "error.include_requires_path",
-                                "lynxer: --include requires a file path"
+                            config.format(
+                                "error.requires_file",
+                                "lynxer: {0} requires a file",
+                                "{0}",
+                                "--include"
                             )
                         );
                         return ExitCode::FAILURE;
                     };
                     extra_inputs.push(value.clone());
                 }
-                value => {
+                value
+                    if value.ends_with(".lynx")
+                        || lynxer_rust::module::is_native_library(value) =>
+                {
                     if source.is_none() {
                         source = Some(value.to_string());
-                    } else if value.ends_with(".lynx")
-                        || lynxer_rust::module::is_native_library(value)
-                    {
+                    } else {
                         // Extra module input (C++: positional .lynx/.so after main).
                         extra_inputs.push(value.to_string());
-                    } else if output.is_none() {
+                    }
+                }
+                value => {
+                    if output.is_none() {
                         output = Some(value.to_string());
                     } else {
                         eprintln!(
                             "{}",
                             config.format(
-                                "error.unexpected_argument",
-                                "lynxer: unexpected argument '{0}'",
+                                "error.unexpected_extra_argument",
+                                "lynxer: unexpected extra argument '{0}'",
                                 "{0}",
                                 value
                             )
@@ -3781,12 +3825,22 @@ fn main() -> ExitCode {
             eprintln!(
                 "{}",
                 config.get(
-                    "error.emit_requires_source",
-                    "lynxer: --emit-library requires a source file"
+                    "error.emit_library_usage",
+                    "lynxer: --emit-library requires a .lynx program file, optionally followed by --include <file> inputs and an output path"
                 )
             );
             return ExitCode::FAILURE;
         };
+        if !source.ends_with(".lynx") {
+            eprintln!(
+                "{}",
+                config.get(
+                    "error.emit_library_usage",
+                    "lynxer: --emit-library requires a .lynx program file, optionally followed by --include <file> inputs and an output path"
+                )
+            );
+            return ExitCode::FAILURE;
+        }
         return if emit_library(
             &source,
             &extra_inputs,
