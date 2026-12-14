@@ -46,7 +46,12 @@ interpreters and run it.
 - [~] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
       Linux amd64/arm64 CI parity is green; Windows has a non-blocking parity
       report plus a Windows-only allowlist, and ARM64 fixture sign-off is still
-      tracked below.
+      tracked below. Latest triage (run 49349091334): fixed Windows verbatim
+      `\\?\` path prefixes in diagnostics/module loading and surfaced OS
+      `LoadLibraryExW` error detail (stripped Rust os-error suffix) to match C++.
+      Windows allowlist now covers C++-on-Windows unsupported feature fixtures
+      and stdlib_cli mixed stdio ordering; `winapi_pipe.lynx` remains an open
+      unexpected (typed-value arg mismatch under Rust).
 - [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
 
 ## What runs today

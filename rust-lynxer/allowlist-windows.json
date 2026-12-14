@@ -3,5 +3,13 @@
   "arm64Syscalls.lynx",
   "builtin_ffi.lynx",
   "builtin_ffi_errors.lynx",
-  "builtin_process.lynx"
+  "builtin_process.lynx",
+  "builtin_async.lynx",
+  "builtin_filesystem.lynx",
+  "builtin_nativeThread.lynx",
+  "builtin_sound.lynx",
+  "memory_atomics.lynx",
+  "native_sync.lynx",
+  "native_sync_threads.lynx",
+  "stdlib_cli.lynx"
 ]

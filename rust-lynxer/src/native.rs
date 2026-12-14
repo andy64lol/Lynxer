@@ -196,6 +196,21 @@ fn native_load_candidates(path: &str) -> Vec<String> {
     out
 }
 
+/// The system message for the last failed `LoadLibraryExW`, matching the C++
+/// `platform::lastLibraryError()` text without Rust's `(os error N)` suffix.
+#[cfg(windows)]
+fn last_library_error() -> String {
+    let error = std::io::Error::last_os_error();
+    if error.raw_os_error().unwrap_or(0) == 0 {
+        return String::new();
+    }
+    let mut text = error.to_string();
+    if let Some(position) = text.rfind(" (os error ") {
+        text.truncate(position);
+    }
+    text
+}
+
 pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<NativeModule, String> {
     unsafe {
         let mut first_error: Option<String> = None;
@@ -212,6 +227,17 @@ pub fn load_with_host(path: &str, host: Option<&LynxerHostApi>) -> Result<Native
                         .and_then(|s| s.to_str())
                         .unwrap_or(path);
                     let msg = error.to_string();
+                    #[cfg(windows)]
+                    let msg = if msg == "LoadLibraryExW failed" {
+                        let detail = last_library_error();
+                        if detail.is_empty() {
+                            msg
+                        } else {
+                            detail
+                        }
+                    } else {
+                        msg
+                    };
                     let msg = if msg.contains("No such file or directory") {
                         format!("{candidate}: cannot open shared object file: No such file or directory")
                     } else if msg.starts_with(name) && !msg.starts_with(path) {

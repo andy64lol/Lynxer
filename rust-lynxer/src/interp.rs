@@ -3662,7 +3662,7 @@ impl<'a> Interpreter<'a> {
                 .ok_or_else(|| {
                     Diagnostic::new(format!("module '{path}' was not found"), line, column)
                 })?;
-            let resolved = std::fs::canonicalize(&resolved).unwrap_or(resolved);
+            let resolved = crate::module::canonical_path(&resolved);
             if self.module_loading.contains(&resolved) {
                 return Err(Diagnostic::new(
                     format!("import cycle detected: '{}'", resolved.display()),
@@ -3861,16 +3861,8 @@ impl<'a> Interpreter<'a> {
         column: i32,
     ) -> Result<(), Diagnostic> {
         let resolved = crate::module::resolve_native_path(&self.source_directory, path)
-            .unwrap_or_else(|| {
-                let p = PathBuf::from(path);
-                if p.is_absolute() {
-                    p
-                } else {
-                    std::env::current_dir()
-                        .unwrap_or_else(|_| PathBuf::from("."))
-                        .join(path)
-                }
-            });
+            .unwrap_or_else(|| PathBuf::from(path));
+        let resolved = crate::module::canonical_path(&resolved);
         let display = resolved.display().to_string();
         let host = crate::native::LynxerHostApi {
             version: 1,

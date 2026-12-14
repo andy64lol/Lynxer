@@ -335,6 +335,38 @@ pub fn collect_import_paths(source: &str) -> Result<Vec<String>, crate::error::D
 }
 
 /// Resolve a native library reference. Bare `.so` names come from the stdlib.
+/// Normalise a path for display and library loading. Windows canonical paths
+/// carry a verbatim `\\?\` prefix that the C++ shell never prints and that
+/// also stops the loader from searching a module's own directory for its DLL
+/// dependencies, so drop it while keeping the path absolute.
+pub fn normalize_path(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let text = path.to_string_lossy();
+        if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+            return PathBuf::from(format!(r"\\{rest}"));
+        }
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return PathBuf::from(rest);
+        }
+    }
+    path
+}
+
+/// Absolute, canonicalised path with Windows verbatim prefixes removed.
+pub fn canonical_path(path: &Path) -> PathBuf {
+    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| {
+        if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .unwrap_or_else(|_| PathBuf::from("."))
+                .join(path)
+        }
+    });
+    normalize_path(canonical)
+}
+
 pub fn resolve_native_path(source_directory: &Path, requested: &str) -> Option<PathBuf> {
     if let Some(path) = embedded_library_lookup(requested) {
         return Some(path);
