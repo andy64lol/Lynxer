@@ -1110,6 +1110,26 @@ mod embedding_tests {
     }
 
     #[test]
+    fn embedded_archive_propagates_requested_exit() {
+        let _guard = EXIT_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        clear_exit_request(0);
+        let source = "fn setup(){}\nfn main(){ int x = 1; }\n";
+        let mut archive = Vec::new();
+        archive.extend_from_slice(&2u64.to_le_bytes());
+        archive.extend_from_slice(&(9u64.to_le_bytes()));
+        archive.extend_from_slice(b"test.lynx");
+        archive.extend_from_slice(&(source.len() as u64).to_le_bytes());
+        archive.extend_from_slice(source.as_bytes());
+        archive.extend_from_slice(&0u64.to_le_bytes());
+        request_exit(7);
+        let code = lynxer_run_embedded_archive(archive.as_ptr(), archive.len());
+        assert_eq!(code, 7);
+        assert!(pending_exit_code().is_none());
+    }
+
+    #[test]
     fn native_thread_callback_suppression_matches_cpp() {
         let _guard = EXIT_STATE_LOCK
             .lock()

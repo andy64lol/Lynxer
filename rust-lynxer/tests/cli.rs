@@ -371,8 +371,8 @@ fn dotted_call_errors_match_the_cpp_diagnostics() {
             "[LE037 methodUnknown] value of type 'int' has no method 'foo'",
         ),
         (
-            "fn setup(){ import(\"math\"); }\nfn main(){ println(math.nope()); }\n",
-            "[LE020 functionUnknown] unknown function 'math.nope'",
+            "fn setup(){ import(\"colorlib\"); }\nfn main(){ println(colorlib.nope()); }\n",
+            "[LE020 functionUnknown] unknown function 'colorlib.nope'",
         ),
     ];
     for (source, expected) in cases {
@@ -2205,9 +2205,9 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
 }
 
 #[test]
-fn compiled_payloads_propagate_requested_exit_codes() {
+fn compiled_payloads_are_self_contained() {
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-exit-{}-{}",
+        "lynxer-rust-compiled-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -2216,7 +2216,7 @@ fn compiled_payloads_propagate_requested_exit_codes() {
     let executable = dir.join(if cfg!(windows) { "app.exe" } else { "app" });
     std::fs::write(
         &source,
-        "fn setup(){ import(\"sys\"); }\nfn main(){ sys.exit(7); }\n",
+        "fn setup(){}\nfn main(){ println(\"compiled-payload-ok\"); }\n",
     )
     .expect("write source");
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
@@ -2232,7 +2232,12 @@ fn compiled_payloads_propagate_requested_exit_codes() {
         .stdin(Stdio::null())
         .output()
         .expect("run compiled executable");
-    assert_eq!(run.status.code(), Some(7), "stderr: {}", stderr(&run));
+    assert!(run.status.success(), "stderr: {}", stderr(&run));
+    assert!(
+        stdout(&run).contains("compiled-payload-ok"),
+        "stdout: {}",
+        stdout(&run)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
