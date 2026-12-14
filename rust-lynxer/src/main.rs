@@ -2993,90 +2993,280 @@ fn run_project(_arguments: &[String], config: &Config) -> i32 {
     }
 }
 
+fn install_prefix() -> std::path::PathBuf {
+    if let Ok(prefix) = std::env::var("LYNXER_PREFIX") {
+        if !prefix.is_empty() {
+            return std::path::PathBuf::from(prefix);
+        }
+    }
+    if cfg!(windows) {
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            if !local.is_empty() {
+                return std::path::PathBuf::from(local)
+                    .join("Programs")
+                    .join("Lynxer");
+            }
+        }
+        if let Ok(profile) = std::env::var("USERPROFILE") {
+            if !profile.is_empty() {
+                return std::path::PathBuf::from(profile).join("Lynxer");
+            }
+        }
+        std::path::PathBuf::from("Lynxer")
+    } else {
+        std::path::PathBuf::from("/usr")
+    }
+}
+
+fn executable_name() -> String {
+    if cfg!(windows) {
+        "lynxer-rust.exe".to_string()
+    } else {
+        "lynxer-rust".to_string()
+    }
+}
+
+fn directory_on_path(directory: &std::path::Path) -> bool {
+    let Ok(path) = std::env::var("PATH") else {
+        return false;
+    };
+    let Ok(wanted) = std::fs::canonicalize(directory) else {
+        return false;
+    };
+    std::env::split_paths(&path).any(|entry| {
+        std::fs::canonicalize(entry)
+            .map(|candidate| candidate == wanted)
+            .unwrap_or(false)
+    })
+}
+
+fn find_install_source(exe_dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+    let mut candidates = vec![
+        exe_dir.join(name),
+        std::path::PathBuf::from(name),
+        std::path::PathBuf::from("lynxer").join(name),
+    ];
+    let mut ancestor = Some(exe_dir);
+    for _ in 0..6 {
+        let Some(directory) = ancestor else { break };
+        candidates.push(directory.join(name));
+        candidates.push(directory.join("lynxer").join(name));
+        ancestor = directory.parent();
+    }
+    candidates.into_iter().find(|path| path.exists())
+}
+
+fn copy_directory(source: &std::path::Path, destination: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(destination)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let path = entry.path();
+        let target = destination.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_directory(&path, &target)?;
+        } else {
+            std::fs::copy(&path, &target)?;
+        }
+    }
+    Ok(())
+}
+
+fn link_or_copy(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
+    let _ = std::fs::remove_file(link);
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link)
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::copy(target, link).map(|_| ())
+    }
+}
+
 fn install_binary(uninstall: bool, config: &Config) -> i32 {
+    let prefix = install_prefix();
+    let lib_dir = prefix.join("lib").join("lynxer-rust");
+    let bin_dir = prefix.join("bin");
+    let binary_name = executable_name();
+    let link_path = bin_dir.join(&binary_name);
+    let installed_binary = lib_dir.join(&binary_name);
+
+    if uninstall {
+        let removed_link = match std::fs::remove_file(&link_path) {
+            Ok(()) => true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) => {
+                eprintln!(
+                    "{}",
+                    config
+                        .format(
+                            "error.could_not_remove",
+                            "lynxer: could not remove {0}: {1}",
+                            "{0}",
+                            &link_path.display().to_string()
+                        )
+                        .replace("{1}", &error.to_string())
+                );
+                eprintln!(
+                    "{}",
+                    config.format(
+                        "error.retry_permission",
+                        "lynxer: re-run with permission to write {0} (for example with sudo)",
+                        "{0}",
+                        &prefix.display().to_string()
+                    )
+                );
+                return 1;
+            }
+        };
+        let removed_lib = match std::fs::remove_dir_all(&lib_dir) {
+            Ok(()) => true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) => {
+                eprintln!(
+                    "{}",
+                    config
+                        .format(
+                            "error.could_not_remove",
+                            "lynxer: could not remove {0}: {1}",
+                            "{0}",
+                            &lib_dir.display().to_string()
+                        )
+                        .replace("{1}", &error.to_string())
+                );
+                eprintln!(
+                    "{}",
+                    config.format(
+                        "error.retry_permission",
+                        "lynxer: re-run with permission to write {0} (for example with sudo)",
+                        "{0}",
+                        &prefix.display().to_string()
+                    )
+                );
+                return 1;
+            }
+        };
+        if !removed_link && !removed_lib {
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.nothing_to_uninstall",
+                    "lynxer: nothing to uninstall under {0}",
+                    "{0}",
+                    &prefix.display().to_string()
+                )
+            );
+            return 1;
+        }
+        if removed_link {
+            println!("Removed {}", link_path.display());
+        }
+        if removed_lib {
+            println!("Removed {}", lib_dir.display());
+        }
+        return 0;
+    }
+
     let exe = match std::env::current_exe() {
-        Ok(p) => p,
-        Err(e) => {
+        Ok(path) => path,
+        Err(error) => {
             eprintln!(
                 "{}",
                 config.get(
                     "error.cannot_locate_exe",
-                    &format!("lynxer: cannot locate current executable: {e}")
+                    &format!("lynxer: cannot locate current executable: {error}")
                 )
             );
             return 1;
         }
     };
-    let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let bin_dir = std::path::PathBuf::from(home).join(".local/bin");
-    let target = bin_dir.join("lynxer-rust");
-    if uninstall {
-        if target.exists() {
-            if let Err(e) = std::fs::remove_file(&target) {
-                eprintln!(
-                    "{}",
-                    config
-                        .format(
-                            "error.cannot_remove",
-                            "lynxer: cannot remove '{0}': {1}",
-                            "{0}",
-                            &target.display().to_string()
-                        )
-                        .replace("{1}", &e.to_string())
-                );
-                return 1;
-            }
-            println!("Uninstalled {}", target.display());
-            0
-        } else {
-            eprintln!(
-                "{}",
-                config.format(
-                    "error.not_installed",
-                    "lynxer: {0} is not installed",
-                    "{0}",
-                    &target.display().to_string()
-                )
-            );
-            1
-        }
-    } else {
-        if let Err(e) = std::fs::create_dir_all(&bin_dir) {
-            eprintln!(
-                "{}",
-                config
-                    .format(
-                        "error.cannot_create_dir",
-                        "lynxer: cannot create '{0}': {1}",
-                        "{0}",
-                        &bin_dir.display().to_string()
-                    )
-                    .replace("{1}", &e.to_string())
-            );
-            return 1;
-        }
-        if let Err(e) = std::fs::copy(&exe, &target) {
-            eprintln!(
-                "{}",
-                config
-                    .format(
-                        "error.cannot_install",
-                        "lynxer: cannot install to '{0}': {1}",
-                        "{0}",
-                        &target.display().to_string()
-                    )
-                    .replace("{1}", &e.to_string())
-            );
-            return 1;
+    let exe_dir = exe
+        .parent()
+        .map(|path| path.to_path_buf())
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let Some(source_stdlib) = find_install_source(&exe_dir, "stdlib").filter(|p| p.is_dir()) else {
+        eprintln!(
+            "lynxer: install failed: stdlib directory not found beside {}\n             lynxer: build Lynxer first so its stdlib/ ships next to the interpreter",
+            exe_dir.display()
+        );
+        return 1;
+    };
+
+    let result = (|| -> std::io::Result<()> {
+        std::fs::create_dir_all(&lib_dir)?;
+        std::fs::create_dir_all(&bin_dir)?;
+        let same = std::fs::canonicalize(&exe)
+            .ok()
+            .zip(std::fs::canonicalize(&installed_binary).ok())
+            .map(|(left, right)| left == right)
+            .unwrap_or(false);
+        if !same {
+            std::fs::copy(&exe, &installed_binary)?;
         }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755));
+            let _ =
+                std::fs::set_permissions(&installed_binary, std::fs::Permissions::from_mode(0o755));
         }
-        println!("Installed {}", target.display());
-        0
+        std::fs::remove_dir_all(lib_dir.join("stdlib")).ok();
+        copy_directory(&source_stdlib, &lib_dir.join("stdlib"))?;
+        if let Some(source_config) = find_install_source(&exe_dir, "lynxer.config") {
+            std::fs::copy(source_config, lib_dir.join("lynxer.config"))?;
+        }
+        let runtime = if cfg!(windows) {
+            "lynxer_rust.dll"
+        } else if cfg!(target_os = "macos") {
+            "liblynxer_rust.dylib"
+        } else {
+            "liblynxer_rust.so"
+        };
+        if let Some(source_runtime) = find_install_source(&exe_dir, runtime) {
+            std::fs::copy(source_runtime, lib_dir.join(runtime))?;
+        }
+        for header in ["lynxer.h", "tool_abi.h", "ffi_abi.h"] {
+            if let Some(source_header) = find_install_source(&exe_dir, header) {
+                std::fs::copy(source_header, lib_dir.join(header))?;
+            }
+        }
+        link_or_copy(&installed_binary, &link_path)
+    })();
+
+    if let Err(error) = result {
+        eprintln!(
+            "{}",
+            config.format(
+                "error.install_failed",
+                "lynxer: install failed: {0}",
+                "{0}",
+                &error.to_string()
+            )
+        );
+        eprintln!(
+            "{}",
+            config.format(
+                "error.retry_permission",
+                "lynxer: re-run with permission to write {0} (for example with sudo)",
+                "{0}",
+                &prefix.display().to_string()
+            )
+        );
+        return 1;
     }
+
+    println!("Installed {}", installed_binary.display());
+    println!(
+        "Linked {} -> {}",
+        link_path.display(),
+        installed_binary.display()
+    );
+    if !directory_on_path(&bin_dir) {
+        println!(
+            "Add {} to PATH to run `lynxer-rust` from any directory",
+            bin_dir.display()
+        );
+    }
+    0
 }
 
 fn run_compiled_payload() -> Option<i32> {

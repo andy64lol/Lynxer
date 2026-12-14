@@ -1913,3 +1913,96 @@ fn compile_bundles_included_assets() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn install_and_uninstall_use_a_self_contained_prefix() {
+    let prefix = std::env::temp_dir().join(format!(
+        "lynxer-rust-prefix-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    let _ = std::fs::remove_dir_all(&prefix);
+    let install = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--install")
+        .env("LYNXER_PREFIX", &prefix)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run install");
+    assert!(install.status.success(), "stderr: {}", stderr(&install));
+    let text = stdout(&install);
+    let binary = prefix
+        .join("lib")
+        .join("lynxer-rust")
+        .join(if cfg!(windows) {
+            "lynxer-rust.exe"
+        } else {
+            "lynxer-rust"
+        });
+    assert!(binary.is_file(), "stdout: {text}");
+    assert!(
+        prefix
+            .join("lib")
+            .join("lynxer-rust")
+            .join("stdlib")
+            .is_dir(),
+        "stdout: {text}"
+    );
+    assert!(
+        prefix
+            .join("lib")
+            .join("lynxer-rust")
+            .join("lynxer.config")
+            .is_file(),
+        "stdout: {text}"
+    );
+    let link = prefix.join("bin").join(if cfg!(windows) {
+        "lynxer-rust.exe"
+    } else {
+        "lynxer-rust"
+    });
+    assert!(link.exists(), "stdout: {text}");
+
+    // The installed build resolves stdlib from its private layout even from a
+    // different working directory.
+    let work = prefix.join("work");
+    std::fs::create_dir_all(&work).expect("create work dir");
+    let program = work.join("app.lynx");
+    std::fs::write(
+        &program,
+        "fn setup(){ import(\"colorlib\"); }\nfn main(){ println(colorlib.red(\"ok\")); }\n",
+    )
+    .expect("write installed program");
+    let run = Command::new(&link)
+        .arg(&program)
+        .current_dir(&work)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .expect("run installed binary");
+    assert!(run.status.success(), "stderr: {}", stderr(&run));
+    assert!(stdout(&run).contains("ok"), "stdout: {}", stdout(&run));
+
+    let uninstall = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--uninstall")
+        .env("LYNXER_PREFIX", &prefix)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run uninstall");
+    assert!(uninstall.status.success(), "stderr: {}", stderr(&uninstall));
+    assert!(!binary.exists(), "binary still present");
+    assert!(!link.exists(), "link still present");
+    let second = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--uninstall")
+        .env("LYNXER_PREFIX", &prefix)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run second uninstall");
+    assert!(!second.status.success());
+    assert!(
+        stderr(&second).contains("nothing to uninstall"),
+        "stderr: {}",
+        stderr(&second)
+    );
+    let _ = std::fs::remove_dir_all(&prefix);
+}
