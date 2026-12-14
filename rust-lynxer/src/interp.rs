@@ -109,6 +109,7 @@ pub struct Interpreter<'a> {
     warned_operators: HashSet<(i32, i32)>,
     debug_mode: bool,
     debug_breakpoints: std::collections::BTreeSet<i32>,
+    debug_watches: std::collections::BTreeSet<String>,
     debug_step: bool,
     debug_next_depth: Option<usize>,
     debug_selected_frame: usize,
@@ -261,6 +262,7 @@ impl<'a> Interpreter<'a> {
             warned_operators: HashSet::new(),
             debug_mode: false,
             debug_breakpoints: std::collections::BTreeSet::new(),
+            debug_watches: std::collections::BTreeSet::new(),
             debug_step: false,
             debug_next_depth: None,
             debug_selected_frame: 0,
@@ -591,6 +593,33 @@ impl<'a> Interpreter<'a> {
             }
         }
         self.debug_selected_frame = 0;
+        if !self.debug_watches.is_empty() {
+            let selected = if self.frames.is_empty() {
+                None
+            } else {
+                Some(self.frames.len() - 1 - self.debug_selected_frame.min(self.frames.len() - 1))
+            };
+            for name in self.debug_watches.clone() {
+                let mut found = None;
+                let start = selected.unwrap_or(0);
+                for index in (0..=start).rev() {
+                    if let Some(frame) = self.frames.get(index) {
+                        if let Some(var) = frame.get(&name) {
+                            found = Some((
+                                var.type_name.clone(),
+                                crate::value::value_to_string(&var.value),
+                            ));
+                            break;
+                        }
+                    }
+                }
+                if let Some((ty, val)) = found {
+                    eprintln!("  watch {name}: {ty} = {val}");
+                } else {
+                    eprintln!("  watch {name}: <not in scope>");
+                }
+            }
+        }
         loop {
             use std::io::Write;
             eprint!("(dbg) ");
@@ -741,6 +770,25 @@ impl<'a> Interpreter<'a> {
                         eprintln!("  {b}");
                     }
                 }
+                ["watch", name] => {
+                    self.debug_watches.insert((*name).to_string());
+                    eprintln!("watch added: {name}");
+                }
+                ["unwatch", name] => {
+                    if self.debug_watches.remove(*name) {
+                        eprintln!("watch removed: {name}");
+                    } else {
+                        eprintln!("no watch named '{name}'");
+                    }
+                }
+                ["watches"] => {
+                    if self.debug_watches.is_empty() {
+                        eprintln!("(no watches)");
+                    }
+                    for name in &self.debug_watches {
+                        eprintln!("  {name}");
+                    }
+                }
                 ["q"] | ["quit"] | ["detach"] => {
                     self.debug_mode = false;
                     eprintln!("debugger detached; program continues");
@@ -760,6 +808,9 @@ impl<'a> Interpreter<'a> {
                     eprintln!("  break <line>       set breakpoint");
                     eprintln!("  delete/clear [n]   remove one or all breakpoints");
                     eprintln!("  breaks             list breakpoints");
+                    eprintln!("  watch <name>       watch a local variable");
+                    eprintln!("  unwatch <name>     remove a watch");
+                    eprintln!("  watches            list watches");
                     eprintln!("  q/quit/detach      detach and continue");
                 }
                 [] => {}
