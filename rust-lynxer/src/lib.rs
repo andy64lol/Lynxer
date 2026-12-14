@@ -1081,6 +1081,9 @@ mod embedding_tests {
     #[test]
     #[cfg(unix)]
     fn captured_input_is_redirected() {
+        let _guard = EXIT_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         // Use a subprocess-free check via the capture helper; stdout reading is
         // done through the temp file so the libtest harness cannot intercept it.
         let out = execute_source_captured_with_input(
@@ -1127,6 +1130,9 @@ mod embedding_tests {
 
     #[test]
     fn initializes_and_calls_an_exported_function() {
+        let _guard = EXIT_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let source = "fn setup(){}\nexport \"cdecl:int64(int64)\" increment(int value) -> int { return value + 1; }\nfn main(){}\n";
         let mut archive = Vec::new();
         archive.extend_from_slice(&2u64.to_le_bytes());
