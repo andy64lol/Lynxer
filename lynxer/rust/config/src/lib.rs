@@ -103,6 +103,7 @@ impl Config {
         if let Some(dir) = exe.parent() {
             config.load_file(&dir.join("lynxer.config"));
             config.load_file(&dir.join("../lib/lynxer/lynxer.config"));
+            config.load_file(&dir.join("../lib/lynxer-rust/lynxer.config"));
         }
         config.load_file(Path::new("lynxer.config"));
         config
