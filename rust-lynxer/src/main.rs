@@ -1038,27 +1038,29 @@ fn lsp_server(_config: &Config) -> i32 {
                     lsp_json_get_int(pos_slice, "character").unwrap_or(0).max(0) as usize;
                 let name = lsp_word_at(&text, line, character);
                 let mut matches: Vec<String> = Vec::new();
-                for declaration in lsp_declarations(&uri, &text) {
-                    if declaration.name != name {
-                        continue;
+                for (doc_uri, document) in &open_docs {
+                    for declaration in lsp_declarations(doc_uri, &document.text) {
+                        if declaration.name != name {
+                            continue;
+                        }
+                        let start_json = format!(
+                            "{{\"line\":{},\"character\":{}}}",
+                            declaration.line, declaration.character
+                        );
+                        let end_json = format!(
+                            "{{\"line\":{},\"character\":{}}}",
+                            declaration.line,
+                            declaration.character + declaration.name.len()
+                        );
+                        let mut location = String::from("{\"uri\":\"");
+                        location.push_str(&json_escape(&declaration.uri));
+                        location.push_str("\",\"range\":{\"start\":");
+                        location.push_str(&start_json);
+                        location.push_str(",\"end\":");
+                        location.push_str(&end_json);
+                        location.push_str("}}");
+                        matches.push(location);
                     }
-                    let start_json = format!(
-                        "{{\"line\":{},\"character\":{}}}",
-                        declaration.line, declaration.character
-                    );
-                    let end_json = format!(
-                        "{{\"line\":{},\"character\":{}}}",
-                        declaration.line,
-                        declaration.character + declaration.name.len()
-                    );
-                    let mut location = String::from("{\"uri\":\"");
-                    location.push_str(&json_escape(&declaration.uri));
-                    location.push_str("\",\"range\":{\"start\":");
-                    location.push_str(&start_json);
-                    location.push_str(",\"end\":");
-                    location.push_str(&end_json);
-                    location.push_str("}}");
-                    matches.push(location);
                 }
                 let result = if matches.len() == 1 {
                     matches.into_iter().next().unwrap()
