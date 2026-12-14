@@ -343,6 +343,50 @@ fn main(){
 }
 
 #[test]
+fn bytecode_files_are_rejected_with_the_cpp_message() {
+    let path = std::env::temp_dir().join(format!(
+        "lynxer-rust-bytecode-{}-{}.lynxc",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::write(&path, "stale").expect("write fixture");
+    let output = run_file(&path, "");
+    let _ = std::fs::remove_file(&path);
+    assert!(!output.status.success());
+    assert_eq!(
+        stderr(&output),
+        "lynxer: bytecode files are no longer supported; compile the .lynx source with --compile instead\n"
+    );
+}
+
+#[test]
+fn dotted_call_errors_match_the_cpp_diagnostics() {
+    let cases = [
+        (
+            "fn setup(){}\nfn main(){ println(foo.bar()); }\n",
+            "[LE067 variableUnknown] unknown variable 'foo'",
+        ),
+        (
+            "fn setup(){}\nfn main(){ int x = 1; println(x.foo()); }\n",
+            "[LE037 methodUnknown] value of type 'int' has no method 'foo'",
+        ),
+        (
+            "fn setup(){ import(\"math\"); }\nfn main(){ println(math.nope()); }\n",
+            "[LE020 functionUnknown] unknown function 'math.nope'",
+        ),
+    ];
+    for (source, expected) in cases {
+        let output = run_source(source, "");
+        assert!(!output.status.success(), "expected failure for {source}");
+        assert!(
+            stderr(&output).contains(expected),
+            "stderr: {}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
 fn list_stdlibs_lists_installed_modules() {
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
         .arg("--list-stdlibs")
@@ -2157,6 +2201,38 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
         stdout(&run)
     );
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compiled_payloads_propagate_requested_exit_codes() {
+    let dir = std::env::temp_dir().join(format!(
+        "lynxer-rust-exit-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).expect("create compile dir");
+    let source = dir.join("app.lynx");
+    let executable = dir.join(if cfg!(windows) { "app.exe" } else { "app" });
+    std::fs::write(
+        &source,
+        "fn setup(){ import(\"sys\"); }\nfn main(){ sys.exit(7); }\n",
+    )
+    .expect("write source");
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+        .arg("--compile")
+        .arg(&source)
+        .arg("-o")
+        .arg(&executable)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run compile");
+    assert!(output.status.success(), "stderr: {}", stderr(&output));
+    let run = Command::new(&executable)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run compiled executable");
+    assert_eq!(run.status.code(), Some(7), "stderr: {}", stderr(&run));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

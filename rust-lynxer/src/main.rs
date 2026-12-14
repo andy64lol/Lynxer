@@ -1779,58 +1779,6 @@ fn read_bundled_payload(exe_path: &std::path::Path) -> Option<Vec<u8>> {
     Some(bytes[body_start..body_start + size].to_vec())
 }
 
-fn decode_archive(body: &[u8]) -> Option<ProgramArchive> {
-    let mut pos = 0usize;
-    fn read_u64(data: &[u8], pos: &mut usize) -> Option<u64> {
-        let end = pos.checked_add(8)?;
-        let mut bytes = [0u8; 8];
-        bytes.copy_from_slice(data.get(*pos..end)?);
-        *pos = end;
-        Some(u64::from_le_bytes(bytes))
-    }
-    fn read_blob(data: &[u8], pos: &mut usize) -> Option<String> {
-        let len = read_u64(data, pos)? as usize;
-        let end = pos.checked_add(len)?;
-        let s = String::from_utf8(data.get(*pos..end)?.to_vec()).ok()?;
-        *pos = end;
-        Some(s)
-    }
-    fn read_bytes(data: &[u8], pos: &mut usize) -> Option<Vec<u8>> {
-        let len = read_u64(data, pos)? as usize;
-        let end = pos.checked_add(len)?;
-        let b = data.get(*pos..end)?.to_vec();
-        *pos = end;
-        Some(b)
-    }
-    if read_u64(body, &mut pos)? != 2 {
-        return None;
-    }
-    let main_path = read_blob(body, &mut pos)?;
-    let main_source = read_blob(body, &mut pos)?;
-    let count = read_u64(body, &mut pos)? as usize;
-    let mut modules = Vec::new();
-    for _ in 0..count {
-        let name = read_blob(body, &mut pos)?;
-        let source = read_blob(body, &mut pos)?;
-        let library = read_bytes(body, &mut pos)?;
-        let asset = read_bytes(body, &mut pos)?;
-        modules.push(ArchiveModule {
-            name,
-            source,
-            library,
-            asset,
-        });
-    }
-    if pos != body.len() {
-        return None;
-    }
-    Some(ProgramArchive {
-        main_path,
-        main_source,
-        modules,
-    })
-}
-
 fn make_bundle_body(archive: &ProgramArchive) -> Vec<u8> {
     let mut payload = Vec::new();
     append_u64(&mut payload, 2);
@@ -1882,14 +1830,6 @@ fn runtime_library_name() -> &'static str {
         "liblynxer_rust.dylib"
     } else {
         "liblynxer_rust.so"
-    }
-}
-
-fn runtime_static_library_name() -> &'static str {
-    if cfg!(windows) {
-        "lynxer_rust.lib"
-    } else {
-        "liblynxer_rust.a"
     }
 }
 
@@ -2759,196 +2699,74 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
             .to_string()
     });
 
-    let temp_dir = std::env::temp_dir().join(format!("lynxer-compile-{}", std::process::id()));
-    if let Err(error) = std::fs::create_dir_all(&temp_dir) {
-        eprintln!(
-            "{}",
-            config.format(
-                "error.compile_failed",
-                "lynxer: compile failed: {0}",
-                "{0}",
-                &error.to_string()
-            )
-        );
-        return 1;
-    }
-    let cpp_path = temp_dir.join("lynxer_main.cpp");
-    // embed archive bytes as C array
-    let mut shim = String::new();
-    shim.push_str("#include <stdint.h>\n#include <stddef.h>\nextern \"C\" int lynxer_run_embedded_archive(const uint8_t* data, size_t len);\nstatic const uint8_t LYNXER_ARCHIVE[] = {");
-    for (i, b) in body.iter().enumerate() {
-        if i % 16 == 0 {
-            shim.push_str("\n  ");
-        }
-        shim.push_str(&format!("{b},"));
-    }
-    shim.push_str("\n};\nint main(void){ return lynxer_run_embedded_archive(LYNXER_ARCHIVE, (size_t)sizeof(LYNXER_ARCHIVE)); }\n");
-    if let Err(error) = std::fs::write(&cpp_path, shim) {
-        eprintln!(
-            "{}",
-            config.format(
-                "error.compile_failed",
-                "lynxer: compile failed: {0}",
-                "{0}",
-                &error.to_string()
-            )
-        );
-        return 1;
-    }
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .unwrap_or_else(|| std::path::PathBuf::from("."));
-
-    let try_link = |runtime_path: &std::path::Path| -> Result<bool, String> {
-        let mut command = std::process::Command::new("c++");
-        command
-            .arg("-std=c++17")
-            .arg("-O2")
-            .arg(&cpp_path)
-            .arg("-o")
-            .arg(&out)
-            .arg(runtime_path);
-        let is_static = runtime_path.extension().and_then(|s| s.to_str()) == Some("a")
-            || runtime_path.extension().and_then(|s| s.to_str()) == Some("lib");
-        if is_static {
-            #[cfg(not(windows))]
-            {
-                command.arg("-ldl").arg("-lpthread").arg("-lm").arg("-lffi");
-            }
-        } else if let Some(dir) = runtime_path.parent() {
-            command.arg(format!("-Wl,-rpath,{}", dir.display()));
-            command.arg("-Wl,-rpath,$ORIGIN");
-        }
-        match command.status() {
-            Ok(status) => Ok(status.success()),
-            Err(error) => Err(error.to_string()),
-        }
-    };
-
-    let static_runtime = find_runtime_named(None, &exe_dir, runtime_static_library_name());
-    let shared_runtime = find_runtime(None, &exe_dir);
-
-    let mut linked = false;
-    if let Some(rt) = static_runtime.as_ref() {
-        match try_link(rt) {
-            Ok(true) => {
-                linked = true;
-            }
-            Ok(false) => {
-                eprintln!(
-                    "{}",
-                    config.format(
-                        "status.static_link_fallback",
-                        "lynxer: note: static link with {0} failed, falling back to shared runtime",
-                        "{0}",
-                        &rt.display().to_string()
-                    )
-                );
-                let _ = std::fs::remove_file(&out);
-            }
-            Err(e) => {
-                eprintln!(
-                    "{}",
-                    config.format(
-                        "error.compile_failed",
-                        "lynxer: compile failed: {0}",
-                        "{0}",
-                        &e.to_string()
-                    )
-                );
-                return 1;
-            }
-        }
-    }
-    let mut used_shared_runtime: Option<std::path::PathBuf> = None;
-    if !linked {
-        let Some(runtime_path) = shared_runtime else {
+    // Produce a self-contained native executable by appending the archive to a
+    // copy of the interpreter. The interpreter already knows how to run an
+    // embedded archive, so --compile needs no C++ compiler, generated shim or
+    // external runtime library on any platform.
+    let executable = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(error) => {
             eprintln!(
                 "{}",
                 config.format(
-                    "error.compile_runtime_missing",
-                    "lynxer: compile failed: cannot find {0}; build Rust Lynxer first",
+                    "error.compile_failed",
+                    "lynxer: compile failed: {0}",
                     "{0}",
-                    runtime_library_name()
+                    &error.to_string()
                 )
             );
             return 1;
-        };
-        match try_link(&runtime_path) {
-            Ok(true) => {
-                linked = true;
-                used_shared_runtime = Some(runtime_path.clone());
-            }
-            Ok(false) => {
-                eprintln!(
-                    "{}",
-                    config.get(
-                        "error.compile_compiler_failed",
-                        "lynxer: compile failed: compiler invocation failed"
-                    )
-                );
-                return 1;
-            }
-            Err(error) => {
-                eprintln!(
-                    "{}",
-                    config.format(
-                        "error.compile_failed",
-                        "lynxer: compile failed: {0}",
-                        "{0}",
-                        &error.to_string()
-                    )
-                );
-                return 1;
-            }
         }
-    }
-
-    #[cfg(not(windows))]
-    let _ = &used_shared_runtime;
-    if linked {
-        // A shared-runtime executable needs the DLL beside it on Windows.
-        #[cfg(windows)]
-        if let Some(runtime_path) = &used_shared_runtime {
-            if let (Some(name), Some(directory)) = (
-                runtime_path.file_name(),
-                std::path::Path::new(&out).parent(),
-            ) {
-                let destination = directory.join(name);
-                if destination != *runtime_path {
-                    if let Err(error) = std::fs::copy(runtime_path, &destination) {
-                        eprintln!(
-                            "{}",
-                            config.format(
-                                "error.compile_failed",
-                                "lynxer: compile failed: {0}",
-                                "{0}",
-                                &error.to_string()
-                            )
-                        );
-                        return 1;
-                    }
-                }
-            }
+    };
+    let mut bytes = match std::fs::read(&executable) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.compile_failed",
+                    "lynxer: compile failed: {0}",
+                    "{0}",
+                    &error.to_string()
+                )
+            );
+            return 1;
         }
-        let _ = std::fs::remove_file(&cpp_path);
-        let _ = std::fs::remove_dir(&temp_dir);
-        println!(
-            "{}",
-            config.format("status.compile_ok", "Compiled: {0}", "{0}", &out)
-        );
-        0
-    } else {
+    };
+    append_bundle_trailer(&mut bytes, &body);
+    if let Err(error) = std::fs::write(&out, &bytes) {
         eprintln!(
             "{}",
-            config.get(
-                "error.compile_compiler_failed",
-                "lynxer: compile failed: compiler invocation failed"
+            config.format(
+                "error.compile_failed",
+                "lynxer: compile failed: {0}",
+                "{0}",
+                &error.to_string()
             )
         );
-        1
+        return 1;
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(error) = std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o755)) {
+            eprintln!(
+                "{}",
+                config.format(
+                    "error.compile_failed",
+                    "lynxer: compile failed: {0}",
+                    "{0}",
+                    &error.to_string()
+                )
+            );
+            return 1;
+        }
+    }
+    println!(
+        "{}",
+        config.format("status.compile_ok", "Compiled: {0}", "{0}", &out)
+    );
+    0
 }
 
 fn init_project(name: Option<&str>, config: &Config) -> i32 {
@@ -3464,36 +3282,10 @@ fn install_binary(uninstall: bool, config: &Config) -> i32 {
 fn run_compiled_payload() -> Option<i32> {
     let exe = std::env::current_exe().ok()?;
     let payload = read_bundled_payload(&exe)?;
-    let archive = decode_archive(&payload)?;
-    let _config = Config::load_defaults_and_files();
-    match parse_source_from(
-        &archive.main_source,
-        std::path::Path::new(&archive.main_path),
-    ) {
-        Ok(report) => {
-            lynxer_rust::report_optimization();
-            match execute_program_from(&report.program, std::path::Path::new(".")) {
-                Ok(()) => Some(0),
-                Err(error) => {
-                    if let Some(code) = requested_exit(&error) {
-                        return Some(code);
-                    }
-                    eprintln!(
-                        "{}",
-                        render_error(&archive.main_path, &archive.main_source, &error)
-                    );
-                    Some(1)
-                }
-            }
-        }
-        Err(error) => {
-            eprintln!(
-                "{}",
-                render_error(&archive.main_path, &archive.main_source, &error)
-            );
-            Some(1)
-        }
-    }
+    Some(lynxer_rust::lynxer_run_embedded_archive(
+        payload.as_ptr(),
+        payload.len(),
+    ))
 }
 
 #[cfg(windows)]
@@ -3517,11 +3309,7 @@ fn main() -> ExitCode {
     init_windows_console();
     // Bundled executable: if this binary carries a payload, run it.
     if let Some(code) = run_compiled_payload() {
-        return if code == 0 {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        };
+        return ExitCode::from(code.clamp(0, 255) as u8);
     }
     let config = Config::load_defaults_and_files();
     let mut arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -3945,6 +3733,19 @@ fn main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     };
+
+    // C++ rejects bytecode files before reading them; the backend is gone and
+    // the source is what has to be compiled.
+    if mode == "run" && display.ends_with(".lynxc") {
+        eprintln!(
+            "{}",
+            config.get(
+                "error.bytecode_removed",
+                "lynxer: bytecode files are no longer supported; compile the .lynx source with --compile instead"
+            )
+        );
+        return ExitCode::FAILURE;
+    }
 
     let source = match read_source(display, &config) {
         Ok(source) => source,

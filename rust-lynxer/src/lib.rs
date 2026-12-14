@@ -889,10 +889,16 @@ pub extern "C" fn lynxer_run_embedded_archive(data: *const u8, len: usize) -> c_
     let code = match parse_source_from(main_source, main_path) {
         Ok(report) => match execute_program_from(&report.program, &source_directory) {
             Ok(()) => 0,
-            Err(error) => {
-                eprintln!("{}", render_error(&archive.main_path, main_source, &error));
-                1
-            }
+            Err(error) => match error.exit_code {
+                Some(code) => {
+                    clear_exit_request(code);
+                    code
+                }
+                None => {
+                    eprintln!("{}", render_error(&archive.main_path, main_source, &error));
+                    1
+                }
+            },
         },
         Err(error) => {
             eprintln!("{}", render_error(&archive.main_path, main_source, &error));
@@ -1068,6 +1074,9 @@ pub fn execute_source_captured_from_with_input(
 #[cfg(test)]
 mod embedding_tests {
     use super::*;
+    use std::sync::Mutex;
+
+    static EXIT_STATE_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     #[cfg(unix)]
@@ -1083,6 +1092,10 @@ mod embedding_tests {
 
     #[test]
     fn requested_exit_unwinds_execution_and_clears() {
+        let _guard = EXIT_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        clear_exit_request(0);
         assert!(pending_exit_code().is_none());
         let report = parse_source("fn setup(){}\nfn main(){ while (true) { println(1); } }\n")
             .expect("parse loop");
@@ -1095,6 +1108,9 @@ mod embedding_tests {
 
     #[test]
     fn native_thread_callback_suppression_matches_cpp() {
+        let _guard = EXIT_STATE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         clear_exit_request(0);
         request_exit(3);
         enter_native_thread_callback();

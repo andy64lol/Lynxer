@@ -159,6 +159,12 @@ pub fn code_name(message: &str) -> String {
     if starts("unary '-' requires a number") {
         return "unaryNumberRequired".to_string();
     }
+    if starts("value of type") && has(" has no method ") {
+        return "methodUnknown".to_string();
+    }
+    if starts("value of type") && has(" has no field ") {
+        return "fieldUnknown".to_string();
+    }
     if starts("unknown variable") {
         return "variableUnknown".to_string();
     }

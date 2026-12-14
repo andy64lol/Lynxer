@@ -451,11 +451,12 @@ are not currently captured by the fixture harness (or are by-design):
 - Cooperative threads use deterministic interpreter-lock scheduling: callbacks
   run at a join/await point rather than on a concurrently executing OS thread
   (not preemptive OS-thread parity).
-- Native `--compile` produces a real native executable. It now tries static
-  `liblynxer_rust.a` first and falls back to shared `liblynxer_rust.so` if static
-  link fails. On this Linux host static link succeeded (no `liblynxer_rust.so`
-  runtime dep), but system libs (e.g. libffi/libc) remain; full packaging
-  parity is still unfinished.
+- Native `--compile` produces a self-contained native executable by appending
+  the archive to a copy of the interpreter. The result needs no C++ compiler,
+  generated shim, shared runtime library or sidecar DLL on any platform, and
+  embedded modules/assets are materialised by the same archive runner the C ABI
+  uses. This keeps `--compile` pure Rust and fixes the Windows ARM64 toolchain
+  mismatch.
 - The library API (`execute_source`/embedding helpers) uses process
   stdin/stdout; Unix hosts have fd-level capture helpers
   (`execute_source_captured*`) for stdin/stdout/stderr, but there is no portable
@@ -500,11 +501,12 @@ are not currently captured by the fixture harness (or are by-design):
       applies full and incremental (`contentChanges` ranges, UTF-16 aware)
       updates. The workspace index refreshes on `workspace/didChangeWatchedFiles`
       notifications. Remaining: richer completion ranking.
-- [~] Native `--compile` packaging/runtime parity (tries static `liblynxer_rust.a`
-      first and falls back to shared runtime; on this Linux host static link works and
-      removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
-      still required. CLI test covers `--compile --include` + running the bundle.
-      Windows packaging/runtime bundling still incomplete).
+- [x] Native `--compile` packaging/runtime parity. `--compile` now embeds the
+      archive in a copy of the interpreter, so the output is self-contained on
+      every platform with no C++ compiler, shim, shared runtime or sidecar DLL
+      required; requested exit codes are preserved. CLI tests cover
+      `--compile --include`, positional output names, `--build/--run` and
+      requested exit propagation.
 - [~] Full config/message parity for every remaining Rust-only literal CLI/error
       message through `lynxer.config`. Most CLI literals in `main.rs` now go
       through `config.get`/`config.format` (with unchanged defaults); a few

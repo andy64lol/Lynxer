@@ -2384,6 +2384,56 @@ impl<'a> Interpreter<'a> {
         if let Some(function) = self.program.functions.get(last).cloned() {
             return self.invoke_with_codeblocks(&function, arguments, codeblocks, line, column);
         }
+        // Distinguish a missing method on a value (`x.foo()`), a missing
+        // function on a known module/function namespace (`math.foo()`), and a
+        // completely unknown receiver (`foo.bar()`), matching C++.
+        if !is_global && !is_local && !is_async_qualified {
+            if let Some((receiver, method)) = name.rsplit_once('.') {
+                if !receiver.is_empty() && !receiver.contains('.') {
+                    if let Some(variable) = self
+                        .frames
+                        .iter()
+                        .rev()
+                        .find_map(|frame| frame.get(receiver))
+                    {
+                        let value = &variable.value;
+                        return match value {
+                            Value::None => {
+                                Err(Diagnostic::new("cannot access field of none", line, column))
+                            }
+                            Value::Vargroup(_) => Err(Diagnostic::new(
+                                format!("vargroup has no field '{method}'"),
+                                line,
+                                column,
+                            )),
+                            Value::Struct(record) => Err(Diagnostic::new(
+                                format!("Struct '{}' has no field '{method}'", record.type_name),
+                                line,
+                                column,
+                            )),
+                            other => Err(Diagnostic::new(
+                                format!(
+                                    "value of type '{}' has no method '{method}'",
+                                    other.type_name()
+                                ),
+                                line,
+                                column,
+                            )),
+                        };
+                    }
+                    let known_namespace = self.modules.contains_key(receiver)
+                        || self.program.functions.contains_key(receiver)
+                        || self.native_functions.contains_key(receiver);
+                    if !known_namespace {
+                        return Err(Diagnostic::new(
+                            format!("unknown variable '{receiver}'"),
+                            line,
+                            column,
+                        ));
+                    }
+                }
+            }
+        }
         if !codeblocks.is_empty() {
             return Err(Diagnostic::new(
                 format!("'{name}' does not accept codeblocks"),
