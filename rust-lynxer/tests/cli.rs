@@ -8,6 +8,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
+/// Build a `file:` URI with forward slashes and a leading slash before Windows
+/// drive letters. These tests send JSON, so formatting a raw path would emit
+/// invalid `\` escapes on Windows and corrupt the request.
+fn file_uri(path: &std::path::Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    if text.starts_with('/') {
+        format!("file://{text}")
+    } else {
+        format!("file:///{text}")
+    }
+}
+
 fn run_source(source: &str, stdin: &str) -> Output {
     let path = std::env::temp_dir().join(format!(
         "lynxer-rust-test-{}-{}.lynx",
@@ -1603,8 +1615,8 @@ fn lsp_indexes_workspace_files_for_references_and_rename() {
         .expect("write module file");
     let main_source = "fn main(){ println(helper(2)); }\n";
     std::fs::write(&main_path, main_source).expect("write main file");
-    let root_uri = format!("file://{}", dir.display());
-    let main_uri = format!("{root_uri}/main.lynx");
+    let root_uri = file_uri(&dir);
+    let main_uri = file_uri(&main_path);
     let did_open = format!(
         r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{}","languageId":"lynxer","version":1,"text":"{}"}}}}}}"#,
         main_uri,
@@ -1673,8 +1685,8 @@ fn lsp_refreshes_workspace_index_on_watched_file_changes() {
     let main_path = dir.join("main.lynx");
     let main_source = "fn main(){ println(late_helper(2)); }\n";
     std::fs::write(&main_path, main_source).expect("write main file");
-    let root_uri = format!("file://{}", dir.display());
-    let main_uri = format!("{root_uri}/main.lynx");
+    let root_uri = file_uri(&dir);
+    let main_uri = file_uri(&main_path);
     let did_open = format!(
         r#"{{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{{"textDocument":{{"uri":"{}","languageId":"lynxer","version":1,"text":"{}"}}}}}}"#,
         main_uri,
