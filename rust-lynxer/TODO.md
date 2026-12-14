@@ -473,8 +473,9 @@ are not currently captured by the fixture harness (or are by-design):
       hover with declared signatures, definition, references, document
       symbols, completion, `textDocument/rename`, `workspace/symbol`, and
       `textDocument/formatting`; Content-Length header parsing is case-insensitive;
-      definition/references/rename search across open documents. Incremental sync
-      and workspace-file (not-open) references/rename remain incomplete.
+      definition/references/rename search across open documents; didChange applies
+      full and incremental (`contentChanges` ranges, UTF-16 aware) updates. Workspace
+      files that are not open in the editor still need indexing for references/rename.
 - [~] Native `--compile` packaging/runtime parity (now tries static `liblynxer_rust.a`
       first and falls back to shared runtime; on this Linux host static link works and
       removes the `liblynxer_rust.so` runtime dependency, but system libs like libffi
