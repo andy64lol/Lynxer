@@ -1103,6 +1103,7 @@ fn lsp_server(_config: &Config) -> i32 {
         std::collections::BTreeMap::new();
     let mut workspace_docs: std::collections::BTreeMap<String, String> =
         std::collections::BTreeMap::new();
+    let mut workspace_root: Option<std::path::PathBuf> = None;
     while let Some(msg) = lsp_read_message() {
         let method = lsp_json_get_string(&msg, "method").unwrap_or_default();
         let id = lsp_json_get_int(&msg, "id");
@@ -1116,6 +1117,7 @@ fn lsp_server(_config: &Config) -> i32 {
                 if let Some(root) = root {
                     if root.is_dir() {
                         workspace_docs = lsp_scan_workspace(&root);
+                        workspace_root = Some(root);
                     }
                 }
                 let result = r#"{"capabilities":{"textDocumentSync":2,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"documentFormattingProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
@@ -1186,6 +1188,11 @@ fn lsp_server(_config: &Config) -> i32 {
                 if !uri.is_empty() {
                     open_docs.remove(&uri);
                     lsp_send(&format!("{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":\"{}\",\"diagnostics\":[]}}}}", json_escape(&uri)));
+                }
+            }
+            "workspace/didChangeWatchedFiles" => {
+                if let Some(root) = &workspace_root {
+                    workspace_docs = lsp_scan_workspace(root);
                 }
             }
             "textDocument/formatting" => {
