@@ -1117,17 +1117,27 @@ fn lsp_server(_config: &Config) -> i32 {
                 let result = if name.is_empty() || new_name.is_empty() || name == new_name {
                     "null".to_string()
                 } else {
-                    let edits: Vec<String> = lsp_occurrences(&text, &name)
-                        .into_iter()
-                        .map(|(line, start, end)| {
-                            format!("{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}", line, start, line, end, json_escape(&new_name))
-                        })
-                        .collect();
-                    format!(
-                        "{{\"changes\":{{\"{}\":[{}]}}}}",
-                        json_escape(&uri),
-                        edits.join(",")
-                    )
+                    let mut changes: Vec<String> = Vec::new();
+                    for (doc_uri, document) in &open_docs {
+                        let edits: Vec<String> = lsp_occurrences(&document.text, &name)
+                            .into_iter()
+                            .map(|(line, start, end)| {
+                                format!("{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":\"{}\"}}", line, start, line, end, json_escape(&new_name))
+                            })
+                            .collect();
+                        if !edits.is_empty() {
+                            changes.push(format!(
+                                "\"{}\": [{}]",
+                                json_escape(doc_uri),
+                                edits.join(",")
+                            ));
+                        }
+                    }
+                    if changes.is_empty() {
+                        "null".to_string()
+                    } else {
+                        format!("{{\"changes\":{{{}}}}}", changes.join(","))
+                    }
                 };
                 if let Some(id) = id {
                     lsp_send(&format!(
