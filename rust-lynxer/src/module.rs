@@ -367,6 +367,20 @@ pub fn canonical_path(path: &Path) -> PathBuf {
     normalize_path(canonical)
 }
 
+/// Display a path in diagnostics. Match C++'s human-readable output by using
+/// forward slashes on Windows where the C++ shell preserves them.
+pub fn display_path(path: &Path) -> String {
+    let text = path.display().to_string();
+    #[cfg(windows)]
+    {
+        return text.replace('\\', "/");
+    }
+    #[cfg(not(windows))]
+    {
+        text
+    }
+}
+
 pub fn resolve_native_path(source_directory: &Path, requested: &str) -> Option<PathBuf> {
     if let Some(path) = embedded_library_lookup(requested) {
         return Some(path);

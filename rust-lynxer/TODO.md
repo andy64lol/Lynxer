@@ -50,9 +50,13 @@ interpreters and run it.
       `\\?\` path prefixes in diagnostics/module loading and surfaced OS
       `LoadLibraryExW` error detail (stripped Rust os-error suffix) to match C++.
       Windows allowlist now covers C++-on-Windows unsupported feature fixtures
-      and stdlib_cli mixed stdio ordering; attempted fix for `winapi_pipe.lynx`
-      (marshal `value`-typed FFI params as typed FFI values, not raw scalars)
-      pending CI verification.
+      and stdlib_cli mixed stdio ordering; `winapi_pipe.lynx` fixed by marshalling
+      `value`-typed FFI params as typed FFI values (CI 49579717737 green). Remaining
+      Windows-only allowlisted cases: C++-Windows-CI exit/behavior differences for
+      foo_example/functions_fn/importAll*/testPathImport (Rust passes, C++ exits 1 on
+      CI; not reproduced under Wine), gui_graphics_window macroquad panic on real
+      Windows CI, native_module_api (C++ Windows lacks nativeModuleLoad builtin),
+      and sys.so-missing runtime-artifact load-path cases (program_args/stdlib_sys).
 - [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
 
 ## What runs today

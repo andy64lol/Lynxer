@@ -3863,7 +3863,7 @@ impl<'a> Interpreter<'a> {
         let resolved = crate::module::resolve_native_path(&self.source_directory, path)
             .unwrap_or_else(|| PathBuf::from(path));
         let resolved = crate::module::canonical_path(&resolved);
-        let display = resolved.display().to_string();
+        let display = crate::module::display_path(&resolved);
         let host = crate::native::LynxerHostApi {
             version: 1,
             context: self as *mut Self as *mut c_void,
