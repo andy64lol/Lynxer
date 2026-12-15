@@ -50,8 +50,9 @@ interpreters and run it.
       `\\?\` path prefixes in diagnostics/module loading and surfaced OS
       `LoadLibraryExW` error detail (stripped Rust os-error suffix) to match C++.
       Windows allowlist now covers C++-on-Windows unsupported feature fixtures
-      and stdlib_cli mixed stdio ordering; `winapi_pipe.lynx` remains an open
-      unexpected (typed-value arg mismatch under Rust).
+      and stdlib_cli mixed stdio ordering; attempted fix for `winapi_pipe.lynx`
+      (marshal `value`-typed FFI params as typed FFI values, not raw scalars)
+      pending CI verification.
 - [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
 
 ## What runs today

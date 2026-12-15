@@ -709,6 +709,23 @@ pub fn call_native(
             data_length: 0,
             value: std::ptr::null(),
         };
+        let wants_value = signature_param_is_value(signature.to_str().unwrap_or(""), idx);
+        if wants_value {
+            argument.tag = 7; // ARG_VALUE
+            argument.value = build_ffi_value(value, &mut value_arena) as _;
+            // Keep storage indices aligned for values that were pre-collected.
+            match value {
+                Value::Str(_) | Value::Char(_) => {
+                    text_index += 1;
+                }
+                Value::Bytes(_) => {
+                    bytes_index += 1;
+                }
+                _ => {}
+            }
+            packed.push(argument);
+            continue;
+        }
         match value {
             Value::Int(number) => {
                 argument.tag = 0;
@@ -734,14 +751,9 @@ pub fn call_native(
             }
             Value::Bytes(_) => {
                 let bytes = &bytes_storage[bytes_index];
-                if signature_param_is_value(signature.to_str().unwrap_or(""), idx) {
-                    argument.tag = 7; // ARG_VALUE
-                    argument.value = build_ffi_value(value, &mut value_arena) as _;
-                } else {
-                    argument.tag = 6;
-                    argument.data = bytes.as_ptr();
-                    argument.data_length = bytes.len() as i64;
-                }
+                argument.tag = 6;
+                argument.data = bytes.as_ptr();
+                argument.data_length = bytes.len() as i64;
                 bytes_index += 1;
             }
             _ => {
