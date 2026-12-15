@@ -40,23 +40,22 @@ interpreters and run it.
 ## Goals
 
 - [ ] Make `lynxer-rust` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
-- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and recent pushes are green. Native-module suffix fallback preserves the original error message to avoid parity regressions. Windows Rust/C++ parity now runs on amd64/arm64 (`parity-rust-lynxer-windows`) with `allowlist-windows.json` for justified platform-only/environmental fixtures; promoted to a gate after triage (pending CI confirmation on latest commit).
+- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and is green. Native-module suffix fallback preserves the original error message to avoid parity regressions. Windows Rust/C++ parity is a CI gate on amd64/arm64 (`parity-rust-lynxer-windows`) with `allowlist-windows.json` for justified platform-only/environmental/CI-observed fixtures; latest clean report: `82 identical, 22 known-different, 0 unexpected, 0 stale` (run 49604470943 / 49608901579 green after infra-flake rerun).
 - [x] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `rust-lynxer`).
 - [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
 - [~] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
-      Linux amd64/arm64 CI parity is green; Windows has a non-blocking parity
-      report plus a Windows-only allowlist, and ARM64 fixture sign-off is still
-      tracked below. Latest triage (run 49349091334): fixed Windows verbatim
-      `\\?\` path prefixes in diagnostics/module loading and surfaced OS
-      `LoadLibraryExW` error detail (stripped Rust os-error suffix) to match C++.
-      Windows allowlist covers C++-on-Windows unsupported feature fixtures and
-      remaining CI-observed Windows-only differences (Rust passes/C++ exits 1 on CI
-      for foo_example/functions_fn/importAll*/testPathImport; gui_graphics_window
-      macroquad panic; native_module_api C++ Windows lacks nativeModuleLoad builtin;
-      sys.so missing from runtime artifact for program_args/stdlib_sys). Fixed:
-      `winapi_pipe.lynx` (typed FFI value marshalling) and `stdlib_cli.lynx` on
-      Windows (C stdio flush + binary stdout/stderr mode). Windows parity report is
-      a CI gate (report artifact uploaded always).
+      Linux amd64/arm64 CI parity is green. Windows parity is a CI gate (0 unexpected,
+      0 stale) with a justified allowlist. Fixed: `\\?\` path prefixes in
+      diagnostics/module loading, Windows `LoadLibraryExW` error detail, `winapi_pipe.lynx`
+      (typed FFI value marshalling), and `stdlib_cli.lynx` on Windows (C stdio flush +
+      binary stdout/stderr mode). Remaining allowlisted Windows differences: C++-Windows
+      missing/unsupported features vs Rust-implemented (builtin_async/filesystem/
+      nativeThread/sound, memory_atomics, native_sync/_threads, native_module_api),
+      CI-only C++-exit-1/Rust-pass cases not reproduced under Wine (foo_example,
+      functions_fn, importAll*, testPathImport), and env/artifact gaps
+      (gui_graphics_window macroquad panic; program_args/stdlib_sys missing `sys.so` in
+      Windows runtime artifact). ARM64 real-host fixture sign-off still not done locally
+      (Linux arm64 CI parity is green).
 - [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
 
 ## What runs today
