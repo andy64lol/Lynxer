@@ -21,7 +21,7 @@ def run(cmd, runs, warmups):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cpp", default=str(ROOT/"lynxer"/("lynxer.exe" if os.name=="nt" else "lynxer")))
-    ap.add_argument("--rust", default=str(ROOT/"rust-lynxer/target/release"/("lynxer-rust.exe" if os.name=="nt" else "lynxer-rust")))
+    ap.add_argument("--rust", default=str(ROOT/"lynxer-rs/target/release"/("lynxer-rs.exe" if os.name=="nt" else "lynxer-rs")))
     ap.add_argument("--runs", type=int, default=7)
     ap.add_argument("--warmups", type=int, default=2)
     args = ap.parse_args()

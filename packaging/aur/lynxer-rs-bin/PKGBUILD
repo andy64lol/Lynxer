@@ -1,5 +1,5 @@
 # Maintainer: Andy <andy64lolxd@gmail.com>
-pkgname=lynxer-rust-bin
+pkgname=lynxer-rs-bin
 pkgver=0.1.9b3.1
 pkgrel=2
 pkgdesc="Lynxer programming language interpreter (pure Rust port, prebuilt)"
@@ -7,29 +7,29 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/andy64lol/Lynxer"
 license=('MIT')
 depends=('gcc-libs' 'glibc')
-provides=('lynxer-rust')
-conflicts=('lynxer-rust')
+provides=('lynxer-rs')
+conflicts=('lynxer-rs')
 options=('!strip')
 _gh="https://github.com/andy64lol/Lynxer/releases/download/v$pkgver"
 
 source=("LICENSE::https://raw.githubusercontent.com/andy64lol/Lynxer/v$pkgver/LICENSE")
 sha256sums=('SKIP')
-source_x86_64=("lynxer-rust-linux-amd64.tar.gz::$_gh/lynxer-rust-linux-amd64.tar.gz")
+source_x86_64=("lynxer-rs-linux-amd64.tar.gz::$_gh/lynxer-rs-linux-amd64.tar.gz")
 sha256sums_x86_64=('SKIP')
-source_aarch64=("lynxer-rust-linux-arm64.tar.gz::$_gh/lynxer-rust-linux-arm64.tar.gz")
+source_aarch64=("lynxer-rs-linux-arm64.tar.gz::$_gh/lynxer-rs-linux-arm64.tar.gz")
 sha256sums_aarch64=('SKIP')
 
 package() {
   local root bin
-  root="$(find "$srcdir" -type f -name 'lynxer-rust' -printf '%h\n' | head -n1)"
-  bin="$root/lynxer-rust"
-  install -d "$pkgdir/usr/bin" "$pkgdir/usr/lib/lynxer-rust"
-  install -m755 "$bin" "$pkgdir/usr/bin/lynxer-rust"
+  root="$(find "$srcdir" -type f -name 'lynxer-rs' -printf '%h\n' | head -n1)"
+  bin="$root/lynxer-rs"
+  install -d "$pkgdir/usr/bin" "$pkgdir/usr/lib/lynxer-rs"
+  install -m755 "$bin" "$pkgdir/usr/bin/lynxer-rs"
   if [ -d "$root/stdlib" ]; then
-    cp -r "$root/stdlib" "$pkgdir/usr/lib/lynxer-rust/stdlib"
+    cp -r "$root/stdlib" "$pkgdir/usr/lib/lynxer-rs/stdlib"
   fi
   if [ -f "$root/lynxer.config" ]; then
-    install -m644 "$root/lynxer.config" "$pkgdir/usr/lib/lynxer-rust/lynxer.config"
+    install -m644 "$root/lynxer.config" "$pkgdir/usr/lib/lynxer-rs/lynxer.config"
   fi
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

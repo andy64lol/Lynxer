@@ -1,7 +1,7 @@
 # AUR packaging
 
 Arch User Repository packaging for the Lynxer toolchain: **five packages**
-(`lynxer`, `lynxer-bin`, `lynxer-rust-bin`, `wynxer`, `bobcat`). The original four were built locally with `makepkg`; `lynxer-rust-bin` is a prebuilt starter package.
+(`lynxer`, `lynxer-bin`, `lynxer-rs-bin`, `wynxer`, `bobcat`). The original four were built locally with `makepkg`; `lynxer-rs-bin` is a prebuilt starter package.
 and pinned to the same commit.
 
 ## Publishing status
@@ -18,7 +18,7 @@ access returns.
 | `lynxer-bin` | built locally at v0.1.9b2, awaiting publish |
 | `wynxer` | built locally, awaiting publish |
 | `bobcat` | built locally, awaiting publish |
-| `lynxer-rust-bin` | starter PKGBUILD ready, awaiting publish |
+| `lynxer-rs-bin` | starter PKGBUILD ready, awaiting publish |
 
 When AUR access returns, clone the four repositories under `$HOME/aur` and run
 `packaging/aur/publish-aur.sh`. It copies the PKGBUILD/.SRCINFO pairs and

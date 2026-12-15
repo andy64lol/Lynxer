@@ -103,7 +103,7 @@ impl Config {
         if let Some(dir) = exe.parent() {
             config.load_file(&dir.join("lynxer.config"));
             config.load_file(&dir.join("../lib/lynxer/lynxer.config"));
-            config.load_file(&dir.join("../lib/lynxer-rust/lynxer.config"));
+            config.load_file(&dir.join("../lib/lynxer-rs/lynxer.config"));
         }
         config.load_file(Path::new("lynxer.config"));
         config
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn parses_key_value_with_comments() {
-        let dir = std::env::temp_dir().join(format!("lynxer-rust-config-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("lynxer-rs-config-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("lynxer.config");

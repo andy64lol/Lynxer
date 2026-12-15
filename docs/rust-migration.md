@@ -88,29 +88,31 @@ identical (no unexpected mismatches, no stale allowlist entries).
 
 ## The standalone Rust port
 
-`rust-lynxer/` is the independent pure-Rust interpreter and toolchain. It does
+`lynxer-rs/` is the independent pure-Rust interpreter and toolchain. It does
 not load `liblynxer`, does not spawn the C++ `lynxer` binary, and its release
 bundle contains only the Rust binary. The C++ implementation remains in
-`lynxer/` as the reference implementation and for the C++ packages.
+`lynxer/` as the reference implementation and for the C++ packages. See the
+[dedicated `lynxer-rs` guide](lynxer-rs.md) for build, CLI, parity and platform
+notes.
 
-Its status and remaining work live in [`rust-lynxer/TODO.md`](../rust-lynxer/TODO.md).
+Its status and remaining work live in [`lynxer-rs/TODO.md`](../lynxer-rs/TODO.md).
 Harnesses:
 
-- `make checkRustLynxer` — `rust-lynxer/scripts/parity.py`, replaying every checked-in
+- `make checkRustLynxer` — `lynxer-rs/scripts/parity.py`, replaying every checked-in
   fixture through both binaries.
-- `make diffRustLynxer` — `rust-lynxer/scripts/differential.py`, generating random
+- `make diffRustLynxer` — `lynxer-rs/scripts/differential.py`, generating random
   valid programs and comparing stdout/stderr/exit against C++.
-- `make fuzzRustLynxer` — `rust-lynxer/scripts/fuzz_parser.py`, mutating inputs for the
+- `make fuzzRustLynxer` — `lynxer-rs/scripts/fuzz_parser.py`, mutating inputs for the
   interpreter, `--lint`, and `--format`.
-- `make benchRustLynxer` — `rust-lynxer/scripts/bench.py`, startup/loop timings.
+- `make benchRustLynxer` — `lynxer-rs/scripts/bench.py`, startup/loop timings.
 - `make buildRustLynxer` — builds the pure-Rust binary.
 - `make distRustLynxer` — packages the Rust binary into
-  `dist/lynxer-rust-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows). CI
+  `dist/lynxer-rs-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows). CI
   uploads that bundle for every target and the release job publishes it.
 
 ```sh
 make buildRustLynxer
-rust-lynxer/target/release/lynxer-rust program.lynx
+lynxer-rs/target/release/lynxer-rs program.lynx
 ```
 
 It uses the same command-line shape as the C++ interpreter (`--lint`,

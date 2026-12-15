@@ -56,8 +56,8 @@ jobs:
         run: make testLynxer
       - name: Rust/C++ parity harness
         run: |
-          cargo build --release --manifest-path rust-lynxer/Cargo.toml
-          python3 rust-lynxer/scripts/parity.py
+          cargo build --release --manifest-path lynxer-rs/Cargo.toml
+          python3 lynxer-rs/scripts/parity.py
       - name: Test ARM64 syscalls
         run: |
           if [ "$(uname -m)" = aarch64 ]; then
@@ -466,7 +466,7 @@ jobs:
           path: dist/wynxer-*.zip
           if-no-files-found: error
 
-  build-rust-lynxer-linux:
+  build-lynxer-rs-linux:
     name: Rust Lynxer on ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -486,7 +486,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            rust-lynxer -> target
+            lynxer-rs -> target
             lynxer/rust -> ../build/rust
       - name: Install native module test dependencies
         run: |
@@ -505,26 +505,26 @@ jobs:
           cp lynxer/build/rust/release/examples/liblynxer_sound.so lynxer/stdlib/sound.so
       - name: Build and test the pure-Rust interpreter
         run: |
-          cargo build --release --manifest-path rust-lynxer/Cargo.toml
-          cargo test --manifest-path rust-lynxer/Cargo.toml
+          cargo build --release --manifest-path lynxer-rs/Cargo.toml
+          cargo test --manifest-path lynxer-rs/Cargo.toml
       - name: Package the Rust interpreter
         run: |
           mkdir -p dist
-          rm -rf dist/lynxer-rust-${{ matrix.target }}
-          mkdir -p dist/lynxer-rust-${{ matrix.target }}/stdlib
-          cp rust-lynxer/target/release/lynxer-rust dist/lynxer-rust-${{ matrix.target }}/
-          cp lynxer/stdlib/*.lynx dist/lynxer-rust-${{ matrix.target }}/stdlib/
-          cp lynxer/stdlib/*.so dist/lynxer-rust-${{ matrix.target }}/stdlib/ 2>/dev/null || true
-          cp lynxer/lynxer.config dist/lynxer-rust-${{ matrix.target }}/
-          tar -C dist -czf dist/lynxer-rust-${{ matrix.target }}.tar.gz lynxer-rust-${{ matrix.target }}
+          rm -rf dist/lynxer-rs-${{ matrix.target }}
+          mkdir -p dist/lynxer-rs-${{ matrix.target }}/stdlib
+          cp lynxer-rs/target/release/lynxer-rs dist/lynxer-rs-${{ matrix.target }}/
+          cp lynxer/stdlib/*.lynx dist/lynxer-rs-${{ matrix.target }}/stdlib/
+          cp lynxer/stdlib/*.so dist/lynxer-rs-${{ matrix.target }}/stdlib/ 2>/dev/null || true
+          cp lynxer/lynxer.config dist/lynxer-rs-${{ matrix.target }}/
+          tar -C dist -czf dist/lynxer-rs-${{ matrix.target }}.tar.gz lynxer-rs-${{ matrix.target }}
       - name: Upload the Rust interpreter bundle
         uses: actions/upload-artifact@v7
         with:
-          name: lynxer-rust-${{ matrix.target }}
-          path: dist/lynxer-rust-${{ matrix.target }}.tar.gz
+          name: lynxer-rs-${{ matrix.target }}
+          path: dist/lynxer-rs-${{ matrix.target }}.tar.gz
           if-no-files-found: error
 
-  build-rust-lynxer-windows:
+  build-lynxer-rs-windows:
     name: Rust Lynxer on ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -544,7 +544,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            rust-lynxer -> target
+            lynxer-rs -> target
             lynxer/rust -> ../build/rust
       - name: Build native test modules
         shell: pwsh
@@ -564,8 +564,8 @@ jobs:
       - name: Build and test the pure-Rust interpreter
         shell: pwsh
         run: |
-          cargo build --release --manifest-path rust-lynxer/Cargo.toml
-          cargo test --manifest-path rust-lynxer/Cargo.toml
+          cargo build --release --manifest-path lynxer-rs/Cargo.toml
+          cargo test --manifest-path lynxer-rs/Cargo.toml
       - name: Smoke test the Rust interpreter on Windows
         shell: pwsh
         run: |
@@ -578,28 +578,28 @@ jobs:
               println("2+3 = 5");
           }
           "@ | Out-File -Encoding UTF8 hello.lynx
-          $output = & ./rust-lynxer/target/release/lynxer-rust.exe hello.lynx
+          $output = & ./lynxer-rs/target/release/lynxer-rs.exe hello.lynx
           $output | Out-Host
           if (-not ($output -join "`n").Contains("hello from rust")) { throw "missing hello output" }
       - name: Package the Rust interpreter
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist/lynxer-rust-${{ matrix.target }}/stdlib | Out-Null
-          Copy-Item rust-lynxer/target/release/lynxer-rust.exe dist/lynxer-rust-${{ matrix.target }}/lynxer-rust.exe -Force
-          Copy-Item lynxer/stdlib/*.lynx dist/lynxer-rust-${{ matrix.target }}/stdlib/ -Force
-          Copy-Item lynxer/stdlib/*.dll dist/lynxer-rust-${{ matrix.target }}/stdlib/ -Force -ErrorAction SilentlyContinue
-          Copy-Item lynxer/lynxer.config dist/lynxer-rust-${{ matrix.target }}/lynxer.config -Force
-          Compress-Archive -Path dist/lynxer-rust-${{ matrix.target }}/* -DestinationPath dist/lynxer-rust-${{ matrix.target }}.zip -Force
+          New-Item -ItemType Directory -Force dist/lynxer-rs-${{ matrix.target }}/stdlib | Out-Null
+          Copy-Item lynxer-rs/target/release/lynxer-rs.exe dist/lynxer-rs-${{ matrix.target }}/lynxer-rs.exe -Force
+          Copy-Item lynxer/stdlib/*.lynx dist/lynxer-rs-${{ matrix.target }}/stdlib/ -Force
+          Copy-Item lynxer/stdlib/*.dll dist/lynxer-rs-${{ matrix.target }}/stdlib/ -Force -ErrorAction SilentlyContinue
+          Copy-Item lynxer/lynxer.config dist/lynxer-rs-${{ matrix.target }}/lynxer.config -Force
+          Compress-Archive -Path dist/lynxer-rs-${{ matrix.target }}/* -DestinationPath dist/lynxer-rs-${{ matrix.target }}.zip -Force
       - name: Upload the Rust interpreter bundle
         uses: actions/upload-artifact@v7
         with:
-          name: lynxer-rust-${{ matrix.target }}
-          path: dist/lynxer-rust-${{ matrix.target }}.zip
+          name: lynxer-rs-${{ matrix.target }}
+          path: dist/lynxer-rs-${{ matrix.target }}.zip
           if-no-files-found: error
 
-  parity-rust-lynxer-windows:
+  parity-lynxer-rs-windows:
     name: Rust/C++ parity report on ${{ matrix.target }}
-    needs: [ build-windows, build-rust-lynxer-windows ]
+    needs: [ build-windows, build-lynxer-rs-windows ]
     strategy:
       fail-fast: false
       matrix:
@@ -620,25 +620,25 @@ jobs:
       - name: Download Windows Rust Lynxer bundle
         uses: actions/download-artifact@v8
         with:
-          name: lynxer-rust-${{ matrix.target }}
+          name: lynxer-rs-${{ matrix.target }}
           path: dist/rust-bundle
       - name: Arrange binaries for parity
         shell: pwsh
         run: |
-          Expand-Archive -Path "dist/rust-bundle/lynxer-rust-${{ matrix.target }}.zip" -DestinationPath dist/rust-bundle/extracted -Force
-          New-Item -ItemType Directory -Force rust-lynxer/target/release | Out-Null
-          Copy-Item dist/rust-bundle/extracted/lynxer-rust.exe rust-lynxer/target/release/lynxer-rust.exe -Force
+          Expand-Archive -Path "dist/rust-bundle/lynxer-rs-${{ matrix.target }}.zip" -DestinationPath dist/rust-bundle/extracted -Force
+          New-Item -ItemType Directory -Force lynxer-rs/target/release | Out-Null
+          Copy-Item dist/rust-bundle/extracted/lynxer-rs.exe lynxer-rs/target/release/lynxer-rs.exe -Force
       - name: Run Rust/C++ parity report
         shell: bash
         run: |
           mkdir -p dist
           set -o pipefail
-          python rust-lynxer/scripts/parity.py | tee "dist/parity-rust-${{ matrix.target }}.txt"
+          python lynxer-rs/scripts/parity.py | tee "dist/parity-rust-${{ matrix.target }}.txt"
       - name: Upload Rust/C++ parity report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: lynxer-rust-parity-${{ matrix.target }}
+          name: lynxer-rs-parity-${{ matrix.target }}
           path: dist/parity-rust-${{ matrix.target }}.txt
           if-no-files-found: warn
 
@@ -684,7 +684,7 @@ jobs:
   publish-release:
     name: Publish Lynxer, Bobcat and Wynxer
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ build-linux, build-windows, build-bobcat, build-wynxer, build-rust-lynxer-linux, build-rust-lynxer-windows, parity-rust-lynxer-windows, native-module-msvc ]
+    needs: [ build-linux, build-windows, build-bobcat, build-wynxer, build-lynxer-rs-linux, build-lynxer-rs-windows, parity-lynxer-rs-windows, native-module-msvc ]
     runs-on: ubuntu-latest
     permissions:
       actions: read

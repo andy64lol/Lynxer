@@ -2,11 +2,11 @@ use std::process::ExitCode;
 
 use lynxer_config::Config;
 use lynxer_lexer::{Lexer, TokenKind};
-use lynxer_rust::{
+use lynxer_rs::{
     execute_program_from, parse_source_from, parse_source_with_warnings, render_error,
     render_warning,
 };
-use lynxer_rust::{formatter, lint, validate};
+use lynxer_rs::{formatter, lint, validate};
 
 fn repl(config: &Config) -> i32 {
     use std::io::Write;
@@ -997,7 +997,7 @@ fn find_bobcat_ide() -> Option<std::path::PathBuf> {
             .join("target")
             .join("debug")
             .join(&name),
-        // Rust build layout: rust-lynxer/target/{debug,release}/lynxer-rust
+        // Rust build layout: lynxer-rs/target/{debug,release}/lynxer-rs
         beside
             .join("..")
             .join("..")
@@ -1123,7 +1123,7 @@ fn lsp_server(_config: &Config) -> i32 {
                         workspace_root = Some(root);
                     }
                 }
-                let result = r#"{"capabilities":{"textDocumentSync":2,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"documentFormattingProvider":true},"serverInfo":{"name":"lynxer-rust-lsp","version":"0.1.0"}}"#;
+                let result = r#"{"capabilities":{"textDocumentSync":2,"completionProvider":{"resolveProvider":true,"triggerCharacters":["."," "]},"hoverProvider":true,"definitionProvider":true,"referencesProvider":true,"renameProvider":true,"documentSymbolProvider":true,"workspaceSymbolProvider":true,"documentFormattingProvider":true},"serverInfo":{"name":"lynxer-rs-lsp","version":"0.1.0"}}"#;
                 if let Some(id) = id {
                     lsp_send(&format!(
                         "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{}}}",
@@ -1637,7 +1637,7 @@ fn docstring(source: &str) -> Option<String> {
 fn list_stdlibs() -> i32 {
     // Mirror C++ `listStdlibs`: resolve the bundled stdlib beside the
     // executable (or `LYNXER_STDLIB`), not relative to the working directory.
-    let root = lynxer_rust::module::stdlib_directory();
+    let root = lynxer_rs::module::stdlib_directory();
     if !root.is_dir() {
         println!("No stdlib directory found.");
         return 1;
@@ -1794,22 +1794,22 @@ fn make_bundle_body(archive: &ProgramArchive) -> Vec<u8> {
     payload
 }
 
-fn export_cpp_type(type_: lynxer_rust::ast::ExportType) -> &'static str {
+fn export_cpp_type(type_: lynxer_rs::ast::ExportType) -> &'static str {
     match type_ {
-        lynxer_rust::ast::ExportType::Int64 => "int64_t",
-        lynxer_rust::ast::ExportType::Float64 => "double",
-        lynxer_rust::ast::ExportType::CString => "const char*",
-        lynxer_rust::ast::ExportType::Bytes => "const uint8_t*",
-        lynxer_rust::ast::ExportType::Void => "void",
+        lynxer_rs::ast::ExportType::Int64 => "int64_t",
+        lynxer_rs::ast::ExportType::Float64 => "double",
+        lynxer_rs::ast::ExportType::CString => "const char*",
+        lynxer_rs::ast::ExportType::Bytes => "const uint8_t*",
+        lynxer_rs::ast::ExportType::Void => "void",
     }
 }
 
-fn export_zero_value(type_: lynxer_rust::ast::ExportType) -> &'static str {
+fn export_zero_value(type_: lynxer_rs::ast::ExportType) -> &'static str {
     match type_ {
-        lynxer_rust::ast::ExportType::Int64 => "0",
-        lynxer_rust::ast::ExportType::Float64 => "0.0",
-        lynxer_rust::ast::ExportType::CString | lynxer_rust::ast::ExportType::Bytes => "nullptr",
-        lynxer_rust::ast::ExportType::Void => "",
+        lynxer_rs::ast::ExportType::Int64 => "0",
+        lynxer_rs::ast::ExportType::Float64 => "0.0",
+        lynxer_rs::ast::ExportType::CString | lynxer_rs::ast::ExportType::Bytes => "nullptr",
+        lynxer_rs::ast::ExportType::Void => "",
     }
 }
 
@@ -1825,11 +1825,11 @@ fn platform_default_library_name(base: &str) -> String {
 
 fn runtime_library_name() -> &'static str {
     if cfg!(windows) {
-        "lynxer_rust.dll"
+        "lynxer_rs.dll"
     } else if cfg!(target_os = "macos") {
-        "liblynxer_rust.dylib"
+        "liblynxer_rs.dylib"
     } else {
-        "liblynxer_rust.so"
+        "liblynxer_rs.so"
     }
 }
 
@@ -1876,7 +1876,7 @@ fn find_runtime_named(
         exe_dir.join(name),
         exe_dir.join("../lib").join(name),
         exe_dir.join("../lib/lynxer").join(name),
-        std::path::PathBuf::from("rust-lynxer/target/release").join(name),
+        std::path::PathBuf::from("lynxer-rs/target/release").join(name),
         std::path::PathBuf::from("target/release").join(name),
     ];
     // `cargo test` runs the binary from `target/debug/deps`, while the cdylib
@@ -1907,7 +1907,7 @@ fn resolve_explicit_path(given: &str) -> Option<String> {
     if std::path::Path::new(given).is_file() {
         return Some(given.to_string());
     }
-    lynxer_rust::module::resolve_module_path(std::path::Path::new(""), given)
+    lynxer_rs::module::resolve_module_path(std::path::Path::new(""), given)
         .map(|path| path.to_string_lossy().into_owned())
 }
 
@@ -1915,8 +1915,8 @@ fn resolve_explicit_path(given: &str) -> Option<String> {
 /// `failWith` in `lynxer/shell.cpp`.
 fn fail_with(config: &Config, key: &str, fallback: &str, value: &str) {
     let message = config.format(key, fallback, "{0}", value);
-    let code = lynxer_rust::error::code_name(&message);
-    eprintln!("[{}] {}", lynxer_rust::error::display_code(&code), message);
+    let code = lynxer_rs::error::code_name(&message);
+    eprintln!("[{}] {}", lynxer_rs::error::display_code(&code), message);
 }
 
 /// Recursively collect `main_source` and every module it imports, then embed
@@ -1953,7 +1953,7 @@ fn collect_archive(
     };
 
     for given in extra_inputs {
-        let native = lynxer_rust::module::is_native_library(given);
+        let native = lynxer_rs::module::is_native_library(given);
         let source_module = given.ends_with(".lynx");
         let Some(resolved) = resolve_explicit_path(given) else {
             return Err(Some(format!("input file '{given}' was not found")));
@@ -2008,26 +2008,26 @@ fn collect_archive(
         // The reference collector parses each module, so a syntax error fails
         // the build here instead of producing a broken executable.
         let parsed = if require_entry {
-            lynxer_rust::parse_source_with_warnings(&source, std::path::Path::new(&path)).1
+            lynxer_rs::parse_source_with_warnings(&source, std::path::Path::new(&path)).1
         } else {
-            lynxer_rust::parse_library_with_warnings(&source, std::path::Path::new(&path)).1
+            lynxer_rs::parse_library_with_warnings(&source, std::path::Path::new(&path)).1
         };
         if let Err(error) = parsed {
             eprintln!(
                 "lynxer: {path}:{}:{}: [{}] {}",
                 error.line,
                 error.column,
-                lynxer_rust::error::display_code(&error.code()),
+                lynxer_rs::error::display_code(&error.code()),
                 error.message
             );
             return Err(None);
         }
-        let imports = lynxer_rust::module::collect_import_paths(&source).map_err(|error| {
+        let imports = lynxer_rs::module::collect_import_paths(&source).map_err(|error| {
             eprintln!(
                 "lynxer: {path}:{}:{}: [{}] {}",
                 error.line,
                 error.column,
-                lynxer_rust::error::display_code(&error.code()),
+                lynxer_rs::error::display_code(&error.code()),
                 error.message
             );
             None
@@ -2041,8 +2041,8 @@ fn collect_archive(
             if extra_keys.contains(&import) {
                 continue;
             }
-            let native = lynxer_rust::module::is_native_library(&import);
-            let Some(resolved) = lynxer_rust::module::resolve_module_path(directory, &import)
+            let native = lynxer_rs::module::is_native_library(&import);
+            let Some(resolved) = lynxer_rs::module::resolve_module_path(directory, &import)
             else {
                 return Err(Some(format!("module '{import}' was not found")));
             };
@@ -2079,11 +2079,11 @@ fn collect_archive(
 }
 
 fn generate_export_shim(
-    exports: &[(String, lynxer_rust::ast::ExportSignature)],
+    exports: &[(String, lynxer_rs::ast::ExportSignature)],
     archive: &[u8],
 ) -> String {
     let mut out = String::new();
-    out.push_str("// Generated by lynxer-rust --emit-library. Do not edit.\n");
+    out.push_str("// Generated by lynxer-rs --emit-library. Do not edit.\n");
     out.push_str("#include \"lynxer.h\"\n\n");
     out.push_str("#include <cstdint>\n#include <cstring>\n#include <vector>\n\n");
     out.push_str("static const unsigned char kLynxerArchive[] = {");
@@ -2118,7 +2118,7 @@ fn generate_export_shim(
     out.push_str("    return lynxer_export_bytes.data();\n");
     out.push_str("}\n\n");
     for (name, signature) in exports {
-        let is_void = signature.return_type == lynxer_rust::ast::ExportType::Void;
+        let is_void = signature.return_type == lynxer_rs::ast::ExportType::Void;
         out.push_str(&format!(
             "extern \"C\" {} {}(",
             export_cpp_type(signature.return_type),
@@ -2128,7 +2128,7 @@ fn generate_export_shim(
             if index != 0 {
                 out.push_str(", ");
             }
-            if *type_ == lynxer_rust::ast::ExportType::Bytes {
+            if *type_ == lynxer_rs::ast::ExportType::Bytes {
                 out.push_str(&format!(
                     "const std::uint8_t* a{index}, std::int64_t a{index}_length"
                 ));
@@ -2154,25 +2154,25 @@ fn generate_export_shim(
             out.push_str("    std::memset(arguments, 0, sizeof(arguments));\n");
             for (index, type_) in signature.parameters.iter().enumerate() {
                 match type_ {
-                    lynxer_rust::ast::ExportType::Int64 => {
+                    lynxer_rs::ast::ExportType::Int64 => {
                         out.push_str(&format!(
                             "    arguments[{index}].tag = LYNXER_FFI_ARG_INT;\n"
                         ));
                         out.push_str(&format!("    arguments[{index}].i = a{index};\n"));
                     }
-                    lynxer_rust::ast::ExportType::Float64 => {
+                    lynxer_rs::ast::ExportType::Float64 => {
                         out.push_str(&format!(
                             "    arguments[{index}].tag = LYNXER_FFI_ARG_FLOAT;\n"
                         ));
                         out.push_str(&format!("    arguments[{index}].f = a{index};\n"));
                     }
-                    lynxer_rust::ast::ExportType::CString => {
+                    lynxer_rs::ast::ExportType::CString => {
                         out.push_str(&format!(
                             "    arguments[{index}].tag = LYNXER_FFI_ARG_STRING;\n"
                         ));
                         out.push_str(&format!("    arguments[{index}].s = a{index};\n"));
                     }
-                    lynxer_rust::ast::ExportType::Bytes => {
+                    lynxer_rs::ast::ExportType::Bytes => {
                         out.push_str(&format!(
                             "    arguments[{index}].tag = LYNXER_FFI_ARG_BYTES;\n"
                         ));
@@ -2181,7 +2181,7 @@ fn generate_export_shim(
                             "    arguments[{index}].data_length = a{index}_length;\n"
                         ));
                     }
-                    lynxer_rust::ast::ExportType::Void => {}
+                    lynxer_rs::ast::ExportType::Void => {}
                 }
             }
         }
@@ -2204,13 +2204,13 @@ fn generate_export_shim(
             ));
         }
         match signature.return_type {
-            lynxer_rust::ast::ExportType::Int64 => out.push_str("    return result.i;\n"),
-            lynxer_rust::ast::ExportType::Float64 => out.push_str("    return result.f;\n"),
-            lynxer_rust::ast::ExportType::CString => out.push_str("    return result.s;\n"),
-            lynxer_rust::ast::ExportType::Bytes => {
+            lynxer_rs::ast::ExportType::Int64 => out.push_str("    return result.i;\n"),
+            lynxer_rs::ast::ExportType::Float64 => out.push_str("    return result.f;\n"),
+            lynxer_rs::ast::ExportType::CString => out.push_str("    return result.s;\n"),
+            lynxer_rs::ast::ExportType::Bytes => {
                 out.push_str("    return lynxer_frame_bytes(result.data, result.data_length);\n")
             }
-            lynxer_rust::ast::ExportType::Void => out.push_str("    return;\n"),
+            lynxer_rs::ast::ExportType::Void => out.push_str("    return;\n"),
         }
         out.push_str("}\n\n");
     }
@@ -2218,7 +2218,7 @@ fn generate_export_shim(
 }
 
 fn generate_export_header(
-    exports: &[(String, lynxer_rust::ast::ExportSignature)],
+    exports: &[(String, lynxer_rs::ast::ExportSignature)],
     library_name: &str,
 ) -> String {
     let mut guard = String::from("LYNXER_EXPORT_");
@@ -2247,7 +2247,7 @@ fn generate_export_header(
             if index != 0 {
                 out.push_str(", ");
             }
-            if *type_ == lynxer_rust::ast::ExportType::Bytes {
+            if *type_ == lynxer_rs::ast::ExportType::Bytes {
                 out.push_str(&format!("const uint8_t* a{index}, int64_t a{index}_length"));
             } else {
                 out.push_str(&format!("{} a{index}", export_cpp_type(*type_)));
@@ -2259,7 +2259,7 @@ fn generate_export_header(
     out
 }
 
-fn generate_export_def(exports: &[(String, lynxer_rust::ast::ExportSignature)]) -> String {
+fn generate_export_def(exports: &[(String, lynxer_rs::ast::ExportSignature)]) -> String {
     let mut out = String::from("EXPORTS\n");
     for (name, _) in exports {
         out.push_str(&format!("    {name}\n"));
@@ -2267,7 +2267,7 @@ fn generate_export_def(exports: &[(String, lynxer_rust::ast::ExportSignature)]) 
     out
 }
 
-fn generate_export_map(exports: &[(String, lynxer_rust::ast::ExportSignature)]) -> String {
+fn generate_export_map(exports: &[(String, lynxer_rs::ast::ExportSignature)]) -> String {
     let mut out = String::from("{\n  global:\n");
     for (name, _) in exports {
         out.push_str(&format!("    {name};\n"));
@@ -2292,7 +2292,7 @@ fn emit_library(
         }
     };
     let path = std::path::Path::new(display);
-    let report = match lynxer_rust::parse_library_from(&source, path) {
+    let report = match lynxer_rs::parse_library_from(&source, path) {
         Ok(report) => report,
         Err(error) => {
             eprintln!("{}", render_error(display, &source, &error));
@@ -2309,7 +2309,7 @@ fn emit_library(
         return 1;
     }
 
-    let exports: Vec<(String, lynxer_rust::ast::ExportSignature)> = report
+    let exports: Vec<(String, lynxer_rs::ast::ExportSignature)> = report
         .program
         .function_order
         .iter()
@@ -2361,7 +2361,7 @@ fn emit_library(
         .and_then(|value| value.to_str())
         .unwrap_or("lynxer_export")
         .to_string();
-    let temp_dir = std::env::temp_dir().join(format!("lynxer-rust-emit-{}", std::process::id()));
+    let temp_dir = std::env::temp_dir().join(format!("lynxer-rs-emit-{}", std::process::id()));
     if let Err(error) = std::fs::create_dir_all(&temp_dir) {
         eprintln!(
             "{}",
@@ -2521,7 +2521,7 @@ fn lint_file(display: &str, source: &str, config: &Config) -> i32 {
             warnings += 1;
         }
         let code =
-            lynxer_rust::error::display_code(&lynxer_rust::error::code_name(&diagnostic.message));
+            lynxer_rs::error::display_code(&lynxer_rs::error::code_name(&diagnostic.message));
         eprint!("{display}");
         if diagnostic.line > 0 {
             eprint!(":{}", diagnostic.line);
@@ -2622,7 +2622,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
                 };
                 inputs.push(file.clone()); // treated as extra; main is first .lynx
             }
-            value if value.ends_with(".lynx") || lynxer_rust::module::is_native_library(value) => {
+            value if value.ends_with(".lynx") || lynxer_rs::module::is_native_library(value) => {
                 inputs.push(value.to_string());
             }
             value => {
@@ -2997,9 +2997,9 @@ fn build_project(run: bool, config: &Config) -> i32 {
 /// Return the status a native module requested, clearing the shared request so
 /// the process (or an embedding host) can run again, like the C++ shell's
 /// `clearExitRequest` after catching `ExitControl`.
-fn requested_exit(error: &lynxer_rust::Diagnostic) -> Option<i32> {
+fn requested_exit(error: &lynxer_rs::Diagnostic) -> Option<i32> {
     let code = error.exit_code?;
-    lynxer_rust::clear_exit_request(code);
+    lynxer_rs::clear_exit_request(code);
     Some(code)
 }
 
@@ -3030,9 +3030,9 @@ fn install_prefix() -> std::path::PathBuf {
 
 fn executable_name() -> String {
     if cfg!(windows) {
-        "lynxer-rust.exe".to_string()
+        "lynxer-rs.exe".to_string()
     } else {
-        "lynxer-rust".to_string()
+        "lynxer-rs".to_string()
     }
 }
 
@@ -3095,7 +3095,7 @@ fn link_or_copy(target: &std::path::Path, link: &std::path::Path) -> std::io::Re
 
 fn install_binary(uninstall: bool, config: &Config) -> i32 {
     let prefix = install_prefix();
-    let lib_dir = prefix.join("lib").join("lynxer-rust");
+    let lib_dir = prefix.join("lib").join("lynxer-rs");
     let bin_dir = prefix.join("bin");
     let binary_name = executable_name();
     let link_path = bin_dir.join(&binary_name);
@@ -3225,11 +3225,11 @@ fn install_binary(uninstall: bool, config: &Config) -> i32 {
             std::fs::copy(source_config, lib_dir.join("lynxer.config"))?;
         }
         let runtime = if cfg!(windows) {
-            "lynxer_rust.dll"
+            "lynxer_rs.dll"
         } else if cfg!(target_os = "macos") {
-            "liblynxer_rust.dylib"
+            "liblynxer_rs.dylib"
         } else {
-            "liblynxer_rust.so"
+            "liblynxer_rs.so"
         };
         if let Some(source_runtime) = find_install_source(&exe_dir, runtime) {
             std::fs::copy(source_runtime, lib_dir.join(runtime))?;
@@ -3272,7 +3272,7 @@ fn install_binary(uninstall: bool, config: &Config) -> i32 {
     );
     if !directory_on_path(&bin_dir) {
         println!(
-            "Add {} to PATH to run `lynxer-rust` from any directory",
+            "Add {} to PATH to run `lynxer-rs` from any directory",
             bin_dir.display()
         );
     }
@@ -3282,7 +3282,7 @@ fn install_binary(uninstall: bool, config: &Config) -> i32 {
 fn run_compiled_payload() -> Option<i32> {
     let exe = std::env::current_exe().ok()?;
     let payload = read_bundled_payload(&exe)?;
-    Some(lynxer_rust::lynxer_run_embedded_archive(
+    Some(lynxer_rs::lynxer_run_embedded_archive(
         payload.as_ptr(),
         payload.len(),
     ))
@@ -3486,8 +3486,8 @@ fn main() -> ExitCode {
         };
         match parse_source_from(&source, std::path::Path::new(&display)) {
             Ok(report) => {
-                lynxer_rust::report_optimization();
-                match lynxer_rust::execute_program_debug_with_source(
+                lynxer_rs::report_optimization();
+                match lynxer_rs::execute_program_debug_with_source(
                     &report.program,
                     std::path::Path::new(&display)
                         .parent()
@@ -3606,7 +3606,7 @@ fn main() -> ExitCode {
                 }
                 value
                     if value.ends_with(".lynx")
-                        || lynxer_rust::module::is_native_library(value) =>
+                        || lynxer_rs::module::is_native_library(value) =>
                 {
                     if source.is_none() {
                         source = Some(value.to_string());
@@ -3837,18 +3837,18 @@ fn main() -> ExitCode {
                 .parent()
                 .filter(|directory| !directory.as_os_str().is_empty())
                 .unwrap_or_else(|| std::path::Path::new("."));
-            lynxer_rust::set_optimizer_enabled(!optimizer_disabled);
-            lynxer_rust::install_interrupt_handler();
+            lynxer_rs::set_optimizer_enabled(!optimizer_disabled);
+            lynxer_rs::install_interrupt_handler();
             let mut pargs = vec![display.to_string()];
             // pass through any args after the script name
             let raw: Vec<String> = std::env::args().collect();
             if let Some(pos) = raw.iter().position(|a| a == display) {
                 pargs.extend(raw.iter().skip(pos + 1).cloned());
             }
-            lynxer_rust::set_program_args(pargs);
+            lynxer_rs::set_program_args(pargs);
             match execute_program_from(&report.program, source_directory) {
                 Ok(()) => {
-                    lynxer_rust::report_optimization();
+                    lynxer_rs::report_optimization();
                     ExitCode::SUCCESS
                 }
                 Err(error) => {

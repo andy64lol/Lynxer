@@ -1,7 +1,7 @@
 // C ABI for running the interpreter's tool commands in-process.
 //
 // `liblynxer.so`/`lynxer.dll` already contains the C++ lexer, parser, linter,
-// formatter, LSP and debugger. Rust hosts (including `rust-lynxer`) can call
+// formatter, LSP and debugger. Rust hosts (including `lynxer-rs`) can call
 // this entry point instead of spawning a separate `lynxer` executable, so the
 // tool implementations are shared through the same library boundary as the
 // embedding API in `lynxer.h`.

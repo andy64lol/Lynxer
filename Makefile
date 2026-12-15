@@ -227,11 +227,11 @@ LYNXER_CARGO ?= cargo
 # --- Wynxer: the separate web language (Rust crate in wynxer/) --------------
 WYNXER_DIR := wynxer
 WYNXER_CARGO ?= $(LYNXER_CARGO)
-RUST_LYNXER_DIR := rust-lynxer
+RUST_LYNXER_DIR := lynxer-rs
 RUST_LYNXER_MANIFEST := $(RUST_LYNXER_DIR)/Cargo.toml
 RUST_LYNXER_TARGET ?=
 RUST_LYNXER_TARGET_FLAG := $(if $(RUST_LYNXER_TARGET),--target $(RUST_LYNXER_TARGET),)
-RUST_LYNXER_BIN := $(RUST_LYNXER_DIR)/target/$(if $(RUST_LYNXER_TARGET),$(RUST_LYNXER_TARGET)/,)release/lynxer-rust$(if $(LYNXER_ON_WINDOWS),.exe,)
+RUST_LYNXER_BIN := $(RUST_LYNXER_DIR)/target/$(if $(RUST_LYNXER_TARGET),$(RUST_LYNXER_TARGET)/,)release/lynxer-rs$(if $(LYNXER_ON_WINDOWS),.exe,)
 RUST_LYNXER_CARGO ?= $(LYNXER_CARGO)
 WYNXER_TARGET_DIR := $(WYNXER_DIR)/target
 WYNXER_BIN := $(WYNXER_TARGET_DIR)/release/wynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
@@ -467,16 +467,16 @@ checkErrorCodes:
 	@bash scripts/check-error-codes.sh
 
 checkAur:
-	@for pkg in lynxer lynxer-bin lynxer-rust-bin wynxer bobcat; do \
+	@for pkg in lynxer lynxer-bin lynxer-rs-bin wynxer bobcat; do \
 		(cd packaging/aur/$$pkg && bash -n PKGBUILD) || exit 1; \
 	done
 	@echo "✓ AUR PKGBUILDs parsed."
 
 srcinfo:
-	@for pkg in lynxer-rust-bin wynxer bobcat; do \
+	@for pkg in lynxer-rs-bin wynxer bobcat; do \
 		(cd packaging/aur/$$pkg && makepkg --printsrcinfo > .SRCINFO) || exit 1; \
 	done
-	@echo "✓ .SRCINFO regenerated for lynxer-rust-bin, wynxer and bobcat."
+	@echo "✓ .SRCINFO regenerated for lynxer-rs-bin, wynxer and bobcat."
 
 # Conventional alias for a full build.
 all: build
@@ -521,7 +521,7 @@ LYNXER_DIST_NAME := lynxer-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXE
 
 RUST_LYNXER_RUNTIME_DIR := $(dir $(RUST_LYNXER_BIN))
 RUST_LYNXER_SHARED := $(RUST_LYNXER_RUNTIME_DIR)$(notdir $(LYNXER_SHARED))
-RUST_LYNXER_DIST_NAME := lynxer-rust-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+RUST_LYNXER_DIST_NAME := lynxer-rs-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
 
 dist: buildLynxer
 	@rm -rf $(DIST_DIR)/$(LYNXER_DIST_NAME)
@@ -628,7 +628,7 @@ diffRustLynxer: buildRustLynxer buildLynxer
 	@python3 $(RUST_LYNXER_DIR)/scripts/differential.py --count 100 --seed 1
 
 benchRustLynxer: buildRustLynxer buildLynxer
-	@python3 $(RUST_LYNXER_DIR)/bench.py --cpp "$(CLYX)" --rust "$(RUST_LYNXER_BIN)" 
+	@python3 $(RUST_LYNXER_DIR)/scripts/bench.py --cpp "$(CLYX)" --rust "$(RUST_LYNXER_BIN)" 
 
 lintRustLynxer: rustToolchain
 	$(RUST_LYNXER_CARGO) clippy --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG) --all-targets -- -D warnings
@@ -1707,8 +1707,8 @@ help:
 	@echo "  make sdk                               Stage the embedding SDK headers/libs"
 	@echo "  make buildWynxer                       Build the Wynxer web language (release)"
 	@echo "  make buildRustLynxer                   Build the Rust interpreter port"
-	@echo "  make stageRustLynxer                   Build the Rust port and stage liblynxer beside it"
-	@echo "  make distRustLynxer                    Bundle the Rust port with liblynxer + stdlib into dist/"
+	@echo "  make stageRustLynxer                   Build and stage the Rust port binary"
+	@echo "  make distRustLynxer                    Bundle the standalone Rust port into dist/"
 	@echo "  make testRustLynxer                    Run the Rust port's tests"
 	@echo "  make checkRustLynxer                   Build both interpreters and run the parity harness"
 	@echo "  make diffRustLynxer                    Differential-test generated programs against C++"

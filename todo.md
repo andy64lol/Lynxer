@@ -13,7 +13,7 @@ features are in [docs/removed-features.md](docs/removed-features.md).
   - [x] Plan and boundaries in `docs/rust-migration.md`.
   - [x] Slice 1: `lynxer/rust/optimizer` (5 unit tests, `make testRustMigration`).
   - [x] Rust slice linked via C ABI staticlib; `LYNXER_OPT_REPORT` prints `optimizer: rust slice v1`.
-  - [~] Standalone pure-Rust interpreter (`rust-lynxer/`) is now the active migration path: no C++ bridge/runtime dependency, Linux parity harness green (104/0/0) and gated in Linux CI, differential runs clean, stdlib bundles/packaging improved. Remaining: Windows parity gate, ARM64 real-host sign-off, full release/install parity.
+  - [~] Standalone pure-Rust interpreter (`lynxer-rs/`) is now the active migration path: no C++ bridge/runtime dependency, Linux parity harness green (104/0/0) and gated in Linux CI, differential runs clean, stdlib bundles/packaging improved. Remaining: Windows parity gate, ARM64 real-host sign-off, full release/install parity.
 
 ## Windows support
 

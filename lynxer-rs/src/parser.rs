@@ -1044,7 +1044,7 @@ impl Parser {
                     });
                 }
                 return Err(self.fail_at(
-                    format!("the Rust port does not implement '{text}' statements yet; see rust-lynxer/TODO.md"),
+                    format!("the Rust port does not implement '{text}' statements yet; see lynxer-rs/TODO.md"),
                     &start,
                 ));
             }
@@ -1681,7 +1681,7 @@ impl Parser {
         let name = self.expect_identifier("expected a declaration, assignment, or print call")?;
         if self.check_symbol(".") {
             return Err(self.fail(
-                "member assignment is not implemented in the Rust port yet; see rust-lynxer/TODO.md",
+                "member assignment is not implemented in the Rust port yet; see lynxer-rs/TODO.md",
             ));
         }
         let assignment_operators = ["=", "+=", "-=", "*=", "/=", "%=", "**=", "/%="];

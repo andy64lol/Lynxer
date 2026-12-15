@@ -17,16 +17,16 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CPP = ROOT / "lynxer" / ("lynxer.exe" if os.name == "nt" else "lynxer")
-RUST = ROOT / "rust-lynxer" / "target" / "release" / (
-    "lynxer-rust.exe" if os.name == "nt" else "lynxer-rust"
+RUST = ROOT / "lynxer-rs" / "target" / "release" / (
+    "lynxer-rs.exe" if os.name == "nt" else "lynxer-rs"
 )
-RUST_DEBUG = ROOT / "rust-lynxer" / "target" / "debug" / (
-    "lynxer-rust.exe" if os.name == "nt" else "lynxer-rust"
+RUST_DEBUG = ROOT / "lynxer-rs" / "target" / "debug" / (
+    "lynxer-rs.exe" if os.name == "nt" else "lynxer-rs"
 )
 if not RUST.exists() and RUST_DEBUG.exists():
     RUST = RUST_DEBUG
-ALLOWLIST = ROOT / "rust-lynxer" / "allowlist.json"
-ALLOWLIST_WINDOWS = ROOT / "rust-lynxer" / "allowlist-windows.json"
+ALLOWLIST = ROOT / "lynxer-rs" / "allowlist.json"
+ALLOWLIST_WINDOWS = ROOT / "lynxer-rs" / "allowlist-windows.json"
 
 ENV = dict(
     os.environ,

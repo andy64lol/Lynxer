@@ -90,9 +90,9 @@ def main() -> int:
             )
             rust_suffix = ".zip" if target.startswith("windows-") else ".tar.gz"
             copy_artifact_file(
-                f"lynxer-rust-{target}",
-                f"lynxer-rust-{target}{rust_suffix}",
-                f"lynxer-rust-{target}{rust_suffix}",
+                f"lynxer-rs-{target}",
+                f"lynxer-rs-{target}{rust_suffix}",
+                f"lynxer-rs-{target}{rust_suffix}",
             )
     except (FileNotFoundError, OSError) as exc:
         return fail(str(exc))

@@ -244,7 +244,7 @@ pub fn stdlib_directory() -> PathBuf {
             if primary.is_dir() {
                 return primary;
             }
-            for relative in ["lib/lynxer/stdlib", "lib/lynxer-rust/stdlib"] {
+            for relative in ["lib/lynxer/stdlib", "lib/lynxer-rs/stdlib"] {
                 let candidate = parent.join(relative);
                 if candidate.is_dir() {
                     return candidate;
@@ -253,7 +253,7 @@ pub fn stdlib_directory() -> PathBuf {
             let mut ancestor = Some(parent);
             for _ in 0..4 {
                 let Some(directory) = ancestor else { break };
-                for relative in ["lynxer/stdlib", "rust-lynxer/stdlib"] {
+                for relative in ["lynxer/stdlib", "lynxer-rs/stdlib"] {
                     let candidate = directory.join(relative);
                     if candidate.is_dir() {
                         return candidate;
@@ -281,20 +281,20 @@ fn stdlib_roots() -> Vec<PathBuf> {
     for prefix in ["", "../", "../../"] {
         add(PathBuf::from(format!("{prefix}stdlib")));
         add(PathBuf::from(format!("{prefix}lynxer/stdlib")));
-        add(PathBuf::from(format!("{prefix}rust-lynxer/stdlib")));
+        add(PathBuf::from(format!("{prefix}lynxer-rs/stdlib")));
     }
     if let Ok(executable) = std::env::current_exe() {
         if let Some(parent) = executable.parent() {
             add(parent.join("stdlib"));
             add(parent.join("lib/lynxer/stdlib"));
-            add(parent.join("lib/lynxer-rust/stdlib"));
-            // `rust-lynxer/target/<profile>/lynxer-rust` in the source tree.
+            add(parent.join("lib/lynxer-rs/stdlib"));
+            // `lynxer-rs/target/<profile>/lynxer-rs` in the source tree.
             let mut ancestor = Some(parent);
             for _ in 0..4 {
                 let Some(directory) = ancestor else { break };
                 add(directory.join("lynxer/stdlib"));
-                add(directory.join("rust-lynxer/stdlib"));
-                add(directory.join("lib/lynxer-rust/stdlib"));
+                add(directory.join("lynxer-rs/stdlib"));
+                add(directory.join("lib/lynxer-rs/stdlib"));
                 ancestor = directory.parent();
             }
         }

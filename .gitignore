@@ -16,7 +16,7 @@ lynxer/rust/*/target/
 wynxer/target/
 wynxer/examples/build/
 editors/zed/target/
-rust-lynxer/target/
+lynxer-rs/target/
 bobcat/target/
 lynxer/runtime/
 

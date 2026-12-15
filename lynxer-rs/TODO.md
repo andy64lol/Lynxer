@@ -1,13 +1,13 @@
 # Rust Lynxer port — TODO
 
-`rust-lynxer/` is a from-scratch Rust implementation of the Lynxer
+`lynxer-rs/` is a from-scratch Rust implementation of the Lynxer
 interpreter. It is a **strict** port: syntax it does not implement fails with
 an explicit `the Rust port does not implement ... yet` error instead of running
 with different semantics. Everything below is the remaining work.
 
 ```bash
-cd rust-lynxer
-cargo build --release          # target/release/lynxer-rust
+cd lynxer-rs
+cargo build --release          # target/release/lynxer-rs
 cargo test                     # unit tests + end-to-end tests
 cargo run -- ../lynxer/examples/hello.lynx
 cargo run -- --tokens <file>   # port tooling: token stream
@@ -39,9 +39,9 @@ interpreters and run it.
 
 ## Goals
 
-- [ ] Make `lynxer-rust` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
-- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and is green. Native-module suffix fallback preserves the original error message to avoid parity regressions. Windows Rust/C++ parity is a CI gate on amd64/arm64 (`parity-rust-lynxer-windows`) with `allowlist-windows.json` for justified platform-only/environmental/CI-observed fixtures; latest clean report: `82 identical, 22 known-different, 0 unexpected, 0 stale` (run 49604470943 / 49608901579 green after infra-flake rerun).
-- [x] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `rust-lynxer`).
+- [ ] Make `lynxer-rs` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
+- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and is green. Native-module suffix fallback preserves the original error message to avoid parity regressions. Windows Rust/C++ parity is a CI gate on amd64/arm64 (`parity-lynxer-rs-windows`) with `allowlist-windows.json` for justified platform-only/environmental/CI-observed fixtures; latest clean report: `82 identical, 22 known-different, 0 unexpected, 0 stale` (run 49604470943 / 49608901579 green after infra-flake rerun).
+- [x] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `lynxer-rs`).
 - [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
 - [~] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
       Linux amd64/arm64 CI parity is green. Windows parity is a CI gate (0 unexpected,
@@ -286,7 +286,7 @@ handles are also implemented. The managed `sound*` family bridges to
 - [x] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
       (Rust emits a C++ shim + `<library>.h` header matching the C++ shell's
       naming, include guard, export declaration order and status lines, bundles
-      the program archive, links against `liblynxer_rust`, and the embedding
+      the program archive, links against `liblynxer_rs`, and the embedding
       runtime calls exports. A CLI regression test checks header naming/order.
       The collector walks imports recursively like C++ `collectArchive`, and
       `lynxer_embed_init` registers archived source modules in memory and
@@ -314,8 +314,8 @@ handles are also implemented. The managed `sound*` family bridges to
       exit code. A CLI test covers scaffolding, no-overwrite, build and run.
       Rust `--install` mirrors the C++ self-contained layout under
       `LYNXER_PREFIX` (default `/usr`, per-user on Windows):
-      `lib/lynxer-rust/lynxer-rust` + `stdlib/` + `lynxer.config` + embedding
-      runtime/headers, and `bin/lynxer-rust` link; `--uninstall` removes both.
+      `lib/lynxer-rs/lynxer-rs` + `stdlib/` + `lynxer.config` + embedding
+      runtime/headers, and `bin/lynxer-rs` link; `--uninstall` removes both.
       A CLI test installs into a temp prefix and runs a stdlib import from a
       different working directory.
 - [x] Language server mode, debugger (`--debug`), REPL if present
@@ -391,26 +391,26 @@ handles are also implemented. The managed `sound*` family bridges to
       release cross-matrix still follows C++ pipeline)
 - [x] Package the binary with the C++ release pipeline (Arch, Inno Setup,
       Homebrew/Scoop manifests) or replace the C++ binary entirely
-      (Rust binary is built by Makefile/CI; packaging can ship `lynxer-rust`
+      (Rust binary is built by Makefile/CI; packaging can ship `lynxer-rs`
       alongside/through existing release artifacts)
 - [x] Root `Makefile` targets: `buildRustLynxer`, `testRustLynxer`,
       `checkRustLynxer`, `lintRustLynxer`, `cleanRustLynxer`
-- [x] CI steps building/testing `rust-lynxer` and running the parity harness on
+- [x] CI steps building/testing `lynxer-rs` and running the parity harness on
       Linux, and building/testing it on Windows
 
 ## 9. Parity harness
 
 - [x] Run every `lynxer/examples/*.lynx` through both interpreters and diff
-      stdout/stderr/exit status via `rust-lynxer/scripts/parity.py`, with a checked-in
+      stdout/stderr/exit status via `lynxer-rs/scripts/parity.py`, with a checked-in
       `allowlist.json` for known divergences
 - [x] Add the port to `make testLynxer` as an optional stage
       (`LYNXER_RUST=1`) so both implementations can be exercised together
 - [x] Fuzz the parser with truncated/garbage input; both must reject with
       a source-located error, never panic
-      (`rust-lynxer/scripts/fuzz_parser.py` covers `--lint` and `--format`,
+      (`lynxer-rs/scripts/fuzz_parser.py` covers `--lint` and `--format`,
       `make fuzzRustLynxer`)
 - [x] Differential-test generated valid programs against C++
-      (`rust-lynxer/scripts/differential.py` emits random programs covering
+      (`lynxer-rs/scripts/differential.py` emits random programs covering
       declarations, arithmetic/bitwise ops, floats (including signed zero),
       strings/interpolation, lists, tuples, `if`/`elif`/`else`, loops,
       `iterate`, `switch`, `try`/`catch`, and top-level/nested helper
@@ -421,12 +421,12 @@ handles are also implemented. The managed `sound*` family bridges to
       so they exercise the Rust parser.
       C++ `lynxer` binary is present for the real CLI.
 - [x] Benchmark interpreter startup and loops against the C++ build
-      (see `docs/benchmarks.md`; Rust-vs-C++ runner: `rust-lynxer/scripts/bench.py`,
+      (see `docs/benchmarks.md`; Rust-vs-C++ runner: `lynxer-rs/scripts/bench.py`,
       `make benchRustLynxer`)
 
 ## 10. Parity
 
-Goal: reduce `rust-lynxer/allowlist.json` to zero by making Rust match C++
+Goal: reduce `lynxer-rs/allowlist.json` to zero by making Rust match C++
 behavior (or by proving a divergence is intentional and documented).
 
 - [x] Triage each allowlisted fixture and classify root cause (parser, runtime,
@@ -472,7 +472,7 @@ are not currently captured by the fixture harness (or are by-design):
   non-Unix capture path or custom sink callback yet.
 - `--debug`, `--lint`, `--format` and `--validate-executeable` prefer the C++
   implementation through the in-process `liblynxer` tool ABI
-  (the old C++ ABI delegation was removed; `lynxer-rust` is pure Rust).
+  (the old C++ ABI delegation was removed; `lynxer-rs` is pure Rust).
   installed they fall back to spawning a C++ `lynxer` binary, then to the Rust
   implementations. `--lsp` is never delegated: the C++ shell has no `--lsp`
   mode (its server is `lynxer/lsp.py`), so the Rust port is authoritative.
@@ -539,24 +539,24 @@ are not currently captured by the fixture harness (or are by-design):
       suppression state machine prevents worker callbacks from stealing a
       pending exit from the main thread; unit tests cover unwind, clearing and
       suppression.
-- [~] Linux arm64 real-host verification/CI run for ARM64 fixtures. Linux arm64 CI runs build/test and Rust/C++ parity (`build-linux`/`build-rust-lynxer-linux` on `ubuntu-24.04-arm`); still needs explicit ARM64 fixture sign-off and any arm64-only fixture coverage gaps.
+- [~] Linux arm64 real-host verification/CI run for ARM64 fixtures. Linux arm64 CI runs build/test and Rust/C++ parity (`build-linux`/`build-lynxer-rs-linux` on `ubuntu-24.04-arm`); still needs explicit ARM64 fixture sign-off and any arm64-only fixture coverage gaps.
 - [~] Full release cross-matrix/package parity for the Rust binary (Arch, Inno
       Setup, Homebrew/Scoop manifests, artifact naming/install layout).
-      `make distRustLynxer` and CI now ship a pure-Rust `lynxer-rust` binary on
+      `make distRustLynxer` and CI now ship a pure-Rust `lynxer-rs` binary on
       Linux/Windows amd64/arm64 and include `stdlib/*.lynx`, native modules when
       present, and `lynxer.config`. Runtime stdlib search also checks
-      `lib/lynxer-rust/stdlib`. `--install` now writes the same self-contained
-      layout under a prefix, and `publish-aur.sh` stages `lynxer-rust-bin`.
+      `lib/lynxer-rs/stdlib`. `--install` now writes the same self-contained
+      layout under a prefix, and `publish-aur.sh` stages `lynxer-rs-bin`.
       Windows installer manifests and full cross-matrix artifact naming remain.
 - [~] Embedding API I/O sinks (custom stdin/stdout/stderr or capture hooks) for
-      tests/hosts embedding `lynxer-rust`. Added Unix fd-level capture API
+      tests/hosts embedding `lynxer-rs`. Added Unix fd-level capture API
       (`execute_source_captured`, `execute_source_captured_with_input`,
       `execute_source_captured_from`, `execute_source_captured_from_with_input`)
       with stdin/stdout/stderr redirection. Non-Unix builds now have API stubs that
       return a clear unsupported diagnostic; still needs a real Windows/portable capture path.
 - [~] Broader parity beyond checked-in fixtures (more fuzz seeds/corpora,
       differential runs on real programs, platform-specific fixture coverage).
-      Added `rust-lynxer/scripts/differential.py` (generated-program differential runs,
+      Added `lynxer-rs/scripts/differential.py` (generated-program differential runs,
       `make diffRustLynxer`) which already caught and fixed an optimizer bug
       where a literal-`true` `elif` discarded preceding branches. Native module
       loading now falls back across `.so`/`.dll`/`.dylib` suffixes for Windows

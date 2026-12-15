@@ -60,7 +60,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "lynxer-rust"
+name = "lynxer-rs"
 version = "0.1.9"
 dependencies = [
  "libc",

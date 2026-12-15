@@ -22,7 +22,7 @@ fn file_uri(path: &std::path::Path) -> String {
 
 fn run_source(source: &str, stdin: &str) -> Output {
     let path = std::env::temp_dir().join(format!(
-        "lynxer-rust-test-{}-{}.lynx",
+        "lynxer-rs-test-{}-{}.lynx",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -37,7 +37,7 @@ fn run_file(path: &PathBuf, stdin: &str) -> Output {
 }
 
 fn run_file_in(path: &PathBuf, stdin: &str, cwd: Option<&PathBuf>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"));
     command
         .arg(path)
         .stdin(Stdio::piped())
@@ -345,7 +345,7 @@ fn main(){
 #[test]
 fn bytecode_files_are_rejected_with_the_cpp_message() {
     let path = std::env::temp_dir().join(format!(
-        "lynxer-rust-bytecode-{}-{}.lynxc",
+        "lynxer-rs-bytecode-{}-{}.lynxc",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -388,7 +388,7 @@ fn dotted_call_errors_match_the_cpp_diagnostics() {
 
 #[test]
 fn list_stdlibs_lists_installed_modules() {
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--list-stdlibs")
         .current_dir(repo_root())
         .output()
@@ -402,12 +402,12 @@ fn list_stdlibs_lists_installed_modules() {
 #[test]
 fn list_stdlibs_finds_the_bundled_directory_from_any_cwd() {
     let directory = std::env::temp_dir().join(format!(
-        "lynxer-rust-stdlib-cwd-{}-{}",
+        "lynxer-rs-stdlib-cwd-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
     std::fs::create_dir_all(&directory).expect("create fixture directory");
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--list-stdlibs")
         .current_dir(&directory)
         .output()
@@ -427,7 +427,7 @@ fn list_stdlibs_finds_the_bundled_directory_from_any_cwd() {
 #[test]
 fn list_stdlibs_honours_the_lynxer_stdlib_override() {
     let directory = std::env::temp_dir().join(format!(
-        "lynxer-rust-stdlib-override-{}-{}",
+        "lynxer-rs-stdlib-override-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -437,7 +437,7 @@ fn list_stdlibs_honours_the_lynxer_stdlib_override() {
         "////\nA custom module.\n////\nfn setup(){}\n",
     )
     .expect("write fixture module");
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--list-stdlibs")
         .env("LYNXER_STDLIB", &directory)
         .output()
@@ -452,7 +452,7 @@ fn list_stdlibs_honours_the_lynxer_stdlib_override() {
 
 #[test]
 fn source_modules_report_import_cycles() {
-    let directory = std::env::temp_dir().join(format!("lynxer-rust-cycle-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("lynxer-rs-cycle-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create fixture directory");
     std::fs::write(
         directory.join("a.lynx"),
@@ -479,7 +479,7 @@ fn source_modules_report_import_cycles() {
 #[test]
 fn imports_source_modules_with_aliases_and_namespaces() {
     let directory =
-        std::env::temp_dir().join(format!("lynxer-rust-imports-{}", std::process::id()));
+        std::env::temp_dir().join(format!("lynxer-rs-imports-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create fixture directory");
     let module = directory.join("helper.lynx");
     std::fs::write(
@@ -508,7 +508,7 @@ fn main(){
 #[test]
 fn imports_public_macros_from_source_modules_only() {
     let directory =
-        std::env::temp_dir().join(format!("lynxer-rust-macro-imports-{}", std::process::id()));
+        std::env::temp_dir().join(format!("lynxer-rs-macro-imports-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create fixture directory");
     let module = directory.join("macros.lynx");
     std::fs::write(
@@ -727,7 +727,7 @@ fn main(){
 
 #[test]
 fn version_matches_the_cpp_config() {
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--version")
         .output()
         .expect("run --version");
@@ -742,7 +742,7 @@ fn version_matches_the_cpp_config() {
 #[test]
 fn windows_style_paths_run_and_resolve_imports() {
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-test-windows-paths-{}-{}",
+        "lynxer-rs-test-windows-paths-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -764,7 +764,7 @@ fn main(){
 "#,
     )
     .unwrap();
-    let binary = env!("CARGO_BIN_EXE_lynxer-rust");
+    let binary = env!("CARGO_BIN_EXE_lynxer-rs");
     let display = main.to_string_lossy().replace('/', "\\");
     let output = Command::new(binary)
         .arg(&display)
@@ -1415,7 +1415,7 @@ fn managed_sound_builtins_match_the_cpp_fixture() {
     }
     let fixture = root.join("lynxer/examples/builtin_sound.lynx");
     let expected = root.join("lynxer/examples/builtin_sound.expected");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"));
     command
         .arg(&fixture)
         .stdin(Stdio::piped())
@@ -1438,7 +1438,7 @@ fn managed_sound_builtins_match_the_cpp_fixture() {
 
 fn tool_path(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
-        "lynxer-rust-tool-{}-{}-{}.lynx",
+        "lynxer-rs-tool-{}-{}-{}.lynx",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst),
         name
@@ -1446,7 +1446,7 @@ fn tool_path(name: &str) -> PathBuf {
 }
 
 fn run_flag(flag: &str, path: &PathBuf) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg(flag)
         .arg(path)
         .stdin(Stdio::null())
@@ -1526,7 +1526,7 @@ fn lint_requires_an_entry_point_like_the_reference() {
 
 #[test]
 fn validate_executeable_runs_the_self_check() {
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--validate-executeable")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -1547,7 +1547,7 @@ fn no_opt_is_accepted_and_reports_when_enabled() {
     std::fs::write(&path, "fn setup(){}\nfn main(){ println(\"hello\"); }\n")
         .expect("write fixture");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--no-opt")
         .arg(&path)
         .stdin(Stdio::null())
@@ -1562,7 +1562,7 @@ fn no_opt_is_accepted_and_reports_when_enabled() {
         stdout(&output)
     );
 
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg(&path)
         .env("LYNXER_OPT_REPORT", "1")
         .stdin(Stdio::null())
@@ -1609,7 +1609,7 @@ fn lsp_supports_rename_and_workspace_symbols() {
     ]
     .concat();
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--lsp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1670,7 +1670,7 @@ fn lsp_applies_incremental_document_changes() {
     ]
     .concat();
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--lsp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1699,7 +1699,7 @@ fn lsp_indexes_workspace_files_for_references_and_rename() {
     }
 
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-lsp-ws-{}-{}",
+        "lynxer-rs-lsp-ws-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -1738,7 +1738,7 @@ fn lsp_indexes_workspace_files_for_references_and_rename() {
     ]
     .concat();
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--lsp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1772,7 +1772,7 @@ fn lsp_refreshes_workspace_index_on_watched_file_changes() {
     }
 
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-lsp-watch-{}-{}",
+        "lynxer-rs-lsp-watch-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -1811,7 +1811,7 @@ fn lsp_refreshes_workspace_index_on_watched_file_changes() {
     ]
     .concat();
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--lsp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1834,7 +1834,7 @@ fn lsp_refreshes_workspace_index_on_watched_file_changes() {
 #[test]
 fn debugger_supports_frame_selection_and_detach() {
     let path = std::env::temp_dir().join(format!(
-        "lynxer-rust-debug-{}-{}.lynx",
+        "lynxer-rs-debug-{}-{}.lynx",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -1844,7 +1844,7 @@ fn debugger_supports_frame_selection_and_detach() {
     )
     .expect("write debug fixture");
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--debug")
         .arg(&path)
         .stdin(Stdio::piped())
@@ -1875,7 +1875,7 @@ fn debugger_supports_frame_selection_and_detach() {
 #[test]
 fn debugger_evaluates_expressions_and_watches() {
     let path = std::env::temp_dir().join(format!(
-        "lynxer-rust-debug-eval-{}-{}.lynx",
+        "lynxer-rs-debug-eval-{}-{}.lynx",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -1885,7 +1885,7 @@ fn debugger_evaluates_expressions_and_watches() {
     )
     .expect("write debug fixture");
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--debug")
         .arg(&path)
         .stdin(Stdio::piped())
@@ -1915,13 +1915,13 @@ fn debugger_evaluates_expressions_and_watches() {
 fn emit_library_writes_cpp_compatible_header() {
     let root = repo_root();
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-emit-{}-{}",
+        "lynxer-rs-emit-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
     std::fs::create_dir_all(&dir).expect("create output dir");
     let library = dir.join("libexport_basic.so");
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--emit-library")
         .arg(root.join("lynxer/examples/export_basic.lynx"))
         .arg("-o")
@@ -1979,7 +1979,7 @@ fn emit_library_writes_cpp_compatible_header() {
 #[test]
 fn compile_bundles_included_assets() {
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-compile-{}-{}",
+        "lynxer-rs-compile-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -1993,7 +1993,7 @@ fn compile_bundles_included_assets() {
     )
     .expect("write source");
     std::fs::write(&asset, "hello-asset").expect("write asset");
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--compile")
         .arg(&source)
         .args(["--include"])
@@ -2024,12 +2024,12 @@ fn compile_bundles_included_assets() {
 #[test]
 fn install_and_uninstall_use_a_self_contained_prefix() {
     let prefix = std::env::temp_dir().join(format!(
-        "lynxer-rust-prefix-{}-{}",
+        "lynxer-rs-prefix-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
     let _ = std::fs::remove_dir_all(&prefix);
-    let install = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let install = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--install")
         .env("LYNXER_PREFIX", &prefix)
         .stdin(Stdio::null())
@@ -2039,17 +2039,17 @@ fn install_and_uninstall_use_a_self_contained_prefix() {
     let text = stdout(&install);
     let binary = prefix
         .join("lib")
-        .join("lynxer-rust")
+        .join("lynxer-rs")
         .join(if cfg!(windows) {
-            "lynxer-rust.exe"
+            "lynxer-rs.exe"
         } else {
-            "lynxer-rust"
+            "lynxer-rs"
         });
     assert!(binary.is_file(), "stdout: {text}");
     assert!(
         prefix
             .join("lib")
-            .join("lynxer-rust")
+            .join("lynxer-rs")
             .join("stdlib")
             .is_dir(),
         "stdout: {text}"
@@ -2057,15 +2057,15 @@ fn install_and_uninstall_use_a_self_contained_prefix() {
     assert!(
         prefix
             .join("lib")
-            .join("lynxer-rust")
+            .join("lynxer-rs")
             .join("lynxer.config")
             .is_file(),
         "stdout: {text}"
     );
     let link = prefix.join("bin").join(if cfg!(windows) {
-        "lynxer-rust.exe"
+        "lynxer-rs.exe"
     } else {
-        "lynxer-rust"
+        "lynxer-rs"
     });
     assert!(link.exists(), "stdout: {text}");
 
@@ -2090,7 +2090,7 @@ fn install_and_uninstall_use_a_self_contained_prefix() {
     assert!(run.status.success(), "stderr: {}", stderr(&run));
     assert!(stdout(&run).contains("ok"), "stdout: {}", stdout(&run));
 
-    let uninstall = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let uninstall = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--uninstall")
         .env("LYNXER_PREFIX", &prefix)
         .stdin(Stdio::null())
@@ -2099,7 +2099,7 @@ fn install_and_uninstall_use_a_self_contained_prefix() {
     assert!(uninstall.status.success(), "stderr: {}", stderr(&uninstall));
     assert!(!binary.exists(), "binary still present");
     assert!(!link.exists(), "link still present");
-    let second = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let second = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--uninstall")
         .env("LYNXER_PREFIX", &prefix)
         .stdin(Stdio::null())
@@ -2117,14 +2117,14 @@ fn install_and_uninstall_use_a_self_contained_prefix() {
 #[test]
 fn init_build_and_run_scaffold_a_cpp_compatible_project() {
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-project-{}-{}",
+        "lynxer-rs-project-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create project dir");
 
-    let init = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let init = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--init")
         .arg("demo")
         .current_dir(&dir)
@@ -2153,7 +2153,7 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
     assert!(dir.join("build").is_dir());
 
     // A second init refuses to overwrite.
-    let again = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let again = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--init")
         .arg("demo")
         .current_dir(&dir)
@@ -2167,7 +2167,7 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
         stderr(&again)
     );
 
-    let build = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let build = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--build")
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -2177,7 +2177,7 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
         let err = stderr(&build);
         // `cargo test` alone does not build the cdylib runtime; CI runs
         // `cargo build --release` first. Skip cleanly in that environment.
-        if err.contains("cannot find liblynxer_rust") {
+        if err.contains("cannot find liblynxer_rs") {
             let _ = std::fs::remove_dir_all(&dir);
             return;
         }
@@ -2188,7 +2188,7 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
         .join(if cfg!(windows) { "demo.exe" } else { "demo" });
     assert!(executable.is_file(), "stdout: {}", stdout(&build));
 
-    let run = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let run = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--run")
         .current_dir(&dir)
         .stdin(Stdio::null())
@@ -2207,7 +2207,7 @@ fn init_build_and_run_scaffold_a_cpp_compatible_project() {
 #[test]
 fn compiled_payloads_are_self_contained() {
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-compiled-{}-{}",
+        "lynxer-rs-compiled-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
@@ -2219,7 +2219,7 @@ fn compiled_payloads_are_self_contained() {
         "fn setup(){}\nfn main(){ println(\"compiled-payload-ok\"); }\n",
     )
     .expect("write source");
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--compile")
         .arg(&source)
         .arg("-o")
@@ -2245,13 +2245,13 @@ fn compiled_payloads_are_self_contained() {
 fn compile_accepts_a_positional_output_name_like_cpp() {
     let root = repo_root();
     let dir = std::env::temp_dir().join(format!(
-        "lynxer-rust-positional-{}-{}",
+        "lynxer-rs-positional-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::SeqCst)
     ));
     std::fs::create_dir_all(&dir).expect("create output dir");
     let output_path = dir.join("positional-out");
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--compile")
         .arg(root.join("lynxer/examples/hello.lynx"))
         .arg(&output_path)
@@ -2271,7 +2271,7 @@ fn compile_accepts_a_positional_output_name_like_cpp() {
 #[test]
 fn emit_library_reports_missing_exports_like_cpp() {
     let root = repo_root();
-    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rust"))
+    let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
         .arg("--emit-library")
         .arg(root.join("lynxer/examples/hello.lynx"))
         .stdin(Stdio::null())

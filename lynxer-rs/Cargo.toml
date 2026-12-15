@@ -1,8 +1,9 @@
 [package]
-name = "lynxer-rust"
+name = "lynxer-rs"
 version = "0.1.9"
 edition = "2021"
-description = "Rust port of the Lynxer interpreter (work in progress)"
+description = "Standalone pure-Rust Lynxer interpreter (lynxer-rs)"
+readme = "README.md"
 publish = false
 
 # The port reuses the Rust pieces that already exist under lynxer/rust: the
@@ -18,10 +19,10 @@ libc = "0.2"
 
 
 [[bin]]
-name = "lynxer-rust"
+name = "lynxer-rs"
 path = "src/main.rs"
 
 [lib]
-name = "lynxer_rust"
+name = "lynxer_rs"
 path = "src/lib.rs"
 crate-type = ["rlib", "cdylib", "staticlib"]

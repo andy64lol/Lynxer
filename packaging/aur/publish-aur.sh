@@ -9,7 +9,7 @@ SOURCE="$ROOT/packaging/aur"
 DEST="${AUR_CHECKOUTS:-$HOME/aur}"
 PUSH="${AUR_PUSH:-0}"
 
-for package in lynxer lynxer-bin lynxer-rust-bin wynxer bobcat; do
+for package in lynxer lynxer-bin lynxer-rs-bin wynxer bobcat; do
     checkout="$DEST/$package"
     if [[ ! -d "$checkout/.git" ]]; then
         echo "publish-aur: $checkout is not an AUR checkout; skipping"

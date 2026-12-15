@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "lynxer" / "examples"
-RUST_BIN = ROOT / "rust-lynxer" / "target" / "release" / ("lynxer-rust.exe" if os.name == "nt" else "lynxer-rust")
+RUST_BIN = ROOT / "lynxer-rs" / "target" / "release" / ("lynxer-rs.exe" if os.name == "nt" else "lynxer-rs")
 CPP_BIN = ROOT / "lynxer" / ("lynxer.exe" if os.name == "nt" else "lynxer")
 
 GARBAGE = [
