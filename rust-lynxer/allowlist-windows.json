@@ -11,7 +11,6 @@
   "memory_atomics.lynx",
   "native_sync.lynx",
   "native_sync_threads.lynx",
-  "stdlib_cli.lynx",
   "foo_example.lynx",
   "functions_fn.lynx",
   "importAll.lynx",

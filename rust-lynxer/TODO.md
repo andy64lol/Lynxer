@@ -49,14 +49,14 @@ interpreters and run it.
       tracked below. Latest triage (run 49349091334): fixed Windows verbatim
       `\\?\` path prefixes in diagnostics/module loading and surfaced OS
       `LoadLibraryExW` error detail (stripped Rust os-error suffix) to match C++.
-      Windows allowlist covers C++-on-Windows unsupported feature fixtures,
-      stdlib_cli mixed stdio ordering, and remaining CI-observed Windows-only
-      differences (Rust passes/C++ exits 1 on CI for foo_example/functions_fn/
-      importAll*/testPathImport; gui_graphics_window macroquad panic; native_module_api
-      C++ Windows lacks nativeModuleLoad builtin; sys.so missing from runtime artifact
-      for program_args/stdlib_sys). `winapi_pipe.lynx` fixed by marshalling
-      `value`-typed FFI params as typed values (CI 49579717737 green). Windows parity
-      report promoted to CI gate (report artifact uploaded always).
+      Windows allowlist covers C++-on-Windows unsupported feature fixtures and
+      remaining CI-observed Windows-only differences (Rust passes/C++ exits 1 on CI
+      for foo_example/functions_fn/importAll*/testPathImport; gui_graphics_window
+      macroquad panic; native_module_api C++ Windows lacks nativeModuleLoad builtin;
+      sys.so missing from runtime artifact for program_args/stdlib_sys). Fixed:
+      `winapi_pipe.lynx` (typed FFI value marshalling) and `stdlib_cli.lynx` on
+      Windows (C stdio flush + binary stdout/stderr mode). Windows parity report is
+      a CI gate (report artifact uploaded always).
 - [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
 
 ## What runs today
