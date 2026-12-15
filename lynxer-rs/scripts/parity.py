@@ -91,19 +91,26 @@ def main() -> int:
                 stale.append(fixture.name)
             continue
         differing += 1
+        reasons = []
+        if left[0] != right[0]:
+            reasons.append("stdout")
+        if left[1] != right[1]:
+            reasons.append("stderr")
+        if left[2] != right[2]:
+            reasons.append(f"exit {left[2]}!={right[2]}")
+        detail = ",".join(reasons) if reasons else "diff"
+        message = right[1].decode("utf-8", "replace").strip().splitlines()
+        hint = message[0] if message else (right[0].decode("utf-8", "replace").strip().splitlines()[:1] or ["output differs"])[0]
         if fixture.name not in effective_allow:
             unexpected.append(fixture.name)
-            reasons = []
-            if left[0] != right[0]:
-                reasons.append("stdout")
-            if left[1] != right[1]:
-                reasons.append("stderr")
-            if left[2] != right[2]:
-                reasons.append(f"exit {left[2]}!={right[2]}")
-            detail = ",".join(reasons) if reasons else "diff"
-            message = right[1].decode("utf-8", "replace").strip().splitlines()
-            hint = message[0] if message else (right[0].decode("utf-8", "replace").strip().splitlines()[:1] or ["output differs"])[0]
             print(f"UNEXPECTED {fixture.name} [{detail}]: {hint}")
+        if os.environ.get("PARITY_VERBOSE"):
+            label = "KNOWN-DIFFERENT" if fixture.name in effective_allow else "UNEXPECTED"
+            print(f"  {label} {fixture.name} [{detail}] cpp_exit={left[2]} rust_exit={right[2]}")
+            for side, result in (("cpp", left), ("rust", right)):
+                for stream, data in (("stdout", result[0]), ("stderr", result[1])):
+                    text = data.decode("utf-8", "replace")
+                    print(f"    {side} {stream}: {text[:4000]!r}")
 
     print(f"parity: {passed} identical, {differing} known-different, "
           f"{len(unexpected)} unexpected, {len(stale)} stale allowlist entries")

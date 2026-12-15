@@ -1117,6 +1117,14 @@ fn memory_protect(args: &[Value], line: i32, column: i32) -> Result<Value, Diagn
             column,
         ));
     }
+    #[cfg(windows)]
+    {
+        return Err(fail(
+            "memoryProtect() is only supported on POSIX hosts",
+            line,
+            column,
+        ));
+    }
     let protection = match mode.as_str() {
         "read" => MemoryProtection::Read,
         "readwrite" => MemoryProtection::ReadWrite,

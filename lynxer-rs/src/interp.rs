@@ -2873,6 +2873,17 @@ impl<'a> Interpreter<'a> {
         line: i32,
         column: i32,
     ) -> Result<Value, Diagnostic> {
+        #[cfg(windows)]
+        if let Some(kind) = crate::builtins::windows_call_gate(name) {
+            return Err(match kind {
+                "unsupported" => Diagnostic::new(
+                    format!("{name}() is not supported in Lynxer yet"),
+                    line,
+                    column,
+                ),
+                _ => Diagnostic::new(format!("unknown function '{name}'"), line, column),
+            });
+        }
         match name {
             "print" | "printf" => {
                 let mut output = String::new();

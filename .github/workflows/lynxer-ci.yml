@@ -633,7 +633,7 @@ jobs:
         run: |
           mkdir -p dist
           set -o pipefail
-          python lynxer-rs/scripts/parity.py | tee "dist/parity-rust-${{ matrix.target }}.txt"
+          PARITY_VERBOSE=1 python lynxer-rs/scripts/parity.py | tee "dist/parity-rust-${{ matrix.target }}.txt"
       - name: Upload Rust/C++ parity report
         if: always()
         uses: actions/upload-artifact@v7

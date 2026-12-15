@@ -2063,3 +2063,57 @@ pub fn is_builtin_name(name: &str) -> bool {
     let bare = name.strip_prefix("global.").unwrap_or(name);
     BUILTIN_NAMES.binary_search(&bare).is_ok()
 }
+
+/// Windows parity gate. The Windows C++ build compiles without
+/// `LYNXER_POSIX_BUILTINS`: the names in `unsupportedTable()` produce
+/// "<name>() is not supported in Lynxer yet", while the whole POSIX-only
+/// handler block (native module handles, native sync primitives, ...) is
+/// absent and therefore reports "unknown function '<name>'". Mirror that
+/// exactly on Windows so the Rust port is byte-identical to the C++ binary.
+#[cfg(windows)]
+pub fn windows_call_gate(name: &str) -> Option<&'static str> {
+    const UNSUPPORTED: &[&str] = &[
+        "rawPy", "rawPyx", "cleanRawPyxCache",
+        "asyncRun", "asyncGather", "asyncPollCreate", "asyncPollRegister",
+        "asyncPollModify", "asyncPollRemove", "asyncPollWait",
+        "asyncPollDispatch", "asyncPollClose", "asyncTimerCreate",
+        "asyncTimerCancel", "asyncWakeupCreate", "asyncWakeupSignal",
+        "asyncWakeupClose", "asyncSleep",
+        "ffiLoadLibrary", "ffiLookup", "ffiCloseLibrary", "ffiCall",
+        "ffiCallback", "ffiFreeCallback",
+        "soundLoad", "soundPlay", "soundLoop", "soundStop", "soundPause",
+        "soundResume", "soundSetVolume", "soundIsPlaying", "soundRelease",
+        "nativeThreadStart", "nativeThreadJoin", "nativeThreadJoinAll",
+        "nativeThreadIsAlive", "nativeThreadStatus", "nativeThreadDetach",
+        "nativeThreadYield",
+        "processSpawn", "processWrite", "processCloseInput", "processRead",
+        "processPoll", "processWait", "processSendSignal", "processClose",
+        "filesystemOpen", "filesystemRead", "filesystemWrite", "filesystemClose",
+        "filesystemStat", "filesystemList", "filesystemMkdir", "filesystemRemove",
+        "filesystemRename", "filesystemLink", "filesystemReadLink",
+        "filesystemChmod",
+        "networkingOpen", "networkingBind", "networkingListen",
+        "networkingAccept", "networkingConnect", "networkingSend",
+        "networkingReceive", "networkingClose", "networkingShutdown",
+        "networkingBlocking", "networkingOption", "networkingResolve",
+        "networkingAddress",
+    ];
+    const POSIX_ONLY: &[&str] = &[
+        "nativeMutexCreate", "nativeMutexLock", "nativeMutexTryLock",
+        "nativeMutexUnlock", "nativeMutexClose",
+        "nativeConditionCreate", "nativeConditionWait", "nativeConditionNotify",
+        "nativeConditionNotifyAll", "nativeConditionClose",
+        "nativeSemaphoreCreate", "nativeSemaphoreWait", "nativeSemaphoreTryWait",
+        "nativeSemaphorePost", "nativeSemaphoreClose",
+        "nativeModuleLoad", "nativeModuleName", "nativeModuleFunction",
+        "nativeModuleConstant", "nativeModuleType", "nativeModuleError",
+        "nativeModuleDependencies", "nativeModuleClose",
+    ];
+    if UNSUPPORTED.contains(&name) {
+        return Some("unsupported");
+    }
+    if POSIX_ONLY.contains(&name) {
+        return Some("unknown");
+    }
+    None
+}
