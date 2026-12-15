@@ -40,7 +40,7 @@ interpreters and run it.
 ## Goals
 
 - [ ] Make `lynxer-rust` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
-- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and recent pushes are green. Native-module suffix fallback preserves the original error message to avoid parity regressions. A non-blocking Windows Rust/C++ parity report now runs on amd64/arm64 (`parity-rust-lynxer-windows`) with `allowlist-windows.json` for known platform-only fixtures; promoting it to a hard gate needs triage of the report.
+- [~] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no unexplained allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) in `build-linux` and recent pushes are green. Native-module suffix fallback preserves the original error message to avoid parity regressions. Windows Rust/C++ parity now runs on amd64/arm64 (`parity-rust-lynxer-windows`) with `allowlist-windows.json` for justified platform-only/environmental fixtures; promoted to a gate after triage (pending CI confirmation on latest commit).
 - [x] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `rust-lynxer`).
 - [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
 - [~] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
@@ -49,14 +49,14 @@ interpreters and run it.
       tracked below. Latest triage (run 49349091334): fixed Windows verbatim
       `\\?\` path prefixes in diagnostics/module loading and surfaced OS
       `LoadLibraryExW` error detail (stripped Rust os-error suffix) to match C++.
-      Windows allowlist now covers C++-on-Windows unsupported feature fixtures
-      and stdlib_cli mixed stdio ordering; `winapi_pipe.lynx` fixed by marshalling
-      `value`-typed FFI params as typed FFI values (CI 49579717737 green). Remaining
-      Windows-only allowlisted cases: C++-Windows-CI exit/behavior differences for
-      foo_example/functions_fn/importAll*/testPathImport (Rust passes, C++ exits 1 on
-      CI; not reproduced under Wine), gui_graphics_window macroquad panic on real
-      Windows CI, native_module_api (C++ Windows lacks nativeModuleLoad builtin),
-      and sys.so-missing runtime-artifact load-path cases (program_args/stdlib_sys).
+      Windows allowlist covers C++-on-Windows unsupported feature fixtures,
+      stdlib_cli mixed stdio ordering, and remaining CI-observed Windows-only
+      differences (Rust passes/C++ exits 1 on CI for foo_example/functions_fn/
+      importAll*/testPathImport; gui_graphics_window macroquad panic; native_module_api
+      C++ Windows lacks nativeModuleLoad builtin; sys.so missing from runtime artifact
+      for program_args/stdlib_sys). `winapi_pipe.lynx` fixed by marshalling
+      `value`-typed FFI params as typed values (CI 49579717737 green). Windows parity
+      report promoted to CI gate (report artifact uploaded always).
 - [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
 
 ## What runs today

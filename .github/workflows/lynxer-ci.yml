@@ -628,14 +628,14 @@ jobs:
           Expand-Archive -Path "dist/rust-bundle/lynxer-rust-${{ matrix.target }}.zip" -DestinationPath dist/rust-bundle/extracted -Force
           New-Item -ItemType Directory -Force rust-lynxer/target/release | Out-Null
           Copy-Item dist/rust-bundle/extracted/lynxer-rust.exe rust-lynxer/target/release/lynxer-rust.exe -Force
-      - name: Run Rust/C++ parity report (non-blocking)
+      - name: Run Rust/C++ parity report
         shell: bash
-        continue-on-error: true
         run: |
           mkdir -p dist
           set -o pipefail
           python rust-lynxer/scripts/parity.py | tee "dist/parity-rust-${{ matrix.target }}.txt"
       - name: Upload Rust/C++ parity report
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: lynxer-rust-parity-${{ matrix.target }}
@@ -684,7 +684,7 @@ jobs:
   publish-release:
     name: Publish Lynxer, Bobcat and Wynxer
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ build-linux, build-windows, build-bobcat, build-wynxer, build-rust-lynxer-linux, build-rust-lynxer-windows, native-module-msvc ]
+    needs: [ build-linux, build-windows, build-bobcat, build-wynxer, build-rust-lynxer-linux, build-rust-lynxer-windows, parity-rust-lynxer-windows, native-module-msvc ]
     runs-on: ubuntu-latest
     permissions:
       actions: read
