@@ -2879,8 +2879,10 @@ impl<'a> Interpreter<'a> {
                 for argument in &arguments {
                     output.push_str(&value_to_string(argument));
                 }
+                flush_c_stdio();
                 print!("{output}");
                 let _ = std::io::stdout().flush();
+                flush_c_stdio();
                 Ok(Value::None)
             }
             "println" | "printlnf" => {
@@ -2888,8 +2890,10 @@ impl<'a> Interpreter<'a> {
                 for argument in &arguments {
                     output.push_str(&value_to_string(argument));
                 }
+                flush_c_stdio();
                 println!("{output}");
                 let _ = std::io::stdout().flush();
+                flush_c_stdio();
                 Ok(Value::None)
             }
             "input" => {
@@ -3964,6 +3968,16 @@ impl<'a> Interpreter<'a> {
                 column,
             )),
         }
+    }
+}
+
+fn flush_c_stdio() {
+    unsafe extern "C" {
+        fn fflush(stream: *mut std::ffi::c_void) -> i32;
+    }
+    unsafe {
+        // Flush all C stdio streams so mixed Rust/C output stays ordered.
+        fflush(std::ptr::null_mut());
     }
 }
 

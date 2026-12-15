@@ -3299,6 +3299,21 @@ fn init_windows_console() {
         }
         let _ = SetConsoleOutputCP(CP_UTF8);
         let _ = SetConsoleCP(CP_UTF8);
+        // Match C++: binary stdout/stderr to avoid CRLF translation mismatches.
+        unsafe extern "C" {
+            fn _setmode(fd: i32, mode: i32) -> i32;
+            fn _fileno(stream: *mut std::ffi::c_void) -> i32;
+            fn __acrt_iob_func(index: u32) -> *mut std::ffi::c_void;
+        }
+        const O_BINARY: i32 = 0x8000;
+        let stdout = __acrt_iob_func(1);
+        let stderr = __acrt_iob_func(2);
+        if !stdout.is_null() {
+            _setmode(_fileno(stdout), O_BINARY);
+        }
+        if !stderr.is_null() {
+            _setmode(_fileno(stderr), O_BINARY);
+        }
     }
 }
 
