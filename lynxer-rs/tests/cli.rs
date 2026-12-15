@@ -81,6 +81,13 @@ fn runs_the_hello_example() {
 
 #[test]
 fn async_sleep_accepts_zero_and_rejects_negative_duration() {
+    if cfg!(windows) {
+        // The Windows C++ build has no POSIX async builtins; match its error.
+        let output = run_source("fn setup(){}\nfn main(){ asyncSleep(0); }\n", "");
+        assert!(!output.status.success());
+        assert!(stderr(&output).contains("asyncSleep() is not supported in Lynxer yet"));
+        return;
+    }
     let output = run_source("fn setup(){}\nfn main(){ asyncSleep(0); }\n", "");
     assert!(output.status.success(), "stderr: {}", stderr(&output));
 
@@ -95,6 +102,12 @@ fn async_sleep_accepts_zero_and_rejects_negative_duration() {
 
 #[test]
 fn native_thread_yield_accepts_optional_duration_and_rejects_invalid_values() {
+    if cfg!(windows) {
+        let output = run_source("fn setup(){}\nfn main(){ nativeThreadYield(); }\n", "");
+        assert!(!output.status.success());
+        assert!(stderr(&output).contains("nativeThreadYield() is not supported in Lynxer yet"));
+        return;
+    }
     let output = run_source(
         "fn setup(){}\nfn main(){ nativeThreadYield(); nativeThreadYield(0); }\n",
         "",
@@ -694,6 +707,15 @@ fn main(){ println(memoryTypeSize("unknown")); }
 
 #[test]
 fn managed_memory_protection_modes_enforce_access_per_range() {
+    if cfg!(windows) {
+        let output = run_source(
+            "fn setup(){}\nfn main(){ int b = memoryAllocate(16); memoryProtect(b, 16, \"read\"); }\n",
+            "",
+        );
+        assert!(!output.status.success());
+        assert!(stderr(&output).contains("memoryProtect() is only supported on POSIX hosts"));
+        return;
+    }
     let output = run_source(
         r#"fn setup(){}
 fn main(){

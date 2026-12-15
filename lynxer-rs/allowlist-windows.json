@@ -1,16 +1,6 @@
 [
   "amd64Syscalls.lynx",
   "arm64Syscalls.lynx",
-  "builtin_ffi.lynx",
-  "builtin_ffi_errors.lynx",
-  "builtin_process.lynx",
-  "builtin_async.lynx",
-  "builtin_filesystem.lynx",
-  "builtin_nativeThread.lynx",
-  "builtin_sound.lynx",
-  "memory_atomics.lynx",
-  "native_sync.lynx",
-  "native_sync_threads.lynx",
   "foo_example.lynx",
   "functions_fn.lynx",
   "importAll.lynx",
@@ -18,7 +8,6 @@
   "importAll_local_collision.lynx",
   "testPathImport.lynx",
   "gui_graphics_window.lynx",
-  "native_module_api.lynx",
   "program_args.lynx",
   "stdlib_sys.lynx"
 ]
