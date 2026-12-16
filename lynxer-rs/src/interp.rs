@@ -3702,7 +3702,14 @@ impl<'a> Interpreter<'a> {
                     column,
                 )
             })?;
-            let report = crate::parse_library_from(&source, &resolved).map_err(|error| {
+            // C++ resolves modules to generic (forward-slash) paths and uses
+            // that string as the diagnostic source name. Windows path display
+            // uses backslashes, so normalise the parse path on Windows.
+            #[cfg(windows)]
+            let parse_path = std::path::PathBuf::from(crate::module::display_path(&resolved));
+            #[cfg(not(windows))]
+            let parse_path = resolved.clone();
+            let report = crate::parse_library_from(&source, &parse_path).map_err(|error| {
                 self.module_loading.remove(&resolved);
                 self.source_directory = saved_source_directory.clone();
                 let mut diagnostic = Diagnostic::new(
