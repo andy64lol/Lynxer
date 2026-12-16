@@ -1,0 +1,18 @@
+////
+WinAPI handle lifecycle test for {arch}. Run by lynxer/scripts/test_winapi.py.
+////
+fn setup() {
+    importAs("winAPI-{arch}", "windowsApi");
+}
+
+fn main() {
+    println(windowsApi.getCurrentProcess() > 0);
+    println(windowsApi.getModuleHandle("kernel32.dll") > 0);
+    any self = windowsApi.openProcessHandle(windowsApi.getProcessId());
+    println(returnType(self) is "HANDLE_" + windowsApi.architecture());
+    println(windowsApi.handleValue(self) > 0);
+    println(windowsApi.getExitCodeProcess(self) >= 0);
+    println(windowsApi.closeHandle(self));
+    println(windowsApi.getCurrentThreadId() > 0);
+    println(windowsApi.getActiveProcessorCount(0) > 0);
+}

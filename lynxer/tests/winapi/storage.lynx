@@ -1,0 +1,29 @@
+////
+WinAPI storage and filesystem test for {arch}. Run by lynxer/scripts/test_winapi.py.
+////
+fn setup() {
+    importAs("winAPI-{arch}", "windowsApi");
+}
+
+fn main() {
+    str root = windowsApi.getTempPath();
+    str path = root + "lynxer-winapi-storage.txt";
+    println(returnLength(root) > 0);
+    println(returnLength(windowsApi.getFullPathName(root)) > 0);
+    println(windowsApi.getFileAttributes(root) >= 0);
+    println(windowsApi.getDriveType("C:\\") >= 0);
+    println(returnLength(windowsApi.getKnownFolderPath("localAppData")) > 0);
+    println(returnLength(windowsApi.getVolumeInfo(root)) > 0);
+    println(returnLength(windowsApi.getDiskSpace(root)) > 0);
+
+    any writer = windowsApi.createFileHandle(path, "write");
+    println(returnType(writer) is "HANDLE_" + windowsApi.architecture());
+    println(windowsApi.writeFile(writer, "winapi") is 6);
+    println(windowsApi.fileSize(writer) is 6);
+    println(windowsApi.closeHandle(writer));
+
+    any reader = windowsApi.createFileHandle(path, "read");
+    println(windowsApi.readFile(reader, 6) is "winapi");
+    println(windowsApi.closeHandle(reader));
+    println(windowsApi.deleteFile(path));
+}

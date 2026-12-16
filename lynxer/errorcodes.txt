@@ -67,5 +67,8 @@ valueTypeMismatch
 variableUnknown
 winApiCallFailed
 winApiFunctionUnknown
+winApiHandleInvalid
 winApiHostOnly
+winApiTestFailed
+winApiTimeout
 winApiUnavailable

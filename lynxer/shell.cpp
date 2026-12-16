@@ -384,9 +384,12 @@ int lintFile(const std::string& display, const std::string& source) {
     if (errors != 0) {
         return 1;
     }
-    std::cout << Config::instance().format("status.lint_ok", "Lint OK: {0}",
-                                           "{0}", display)
-              << " (" << warnings << " warning(s))\n";
+    std::cout << platform::paintText(
+                     Config::instance().format("status.lint_ok", "Lint OK: {0}",
+                                               "{0}", display) +
+                         " (" + std::to_string(warnings) + " warning(s))",
+                     "1;32", platform::colorEnabled(stdout))
+              << '\n';
     return 0;
 }
 
@@ -433,8 +436,10 @@ int formatFile(const std::string& display, const std::string& source,
         std::cerr << formatSourceError(display, source, error) << '\n';
         return 1;
     }
-    std::cout << Config::instance().format("status.format_ok", "Formatted {0}",
-                                           "{0}", display)
+    std::cout << platform::paintText(
+                     Config::instance().format("status.format_ok", "Formatted {0}",
+                                               "{0}", display),
+                     "1;32", platform::colorEnabled(stdout))
               << '\n';
     return 0;
 }
@@ -646,9 +651,11 @@ int installBinary(const char* argv0) {
         return 1;
     }
 
-    std::cout << "Installed " << installedBinary.string() << "\n";
-    std::cout << "Linked " << linkPath.string() << " -> "
-              << installedBinary.string() << "\n";
+    std::cout << platform::paintText("Installed " + installedBinary.string(),
+                                     "1;32", platform::colorEnabled(stdout)) << '\n';
+    std::cout << platform::paintText("Linked " + linkPath.string() + " -> " +
+                                         installedBinary.string(),
+                                     "1;32", platform::colorEnabled(stdout)) << '\n';
     if (!directoryOnPath(binDir)) {
         std::cout << "Add " << binDir.string()
                   << " to PATH to run `lynxer` from any directory\n";
@@ -698,10 +705,12 @@ int uninstallBinary() {
         return 1;
     }
     if (removedLink) {
-        std::cout << "Removed " << linkPath.string() << '\n';
+        std::cout << platform::paintText("Removed " + linkPath.string(),
+                                         "1;32", platform::colorEnabled(stdout)) << '\n';
     }
     if (removedLib > 0) {
-        std::cout << "Removed " << libDir.string() << '\n';
+        std::cout << platform::paintText("Removed " + libDir.string(),
+                                         "1;32", platform::colorEnabled(stdout)) << '\n';
     }
     return 0;
 }
@@ -1150,8 +1159,10 @@ int compileProgramToExecutable(const std::vector<std::string>& arguments) {
         return failWith("error.compile_failed", "lynxer: compile failed: {0}",
                         error);
     }
-    std::cout << Config::instance().format("status.compile_ok",
-                                           "Compiled: {0}", "{0}", outputPath)
+    std::cout << platform::paintText(
+                     Config::instance().format("status.compile_ok",
+                                               "Compiled: {0}", "{0}", outputPath),
+                     "1;32", platform::colorEnabled(stdout))
               << '\n';
     return 0;
 }
@@ -1933,13 +1944,17 @@ int emitLibrary(const std::vector<std::string>& arguments) {
                             "cannot write the header '" + headerPath + "'");
         }
     }
-    std::cout << Config::instance().format("status.emit_library_ok",
-                                           "Emitted library: {0}", "{0}",
-                                           outputPath)
+    std::cout << platform::paintText(
+                     Config::instance().format("status.emit_library_ok",
+                                               "Emitted library: {0}", "{0}",
+                                               outputPath),
+                     "1;32", platform::colorEnabled(stdout))
               << '\n';
-    std::cout << Config::instance().format("status.emit_header_ok",
-                                           "Emitted header: {0}", "{0}",
-                                           headerPath)
+    std::cout << platform::paintText(
+                     Config::instance().format("status.emit_header_ok",
+                                               "Emitted header: {0}", "{0}",
+                                               headerPath),
+                     "1;32", platform::colorEnabled(stdout))
               << '\n';
     return 0;
 }

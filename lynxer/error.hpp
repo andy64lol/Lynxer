@@ -11,6 +11,9 @@ inline std::string diagnosticCodeForMessage(const std::string& message) {
         return message.rfind(prefix, 0) == 0;
     };
 
+    if (startsWith("winAPI handle invalid")) return "winApiHandleInvalid";
+    if (startsWith("winAPI test failed")) return "winApiTestFailed";
+    if (startsWith("winAPI operation timed out")) return "winApiTimeout";
     if (startsWith("winAPI functions require a Windows runtime")) {
         return "winApiUnavailable";
     }

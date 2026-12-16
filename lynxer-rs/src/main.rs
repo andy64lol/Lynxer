@@ -1525,6 +1525,10 @@ fn lsp_server(_config: &Config) -> i32 {
     0
 }
 
+fn status_text(text: impl AsRef<str>) -> String {
+    lynxer_rs::error::paint(text.as_ref(), "1;32", lynxer_rs::error::stdout_color())
+}
+
 fn usage() {
     print!(
         r###"
@@ -2455,21 +2459,21 @@ fn emit_library(
             }
             println!(
                 "{}",
-                config.format(
+                status_text(config.format(
                     "status.emit_library_ok",
                     "Emitted library: {0}",
                     "{0}",
                     &out_path.display().to_string()
-                )
+                ))
             );
             println!(
                 "{}",
-                config.format(
+                status_text(config.format(
                     "status.emit_header_ok",
                     "Emitted header: {0}",
                     "{0}",
                     &header_path.display().to_string()
-                )
+                ))
             );
             0
         }
@@ -2538,8 +2542,11 @@ fn lint_file(display: &str, source: &str, config: &Config) -> i32 {
         return 1;
     }
     println!(
-        "{} ({warnings} warning(s))",
-        config.format("status.lint_ok", "Lint OK: {0}", "{0}", display)
+        "{}",
+        status_text(format!(
+            "{} ({warnings} warning(s))",
+            config.format("status.lint_ok", "Lint OK: {0}", "{0}", display)
+        ))
     );
     0
 }
@@ -2567,7 +2574,7 @@ fn format_file(display: &str, source: &str, oneline: bool, config: &Config) -> i
     }
     println!(
         "{}",
-        config.format("status.format_ok", "Formatted {0}", "{0}", display)
+        status_text(config.format("status.format_ok", "Formatted {0}", "{0}", display))
     );
     0
 }
@@ -2763,7 +2770,7 @@ fn compile_program(arguments: &[String], config: &Config) -> i32 {
     }
     println!(
         "{}",
-        config.format("status.compile_ok", "Compiled: {0}", "{0}", &out)
+        status_text(config.format("status.compile_ok", "Compiled: {0}", "{0}", &out))
     );
     0
 }
@@ -3168,10 +3175,10 @@ fn install_binary(uninstall: bool, config: &Config) -> i32 {
             return 1;
         }
         if removed_link {
-            println!("Removed {}", link_path.display());
+            println!("Removed {}", status_text(link_path.display().to_string()));
         }
         if removed_lib {
-            println!("Removed {}", lib_dir.display());
+            println!("Removed {}", status_text(lib_dir.display().to_string()));
         }
         return 0;
     }
@@ -3263,11 +3270,14 @@ fn install_binary(uninstall: bool, config: &Config) -> i32 {
         return 1;
     }
 
-    println!("Installed {}", installed_binary.display());
+    println!(
+        "Installed {}",
+        status_text(installed_binary.display().to_string())
+    );
     println!(
         "Linked {} -> {}",
-        link_path.display(),
-        installed_binary.display()
+        status_text(link_path.display().to_string()),
+        status_text(installed_binary.display().to_string())
     );
     if !directory_on_path(&bin_dir) {
         println!(
@@ -3836,7 +3846,7 @@ fn main() -> ExitCode {
         }
         return match result {
             Ok(_) => {
-                println!("OK: {}", display);
+                println!("OK: {}", status_text(display));
                 ExitCode::SUCCESS
             }
             Err(error) => {

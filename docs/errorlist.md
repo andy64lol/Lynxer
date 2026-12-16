@@ -101,9 +101,12 @@ Every stable code produced by `diagnosticCodeForMessage`, with the message patte
 | Code | Named code | Message pattern |
 | --- | --- | --- |
 | `LE068` | `winApiCallFailed` | `winAPI.<operation>() failed: ` |
-| `LE069` | `winApiHostOnly` | `only available on Windows` |
-| `LE070` | `winApiFunctionUnknown` | `unknown winAPI function '` |
-| `LE071` | `winApiUnavailable` | `winAPI functions require a Windows runtime` |
+| `LE069` | `winApiFunctionUnknown` | `unknown winAPI function '` |
+| `LE070` | `winApiHandleInvalid` | `winAPI handle invalid` |
+| `LE071` | `winApiHostOnly` | `only available on Windows` |
+| `LE072` | `winApiTestFailed` | `winAPI test failed` |
+| `LE073` | `winApiTimeout` | `winAPI operation timed out` |
+| `LE074` | `winApiUnavailable` | `winAPI functions require a Windows runtime` |
 
 ### Lint
 

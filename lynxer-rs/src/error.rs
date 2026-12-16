@@ -194,6 +194,15 @@ pub fn code_name(message: &str) -> String {
     let starts = |prefix: &str| message.starts_with(prefix);
     let has = |needle: &str| message.contains(needle);
 
+    if starts("winAPI handle invalid") {
+        return "winApiHandleInvalid".to_string();
+    }
+    if starts("winAPI test failed") {
+        return "winApiTestFailed".to_string();
+    }
+    if starts("winAPI operation timed out") {
+        return "winApiTimeout".to_string();
+    }
     if starts("winAPI functions require a Windows runtime") {
         return "winApiUnavailable".to_string();
     }

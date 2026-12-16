@@ -1,12 +1,10 @@
-fn setup(){
+fn setup() {
     overrideMain("start");
 }
-
 fn add(int left, int right = 2) -> int {
     return left + right;
 }
-
-fn start(){
+fn start() {
     fn square(int value) -> int {
         return value * value;
     }
@@ -14,5 +12,5 @@ fn start(){
     println(add(3, 4));
     println(local.square(5));
 }
-
-fn main(){}
+fn main() {
+}

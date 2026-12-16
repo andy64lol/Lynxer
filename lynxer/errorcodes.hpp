@@ -81,8 +81,11 @@ inline const char* leCodeFor(const std::string& name) {
     if (name == "variableUnknown") return "LE067";
     if (name == "winApiCallFailed") return "LE068";
     if (name == "winApiFunctionUnknown") return "LE069";
-    if (name == "winApiHostOnly") return "LE070";
-    if (name == "winApiUnavailable") return "LE071";
+    if (name == "winApiHandleInvalid") return "LE070";
+    if (name == "winApiHostOnly") return "LE071";
+    if (name == "winApiTestFailed") return "LE072";
+    if (name == "winApiTimeout") return "LE073";
+    if (name == "winApiUnavailable") return "LE074";
     return "LE000";
 }
 
@@ -156,8 +159,11 @@ inline std::string namedCodeFor(const std::string& code) {
     if (code == "LE067") return "variableUnknown";
     if (code == "LE068") return "winApiCallFailed";
     if (code == "LE069") return "winApiFunctionUnknown";
-    if (code == "LE070") return "winApiHostOnly";
-    if (code == "LE071") return "winApiUnavailable";
+    if (code == "LE070") return "winApiHandleInvalid";
+    if (code == "LE071") return "winApiHostOnly";
+    if (code == "LE072") return "winApiTestFailed";
+    if (code == "LE073") return "winApiTimeout";
+    if (code == "LE074") return "winApiUnavailable";
     return code;
 }
 
