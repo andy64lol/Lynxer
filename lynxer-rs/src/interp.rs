@@ -3734,9 +3734,9 @@ impl<'a> Interpreter<'a> {
                     resolved
                         .strip_prefix(&cwd)
                         .ok()
-                        .map(|p| p.display().to_string())
+                        .map(crate::module::display_path)
                 })
-                .unwrap_or_else(|| resolved.display().to_string());
+                .unwrap_or_else(|| crate::module::display_path(&resolved));
             let mut module = Module {
                 display,
                 source: source.clone(),
