@@ -3708,7 +3708,7 @@ impl<'a> Interpreter<'a> {
                 let mut diagnostic = Diagnostic::new(
                     format!(
                         "{}:{}:{}: {}",
-                        resolved.display(),
+                        crate::module::display_path(&resolved),
                         error.line,
                         error.column,
                         error.message

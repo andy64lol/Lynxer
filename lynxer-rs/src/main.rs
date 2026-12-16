@@ -3833,6 +3833,20 @@ fn main() -> ExitCode {
     }
     match report {
         Ok(report) => {
+            // C++ `runProgram` derives the module source directory from the
+            // last '/' in the displayed path only. On Windows, an absolute
+            // path with backslashes has no source directory, so sibling and
+            // adjacent project modules are not found. Mirror that exactly.
+            #[cfg(windows)]
+            let source_directory: std::path::PathBuf = if display.contains('/') {
+                std::path::Path::new(display)
+                    .parent()
+                    .map(std::path::Path::to_path_buf)
+                    .unwrap_or_default()
+            } else {
+                std::path::PathBuf::new()
+            };
+            #[cfg(not(windows))]
             let source_directory = std::path::Path::new(display)
                 .parent()
                 .filter(|directory| !directory.as_os_str().is_empty())
