@@ -38,8 +38,15 @@ fn run_file(path: &PathBuf, stdin: &str) -> Output {
 
 fn run_file_in(path: &PathBuf, stdin: &str, cwd: Option<&PathBuf>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"));
+    // C++ derives a module source directory only from '/' in the displayed
+    // path. Windows accepts forward slashes, so tests pass that form to keep
+    // exercising source-relative imports the same way on every platform.
+    #[cfg(windows)]
+    let display = path.to_string_lossy().replace('\\', "/");
+    #[cfg(not(windows))]
+    let display = path.to_string_lossy().into_owned();
     command
-        .arg(path)
+        .arg(display)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
