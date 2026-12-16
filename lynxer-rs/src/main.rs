@@ -3319,10 +3319,12 @@ fn init_windows_console() {
             GetConsoleMode, GetStdHandle, SetConsoleMode, ENABLE_VIRTUAL_TERMINAL_PROCESSING,
             STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
         };
-        for handle in [
-            GetStdHandle(STD_OUTPUT_HANDLE),
-            GetStdHandle(STD_ERROR_HANDLE),
-        ] {
+        for handle in unsafe {
+            [
+                GetStdHandle(STD_OUTPUT_HANDLE),
+                GetStdHandle(STD_ERROR_HANDLE),
+            ]
+        } {
             let mut mode = 0u32;
             unsafe {
                 if GetConsoleMode(handle, &mut mode) != 0 {

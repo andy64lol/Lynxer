@@ -27,11 +27,13 @@ fn tty(fd: i32) -> bool {
         use windows_sys::Win32::System::Console::{
             GetConsoleMode, GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
         };
-        let handle = GetStdHandle(if fd == 1 {
-            STD_OUTPUT_HANDLE
-        } else {
-            STD_ERROR_HANDLE
-        });
+        let handle = unsafe {
+            GetStdHandle(if fd == 1 {
+                STD_OUTPUT_HANDLE
+            } else {
+                STD_ERROR_HANDLE
+            })
+        };
         let mut mode = 0u32;
         unsafe { GetConsoleMode(handle, &mut mode) != 0 }
     }
