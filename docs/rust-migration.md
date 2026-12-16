@@ -84,7 +84,8 @@ The C++ paths remain authoritative by default. Set `LYNXER_RUST_CONFIG=1` or
 `LYNXER_RUST_LEXER=1` to route through the Rust slices. `make checkRustSlices`
 runs both against the C++ implementation on every example fixture. On Linux
 the parity harness currently reports all checked-in `.expected` fixtures as
-identical (no unexpected mismatches, no stale allowlist entries).
+identical (no unexpected mismatches, no stale allowlist entries). The same is
+true on Windows amd64/arm64; both allowlists are empty.
 
 ## The standalone Rust port
 

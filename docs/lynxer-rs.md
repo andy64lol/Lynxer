@@ -47,12 +47,10 @@ From the repository root:
 
 Linux x86_64 currently reports `104 identical, 0 known-different, 0
 unexpected, 0 stale allowlist entries`. CI runs parity on Linux amd64/arm64
-and Windows amd64/arm64. The Windows report is a CI gate; its
-`allowlist-windows.json` records only documented platform-only or
-CI-environment differences (C++-Windows unsupported features that Rust
-implements, Windows runtime artifacts missing a native module, and a
-macroquad headless panic). Native-module tests are not skipped in CI: the
-required `.so`/`.dll` files are built first.
+and Windows amd64/arm64; both reports are CI gates and both allowlists are
+empty, so every checked-in fixture is byte-identical on all four targets.
+Native-module tests are not skipped in CI: the required `.so`/`.dll` files
+are built first.
 
 ## Architecture
 

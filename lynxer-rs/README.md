@@ -77,7 +77,7 @@ the C++ help output.
 | `src/stdlib/` | Lynxer-level stdlib wrappers used by the port |
 | `scripts/parity.py` | Byte-for-byte C++/Rust fixture comparison (Linux and Windows) |
 | `scripts/differential.py`, `scripts/fuzz_parser.py`, `scripts/bench.py` | Additional comparison harnesses |
-| `allowlist.json`, `allowlist-windows.json` | Known divergences (Linux allowlist is empty) |
+| `allowlist.json`, `allowlist-windows.json` | Known divergences (both empty) |
 | `TODO.md` | Full status, architecture and remaining work |
 
 The port shares the lexer, config/message catalog and native-call engine with
@@ -96,8 +96,7 @@ The harness runs every `lynxer/examples/*.lynx` fixture that has a `.expected`
 file through both binaries and compares stdout, stderr and exit status. Linux
 x86_64 currently reports `104 identical, 0 known-different, 0 unexpected, 0
 stale allowlist entries`. CI runs the same comparison on Linux amd64/arm64 and
-on Windows amd64/arm64; the Windows report is a CI gate with a documented
-platform-only allowlist (`allowlist-windows.json`).
+Windows amd64/arm64; both reports are CI gates and both allowlists are empty.
 
 Native stdlib tests are not skipped: CI builds the required `.so`/`.dll`
 modules, and locally you can build them with `make buildStdlib` (Linux) before
@@ -110,10 +109,10 @@ running the Python harnesses.
   is flushed around host output and set to binary mode, Windows verbatim
   `\\?\` path prefixes are stripped from diagnostics, and native load failures
   report the OS loader message.
-- Some Windows-only differences are intentionally allowlisted: the Windows C++
-  build marks certain builtins as unsupported while the Rust port implements
-  them, and a few artifacts (for example `sys.so` in the Windows runtime
-  bundle) are not shipped by the C++ package. See `TODO.md` for the exact list.
+- The port mirrors the Windows C++ build exactly where that build omits POSIX
+  builtins (they report as unsupported or unknown), uses generic forward-slash
+  module paths in diagnostics, and derives module source directories the same
+  way. No Windows fixtures are allowlisted.
 - Real-host ARM64 fixture sign-off outside CI is still pending.
 
 ## Status and limitations
