@@ -1,12 +1,6 @@
 [
   "amd64Syscalls.lynx",
   "arm64Syscalls.lynx",
-  "foo_example.lynx",
-  "functions_fn.lynx",
-  "importAll.lynx",
-  "importAll_collision.lynx",
-  "importAll_local_collision.lynx",
-  "testPathImport.lynx",
   "gui_graphics_window.lynx",
   "program_args.lynx",
   "stdlib_sys.lynx"
