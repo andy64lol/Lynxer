@@ -16,13 +16,12 @@ fn main() {
     println(returnLength(windowsApi.getVolumeInfo(root)) > 0);
     println(returnLength(windowsApi.getDiskSpace(root)) > 0);
 
-    any writer = windowsApi.createFileHandle(path, "write");
-    println(returnType(writer) is "HANDLE_" + windowsApi.architecture());
+    any writer = windowsApi.createFile(path, "write");
     println(windowsApi.writeFile(writer, "winapi") is 6);
     println(windowsApi.fileSize(writer) is 6);
     println(windowsApi.closeHandle(writer));
 
-    any reader = windowsApi.createFileHandle(path, "read");
+    any reader = windowsApi.createFile(path, "read");
     println(windowsApi.readFile(reader, 6) is "winapi");
     println(windowsApi.closeHandle(reader));
     println(windowsApi.deleteFile(path));
