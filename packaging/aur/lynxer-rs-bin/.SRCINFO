@@ -1,7 +1,7 @@
 pkgbase = lynxer-rs-bin
 	pkgdesc = Lynxer programming language interpreter (pure Rust port, prebuilt)
-	pkgver = 0.1.9b3.1
-	pkgrel = 2
+	pkgver = 0.1.9b4
+	pkgrel = 1
 	url = https://github.com/andy64lol/Lynxer
 	arch = x86_64
 	arch = aarch64
@@ -11,11 +11,11 @@ pkgbase = lynxer-rs-bin
 	provides = lynxer-rs
 	conflicts = lynxer-rs
 	options = !strip
-	source = LICENSE::https://raw.githubusercontent.com/andy64lol/Lynxer/v0.1.9b3.1/LICENSE
+	source = LICENSE::https://raw.githubusercontent.com/andy64lol/Lynxer/v0.1.9b4/LICENSE
 	sha256sums = SKIP
-	source_x86_64 = lynxer-rs-linux-amd64.tar.gz::https://github.com/andy64lol/Lynxer/releases/download/v0.1.9b3.1/lynxer-rs-linux-amd64.tar.gz
+	source_x86_64 = lynxer-rs-linux-amd64.tar.gz::https://github.com/andy64lol/Lynxer/releases/download/v0.1.9b4/lynxer-rs-linux-amd64.tar.gz
 	sha256sums_x86_64 = SKIP
-	source_aarch64 = lynxer-rs-linux-arm64.tar.gz::https://github.com/andy64lol/Lynxer/releases/download/v0.1.9b3.1/lynxer-rs-linux-arm64.tar.gz
+	source_aarch64 = lynxer-rs-linux-arm64.tar.gz::https://github.com/andy64lol/Lynxer/releases/download/v0.1.9b4/lynxer-rs-linux-arm64.tar.gz
 	sha256sums_aarch64 = SKIP
 
 pkgname = lynxer-rs-bin

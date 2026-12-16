@@ -634,6 +634,12 @@ jobs:
           mkdir -p dist
           set -o pipefail
           PARITY_VERBOSE=1 python lynxer-rs/scripts/parity.py | tee "dist/parity-rust-${{ matrix.target }}.txt"
+      - name: Run Windows WinAPI parity tests
+        shell: bash
+        run: |
+          python lynxer/scripts/test_winapi.py \
+            --cpp ./lynxer/lynxer.exe \
+            --rust ./lynxer-rs/target/release/lynxer-rs.exe
       - name: Upload Rust/C++ parity report
         if: always()
         uses: actions/upload-artifact@v7

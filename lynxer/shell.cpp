@@ -28,6 +28,9 @@
 #include <unordered_map>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 
 namespace lynxer {
 
@@ -106,6 +109,10 @@ std::string sourceErrorTip(const SourceError& error) {
         message.find(" was not found") != std::string::npos) {
         return "Check the module path and extension, then verify the file is in the current directory or Lynxer's module search path.";
     }
+    if (message.find("winAPI") != std::string::npos ||
+        message.find("Windows runtime") != std::string::npos) {
+        return "Check that this program runs on Windows and imports the winAPI module for the host architecture.";
+    }
     if (message.find("division by zero") != std::string::npos) {
         return "Check the divisor before dividing; use a condition or try/catch if zero is a valid input.";
     }
@@ -127,13 +134,18 @@ std::string sourceErrorTip(const SourceError& error) {
 std::string formatSourceError(const std::string& display,
                               const std::string& source,
                               const SourceError& error) {
+    const bool color = platform::colorEnabled(stderr);
     std::ostringstream message;
-    message << "lynxer: " << describeSourceError(display, error) << ": "
-            << '[' << displayCode(error.code) << "] " << error.what();
+    message << platform::paintText("lynxer:", "1;31", color) << ' '
+            << describeSourceError(display, error) << ": "
+            << '[' << platform::paintText(displayCode(error.code), "36", color) << "] "
+            << error.what();
 
     const std::string tip = sourceErrorTip(error);
     if (error.line <= 0 || error.column <= 0) {
-        if (!tip.empty()) message << "\nhelp: " << tip;
+        if (!tip.empty()) {
+            message << "\n" << platform::paintText("help: " + tip, "36", color);
+        }
         return message.str();
     }
 
@@ -153,7 +165,9 @@ std::string formatSourceError(const std::string& display,
     std::string sourceLine;
     for (int current = 1; current <= error.line; ++current) {
         if (!std::getline(lines, sourceLine)) {
-            if (!tip.empty()) message << "\nhelp: " << tip;
+            if (!tip.empty()) {
+            message << "\n" << platform::paintText("help: " + tip, "36", color);
+        }
             return message.str();
         }
     }
@@ -167,8 +181,10 @@ std::string formatSourceError(const std::string& display,
                      : " ";
     }
     message << "\n  |\n" << error.line << " | " << sourceLine << "\n  | "
-            << caret << '^';
-    if (!tip.empty()) message << "\nhelp: " << tip;
+            << caret << platform::paintText("^", "1;31", color);
+    if (!tip.empty()) {
+        message << "\n" << platform::paintText("help: " + tip, "36", color);
+    }
     return message.str();
 }
 
@@ -221,8 +237,9 @@ void printUsage() {
 
 void printVersion() {
     const Config& config = Config::instance();
-    std::cout << config.format("version.line", "Lynxer {0}", "{0}",
-                               config.get("version", "0.1.9b3.1"))
+    std::cout << platform::paintText(config.format("version.line", "Lynxer {0}", "{0}",
+                                         config.get("version", "0.1.9b4")),
+                           "1;32", platform::colorEnabled(stdout))
               << '\n';
 }
 

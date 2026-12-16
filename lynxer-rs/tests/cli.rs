@@ -498,8 +498,7 @@ fn source_modules_report_import_cycles() {
 
 #[test]
 fn imports_source_modules_with_aliases_and_namespaces() {
-    let directory =
-        std::env::temp_dir().join(format!("lynxer-rs-imports-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("lynxer-rs-imports-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create fixture directory");
     let module = directory.join("helper.lynx");
     std::fs::write(
@@ -763,7 +762,7 @@ fn version_matches_the_cpp_config() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),
-        "Lynxer 0.1.9b3.1"
+        "Lynxer 0.1.9b4"
     );
 }
 
@@ -2066,21 +2065,14 @@ fn install_and_uninstall_use_a_self_contained_prefix() {
         .expect("run install");
     assert!(install.status.success(), "stderr: {}", stderr(&install));
     let text = stdout(&install);
-    let binary = prefix
-        .join("lib")
-        .join("lynxer-rs")
-        .join(if cfg!(windows) {
-            "lynxer-rs.exe"
-        } else {
-            "lynxer-rs"
-        });
+    let binary = prefix.join("lib").join("lynxer-rs").join(if cfg!(windows) {
+        "lynxer-rs.exe"
+    } else {
+        "lynxer-rs"
+    });
     assert!(binary.is_file(), "stdout: {text}");
     assert!(
-        prefix
-            .join("lib")
-            .join("lynxer-rs")
-            .join("stdlib")
-            .is_dir(),
+        prefix.join("lib").join("lynxer-rs").join("stdlib").is_dir(),
         "stdout: {text}"
     );
     assert!(

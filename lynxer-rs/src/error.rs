@@ -6,6 +6,75 @@
 //! The C++ interpreter keeps that table generated; reading the same file keeps
 //! both implementations honest without a second copy.
 
+/// Colour policy shared by the C++ and Rust shells.
+///
+/// Colours are only emitted for an interactive terminal, or when explicitly
+/// forced with `FORCE_COLOR`/`CLICOLOR_FORCE`/`LYNXER_COLOR=always`.
+/// `NO_COLOR` or `LYNXER_COLOR=never` disables them. Harnesses pipe both
+/// streams, so their byte-for-byte comparisons stay plain.
+fn tty(fd: i32) -> bool {
+    #[cfg(unix)]
+    {
+        // libc is the portable baseline; nix and rustix provide safe wrappers
+        // over the same query and keep the dependencies honest on POSIX.
+        let baseline = unsafe { libc::isatty(fd) } == 1;
+        let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
+        let via_nix = nix::unistd::isatty(&borrowed).unwrap_or(false);
+        baseline || via_nix || rustix::termios::isatty(borrowed)
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Console::{
+            GetConsoleMode, GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
+        };
+        let handle = GetStdHandle(if fd == 1 {
+            STD_OUTPUT_HANDLE
+        } else {
+            STD_ERROR_HANDLE
+        });
+        let mut mode = 0u32;
+        unsafe { GetConsoleMode(handle, &mut mode) != 0 }
+    }
+}
+
+fn color_for(fd: i32) -> bool {
+    let env = |name: &str| std::env::var_os(name);
+    if env("NO_COLOR").is_some() {
+        return false;
+    }
+    if let Some(mode) = env("LYNXER_COLOR") {
+        match mode.to_string_lossy().as_ref() {
+            "always" => return true,
+            "never" => return false,
+            _ => {}
+        }
+    }
+    if let Some(force) = env("FORCE_COLOR").or_else(|| env("CLICOLOR_FORCE")) {
+        if !matches!(force.to_string_lossy().as_ref(), "0" | "false" | "") {
+            return true;
+        }
+    }
+    tty(fd)
+}
+
+/// Whether diagnostics (stderr) should carry ANSI colours.
+pub fn stderr_color() -> bool {
+    color_for(2)
+}
+
+/// Whether status output (stdout) should carry ANSI colours.
+pub fn stdout_color() -> bool {
+    color_for(1)
+}
+
+pub fn paint(text: &str, sgr: &str, enabled: bool) -> String {
+    if enabled {
+        format!("\x1b[{sgr}m{text}\x1b[0m")
+    } else {
+        text.to_string()
+    }
+}
+
 /// Stable diagnostic names, in LE order. Indexed by line number.
 const ERROR_CODE_TABLE: &str = include_str!("../../lynxer/errorcodes.txt");
 
@@ -123,6 +192,18 @@ pub fn code_name(message: &str) -> String {
     let starts = |prefix: &str| message.starts_with(prefix);
     let has = |needle: &str| message.contains(needle);
 
+    if starts("winAPI functions require a Windows runtime") {
+        return "winApiUnavailable".to_string();
+    }
+    if starts("unknown winAPI function '") {
+        return "winApiFunctionUnknown".to_string();
+    }
+    if starts("only available on Windows") {
+        return "winApiHostOnly".to_string();
+    }
+    if starts("winAPI.") && has("() failed: ") {
+        return "winApiCallFailed".to_string();
+    }
     if starts("unterminated string escape") {
         return "stringEscapeUnterminated".to_string();
     }
@@ -333,6 +414,9 @@ pub fn source_error_tip(message: &str) -> Option<&'static str> {
     if message.starts_with("module '") && message.contains(" was not found") {
         return Some("Check the module path and extension, then verify the file is in the current directory or Lynxer's module search path.");
     }
+    if message.contains("winAPI") || message.contains("Windows runtime") {
+        return Some("Check that this program runs on Windows and imports the winAPI module for the host architecture.");
+    }
     if message.contains("division by zero") {
         return Some("Check the divisor before dividing; use a condition or try/catch if zero is a valid input.");
     }
@@ -353,24 +437,25 @@ pub fn source_error_tip(message: &str) -> Option<&'static str> {
 pub fn render_error(display: &str, source: &str, error: &Diagnostic) -> String {
     let display = error.source_name.as_deref().unwrap_or(display);
     let source = error.source_text.as_deref().unwrap_or(source);
+    let color = stderr_color();
+    let prefix = paint("lynxer:", "1;31", color);
+    let code = format!("[{}]", paint(&display_code(&error.code()), "36", color));
     let mut message = format!(
-        "lynxer: {}:{}:{}: [{}] {}",
-        display,
-        error.line,
-        error.column,
-        display_code(&error.code()),
-        error.message
+        "{prefix} {}:{}:{}: {code} {}",
+        display, error.line, error.column, error.message
     );
     let tip = source_error_tip(&error.message);
     if error.line <= 0 || error.column <= 0 {
         if let Some(tip) = tip {
-            message.push_str(&format!("\nhelp: {tip}"));
+            let tip = paint(&format!("help: {tip}"), "36", color);
+            message.push_str(&format!("\n{tip}"));
         }
         return message;
     }
     let Some(line_text) = source.lines().nth((error.line - 1) as usize) else {
         if let Some(tip) = tip {
-            message.push_str(&format!("\nhelp: {tip}"));
+            let tip = paint(&format!("help: {tip}"), "36", color);
+            message.push_str(&format!("\n{tip}"));
         }
         return message;
     };
@@ -385,12 +470,14 @@ pub fn render_error(display: &str, source: &str, error: &Diagnostic) -> String {
         };
         caret.push_str(&" ".repeat(width));
     }
+    let marker = paint("^", "1;31", color);
     message.push_str(&format!(
-        "\n  |\n{} | {}\n  | {}^",
-        error.line, line_text, caret
+        "\n  |\n{} | {}\n  | {}{}",
+        error.line, line_text, caret, marker
     ));
     if let Some(tip) = tip {
-        message.push_str(&format!("\nhelp: {tip}"));
+        let tip = paint(&format!("help: {tip}"), "36", color);
+        message.push_str(&format!("\n{tip}"));
     }
     message
 }
@@ -398,13 +485,15 @@ pub fn render_error(display: &str, source: &str, error: &Diagnostic) -> String {
 /// `<file>:<line>:<col>: warning[LE### name]: message`, the parser-warning
 /// format used by `Parser::warn` in the C++ build.
 pub fn render_warning(display: &str, warning: &Warning) -> String {
+    let color = stderr_color();
+    let label = paint(
+        &format!("warning[{}]", display_code(&warning.code())),
+        "33",
+        color,
+    );
     format!(
-        "{}:{}:{}: warning[{}]: {}",
-        display,
-        warning.line,
-        warning.column,
-        display_code(&warning.code()),
-        warning.message
+        "{}:{}:{}: {label}: {}",
+        display, warning.line, warning.column, warning.message
     )
 }
 

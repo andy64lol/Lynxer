@@ -7132,9 +7132,11 @@ Value callBuiltin(const std::string& name, const std::vector<Value>& args,
             "WinAPI built-in calls are deprecated; import the matching "
             "winAPI-amd64 or winAPI-arm64 standard library";
         if (!environment.deprecationWarningSuppressed()) {
-            std::cerr << line << ':' << column << ": warning["
-                      << displayCode(diagnosticCodeForMessage(deprecation)) << "]: "
-                      << deprecation << '\n';
+            std::cerr << line << ':' << column << ": "
+                      << platform::paintText(
+                             "warning[" + displayCode(diagnosticCodeForMessage(deprecation)) + "]",
+                             "33", platform::colorEnabled(stderr))
+                      << ": " << deprecation << '\n';
         }
         const std::string function = resolved.substr(dot + 1);
         if (winapi::supportedNames().empty()) {

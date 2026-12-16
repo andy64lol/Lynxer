@@ -1,0 +1,21 @@
+////
+WinAPI host smoke test for {arch}. Run by lynxer/scripts/test_winapi.py on
+Windows with both the C++ and Rust interpreters; outputs must match exactly.
+////
+fn setup() {
+    importAs("winAPI-{arch}", "windowsApi");
+    import("os");
+}
+
+fn main() {
+    println(windowsApi.getProcessId() > 0);
+    println(returnLength(windowsApi.getCurrentDirectory()) > 0);
+    println(returnLength(windowsApi.getTempPath()) > 0);
+    println(returnLength(windowsApi.getSystemDirectory()) > 0);
+    println(returnLength(windowsApi.getWindowsDirectory()) > 0);
+    println(returnLength(windowsApi.getModuleFileName()) > 0);
+    println(windowsApi.getTickCount() >= 0);
+    println(windowsApi.getLogicalDrives() > 0);
+    println(windowsApi.getFileAttributes(windowsApi.getModuleFileName()) >= 0);
+    println(os.getSystemName() == "Windows");
+}

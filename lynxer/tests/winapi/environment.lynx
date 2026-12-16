@@ -1,0 +1,22 @@
+////
+WinAPI environment and console test for {arch}. Run by
+lynxer/scripts/test_winapi.py on Windows with both interpreters.
+////
+fn setup() {
+    importAs("winAPI-{arch}", "windowsApi");
+    import("os");
+}
+
+fn main() {
+    os.setenv("LYNXER_WINAPI_TEST", "winapi-ok");
+    println(returnLength(windowsApi.getCommandLine()) > 0);
+    println(returnLength(windowsApi.getComputerName()) > 0);
+    println(returnLength(windowsApi.getUserName()) > 0);
+    println(returnLength(windowsApi.getLocaleName()) > 0);
+    println(returnLength(windowsApi.getTimeZoneName()) > 0);
+    println(returnLength(windowsApi.getOSVersion()) > 0);
+    println(returnLength(windowsApi.getSystemInfo()) > 0);
+    println(returnLength(windowsApi.getMemoryStatus()) > 0);
+    println(windowsApi.getACP() > 0);
+    println(windowsApi.isUserAnAdmin() is true or windowsApi.isUserAnAdmin() is false);
+}

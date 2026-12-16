@@ -11,6 +11,14 @@ inline std::string diagnosticCodeForMessage(const std::string& message) {
         return message.rfind(prefix, 0) == 0;
     };
 
+    if (startsWith("winAPI functions require a Windows runtime")) {
+        return "winApiUnavailable";
+    }
+    if (startsWith("unknown winAPI function '")) return "winApiFunctionUnknown";
+    if (startsWith("only available on Windows")) return "winApiHostOnly";
+    if (startsWith("winAPI.") && message.find("() failed: ") != std::string::npos) {
+        return "winApiCallFailed";
+    }
     if (startsWith("unterminated string escape")) return "stringEscapeUnterminated";
     if (startsWith("unterminated string")) return "stringUnterminated";
     if (startsWith("unknown string escape")) return "stringEscapeCharacterUnknown";

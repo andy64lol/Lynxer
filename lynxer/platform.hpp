@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,11 @@ void sleepMilliseconds(long milliseconds);
 // True when stdin and stdout are both terminals. The CLI IDE refuses to start
 // otherwise, because a redirected stream cannot be restored afterwards.
 bool isInteractiveTerminal();
+
+// ANSI colouring for CLI messages. Colours are emitted only for an
+// interactive stream or when forced by NO_COLOR/FORCE_COLOR/LYNXER_COLOR.
+bool colorEnabled(FILE* stream);
+std::string paintText(const std::string& text, const char* sgr, bool enabled);
 
 // Terminal dimensions in characters, or 80x24 when they cannot be determined.
 void terminalSize(int& columns, int& rows);

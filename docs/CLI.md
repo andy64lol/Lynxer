@@ -279,7 +279,7 @@ interpreter's `stdlib/` directory together with its `////` docstring, and exits
 | `--easterEgg` | `-easterEgg`, `--idklmao`, `-wnwnerbcyunwrbygnubeuyxnqybxun` | print the easter egg |
 
 The version string comes from the `version` key in `lynxer/lynxer.config`
-(currently `0.1.9b3.1`).
+(currently `0.1.9b4`).
 
 ## Installing
 
@@ -312,6 +312,9 @@ is a copy (`bin\lynxer.exe`) rather than a symlink, and the installed binary is
 | `LYNXER_GAME_HEADLESS=1` | run the `game` module without opening a window |
 | `LYNXER_GRAPHICS_HEADLESS=1` | run the `graphics` module without opening a window |
 | `LYNXER_SOUND_NULL=1` | run the `sound` module without opening an output device |
+| `LYNXER_COLOR=always|never|auto` | force or disable coloured CLI messages |
+| `FORCE_COLOR=1` / `CLICOLOR_FORCE=1` | force coloured CLI messages |
+| `NO_COLOR=1` | disable coloured CLI messages, even when forced |
 
 `LYNXER_SKIP_DISPLAY=1` is a **build/test** variable, not a run-time one: it
 omits the two window-path game/graphics fixtures from `make testLynxer`. CI does

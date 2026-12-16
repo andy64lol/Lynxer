@@ -65,3 +65,7 @@ unaryOperatorUnsupported
 valueNotCallable
 valueTypeMismatch
 variableUnknown
+winApiCallFailed
+winApiFunctionUnknown
+winApiHostOnly
+winApiUnavailable

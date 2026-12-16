@@ -3,6 +3,7 @@
 
 #include "error.hpp"
 #include "exports.hpp"
+#include "platform.hpp"
 #include "types.hpp"
 
 #include <algorithm>
@@ -2494,8 +2495,11 @@ void Parser::warn(const std::string& message, const Token& token) const {
     if (!sourcePath_.empty()) {
         std::cerr << sourcePath_ << ':';
     }
-    std::cerr << token.line << ':' << token.column << ": warning["
-              << displayCode(diagnosticCodeForMessage(message)) << "]: " << message << '\n';
+    std::cerr << token.line << ':' << token.column << ": "
+              << platform::paintText(
+                     "warning[" + displayCode(diagnosticCodeForMessage(message)) + "]",
+                     "33", platform::colorEnabled(stderr))
+              << ": " << message << '\n';
 }
 
 void Parser::fail(const std::string& message, const Token& token) const {

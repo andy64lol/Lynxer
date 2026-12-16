@@ -96,6 +96,15 @@ Every stable code produced by `diagnosticCodeForMessage`, with the message patte
 | `LE048` | `nativeValueTypeTagUnknown` | `native value result has an unknown type tag` |
 | `LE049` | `nativeValueTypeUnsupported` | `native value ABI does not support` |
 
+### WinAPI
+
+| Code | Named code | Message pattern |
+| --- | --- | --- |
+| `LE068` | `winApiCallFailed` | `winAPI.<operation>() failed: ` |
+| `LE069` | `winApiHostOnly` | `only available on Windows` |
+| `LE070` | `winApiFunctionUnknown` | `unknown winAPI function '` |
+| `LE071` | `winApiUnavailable` | `winAPI functions require a Windows runtime` |
+
 ### Lint
 
 | Code | Named code | Message pattern |

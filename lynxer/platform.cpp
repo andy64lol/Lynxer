@@ -5,6 +5,7 @@
 #include "platform.hpp"
 
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -515,6 +516,30 @@ int decodeCsi(const std::string& sequence) {
 #endif
 
 } // namespace
+
+bool colorEnabled(FILE* stream) {
+    if (std::getenv("NO_COLOR") != nullptr) return false;
+    if (const char* mode = std::getenv("LYNXER_COLOR")) {
+        if (std::string(mode) == "always") return true;
+        if (std::string(mode) == "never") return false;
+    }
+    for (const char* name : {"FORCE_COLOR", "CLICOLOR_FORCE"}) {
+        if (const char* value = std::getenv(name)) {
+            const std::string text(value);
+            if (text != "0" && text != "false" && !text.empty()) return true;
+        }
+    }
+#if defined(_WIN32)
+    return _isatty(_fileno(stream)) != 0;
+#else
+    return ::isatty(fileno(stream)) != 0;
+#endif
+}
+
+std::string paintText(const std::string& text, const char* sgr, bool enabled) {
+    if (!enabled) return text;
+    return "\x1b[" + std::string(sgr) + "m" + text + "\x1b[0m";
+}
 
 bool isInteractiveTerminal() {
 #if defined(_WIN32)

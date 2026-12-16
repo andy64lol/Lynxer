@@ -17,6 +17,19 @@ lynxer_ffi = { path = "../lynxer/rust/ffi" }
 libloading = "0.8"
 libc = "0.2"
 
+# POSIX terminal detection uses the nix and rustix crates; Windows console
+# detection and virtual-terminal mode use windows-sys. The `windows` crate is
+# used by the WinAPI integration tests under tests/winapi.rs.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", default-features = false, features = ["fs"] }
+rustix = { version = "1", default-features = false, features = ["std", "termios"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_SystemInformation"] }
+
 
 [[bin]]
 name = "lynxer-rs"

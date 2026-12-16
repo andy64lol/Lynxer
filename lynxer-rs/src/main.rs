@@ -2042,8 +2042,7 @@ fn collect_archive(
                 continue;
             }
             let native = lynxer_rs::module::is_native_library(&import);
-            let Some(resolved) = lynxer_rs::module::resolve_module_path(directory, &import)
-            else {
+            let Some(resolved) = lynxer_rs::module::resolve_module_path(directory, &import) else {
                 return Err(Some(format!("module '{import}' was not found")));
             };
             let resolved = resolved.to_string_lossy().into_owned();
@@ -3314,6 +3313,23 @@ fn init_windows_console() {
         if !stderr.is_null() {
             _setmode(_fileno(stderr), O_BINARY);
         }
+        // Enable ANSI virtual-terminal processing so coloured diagnostics
+        // work on modern Windows consoles (the C++ shell does the same).
+        use windows_sys::Win32::System::Console::{
+            GetConsoleMode, GetStdHandle, SetConsoleMode, ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+            STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
+        };
+        for handle in [
+            GetStdHandle(STD_OUTPUT_HANDLE),
+            GetStdHandle(STD_ERROR_HANDLE),
+        ] {
+            let mut mode = 0u32;
+            unsafe {
+                if GetConsoleMode(handle, &mut mode) != 0 {
+                    SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+                }
+            }
+        }
     }
 }
 
@@ -3605,8 +3621,7 @@ fn main() -> ExitCode {
                     extra_inputs.push(value.clone());
                 }
                 value
-                    if value.ends_with(".lynx")
-                        || lynxer_rs::module::is_native_library(value) =>
+                    if value.ends_with(".lynx") || lynxer_rs::module::is_native_library(value) =>
                 {
                     if source.is_none() {
                         source = Some(value.to_string());
@@ -3718,7 +3733,11 @@ fn main() -> ExitCode {
             let version = config.get("version", "0.0.0");
             println!(
                 "{}",
-                config.format("version.line", "Lynxer {0}", "{0}", &version)
+                lynxer_rs::error::paint(
+                    &config.format("version.line", "Lynxer {0}", "{0}", &version),
+                    "1;32",
+                    lynxer_rs::error::stdout_color(),
+                )
             );
             return ExitCode::SUCCESS;
         }

@@ -154,7 +154,7 @@ databases.
   decision first; do not pin it to a version whose assets do not exist.
 - `lynxer` source AUR packages pin a full commit hash. Use the full
   40-character SHA, not a short one.
-- Do not publish `0.1.9b3` packages when the user asked for `0.1.9b3.1`.
+- Do not publish `0.1.9b3` packages when the user asked for `0.1.9b4`.
   Verify the version in the filename and in `pacman -Qip`.
 
 ## Checklist
