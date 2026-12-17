@@ -14,7 +14,20 @@ cargo run -- --tokens <file>   # port tooling: token stream
 cargo run -- --ast <file>      # port tooling: syntax tree
 ```
 
-## Architecture
+## Priority: native machine-code `--compile` (parity with C++ Lynxer)
+
+Same target as C++: replace bundle-the-interpreter `--compile` with direct native machine-code generation (x86-64/AArch64), keeping C++/Rust parity.
+
+- [x] Port compiler IR (instructions/functions/blocks/module dump) to Rust. (`src/compiler_ir.rs`)
+- [x] Port AST -> IR lowering (M1 subset) to Rust. (`src/compiler_pipeline.rs`)
+- [x] Add `--emit-ir` to `lynxer-rs`. (`src/main.rs`)
+- [x] Port IR optimizations (const fold, DCE, block simplify). (`src/compiler_opt.rs`)
+- [~] Keep IR/output parity tests between C++ and Rust compilers. (hello/fold/branch/fn-call cases match; broader parity harness still needed)
+- [x] M2 x86-64 native hello world (ELF64 + minimal codegen + `--compile-native`). (`src/compiler_elf.rs`, `src/compiler_codegen_x86_64.rs`)
+- [x] Step 3 x86-64 backend parity with C++ (encoder, regalloc r12-r15/rbx+spill, stack frame, i64 arith/cmp, cbr/jmp, SysV calls/ret, rodata strings+i64 print, entry point).
+- [ ] Follow C++ phases (AArch64 codegen, ELF writer, runtime compatibility, CLI integration, tests, release).
+
+## Active
 
 | Layer | Code | Notes |
 | --- | --- | --- |
@@ -40,10 +53,7 @@ interpreters and run it.
 ## Goals
 
 - [ ] Make `lynxer-rs` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
-- [x] Pass full C++ parity as a release gate (`make checkRustLynxer` / `parity.py`) with no allowlist entries. Local Linux x86_64: `parity.py` reports `104 identical, 0 known-different, 0 unexpected, 0 stale allowlist entries` (headless env). CI runs parity on Linux (amd64/arm64) and Windows (amd64/arm64) and is green. Both `allowlist.json` and `allowlist-windows.json` are empty; every checked-in fixture is byte-identical (stdout, stderr, exit) on all four targets.
-- [x] Keep the port standalone/pure Rust (no C++ bridge, no C++ runtime bundling, no build-time C++ dependency in `lynxer-rs`).
 - [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
-- [x] Close Windows parity gaps and verify ARM64 behavior on real hosts/CI.
       Windows and Linux parity are CI gates on amd64/arm64 with both allowlists
       empty (104 identical fixtures, 0 unexpected, 0 stale). Fixes included:
       `\\?\` path prefixes, Windows `LoadLibraryExW` error detail, typed FFI
@@ -107,234 +117,9 @@ interpreters and run it.
 - Diagnostics: `LE###` codes, source snippet with caret, `help:` tips, parser
   warnings, the exact C++ error text for the implemented checks.
 
-## 1. Front end
-
-- [x] Lexer reuse (`lynxer_lexer`) and error translation
-- [x] Expression precedence chain, keyword operators, `not is`
-- [x] Statement parser: declarations, assignment, conditionals, all loop forms
-- [x] Function declarations, defaults, return annotations, duplicate checks
-- [x] String interpolation: `inter"..."` and `printf`/`printlnf` format strings
-- [x] Nested `fn` declarations (qualified names and capture via caller frames)
-- [x] Function values and closures (including named nested `lambda`)
-- [x] Nested `async` declarations, `await` syntax, function codeblock
-      parameters, and inline/named codeblock arguments (`asyncRun` task handles
-      remain in the async builtins work)
-- [x] `switch`/`case`/`default` (literal matching, bindings, list/tuple
-      destructuring; enum destructuring still depends on enums)
-- [x] `try`/`catch`/`finally`, `raise`, `exceptionInfo()`, `exceptionCode()`
-- [x] Templates (`template`/`build`/`extending`) and deprecated classes
-      (`class`/`init`/`new`/`extends`/`super`)
-- [x] Template and class inheritance (`extending`/`extends`/`super`)
-- [x] Structs (declarations, positional construction, field reads/writes)
-- [x] Enums (typed variants, payload access, and switch patterns)
-- [x] Vargroups (typed declarations/literals, nested fields, typed assignment)
-- [x] `export` declarations and the C ABI signature checker
-- [x] Importing `pub macro` definitions from source modules (local variadic
-      token macros and codeblock parameters are supported)
-- [x] `shared` variable declarations with mutable aliases
-- [x] Ownership/borrowing builtins (`varTransfer`, `varBorrow`,
-      `varBorrowMutate`, `varSwapAll`, `varSwapVal`, `varEndBorrow`, `unshare`,
-      `borrowing`, and `beingBorrowed`)
-- [x] `import`, `importAs`, `importAll` (source modules, aliases, wildcard
-      imports with conflict checks)
-- [x] `global.` / `local.` function prefixes (`global.` deprecation warning)
-- [x] Deprecated-operator warnings (`==`, `!=`, `&&`, `||`, bitwise symbols,
-      `not is`, `!!`, `~`) and setup-time suppression
-- [x] `forever()`-without-`break` warning and `suppressForeverWarning()`
-- [x] Typed field reads/writes for structs and vargroups
-- [x] Typed receiver methods (`value.method(...)`) on templates and classes
-
-## 2. Values and runtime
-
-- [x] `UInt64` values above `i64::MAX`, preserving the full unsigned range
-- [x] `bytes`, `sentinel`, and `object` values and their scalar/value semantics;
-      `fieldAccessOnNone` / `fieldUnknown` diagnostic codes
-- [x] Integer overflow parity for wrapping arithmetic, remainder, shifts,
-      exponentiation, and the `i64::MIN / -1` floor-division edge
-- [x] Deep-copy/value semantics for list, tuple, enum, byte-buffer, sentinel,
-      and object values
-- [x] `typeNameOf`, generic type parameters (`type T of value`), and named-type
-      conversions
-- [x] Exception mapping: `catch (LE###)` and `catch (name)` selectors
-
-## 3. Builtins (port the rest of `builtins.cpp`, ~7000 lines)
-
-Already done: print family, console input, conversions (including `strtod`-
-style decimal/hex prefix parsing), `returnLength`, `assert`, `overrideMain`,
-and the ownership/borrowing family. Core JSON/list/tuple work now includes
-`listJsonArray`, `listJsonObject`, `listZip`, tuple sorting/mean/flatten/JSON
-and slicing, tuple zip, and string-based list/tuple membership semantics.
-Native-memory type size/alignment queries (`memoryTypeSize`,
-`memoryTypeAlignment`, and `nativeTypeAlignment`) and struct layout queries
-(`memoryStructSize`/`nativeStructSize`, alignments, field counts, offsets,
-sizes, and types) are also implemented. Managed allocation/free/reallocation,
-set/copy, typed reads/writes, and explicit-endian access are implemented and
-pass the low-level memory fixture. Typed memory blocks, arrays, and views also
-support allocation, viewing, indexed get/set, and length queries. Managed
-filesystem open/read/write/close, metadata/listing, directory creation/removal,
-rename/link, readlink, and chmod now pass the filesystem fixture. Serialized
-atomic load/store/add and typed volatile access are supported. All four
-`memoryProtect` modes are enforced at managed-access ranges without changing
-host page permissions. `bytes` values support concatenation in addition to the
-conversion and indexing builtins. Native mutex, condition, and semaphore
-handles are also implemented. The managed `sound*` family bridges to
-`sound.so`, and `bundledFile`/`bundledFiles` report the (currently empty)
-`--include` asset table.
-
-- [x] String/text: `charAt`, `charCode`, `charOf`, `substring`, `trim`,
-      `upper`/`lower`, `replace`, `splitStr`, and interpolation/formatting
-- [x] Lists/tuples: `listPush`/`listPop`, `listGet`/`listSet`/`listSlice`,
-      `listJoin`/`listIndex`/`listRemove`, `sortList`, `reverseList`,
-      `listExtend`/`listInsert`/`listClear`, `range`, `seqFromTo`,
-      `listRepeat`, `listZip`, tuple creation/conversions and collection
-      operations, JSON conversion, sorting, flattening, and zip
-- [x] Numeric: these are standard-library functions, not core builtins —
-      `math.abs`/`min`/`max`/`round`/`floor`/`ceil` and `random.*` are provided
-      by the native stdlib modules the port already loads through the ABI. No
-      bare-name builtin exists in `builtins.cpp`.
-- [x] Type predicates: `typing.isInt`/`isFloat`/`isStr`/`isList`/`typeOf` are
-      pure-Lynxer/module functions over the implemented `returnType` builtin;
-      `typeNameOf` is a core builtin in `builtins.rs`.
-- [x] Object/vargroup/record: `object()` is implemented in `builtins.rs`,
-      vargroups/structs/enums are language syntax (see section 1), and
-      `objectSet`/`objectGet` do not exist in the C++ builtin table.
-- [x] Managed native memory: `memoryAllocate`, `memoryAllocateZeroed`,
-      `memoryReallocate`, `memoryFree`, `memorySet`, `memoryCopy`, typed
-      `memoryRead*`/`memoryWrite*`, and explicit-endian access with bounds and
-      freed-address diagnostics (each Vec-backed allocation is capped at
-      256 MiB and uses an opaque handle rather than a host pointer)
-- [x] Typed memory blocks/arrays/views: allocation, views, indexed get/set,
-      length queries, and bounds validation
-- [x] Native structs: allocation and typed field get/set
-- [x] Native allocation handles: `nativeHandleAllocate`, `nativeHandleAddress`,
-      `nativeHandleIsAlive`, `nativeHandleFree`, and validated address-value
-      access
-- [x] Atomic and volatile memory builtins: supported integer atomic widths,
-      wrapping fetch-add, typed volatile reads/writes, and range-based
-      `read`/`readwrite`/`execute`/`none` protection enforcement (`execute`
-      cannot make managed memory executable)
-- [x] Native mutex, condition, and semaphore builtins: ownership checks,
-      non-blocking paths, close validation, and waiting/wakeup support
-- [x] Host-pointer/native-call interop: `getAddress`, `getAddressValue`,
-      `modifyAddressValue`, `functionAddress`/`nativeFunctionAddress`, and
-      `nativeCall` (byte-identical to the `raw_addresses` fixture).
-      Real host `mprotect` remains out of scope: managed allocations are Vec
-      backed, so protections are enforced at the managed-access layer.
-- [x] Managed filesystem: open/read/write/close, stat/list, mkdir/remove,
-      rename/link/readlink, and chmod (no seek builtin exists in C++)
-- [x] Managed process: `processSpawn`/`processRead`/`processWrite`/
-      `processCloseInput`/`processPoll`/`processWait`/`processSendSignal`/
-      `processClose`, with piped stdio, environment overrides, exit-status
-      decoding, timeouts and closed-handle diagnostics (byte-identical to the
-      `builtin_process` fixture)
-- [x] Managed sockets: `networkingOpen`/`Bind`/`Listen`/`Accept`/`Connect`/
-      `Send`/`Receive`/`Close`/`Shutdown`/`Blocking`/`Option`/`Resolve`/
-      `Address` for TCP, UDP and Unix-domain sockets, with C++ errno text
-      (byte-identical to the `builtin_networking` fixture). TLS remains a
-      separate stdlib module rather than a builtin.
-- [x] Async: `asyncRun`/`asyncGather`, `await` expressions **and statements**,
-      `asyncPoll*`/`asyncTimer*`/`asyncWakeup*` over real `poll`, timers and
-      pipes, `asyncSleep`, and cooperative thread yield. Worker callbacks run
-      at the join/await point, matching the C++ interpreter-lock ordering
-      (byte-identical to the `builtin_async` fixture).
-- [x] `exit`/`sysExit`/interrupts/signals: no such core builtins exist in
-      `builtins.cpp` (the only `signal` use is the interpreter ignoring
-      SIGPIPE, which Rust already does). Process signals are exposed through
-      `processSendSignal`.
-- [x] Dynamic-library FFI: `ffiLoadLibrary`/`ffiLookup`/`ffiCloseLibrary`/
-      `ffiCall` over the shared `lynxer_ffi_call` engine, plus
-      `ffiCallback`/`ffiFreeCallback` for Lynxer function values
-- [x] Explicit native-module handles: `nativeModuleLoad`/`Name`/`Function`/
-      `Constant`/`Type`/`Error`/`Dependencies`/`Close`, with stale-address
-      rejection through the shared FFI registry
-- [x] Managed native threads: `nativeThreadStart`/`Join`/`JoinAll`/`IsAlive`/
-      `Status`/`Detach`/`Yield`, with C++ diagnostics and deterministic
-      interpreter-lock scheduling (byte-identical to `builtin_nativeThread`
-      and `native_sync_threads`)
-- [x] Managed sound: `soundLoad`/`Play`/`Loop`/`Stop`/`Pause`/`Resume`/
-      `SetVolume`/`IsPlaying`/`Release`, bridging to the bundled `sound.so`
-      backend with the same handle registry and validation messages
-      (byte-identical to the `builtin_sound` fixture)
-- [x] Bundled assets: `bundledFile`/`bundledFiles` (empty until `--compile` /
-      `--include` in section 6 materializes asset paths)
-
-## 4. Modules and the standard library
-
-- [x] Source module loading: search order, `lynxer.config` `entry`, module
-      namespaces, `pub` visibility, relative imports, import cycles/collisions
-- [x] `--list-stdlibs` including the `////` docstring blocks
-- [x] Native module loading through the frozen `lynxer_module_init_v1` ABI:
-      the Rust interpreter loads the same `lynxer/stdlib/*.so` files as the C++
-      build and calls them through `lynxer_ffi_call`
-- [x] Host callback API (`lynxer_module_attach_v1`/`v2`): host `invoke`,
-      `program_args`, `blocking`, `interrupted` and `request_exit` callbacks are
-      wired; `stdlib_numutils.lynx` now passes parity
-- [x] Signature marshalling (`cdecl:<ret>(<args>)`), handle lifetimes,
-      native callbacks into Lynxer, deferred errors across native frames
-- [x] Pure-Lynxer modules (`colorlib`, `shell`, `typing`, ...)
-- [x] Native-module ABI conformance tests against `lynxer/rust/abi` and the
-      MSVC export check
-
-## 5. Interpreter embedding and exports
-
-- [x] `lynxer.h` embedding API: `lynxer_ffi_call`, value conversion, host
-      callbacks, thread safety/interpreter lock
-- [x] `--emit-library`, `--runtime`, `--cc` and the export DFN/signature rules
-      (Rust emits a C++ shim + `<library>.h` header matching the C++ shell's
-      naming, include guard, export declaration order and status lines, bundles
-      the program archive, links against `liblynxer_rs`, and the embedding
-      runtime calls exports. A CLI regression test checks header naming/order.
-      The collector walks imports recursively like C++ `collectArchive`, and
-      `lynxer_embed_init` registers archived source modules in memory and
-      materializes native libraries/data assets, so exported programs with
-      imports or bundled files work)
-- [x] `export` declarations wired to the embedding ABI
-
-## 6. CLI parity (`src/main.rs` vs `shell.cpp`)
-
-- [x] `--version`/`-v`, `--help`/`-h`, `--tokens`, `--ast`, `--list-stdlibs`
-- [x] `--lint`, `--format`, `--format-oneline`, `--validate-executeable`
-- [x] `--compile` / bundled executables / `--include` assets
-      (Rust appends a Lynxer archive payload to a copy of the running binary.
-      The collector recursively bundles imported source modules, native
-      libraries and explicit `--include` files like C++ `collectArchive`;
-      compiled executables resolve archived modules from an in-memory registry,
-      with native libraries and data assets materialized to a temp directory.
-      Nested relative imports and `bundledFile` assets are covered by manual
-      compile checks)
-- [x] `--run-project`/`-run`/`--run`, `--build`, `--init`,
-      `--install`/`--uninstall`, and the C++ `lynxer.config` project format.
-      `--init` now scaffolds the same `README`, `src/main.lynx`, `lynxer.config`,
-      `.gitignore` and `build/` tree as C++; `--build` compiles the configured
-      entry to `build/<name>` and `--run` builds then spawns it, propagating its
-      exit code. A CLI test covers scaffolding, no-overwrite, build and run.
-      Rust `--install` mirrors the C++ self-contained layout under
-      `LYNXER_PREFIX` (default `/usr`, per-user on Windows):
-      `lib/lynxer-rs/lynxer-rs` + `stdlib/` + `lynxer.config` + embedding
-      runtime/headers, and `bin/lynxer-rs` link; `--uninstall` removes both.
-      A CLI test installs into a temp prefix and runs a stdlib import from a
-      different working directory.
-- [x] Language server mode, debugger (`--debug`), REPL if present
-      (the C++ shell has no `--lsp` mode, so `--lsp` always uses the Rust port
-      of `lynxer/lsp.py`; `--debug` uses the C++ debugger through the in-process
-      tool ABI when `liblynxer` is installed and otherwise the Rust fallback;
-      Rust also adds `--repl`)
-- [x] `--no-opt`, optimizer report (`LYNXER_OPT_REPORT`) (diagnostic report; optimizer pass integration remains in section 7)
-- [x] Bytecode flag rejection parity (`--compile` replaced bytecode)
-- [x] Every usage/status/error message through `lynxer.config`
-      (nearly all CLI/error literals in `main.rs` now go through
-      `config.get`/`config.format` with unchanged defaults; a few Rust-only
-      error strings elsewhere remain)
-- [x] Exit-code parity (including `exit` requests and interrupts)
-      (success/failure codes and exit-request diagnostics handled; signal/interrupt
-      parity is minimal)
-
 ## 7. Tools and diagnostics
 
-- [x] Linter (`lint.cpp`): unused variables/parameters, unreachable code,
       type mismatch hints, conversion warnings
-- [x] Formatter (`formatter.cpp`): canonical layout, idempotence, one-line mode
-- [x] Optimizer: integrate `lynxer/rust/optimizer`; the full pass must stay
       semantically neutral (wired into Rust execution path with
       `--no-opt`/`LYNXER_OPT_REPORT`; the pass now mirrors the C++ AST node
       optimizer: literal truthiness for `if`/`while` rewrites, `iterate` pruning,
@@ -368,8 +153,6 @@ handles are also implemented. The managed `sound*` family bridges to
       files from `rootUri` for definition/references/rename/workspace symbols,
       refreshing on `workspace/didChangeWatchedFiles`. Remaining: richer
       completion ranking.
-- [x] Error-code resolution pages/docs generation (`docs/errorcodes/` generated from `lynxer/errorcodes.txt`)
-- [x] `errorcodes.h`-style generated mapping is already read at compile time
       from `lynxer/errorcodes.txt`; keep that as the single source
 
 ## 8. Platforms and packaging
@@ -382,68 +165,24 @@ handles are also implemented. The managed `sound*` family bridges to
 - [~] Linux arm64: build and run the ARM64 fixtures on an arm64 host
       (`ubuntu-24.04-arm` builds/tests and runs parity; explicit ARM64 fixture
       sign-off remains)
-- [x] Cross-build support and baseline ISA flags
       (Makefile supports `RUST_LYNXER_TARGET` / `CARGO_TARGET_*`/RUSTFLAGS; full
       release cross-matrix still follows C++ pipeline)
-- [x] Package the binary with the C++ release pipeline (Arch, Inno Setup,
       Homebrew/Scoop manifests) or replace the C++ binary entirely
       (Rust binary is built by Makefile/CI; packaging can ship `lynxer-rs`
       alongside/through existing release artifacts)
-- [x] Root `Makefile` targets: `buildRustLynxer`, `testRustLynxer`,
       `checkRustLynxer`, `lintRustLynxer`, `cleanRustLynxer`
-- [x] CI steps building/testing `lynxer-rs` and running the parity harness on
       Linux, and building/testing it on Windows
 
-## 9. Parity harness
+## Done
 
-- [x] Run every `lynxer/examples/*.lynx` through both interpreters and diff
-      stdout/stderr/exit status via `lynxer-rs/scripts/parity.py`, with a checked-in
-      `allowlist.json` for known divergences
-- [x] Add the port to `make testLynxer` as an optional stage
-      (`LYNXER_RUST=1`) so both implementations can be exercised together
-- [x] Fuzz the parser with truncated/garbage input; both must reject with
-      a source-located error, never panic
-      (`lynxer-rs/scripts/fuzz_parser.py` covers `--lint` and `--format`,
-      `make fuzzRustLynxer`)
-- [x] Differential-test generated valid programs against C++
-      (`lynxer-rs/scripts/differential.py` emits random programs covering
-      declarations, arithmetic/bitwise ops, floats (including signed zero),
-      strings/interpolation, lists, tuples, `if`/`elif`/`else`, loops,
-      `iterate`, `switch`, `try`/`catch`, and top-level/nested helper
-      functions, then compares stdout/stderr/exit. Also includes fixed
-      warning-parity cases (warnings emitted before a later syntax error);
-      `make diffRustLynxer`)
-- [x] Fuzz/lint/format harnesses force the built-in Rust paths via
-      so they exercise the Rust parser.
-      C++ `lynxer` binary is present for the real CLI.
-- [x] Benchmark interpreter startup and loops against the C++ build
-      (see `docs/benchmarks.md`; Rust-vs-C++ runner: `lynxer-rs/scripts/bench.py`,
-      `make benchRustLynxer`)
-
-## 10. Parity
-
-Done: `lynxer-rs/allowlist.json` is empty; Rust matches C++ on every fixture
-behavior (or by proving a divergence is intentional and documented).
-
-- [x] Triage each allowlisted fixture and classify root cause (parser, runtime,
-      stdlib/native module, diagnostics, platform/graphics, argument handling)
-- [x] Fix `testPathImport.lynx` (support `exec(...)` arguments / codeblock
-      parameter binding in Rust)
-- [x] Fix `macros.lynx` and remaining macro/codeblock edge cases
-- [x] Fix `program_args.lynx` argv parity (strip interpreter path to match C++)
-- [x] Fix diagnostics/source attribution parity (`exceptionInfo()` module name)
-      (module source/line propagation fixed; native-load error path normalized)
-- [x] Fix `tuple_rebinding.lynx` and value-semantics edge cases
-- [x] Fix native/FFI aggregate and syscall fixture parity (`native_aggregate.lynx`,
-      `lowlevel_*`, `amd64Syscalls.lynx`, `arm64Syscalls.lynx`,
-      `syscall_extended.lynx`, `syscall_io_uring.lynx`)
-- [x] Fix Windows API fixtures parity (`winapi.lynx`, `winapi_pipe.lynx`,
-      `winreg_basic.lynx`) on supported hosts/CI (path/error formatting normalized)
-- [x] Fix graphics/game fixture parity (`gui_graphics_window.lynx`,
-      `gui_game_window.lynx`, `stdlib_graphics.lynx`) by restoring program
-      frame context for host callbacks during module calls
-- [x] Remove stale allowlist entries as fixtures pass and keep parity green
-      (allowlist is now empty: 104 identical, 0 known-different, 0 unexpected)
+- 1. Front end
+- 2. Values and runtime
+- 3. Builtins (port the rest of `builtins.cpp`, ~7000 lines)
+- 4. Modules and the standard library
+- 5. Interpreter embedding and exports
+- 6. CLI parity (`src/main.rs` vs `shell.cpp`)
+- 9. Parity harness
+- 10. Parity
 
 ## Known divergences / intentional limitations
 
@@ -479,7 +218,6 @@ are not currently captured by the fixture harness (or are by-design):
 
 ## Missing features / remaining work
 
-- [x] Full optimizer parity with C++ (broad AST fold/propagation, dead-code
       elimination beyond obvious dead `if`/loop branches, semantics-preserving
       coverage across statement/expression forms, parity tests). The Rust pass
       mirrors the C++ rewrites: constant folding reuses the runtime's own
@@ -506,7 +244,6 @@ are not currently captured by the fixture harness (or are by-design):
       applies full and incremental (`contentChanges` ranges, UTF-16 aware)
       updates. The workspace index refreshes on `workspace/didChangeWatchedFiles`
       notifications. Remaining: richer completion ranking.
-- [x] Native `--compile` packaging/runtime parity. `--compile` now embeds the
       archive in a copy of the interpreter, so the output is self-contained on
       every platform with no C++ compiler, shim, shared runtime or sidecar DLL
       required; requested exit codes are preserved. CLI tests cover
@@ -523,7 +260,6 @@ are not currently captured by the fixture harness (or are by-design):
       bundled stdlib beside the executable (or `LYNXER_STDLIB`) instead of the
       working directory, and imports honour `LYNXER_STDLIB` as the final
       bundled fallback like C++.
-- [x] Signal/interrupt handling and host exit requests. Unix SIGINT uses the
       C++ `lynxer/interrupt.cpp` installation (`sigaction` with `sa_flags = 0`,
       deliberately no `SA_RESTART`, so a blocking read returns EINTR) and the
       interrupt flag is checked during statement execution and exposed through

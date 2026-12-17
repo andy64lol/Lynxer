@@ -4,109 +4,137 @@ Approved work to remove or reduce the implementation gaps recorded in
 [docs/limitations.md](docs/limitations.md). Deliberate non-goals and removed
 features are in [docs/removed-features.md](docs/removed-features.md).
 
-## Implementation
+## Priority: native machine-code `--compile` (replaces bundling)
 
-- [x] **Migrate most implementation code to Rust.** Plan an incremental
-  migration of the interpreter and supporting implementation from C++ to Rust,
-  defining component boundaries and preserving the language behavior, native
-  module ABI, embedding interfaces, and platform support through tests.
-  - [x] Plan and boundaries in `docs/rust-migration.md`.
-  - [x] Slice 1: `lynxer/rust/optimizer` (5 unit tests, `make testRustMigration`).
-  - [x] Rust slice linked via C ABI staticlib; `LYNXER_OPT_REPORT` prints `optimizer: rust slice v1`.
-  - [~] Standalone pure-Rust interpreter (`lynxer-rs/`) is now the active migration path: no C++ bridge/runtime dependency, Linux parity harness green (104/0/0) and gated in Linux CI, differential runs clean, stdlib bundles/packaging improved. Remaining: Windows parity gate, ARM64 real-host sign-off, full release/install parity.
+Goal: replace interpreter bundling with **direct native machine-code generation**, targeting x86-64 and AArch64.
 
-## Windows support
+Split the work into phases so the compiler can be implemented and tested incrementally.
 
-Lynxer runs on Linux and on Windows through the MSYS2 MinGW-w64 and CLANGARM64
-builds; the native-module ABI, `--compile` bundling, embedding runtime and
-`--emit-library` all have Windows implementations. The Linux-only named-syscall
-surface stays a documented boundary in
-[removed-features.md](docs/removed-features.md), not a Windows gap.
+### 1. Compiler architecture
 
-- [x] **Windows API access (Win32, not syscalls).** Implemented through the
-  documented `kernel32`, Winsock and selected shell APIs:
-  the Windows runtime provides the `winAPI.*` namespace — all `kernel32`:
-  system information (`getProcessId`, `getCurrentDirectory`, `getComputerName`,
-  `getTempPath`, `getSystemDirectory`, `getWindowsDirectory`,
-  `getModuleFileName`, `getTickCount`, `getLastError`, `getDiskFreeBytes`),
-  environment (`getEnvironmentVariable`, `setEnvironmentVariable`,
-  `expandEnvironmentStrings`), file/handle access (`createFile`, `readFile`,
-  `writeFile`, `closeHandle`, `fileSize`, `seekFile`, `deleteFile`, `copyFile`,
-  `moveFile`, `createDirectory`, `removeDirectory`), `sleep`, `beep` and
-  `outputDebugString` — with the `winapi.lynx` fixture run by the Windows job.
-  The Win32 calls live in `lynxer/winapi.cpp`, so nothing else includes
-  `<windows.h>`. The named Linux syscalls stay Linux-only. Since the first
-  slice, process control, console, file attributes/paths, Known Folders,
-  high-resolution timers, shell open/dialogs, clipboard, tray notifications,
-  system/locale/time-zone information and blocking named pipes have landed.
-  Since then, blocking TCP sockets have landed on the WinAPI surface:
-  `tcpConnect`, `tcpListen`, `tcpAccept`, `socketLocalPort`, `socketSend`,
-  `socketReceive`, `socketShutdown`, `closeSocket` and `getSocketError`, backed
-  by Winsock and linked with `ws2_32`.
-  - [x] Registry access through the Windows-only `winreg` native stdlib,
-    backed by the Windows registry API and covered by `winreg_basic`.
-  - [x] Blocking TCP socket access through the WinAPI modules.
-  - [x] `stdcall:` FFI signatures for 32-bit Windows; on Windows x64 they use
-    the unified platform convention. `int32`, `uint32` and `uintptr` retain
-    their native ABI widths for calls.
-  - [x] First-class `HANDLE`/`HWND`/`SOCKET` values and typed creation helpers
-    in both architecture modules. Existing integer APIs remain compatible;
-    socket objects are released with `closeSocket`, not `closeHandle`.
-  - [x] UTF-16 FFI pointers and by-value structs using the platform's default
-    ABI layout. WinAPI wrappers use UTF-16 `*W` calls internally; generic FFI
-    `cstring` remains NUL-terminated bytes.
-  - [x] Documented as a deliberate FFI boundary in `docs/native-module-abi.md`; not added to the frozen ABI.
-  - Keep the Linux syscall module a Linux-only boundary: do not emulate syscall
-    numbers on Windows. Revisit whether the `amd64.syscallX` namespace should
-    gain an explicit OS segment.
-- [x] **Release binaries, installer and signing.** The release already ships
-  prebuilt `lynxer-windows-amd64/arm64.zip`, each containing both the portable
-  program and its installer. `packaging/windows/lynxer.iss` builds an AMD64 or
-  ARM64 Inno Setup installer on the `--install` layout, adds `bin` to the user
-  `PATH` and registers an uninstall entry; `stage-payload.sh` prepares its
-  input; both Windows CI jobs install Inno Setup, compile their architecture's
-  installer and upload the combined zip. Still to do: Authenticode-sign the
-  installer and binaries so a download does not trip SmartScreen.
-  - [x] `packaging/windows/sign-release.ps1` + signing steps in both Windows CI jobs.
-  - [x] Secrets wired into both Windows jobs; supplying the cert and verifying SmartScreen is a deployment step.
-- [x] **Test parity.** The Windows-only fixtures now include `winreg_basic`,
-  `winwatch`, `winapi`, `winapi_pipe`, `winpipe_basic` (the pipe fixtures have
-  server/client helpers), plus the portable `stdlib_os_dirs`,
-  `stdlib_debug_crash`, `stdlib_compress`/`_limits`, `stdlib_crypto`,
-  `stdlib_image_*`, `stdlib_xml_limits`, `stdlib_debug` and `stdlib_fileIO`
-  fixtures. [docs/windows.md](docs/windows.md) lists every skipped stem with
-  its reason. A locally cross-linked x86_64 build (vendored libffi) runs all of
-  these under Wine; the skip list has shrunk to the POSIX shell/path fixtures,
-  `stdlib_sys`/`stdlib_js`/`stdlib_watch`, the aggregate suite and the OpenGL
-  renderers. Remaining: track amd64/ARM64 parity and re-check the remaining
-  skips on a real runner.
-  - [x] `scripts/windows-parity.sh` + `make checkWindowsParity` (PASS/FAIL/SKIP/NOT RUN), direct-runner mode and per-fixture timeout.
-  - [x] Both Windows CI jobs publish a real-runner parity report artifact.
-  - [x] Both Windows jobs run `windows-parity.sh` on the real runner and upload `lynxer-parity-<arch>`.
+- [x] Design the new compilation pipeline. (`docs/native-compiler.md`)
+- [x] Define an architecture-independent intermediate representation (IR). (`lynxer/compiler_ir.hpp`, `lynxer/compiler_ir.cpp`)
+- [x] Implement AST → IR lowering (M1 subset: literals, vars/assign, print/println, calls, if, return, basic bin/unary). (`lynxer/compiler_pipeline.cpp`, `--emit-ir`)
+- [~] Add semantic analysis and validation. (parse/unsupported-construct diagnostics exist; full semantic pass still needed)
+- [x] Define how Lynxer values are represented in native code. (`docs/native-compiler.md`)
+- [x] Define how runtime errors are handled. (`docs/native-compiler.md`)
+- [x] Separate the interpreter from the native compiler backend. (`compiler_*` modules; no interpreter embedding)
 
-- [x] **Package manager publishing.** Submit the generated manifests to winget,
-  Scoop and Chocolatey after signed release zips are published.
-  - [x] `publish-package-managers.py` stages all three targets and opens PRs with `gh` when tokens exist; `publish-package-managers.yml` runs on release.
-  - [x] Workflow stages manifests and opens PRs when tokens exist; signed zips/tokens are deployment config.
-- [x] **Asynchronous I/O.** An IOCP backend where POSIX uses `epoll`/`poll`, for
-  the async task runtime and the networking paths.
-  - [x] Windows readiness shim (`lynxer/poll_win.cpp`, WSAEventSelect) wired into
-        the async poll API; `builtin_async` fixture still passes on POSIX.
-  - [x] `lynxer/iocp.cpp` provides CreateIoCompletionPort/GetQueuedCompletionStatus with a POSIX stub; Windows CI runs fixtures.
-- [x] **Services and scheduled tasks.** `packaging/windows/lynxer-task.ps1`
-  now installs/removes/starts/inspects a Lynxer program as a Task Scheduler
-  task (at logon, or at boot with elevation), keeping `server` a foreground
-  console process. The optional Service Control Manager wrapper is available as
-  `packaging/windows/lynxer-service.ps1` (install/remove/start/stop/restart/status).
-## Distribution
+### 2. IR and optimization
 
-- [x] **Arch User Repository (AUR).** Four PKGBUILDs are ready and locally
-  built in [`packaging/aur/`](packaging/aur/): `lynxer` (source), `lynxer-bin`
-  (prebuilt release zip), `wynxer` (source) and `bobcat` (both IDEs, depending
-  on `lynxer` and `wynxer`). Still to do: publish them — blocked for now, since
-  AUR account registration is temporarily closed and publishing needs an AUR
-  account with a registered SSH key. All four PKGBUILDs and `.SRCINFO` files are
-  built locally; `packaging/aur/README.md` records the procedure and `publish-aur.sh` stages+commits the four AUR checkouts (push is opt-in via `AUR_PUSH=1`).
+- [x] Implement IR instructions. (`lynxer/compiler_ir.hpp`)
+- [x] Implement IR functions and basic blocks. (`lynxer/compiler_ir.hpp`)
+- [x] Implement control-flow representation. (`br`/`cbr`/labels)
+- [x] Implement constant folding. (`lynxer/compiler_opt.cpp`)
+- [x] Implement dead-code elimination. (`lynxer/compiler_opt.cpp`)
+- [x] Implement basic-block simplification. (`lynxer/compiler_opt.cpp`)
+- [x] Add an IR debugging/dump option. (`--emit-ir`)
+
+### 3. x86-64 backend
+
+- [x] Design the x86-64 instruction encoder. (minimal encoder in `lynxer/compiler_codegen_x86_64.cpp` and `lynxer-rs/src/compiler_codegen_x86_64.rs`)
+- [x] Implement register allocation. (callee-saved pool r12-r15/rbx + stack-slot spill; same in C++/Rust)
+- [x] Implement stack-frame generation. (prologue/epilogue + fixed stack slots)
+- [x] Implement arithmetic and comparison instructions. (i64 add/sub/mul/div/mod/neg + cmp eq/ne/lt/le/gt/ge)
+- [x] Implement conditional jumps. (cbr/jmp rel32 patching)
+- [x] Implement function calls and returns. (SysV x86-64: rdi/rsi/rdx/rcx/r8/r9, ret in rax)
+- [x] Implement string and data handling. (rodata string blobs + inline i64 decimal print)
+- [x] Implement executable entry-point generation. (`_start` -> main -> exit)
+
+### 4. AArch64 backend
+
+- [ ] Design the AArch64 instruction encoder.
+- [ ] Implement register allocation.
+- [ ] Implement stack-frame generation.
+- [ ] Implement arithmetic and comparison instructions.
+- [ ] Implement conditional branches.
+- [ ] Implement function calls and returns.
+- [ ] Implement string and data handling.
+- [ ] Implement executable entry-point generation.
+
+### 5. ELF executable generation
+
+- [ ] Implement ELF64 header generation.
+- [ ] Implement program headers.
+- [ ] Implement section layout and alignment.
+- [ ] Implement code and data segment generation.
+- [ ] Implement symbol handling where needed.
+- [ ] Implement relocation handling where needed.
+- [ ] Generate executable entry points.
+- [ ] Ensure generated executables run without Lynxer installed.
+- [ ] Validate generated ELF files with system tools.
+
+### 6. Lynxer runtime compatibility
+
+- [ ] Implement native support for `print` and other built-ins.
+- [ ] Implement string operations.
+- [ ] Implement array operations.
+- [ ] Implement memory allocation.
+- [ ] Implement error handling.
+- [ ] Implement imported module support.
+- [ ] Decide how native libraries (`.so`) interact with compiled programs.
+- [ ] Preserve existing language semantics.
+
+### 7. CLI integration
+
+- [ ] Replace the old `--compile` bundling implementation.
+- [ ] Add architecture selection.
+- [ ] Add output-file selection (`-o`).
+- [ ] Add compilation diagnostics.
+- [ ] Add a verbose compilation mode.
+- [ ] Add target architecture detection.
+- [ ] Keep interpreter execution independent of compilation.
+
+### 8. Testing
+
+- [ ] Test integer operations.
+- [ ] Test floating-point operations.
+- [ ] Test boolean operations.
+- [ ] Test strings.
+- [ ] Test variables and assignments.
+- [ ] Test functions and return values.
+- [ ] Test conditionals.
+- [ ] Test loops.
+- [ ] Test imports.
+- [ ] Test built-ins.
+- [ ] Compare interpreter output against compiled output.
+- [ ] Test x86-64 executables.
+- [ ] Test AArch64 executables.
+- [ ] Test compilation errors and invalid programs.
+
+### 9. Release preparation
+
+- [ ] Update CLI documentation.
+- [ ] Document supported language features.
+- [ ] Document architecture support.
+- [ ] Add compiler examples.
+- [ ] Benchmark interpreter vs compiled execution.
+- [ ] Remove obsolete bundling code.
+- [ ] Update version and changelog.
+
+### Suggested implementation milestones
+
+| Milestone | Deliverable |
+| --------- | ----------- |
+| M1 | IR can represent basic Lynxer programs |
+| M2 | x86-64 compiles and runs `Hello World` |
+| M3 | x86-64 supports basic language features |
+| M4 | AArch64 backend works |
+| M5 | Runtime compatibility |
+| M6 | Full `--compile` replacement |
+
+Recommendation: don't start with register allocation or complicated optimizations. First generate a tiny executable that prints `Hello World` directly, then gradually expand the supported language.
+
+## Active
+
+- [~] **Standalone pure-Rust interpreter (`lynxer-rs/`).** Active migration path: no C++ bridge/runtime dependency, Linux parity harness green (104/0/0) and gated in Linux CI, differential runs clean, stdlib bundles/packaging improved. Remaining: Windows parity gate, ARM64 real-host sign-off, full release/install parity.
+
+## Done
+
+- Compiler/runtime groundwork (Rust migration): migration plan/boundaries (`docs/rust-migration.md`), `lynxer/rust/optimizer` slice (5 unit tests, `make testRustMigration`), Rust optimizer slice linked via C ABI staticlib (`LYNXER_OPT_REPORT` prints `optimizer: rust slice v1`).
+- Windows support: WinAPI/Win32 surface (`winapi`, `winreg`, Win32 file/process/console/shell/clipboard/pipe/socket support), `stdcall:`/handle/UTF-16/struct FFI boundary, release zips+Inno Setup installers, signing workflow/scripts, Windows parity script/CI artifacts, package-manager publish workflow, IOCP readiness/backend, Task Scheduler + SCM service wrappers.
+- Distribution: AUR PKGBUILDs for `lynxer`, `lynxer-bin`, `wynxer`, `bobcat` staged locally (`packaging/aur/`); publish blocked on AUR account/SSH registration (`AUR_PUSH=1` opt-in).
+- Completed language/stdlib/runtime/distribution milestones: see git history and `docs/` (fn/validation/macros/codeblocks/importAll, graphics/game fixes, server hardening, native module/stdlib expansion, Windows support, typed aggregate ABI, `sys.exit()` cleanup, C ABI exports, windowed graphics CI).
 
 ## Planning rule
 
@@ -114,12 +142,3 @@ Keep a task only while implementation is intended. Keep hardware, security,
 platform-policy, compatibility and deliberate semantic constraints that are
 outside this plan in [docs/removed-features.md](docs/removed-features.md), not
 as implied future work.
-
-## Completed (summary)
-
-- **Language:** Added `fn` declarations, nested and module-qualified calls, optional `setup()`/required `main()` validation, and compatibility warnings for legacy declaration keywords. Added file-scoped/public macros, function codeblocks, and `importAll()` with collision checks, repeated-import idempotence, and interpreted/compiled fixtures.
-- **Graphics and game:** Completed GPU callback lifecycle behavior, nested headless UI rendering, TMX parsing and collision/platform physics, and audio playback state handling with fixtures.
-- **Server:** Added per-request callback context, safe and complete template rendering, and pre-bind TLS certificate/key validation.
-- **Native modules and standard libraries:** Moved Linux named syscall wrappers into the `syscalls` standard-library module with a native backend, host OS/architecture gating, and updated examples/docs. Expanded compression, crypto, watch, structured document, JSON/CSV, regex, Unicode text, path/platform, sys information, subprocess, debug, TUI, image, SQLite and Lua behavior, with regression coverage.
-- **Windows support:** Added the Windows toolchain/host layer, native ABI and embedding/library output, compiled-program bundling, portable stdlib backends, console/process/path/network/registry/editor/pipe support, required CI, docs, package manifests, and runtime packaging.
-- **Runtime and distribution:** Added typed aggregate ABI values, orderly `sys.exit()` cleanup, C ABI exports with C++/Python consumer tests, and windowed graphics CI.

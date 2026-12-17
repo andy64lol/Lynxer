@@ -8,6 +8,11 @@
 
 pub mod ast;
 pub mod builtins;
+pub mod compiler_ir;
+pub mod compiler_opt;
+pub mod compiler_elf;
+pub mod compiler_codegen_x86_64;
+pub mod compiler_pipeline;
 pub mod error;
 pub mod ffi;
 pub mod filesystem;

@@ -2,6 +2,7 @@
 #include "errorcodes.hpp"
 
 #include "bundle.hpp"
+#include "compiler_pipeline.hpp"
 #include "config.hpp"
 #include "debugger.hpp"
 #include "error.hpp"
@@ -2228,6 +2229,46 @@ int shellMain(int argc, char** argv) {
     }
     if (args[0] == "--benchmark-compile" || args[0] == "--bench-compile") {
         return removedFlag(args[0], "lynxer --compile");
+    }
+    if (args[0] == "--emit-ir") {
+        if (args.size() != 2) {
+            std::cerr << "lynxer: --emit-ir requires exactly one file argument\n";
+            return 1;
+        }
+        bool ok = false;
+        const std::string source = readFile(args[1], args[1], ok);
+        if (!ok) return 1;
+        compiler::CompileOptions options;
+        options.inputPath = args[1];
+        options.emitIr = true;
+        const compiler::CompileResult result =
+            compiler::emitIrFromSource(args[1], source, options);
+        if (!result.ok) {
+            std::cerr << "lynxer: " << result.error << "\n";
+            return 1;
+        }
+        std::cout << result.irDump;
+        return 0;
+    }
+    if (args[0] == "--compile-native") {
+        std::string input;
+        std::string output = "a.out";
+        for (std::size_t i = 1; i < args.size(); ++i) {
+            if ((args[i] == "-o" || args[i] == "--output") && i + 1 < args.size()) { output = args[++i]; continue; }
+            if (input.empty()) { input = args[i]; continue; }
+            std::cerr << "lynxer: unexpected argument '" << args[i] << "'\n"; return 1;
+        }
+        if (input.empty()) { std::cerr << "lynxer: --compile-native requires a .lynx file\n"; return 1; }
+        bool ok = false;
+        const std::string source = readFile(input, input, ok);
+        if (!ok) return 1;
+        compiler::CompileOptions options;
+        options.inputPath = input;
+        options.outputPath = output;
+        const compiler::CompileResult result = compiler::compileNativeFromSource(input, source, options);
+        if (!result.ok) { std::cerr << "lynxer: " << result.error << "\n"; return 1; }
+        std::cout << "Compiled native: " << output << "\n";
+        return 0;
     }
     if (args[0] == "--compile" || args[0] == "-c" || args[0] == "--c" ||
         args[0] == "-compile") {

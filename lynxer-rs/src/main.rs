@@ -3414,6 +3414,44 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         };
     }
+    if arguments[0] == "--emit-ir" {
+        if arguments.len() != 2 {
+            eprintln!("lynxer: --emit-ir requires exactly one file argument");
+            return ExitCode::FAILURE;
+        }
+        let source = match std::fs::read_to_string(&arguments[1]) {
+            Ok(s) => s,
+            Err(e) => { eprintln!("lynxer: {}: {e}", arguments[1]); return ExitCode::FAILURE; }
+        };
+        let result = lynxer_rs::compiler_pipeline::emit_ir_from_source(&arguments[1], &source);
+        if !result.ok {
+            eprintln!("lynxer: {}", result.error);
+            return ExitCode::FAILURE;
+        }
+        print!("{}", result.ir_dump);
+        return ExitCode::SUCCESS;
+    }
+    if arguments[0] == "--compile-native" {
+        let mut input = String::new();
+        let mut output = "a.out".to_string();
+        let mut i = 1usize;
+        while i < arguments.len() {
+            if (arguments[i] == "-o" || arguments[i] == "--output") && i + 1 < arguments.len() {
+                output = arguments[i+1].clone(); i += 2; continue;
+            }
+            if input.is_empty() { input = arguments[i].clone(); i += 1; continue; }
+            eprintln!("lynxer: unexpected argument '{}'", arguments[i]); return ExitCode::FAILURE;
+        }
+        if input.is_empty() { eprintln!("lynxer: --compile-native requires a .lynx file"); return ExitCode::FAILURE; }
+        let source = match std::fs::read_to_string(&input) {
+            Ok(s) => s,
+            Err(e) => { eprintln!("lynxer: {}: {e}", input); return ExitCode::FAILURE; }
+        };
+        let result = lynxer_rs::compiler_pipeline::compile_native_from_source(&input, &source, &output);
+        if !result.ok { eprintln!("lynxer: {}", result.error); return ExitCode::FAILURE; }
+        println!("Compiled native: {}", output);
+        return ExitCode::SUCCESS;
+    }
     if matches!(
         arguments[0].as_str(),
         "--compile" | "-c" | "--c" | "--compiler" | "-compiler"

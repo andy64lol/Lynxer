@@ -8,9 +8,9 @@
 [![Windows ARM64](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml/badge.svg)](https://github.com/andy64lol/Lynxer/actions/workflows/lynxer-ci.yml)
 
 Lynxer is a small, statically-flavoured, C-style scripting language. Programs use
-the `.lynx` extension and run on the standalone native interpreter in `lynxer/` —
-no VM, no bytecode. The same interpreter can also compile a program into a single
-executable.
+the `.lynx` extension and run on the standalone native interpreters in `lynxer/` (C++)
+and `lynxer-rs/` (Rust, parity-tracking port) — no VM, no bytecode. Both can run
+source directly and compile a program into a single self-contained executable.
 
 ```c
 fn setup(){
@@ -85,7 +85,7 @@ provide the interpreter, `--compile`, the embedding runtime, and
 
 ## Status
 
-**v0.1.9b4** — a standalone C++ implementation with:
+**v0.1.9b4** — a standalone C++ implementation (`lynxer/`) and a parity-tracking Rust port (`lynxer-rs/`) with:
 
 - a native interpreter and an AST optimizer;
 - 50 standard-library modules, native (C++/Rust) backends included;
@@ -197,6 +197,7 @@ static site by [`site/build.py`](site/build.py) (output under `site/`).
 | Resource | Link |
 |----------|------|
 | GitHub repository | <https://github.com/andy64lol/Lynxer> |
+| Lynxer Rust port | [lynxer-rs/README.md](lynxer-rs/README.md) |
 | Wynxer (web language) | [wynxer/README.md](wynxer/README.md) |
 | Bobcat (standalone IDEs) | [bobcat/README.md](bobcat/README.md) |
 
@@ -205,25 +206,40 @@ static site by [`site/build.py`](site/build.py) (output under `site/`).
 ## Project layout
 
 ```
-lynxer/        The interpreter and its standard library
-  *.cpp, *.hpp   Lexer, parser, interpreter, optimizer, formatter, CLI
-  stdlib/        Native and pure stdlib modules
-  rust/          Rust-backed native modules
-wynxer/        Sibling web language (separate Rust binary, v0.1.0)
-  src/           Lexer, parser, AST, WPF parser, build pipeline
-  docs/          CLI, language, WPF, and element references
-  examples/      .wpf page, .wynx script, and stylesheet
-bobcat/        IDE for Lynxer and Wynxer (one binary: GUI + terminal)
-  src/           unified entry point (--gui / --cli, display detection)
-  cli/           terminal IDE library (ratatui)
-  ide/           native GUI IDE library (iced)
-docs/          Documentation (Markdown source)
-editors/       Editor and shell integrations (VS Code, Zed, PowerShell, Clink)
-site/          Static website: home page plus docs/ rendered to HTML
-packaging/     Distribution packaging (AUR)
-syntax.lynx    Full syntax showcase
-Makefile
-README.md
+lynxer/          C++ interpreter, compiler, and standard library
+  *.cpp, *.hpp     Lexer, parser, runtime, optimizer, formatter, linter, CLI
+  stdlib/          Pure-Lynxer and native stdlib modules (.lynx/.cpp/.so)
+  rust/            Rust-backed native module sources
+  tests/           Lynxer test fixtures and runners
+  scripts/         Interpreter-specific test/check scripts
+  examples/        Example .lynx programs
+  lsp.py           Language server
+lynxer-rs/       Rust port of the Lynxer interpreter (parity-tracked)
+  src/             Lexer, parser, runtime, CLI, value/error handling
+  tests/           Rust integration tests (including WinAPI)
+  scripts/         Parity harness (C++ vs Rust fixture comparison)
+  stdlib/          Rust-port stdlib assets
+  README.md        Port-specific notes
+  TODO.md          Port status / gaps
+wynxer/          Sibling web language (separate Rust binary, v0.1.0)
+  src/             Lexer, parser, AST, WPF parser, build pipeline
+  docs/            CLI, language, WPF, and element references
+  examples/        .wpf page, .wynx script, and stylesheet
+bobcat/          IDE for Lynxer and Wynxer (one binary: GUI + terminal)
+  src/             Unified entry point (--gui / --cli, display detection)
+  cli/             Terminal IDE library (ratatui)
+  ide/             Native GUI IDE library (iced)
+docs/            Documentation (Markdown source)
+  stdlib/          Per-module stdlib docs
+  errors/          Generated per-error pages
+site/            Static site builder and generated site output
+scripts/         Repo checks/generators (error codes, error pages, Windows parity)
+packaging/       Packaging metadata (AUR, npm, Windows installer)
+benchmarks/      Performance benchmark programs
+editors/         Editor integrations
+assets/          Project images/assets
+dist/            Release/build artifacts
+Makefile         Top-level build, test, package, and bench targets
 ```
 
 `packaging/` supports distribution and installation; `editors/` contains

@@ -293,7 +293,7 @@ fn main(){
     // ---------------------------------------------------------- try / catch
     try {
         int bad = 1 /% 0;
-        println("unreachable");
+        println("unreachable", bad);
     } catch (str error) {
         println("try/catch: caught ", error, ", traceback>0=",
                 returnLength(exceptionInfo()) > 0);

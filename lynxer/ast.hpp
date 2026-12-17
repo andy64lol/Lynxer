@@ -638,6 +638,10 @@ public:
     void execute(Environment& environment) const override;
 
     void optimizeChildren(OptimizationStats& stats) override;
+    const std::vector<ExpressionPtr>& arguments() const { return arguments_; }
+    const std::string& blockName() const { return blockName_; }
+    const std::vector<std::pair<std::string, std::string>>& params() const { return params_; }
+    const StatementList& body() const { return body_; }
 
 private:
     void runBody(const StatementList& body,

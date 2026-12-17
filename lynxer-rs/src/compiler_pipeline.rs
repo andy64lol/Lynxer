@@ -1,0 +1,251 @@
+use std::collections::HashMap;
+
+use crate::ast::{Expression, Function, Program, Statement, StatementKind};
+use crate::compiler_ir::{dump_ir_module, IrBlock, IrFunction, IrInstr, IrModule, IrOp, IrType, IrValue};
+use crate::compiler_opt::optimize_ir_module;
+
+#[derive(Debug, Clone, Default)]
+pub struct CompileOptions {
+    pub input_path: String,
+    pub emit_ir: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct CompileResult {
+    pub ok: bool,
+    pub error: String,
+    pub ir_dump: String,
+}
+
+struct Lowerer {
+    module: IrModule,
+    locals: HashMap<String, i32>,
+    reg_types: HashMap<i32, IrType>,
+    next_reg: i32,
+    label_counter: i32,
+    current: Option<IrFunction>,
+    block_index: usize,
+}
+
+impl Lowerer {
+    fn new() -> Self {
+        Self { module: IrModule::default(), locals: HashMap::new(), reg_types: HashMap::new(), next_reg: 0, label_counter: 0, current: None, block_index: 0 }
+    }
+    fn new_reg(&mut self) -> i32 { let r = self.next_reg; self.next_reg += 1; r }
+    fn new_label(&mut self, base: &str) -> String { let s = format!(".{}.{}", base, self.label_counter); self.label_counter += 1; s }
+    fn push(&mut self, ins: IrInstr) {
+        if let Some(f) = &mut self.current { f.blocks[self.block_index].instructions.push(ins); }
+    }
+
+    fn lower_expr(&mut self, expr: &Expression) -> Result<IrValue, String> {
+        match expr {
+            Expression::Int(v) => { let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::ConstI64); ins.dst=Some(r); ins.ty=IrType::I64; ins.args.push(IrValue::ImmI64(*v)); self.push(ins); self.reg_types.insert(r, IrType::I64); Ok(IrValue::reg(r)) }
+            Expression::UInt64(v) => { let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::ConstI64); ins.dst=Some(r); ins.ty=IrType::I64; ins.args.push(IrValue::ImmI64(*v as i64)); self.push(ins); self.reg_types.insert(r, IrType::I64); Ok(IrValue::reg(r)) }
+            Expression::Bool(v) => { let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::ConstBool); ins.dst=Some(r); ins.ty=IrType::Bool; ins.args.push(IrValue::ImmBool(*v)); self.push(ins); self.reg_types.insert(r, IrType::Bool); Ok(IrValue::reg(r)) }
+            Expression::Float(v) => { let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::ConstF64); ins.dst=Some(r); ins.ty=IrType::F64; ins.args.push(IrValue::ImmF64(*v)); self.push(ins); self.reg_types.insert(r, IrType::F64); Ok(IrValue::reg(r)) }
+            Expression::Str(v) => { let idx=self.module.add_string(v); let r=self.new_reg(); let mut ins=IrInstr::simple(IrOp::ConstStr); ins.dst=Some(r); ins.ty=IrType::Ptr; ins.string_index=idx; self.push(ins); self.reg_types.insert(r, IrType::Ptr); Ok(IrValue::reg(r)) }
+            Expression::None => { let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::ConstI64); ins.dst=Some(r); ins.ty=IrType::Ptr; ins.args.push(IrValue::ImmI64(0)); self.push(ins); self.reg_types.insert(r, IrType::Ptr); Ok(IrValue::reg(r)) }
+            Expression::Variable { name, .. } => {
+                let r = self.locals.get(name).copied().ok_or_else(|| format!("native compiler: unknown variable '{}' (M1 subset)", name))?;
+                Ok(IrValue::reg(r))
+            }
+            Expression::Binary { operation, left, right, .. } => {
+                let l = self.lower_expr(left)?; let rr = self.lower_expr(right)?;
+                let (op, ty) = match operation.as_str() {
+                    "+" => (IrOp::Add, IrType::I64),
+                    "-" => (IrOp::Sub, IrType::I64),
+                    "*" => (IrOp::Mul, IrType::I64),
+                    "/" => (IrOp::Div, IrType::I64),
+                    "%" => (IrOp::Mod, IrType::I64),
+                    "==" | "is" => (IrOp::CmpEq, IrType::Bool),
+                    "!=" | "isnt" => (IrOp::CmpNe, IrType::Bool),
+                    "<" => (IrOp::CmpLt, IrType::Bool),
+                    "<=" => (IrOp::CmpLe, IrType::Bool),
+                    ">" => (IrOp::CmpGt, IrType::Bool),
+                    ">=" => (IrOp::CmpGe, IrType::Bool),
+                    _ => return Err(format!("native compiler: unsupported binary operator '{}' in M1 lowering", operation)),
+                };
+                let r = self.new_reg(); let mut ins=IrInstr::simple(op); ins.dst=Some(r); ins.ty=ty; ins.args.push(l); ins.args.push(rr); self.push(ins); self.reg_types.insert(r, ty); Ok(IrValue::reg(r))
+            }
+            Expression::Unary { operation, operand, .. } => {
+                let v = self.lower_expr(operand)?;
+                if operation == "-" {
+                    let r=self.new_reg(); let mut ins=IrInstr::simple(IrOp::Neg); ins.dst=Some(r); ins.ty=IrType::I64; ins.args.push(v); self.push(ins); self.reg_types.insert(r, IrType::I64); Ok(IrValue::reg(r))
+                } else { Err(format!("native compiler: unsupported unary operator '{}' in M1 lowering", operation)) }
+            }
+            Expression::Call { name, arguments, .. } => {
+                // expression-position call (e.g. nested) - lower as call returning ptr
+                let mut args = Vec::new();
+                for a in arguments { args.push(self.lower_expr(a)?); }
+                let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::Call); ins.dst=Some(r); ins.ty=IrType::I64; ins.symbol=name.clone(); ins.args=args; self.push(ins); self.reg_types.insert(r, IrType::I64); Ok(IrValue::reg(r))
+            }
+            _ => Err("native compiler: unsupported expression kind in M1 lowering".to_string()),
+        }
+    }
+
+    fn lower_statement(&mut self, stmt: &Statement) -> Result<(), String> {
+        match &stmt.kind {
+            StatementKind::Expression(expr) => self.lower_expr_stmt(expr),
+            StatementKind::Return(value) => {
+                let mut ins = IrInstr::simple(IrOp::Ret);
+                if let Some(v) = value { ins.args.push(self.lower_expr(v)?); }
+                self.push(ins); Ok(())
+            }
+            StatementKind::Declare { name, value, .. } => {
+                let v = self.lower_expr(value)?;
+                let t = match &v { IrValue::Reg(r) => self.reg_types.get(r).copied().unwrap_or(IrType::I64), IrValue::ImmF64(_) => IrType::F64, IrValue::ImmBool(_) => IrType::Bool, _ => IrType::I64 };
+                let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::Move); ins.dst=Some(r); ins.ty=t; ins.args.push(v); self.push(ins);
+                self.reg_types.insert(r, t);
+                self.locals.insert(name.clone(), r); Ok(())
+            }
+            StatementKind::Assign { name, value } => {
+                let v = self.lower_expr(value)?;
+                let t = match &v { IrValue::Reg(r) => self.reg_types.get(r).copied().unwrap_or(IrType::I64), IrValue::ImmF64(_) => IrType::F64, IrValue::ImmBool(_) => IrType::Bool, _ => IrType::I64 };
+                let r = self.new_reg(); let mut ins=IrInstr::simple(IrOp::Move); ins.dst=Some(r); ins.ty=t; ins.args.push(v); self.push(ins);
+                self.reg_types.insert(r, t);
+                self.locals.insert(name.clone(), r); Ok(())
+            }
+            StatementKind::If { branches, else_body } => self.lower_if(branches, else_body),
+            StatementKind::NestedFunction(_) => Ok(()),
+            _ => Err("native compiler: unsupported statement kind in M1 lowering".to_string()),
+        }
+    }
+
+    fn lower_expr_stmt(&mut self, expr: &Expression) -> Result<(), String> {
+        if let Expression::Call { name, arguments, .. } = expr {
+            if name == "print" || name == "println" {
+                for a in arguments {
+                    let v = self.lower_expr(a)?;
+                    let t = match &v {
+                        IrValue::Reg(r) => self.reg_types.get(r).copied().unwrap_or(IrType::Ptr),
+                        IrValue::ImmI64(_) => IrType::I64,
+                        IrValue::ImmBool(_) => IrType::Bool,
+                        IrValue::ImmF64(_) => IrType::F64,
+                        IrValue::Null => IrType::Ptr,
+                    };
+                    let mut ins = IrInstr::simple(IrOp::Call);
+                    ins.symbol = match t { IrType::I64 => "lynx_rt_print_i64".to_string(), IrType::Bool => "lynx_rt_print_bool".to_string(), _ => "lynx_rt_print_value".to_string() };
+                    ins.args.push(v); self.push(ins);
+                }
+                if name == "println" {
+                    let ins = IrInstr { symbol: "lynx_rt_print_newline".to_string(), ..IrInstr::simple(IrOp::Call) };
+                    self.push(ins);
+                }
+                return Ok(());
+            }
+            let mut args = Vec::new();
+            for a in arguments { args.push(self.lower_expr(a)?); }
+            let mut ins = IrInstr::simple(IrOp::Call); ins.symbol = name.clone(); ins.args = args; self.push(ins);
+            return Ok(());
+        }
+        self.lower_expr(expr)?; Ok(())
+    }
+
+    fn lower_if(&mut self, branches: &[(Expression, Vec<Statement>)], else_body: &Option<Vec<Statement>>) -> Result<(), String> {
+        if branches.is_empty() { return Ok(()); }
+        // Match C++ label allocation order for parity.
+        let then_label = self.new_label("then");
+        let else_label = self.new_label("else");
+        let end_label = self.new_label("endif");
+        let has_else = else_body.is_some() || branches.len() > 1;
+        let cond = self.lower_expr(&branches[0].0)?;
+        let mut cbr = IrInstr::simple(IrOp::CBr); cbr.args.push(cond);
+        cbr.label = then_label.clone();
+        cbr.label_false = if has_else { else_label.clone() } else { end_label.clone() };
+        self.push(cbr);
+
+        // then
+        if let Some(f) = &mut self.current { f.blocks.push(IrBlock { label: then_label, instructions: Vec::new() }); self.block_index = f.blocks.len()-1; }
+        for s in &branches[0].1 { self.lower_statement(s)?; }
+        let needs_br = self.current.as_ref().and_then(|f| f.blocks[self.block_index].instructions.last()).map(|i| !matches!(i.op, IrOp::Ret|IrOp::Br)).unwrap_or(true);
+        if needs_br { let mut br=IrInstr::simple(IrOp::Br); br.label=end_label.clone(); self.push(br); }
+
+        if has_else {
+            if let Some(f) = &mut self.current { f.blocks.push(IrBlock { label: else_label.clone(), instructions: Vec::new() }); self.block_index = f.blocks.len()-1; }
+            if branches.len() > 1 {
+                // lower remaining branches as nested if in else block
+                let rest_branches = branches[1..].to_vec();
+                self.lower_if(&rest_branches, else_body)?;
+            } else if let Some(body) = else_body {
+                for s in body { self.lower_statement(s)?; }
+            }
+            let needs_br = self.current.as_ref().and_then(|f| f.blocks[self.block_index].instructions.last()).map(|i| !matches!(i.op, IrOp::Ret|IrOp::Br)).unwrap_or(true);
+            if needs_br { let mut br=IrInstr::simple(IrOp::Br); br.label=end_label.clone(); self.push(br); }
+        }
+
+        if let Some(f) = &mut self.current { f.blocks.push(IrBlock { label: end_label, instructions: Vec::new() }); self.block_index = f.blocks.len()-1; }
+        Ok(())
+    }
+
+    fn lower_function(&mut self, function: &Function) -> Result<IrFunction, String> {
+        let return_type = match function.return_type.as_deref() {
+            Some("int") | Some("i64") => IrType::I64,
+            Some("float") => IrType::F64,
+            Some("bool") | Some("bit") | Some("numBool") => IrType::Bool,
+            Some("str") | Some("any") | None => IrType::Ptr,
+            _ => IrType::Void,
+        };
+        let mut ir_fn = IrFunction { name: function.name.clone(), params: Vec::new(), return_type, blocks: vec![IrBlock { label: "entry".into(), instructions: Vec::new() }], next_register: 0 };
+        self.locals.clear();
+        self.next_reg = 0;
+        self.label_counter = 0;
+        self.block_index = 0;
+        for p in &function.parameters {
+            let t = match p.type_name.as_str() { "int"|"i64" => IrType::I64, "float" => IrType::F64, "bool"|"bit"|"numBool" => IrType::Bool, _ => IrType::Ptr };
+            ir_fn.params.push(t);
+            let r = self.next_reg; self.next_reg += 1;
+            self.reg_types.insert(r, t);
+            self.locals.insert(p.name.clone(), r);
+        }
+        self.current = Some(ir_fn);
+        for s in &function.statements { self.lower_statement(s)?; }
+        // ensure ret
+        let needs_ret = self.current.as_ref().and_then(|f| f.blocks[self.block_index].instructions.last()).map(|i| i.op != IrOp::Ret).unwrap_or(true);
+        if needs_ret { self.push(IrInstr::simple(IrOp::Ret)); }
+        let mut f = self.current.take().unwrap();
+        f.next_register = self.next_reg;
+        Ok(f)
+    }
+}
+
+pub fn lower_program_to_ir(program: &Program) -> Result<IrModule, String> {
+    let mut lowerer = Lowerer::new();
+    lowerer.module.entry = if program.functions.contains_key("main") { "main".to_string() } else { program.function_order.first().cloned().unwrap_or_else(|| "main".to_string()) };
+    let mut names: Vec<String> = program.functions.keys().cloned().collect();
+    names.sort();
+    for name in names {
+        if let Some(func) = program.functions.get(&name) {
+            let ir_fn = lowerer.lower_function(func)?;
+            lowerer.module.functions.push(ir_fn);
+        }
+    }
+    optimize_ir_module(&mut lowerer.module);
+    Ok(lowerer.module)
+}
+
+pub fn emit_ir_from_source(path: &str, source: &str) -> CompileResult {
+    let report = match crate::parse_source_from(source, std::path::Path::new(path)) {
+        Ok(r) => r,
+        Err(e) => return CompileResult { ok: false, error: crate::error::render_error(path, source, &e), ir_dump: String::new() },
+    };
+    match lower_program_to_ir(&report.program) {
+        Ok(module) => CompileResult { ok: true, error: String::new(), ir_dump: dump_ir_module(&module) },
+        Err(e) => CompileResult { ok: false, error: e, ir_dump: String::new() },
+    }
+}
+
+pub fn compile_native_from_source(path: &str, source: &str, output_path: &str) -> CompileResult {
+    let report = match crate::parse_source_from(source, std::path::Path::new(path)) {
+        Ok(r) => r,
+        Err(e) => return CompileResult { ok: false, error: crate::error::render_error(path, source, &e), ir_dump: String::new() },
+    };
+    match lower_program_to_ir(&report.program) {
+        Ok(module) => {
+            let ir_dump = dump_ir_module(&module);
+            let cg = crate::compiler_codegen_x86_64::emit_x86_64_elf(&module, output_path);
+            if !cg.ok { return CompileResult { ok:false, error: cg.error, ir_dump }; }
+            CompileResult { ok: true, error: String::new(), ir_dump }
+        }
+        Err(e) => CompileResult { ok: false, error: e, ir_dump: String::new() },
+    }
+}

@@ -106,19 +106,43 @@ bool canAssign(const std::string& expected, const std::string& actual) {
     return false;
 }
 
+bool intLiteralFits(const std::string& expected, const Expression* expr) {
+    if (expr == nullptr) return false;
+    const auto* lit = dynamic_cast<const LiteralExpression*>(expr);
+    if (lit == nullptr) return false;
+    const auto* i = std::get_if<int64_t>(&lit->value());
+    if (i == nullptr) return false;
+    const int64_t v = *i;
+    if (expected == "byte" || expected == "uint8") return v >= 0 && v <= 255;
+    if (expected == "int8") return v >= -128 && v <= 127;
+    if (expected == "uint16") return v >= 0 && v <= 65535;
+    if (expected == "int16") return v >= -32768 && v <= 32767;
+    if (expected == "uint32") return v >= 0 && v <= 0xFFFFFFFFLL;
+    if (expected == "int32") return v >= -2147483648LL && v <= 2147483647LL;
+    if (expected == "uint64") return v >= 0;
+    if (expected == "bit" || expected == "numBool") return v == 0 || v == 1;
+    return false;
+}
+
 bool conversionIsSuspicious(const std::string& expected,
-                            const std::string& actual) {
+                            const std::string& actual,
+                            const Expression* valueExpr = nullptr) {
     if (expected == "int" &&
         (actual == "float" || actual == "float32" ||
          actual == "float64" || actual == "num")) {
         return true;
     }
-    return isIntegerType(expected) && expected != "int" && actual == "int";
+    if (isIntegerType(expected) && expected != "int" && actual == "int") {
+        if (intLiteralFits(expected, valueExpr)) return false;
+        return true;
+    }
+    return false;
 }
 
 void checkAssignment(Context& context, const std::string& expected,
                      const std::string& actual, int line, int column,
-                     const std::string& subject) {
+                     const std::string& subject,
+                     const Expression* valueExpr = nullptr) {
     if (actual.empty() || expected.empty() || expected == "any" ||
         context.genericTypeNames.count(expected) != 0 ||
         actual == "any") {
@@ -128,7 +152,7 @@ void checkAssignment(Context& context, const std::string& expected,
         report(context, LintDiagnostic::Severity::Error, line, column,
                subject + " has type '" + actual + "', which cannot be assigned to '" +
                    expected + "'");
-    } else if (conversionIsSuspicious(expected, actual)) {
+    } else if (conversionIsSuspicious(expected, actual, valueExpr)) {
         report(context, LintDiagnostic::Severity::Warning, line, column,
                subject + " converts '" + actual + "' to '" + expected +
                    "'; the value may be rejected or lose information at runtime");
@@ -567,7 +591,8 @@ void analyzeStatements(Context& context, const StatementList& statements) {
                 dynamic_cast<const DeclarationStatement*>(&statement)) {
             const std::string actual = infer(context, declaration->valueExpr());
             checkAssignment(context, declaration->declaredType(), actual, line,
-                            column, "initializer for '" + declaration->name() + "'");
+                            column, "initializer for '" + declaration->name() + "'",
+                            &declaration->valueExpr());
             auto info = std::make_shared<VariableInfo>();
             info->type = declaration->declaredType();
             info->name = declaration->name();
@@ -594,7 +619,35 @@ void analyzeStatements(Context& context, const StatementList& statements) {
             const std::string actual = infer(context, assignment->valueExpr());
             if (const auto target = findVariable(context, assignment->name())) {
                 checkAssignment(context, target->type, actual, line, column,
-                                "assignment to '" + assignment->name() + "'");
+                                "assignment to '" + assignment->name() + "'",
+                                &assignment->valueExpr());
+            }
+        } else if (const auto* exec =
+                       dynamic_cast<const ExecStatement*>(&statement)) {
+            for (const auto& arg : exec->arguments()) {
+                (void)infer(context, *arg);
+            }
+            // Analyze inline exec body (params + body) when present.
+            if (!exec->body().empty() || !exec->params().empty()) {
+                context.scopes.emplace_back();
+                for (const auto& param : exec->params()) {
+                    auto info = std::make_shared<VariableInfo>();
+                    info->type = param.second;
+                    info->name = param.first;
+                    info->line = line;
+                    info->column = column;
+                    info->parameter = true;
+                    context.scopes.back()[param.first] = std::move(info);
+                }
+                analyzeStatements(context, exec->body());
+                for (const auto& entry : context.scopes.back()) {
+                    const auto& info = entry.second;
+                    if (info->reads != 0) continue;
+                    report(context, LintDiagnostic::Severity::Warning, info->line, info->column,
+                           std::string(info->parameter ? "unused parameter '" : "unused variable '") +
+                               info->name + "'");
+                }
+                context.scopes.pop_back();
             }
         } else if (const auto* assignment =
                        dynamic_cast<const DotAssignmentStatement*>(&statement)) {

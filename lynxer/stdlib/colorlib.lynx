@@ -56,10 +56,60 @@ fn warn(str text)    { return "\e[1;33m" + text + "\e[0m"; }
 fn info(str text)    { return "\e[1;36m" + text + "\e[0m"; }
 fn heading(str text) { return "\e[1;37m" + text + "\e[0m"; }
 
+// 256-color and truecolor helpers
+fn color256(str text, int n) {
+    if (n < 0) { n = 0; }
+    if (n > 255) { n = 255; }
+    return "\e[38;5;" + n + "m" + text + "\e[0m";
+}
+fn bg256(str text, int n) {
+    if (n < 0) { n = 0; }
+    if (n > 255) { n = 255; }
+    return "\e[48;5;" + n + "m" + text + "\e[0m";
+}
+fn rgb(str text, int r, int g, int b) {
+    if (r < 0) { r = 0; } if (r > 255) { r = 255; }
+    if (g < 0) { g = 0; } if (g > 255) { g = 255; }
+    if (b < 0) { b = 0; } if (b > 255) { b = 255; }
+    return "\e[38;2;" + r + ";" + g + ";" + b + "m" + text + "\e[0m";
+}
+fn bgRgb(str text, int r, int g, int b) {
+    if (r < 0) { r = 0; } if (r > 255) { r = 255; }
+    if (g < 0) { g = 0; } if (g > 255) { g = 255; }
+    if (b < 0) { b = 0; } if (b > 255) { b = 255; }
+    return "\e[48;2;" + r + ";" + g + ";" + b + "m" + text + "\e[0m";
+}
+fn gray(str text, int level) {
+    if (level < 0) { level = 0; }
+    if (level > 23) { level = 23; }
+    return color256(text, 232 + level);
+}
+fn bgGray(str text, int level) {
+    if (level < 0) { level = 0; }
+    if (level > 23) { level = 23; }
+    return bg256(text, 232 + level);
+}
+
+// Convenience styles
+fn boldRed(str text) { return "\e[1;31m" + text + "\e[0m"; }
+fn boldGreen(str text) { return "\e[1;32m" + text + "\e[0m"; }
+fn boldYellow(str text) { return "\e[1;33m" + text + "\e[0m"; }
+fn boldBlue(str text) { return "\e[1;34m" + text + "\e[0m"; }
+fn boldMagenta(str text) { return "\e[1;35m" + text + "\e[0m"; }
+fn boldCyan(str text) { return "\e[1;36m" + text + "\e[0m"; }
+fn boldWhite(str text) { return "\e[1;37m" + text + "\e[0m"; }
+fn dimRed(str text) { return "\e[2;31m" + text + "\e[0m"; }
+fn dimGreen(str text) { return "\e[2;32m" + text + "\e[0m"; }
+fn dimYellow(str text) { return "\e[2;33m" + text + "\e[0m"; }
+
 // Low level helpers
 fn reset() { return "\e[0m"; }
 fn ansi(str text, str code) { return "\e[" + code + "m" + text + "\e[0m"; }
 fn clearScreen() { return "\e[2J\e[H"; }
 fn cursorHome() { return "\e[H"; }
+fn cursorTo(int row, int col) { return "\e[" + row + ";" + col + "H"; }
+fn clearLine() { return "\e[2K"; }
+fn hideCursor() { return "\e[?25l"; }
+fn showCursor() { return "\e[?25h"; }
 
 fn main(){}
