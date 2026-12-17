@@ -2,6 +2,7 @@
 
 #include "compiler_codegen_x86_64.hpp"
 #include "compiler_codegen_aarch64.hpp"
+#include "compiler_codegen_win_x86_64.hpp"
 #include "compiler_opt.hpp"
 #include "error.hpp"
 #include "lexer.hpp"
@@ -408,12 +409,15 @@ CompileResult compileProgramNative(const std::unordered_map<std::string, Functio
         r.irDump = lowered.irDump;
         return r;
     }
-    if (target == "windows-x64" || target == "x86_64-windows" || target == "win64" ||
-        target == "windows-arm64" || target == "aarch64-windows") {
+    if (target == "windows-x64" || target == "x86_64-windows" || target == "win64") {
+        WinX64CodegenResult cg = emitWinX64Pe(lowerer.module, options.outputPath.empty() ? "a.exe" : options.outputPath);
+        CompileResult r; r.ok = cg.ok; r.error = cg.error; r.irDump = lowered.irDump; return r;
+    }
+    if (target == "windows-arm64" || target == "aarch64-windows") {
         CompileResult r;
         r.ok = false;
         r.irDump = lowered.irDump;
-        r.error = "native compiler: Windows target '" + target + "' is recognized but PE codegen is not implemented yet (Linux ELF x86_64/aarch64 only)";
+        r.error = "native compiler: Windows AArch64 PE target '" + target + "' is recognized but not implemented yet (Windows x64 PE and Linux ELF x86_64/aarch64 supported)";
         return r;
     }
     CompileResult r;

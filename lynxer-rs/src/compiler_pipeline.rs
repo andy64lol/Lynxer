@@ -259,8 +259,11 @@ pub fn compile_native_from_source_with_options(path: &str, source: &str, options
             } else if target == "aarch64" || target == "arm64" {
                 let cg = crate::compiler_codegen_aarch64::emit_aarch64_elf(&module, output_path);
                 (cg.ok, cg.error)
-            } else if target == "windows-x64" || target == "x86_64-windows" || target == "win64" || target == "windows-arm64" || target == "aarch64-windows" {
-                (false, format!("native compiler: Windows target '{}' is recognized but PE codegen is not implemented yet (Linux ELF x86_64/aarch64 only)", target))
+            } else if target == "windows-x64" || target == "x86_64-windows" || target == "win64" {
+                let cg = crate::compiler_codegen_win_x86_64::emit_win_x64_pe(&module, output_path);
+                (cg.ok, cg.error)
+            } else if target == "windows-arm64" || target == "aarch64-windows" {
+                (false, format!("native compiler: Windows AArch64 PE target '{}' is recognized but not implemented yet (Windows x64 PE and Linux ELF x86_64/aarch64 supported)", target))
             } else {
                 (false, format!("native compiler: unsupported target arch '{}' (supported: x86_64, aarch64; windows targets recognized but not implemented)", target))
             };

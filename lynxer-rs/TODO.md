@@ -26,7 +26,8 @@ Same target as C++: replace bundle-the-interpreter `--compile` with direct nativ
 - [x] M2 x86-64 native hello world (ELF64 + minimal codegen + `--compile-native`). (`src/compiler_elf.rs`, `src/compiler_codegen_x86_64.rs`)
 - [x] Step 3 x86-64 backend parity with C++ (encoder, regalloc r12-r15/rbx+spill, stack frame, i64 arith/cmp, cbr/jmp, SysV calls/ret, rodata strings+i64 print, entry point).
 - [x] Step 4 AArch64 backend parity with C++ (encoder, regalloc x19-x28+spill, frame+LR save, i64 arith/cmp, b/b.cond, AAPCS64 calls/ret, rodata+i64 print, entry point, `--arch aarch64`).
-- [ ] Follow C++ phases (ELF writer hardening, runtime compatibility, CLI integration, tests, release).
+- [x] Minimal Windows x64 PE (.exe) generation parity (`compiler_codegen_win_x86_64.rs`, `--arch windows-x64`).
+- [ ] Follow C++ phases (Windows ARM64 PE, ELF/PE hardening, runtime compatibility, CLI integration, tests, release).
 
 ## Active
 

@@ -52,17 +52,18 @@ Split the work into phases so the compiler can be implemented and tested increme
 - [x] Implement string and data handling. (ADR rodata blobs + inline i64 decimal print, Linux AArch64 syscalls)
 - [x] Implement executable entry-point generation. (`_start` -> main -> exit via svc)
 
-### 5. ELF executable generation
+### 5. ELF/PE executable generation
 
-- [ ] Implement ELF64 header generation.
-- [ ] Implement program headers.
-- [ ] Implement section layout and alignment.
-- [ ] Implement code and data segment generation.
-- [ ] Implement symbol handling where needed.
-- [ ] Implement relocation handling where needed.
-- [ ] Generate executable entry points.
-- [ ] Ensure generated executables run without Lynxer installed.
-- [ ] Validate generated ELF files with system tools.
+- [x] Implement ELF64 header generation. (minimal ELF64 writer for x86-64/AArch64)
+- [x] Implement program headers. (single PT_LOAD RX segment)
+- [x] Implement section layout and alignment. (code+rodata, 16-byte align)
+- [x] Implement code and data segment generation.
+- [~] Implement symbol handling where needed. (internal label fixups only)
+- [~] Implement relocation handling where needed. (internal fixups/import RIP-relative/IAT for PE)
+- [x] Generate executable entry points.
+- [x] Ensure generated executables run without Lynxer installed. (Linux ELF + Windows PE subset verified)
+- [~] Validate generated ELF/PE files with system tools. (file/objdump/qemu/wine smoke; automate later)
+- [x] Minimal Windows x64 PE (.exe) generation. (`compiler_codegen_win_x86_64.*`, C++/Rust, KERNEL32 WriteFile/ExitProcess)
 
 ### 6. Lynxer runtime compatibility
 
