@@ -43,14 +43,14 @@ Split the work into phases so the compiler can be implemented and tested increme
 
 ### 4. AArch64 backend
 
-- [ ] Design the AArch64 instruction encoder.
-- [ ] Implement register allocation.
-- [ ] Implement stack-frame generation.
-- [ ] Implement arithmetic and comparison instructions.
-- [ ] Implement conditional branches.
-- [ ] Implement function calls and returns.
-- [ ] Implement string and data handling.
-- [ ] Implement executable entry-point generation.
+- [x] Design the AArch64 instruction encoder. (minimal encoder in `lynxer/compiler_codegen_aarch64.cpp` and `lynxer-rs/src/compiler_codegen_aarch64.rs`)
+- [x] Implement register allocation. (callee-saved pool x19-x28 + stack-slot spill; same in C++/Rust)
+- [x] Implement stack-frame generation. (sp-relative frame + callee-saved/LR save/restore)
+- [x] Implement arithmetic and comparison instructions. (i64 add/sub/mul/sdiv/msub/neg + cmp/cset)
+- [x] Implement conditional branches. (b/b.cond imm19/imm26 patching)
+- [x] Implement function calls and returns. (AAPCS64: x0-x7 args, ret in x0, BL/RET)
+- [x] Implement string and data handling. (ADR rodata blobs + inline i64 decimal print, Linux AArch64 syscalls)
+- [x] Implement executable entry-point generation. (`_start` -> main -> exit via svc)
 
 ### 5. ELF executable generation
 
@@ -119,7 +119,7 @@ Split the work into phases so the compiler can be implemented and tested increme
 | M1 | IR can represent basic Lynxer programs |
 | M2 | x86-64 compiles and runs `Hello World` |
 | M3 | x86-64 supports basic language features |
-| M4 | AArch64 backend works |
+| M4 | AArch64 backend works | (M1 subset: hello/fold/branch/fn-call; C++/Rust + CI smoke)
 | M5 | Runtime compatibility |
 | M6 | Full `--compile` replacement |
 

@@ -7,6 +7,8 @@ use crate::compiler_opt::optimize_ir_module;
 #[derive(Debug, Clone, Default)]
 pub struct CompileOptions {
     pub input_path: String,
+    pub output_path: String,
+    pub target_arch: String,
     pub emit_ir: bool,
 }
 
@@ -235,6 +237,10 @@ pub fn emit_ir_from_source(path: &str, source: &str) -> CompileResult {
 }
 
 pub fn compile_native_from_source(path: &str, source: &str, output_path: &str) -> CompileResult {
+    compile_native_from_source_with_options(path, source, &CompileOptions { input_path: path.to_string(), output_path: output_path.to_string(), target_arch: String::new(), emit_ir: false })
+}
+
+pub fn compile_native_from_source_with_options(path: &str, source: &str, options: &CompileOptions) -> CompileResult {
     let report = match crate::parse_source_from(source, std::path::Path::new(path)) {
         Ok(r) => r,
         Err(e) => return CompileResult { ok: false, error: crate::error::render_error(path, source, &e), ir_dump: String::new() },
@@ -242,8 +248,23 @@ pub fn compile_native_from_source(path: &str, source: &str, output_path: &str) -
     match lower_program_to_ir(&report.program) {
         Ok(module) => {
             let ir_dump = dump_ir_module(&module);
-            let cg = crate::compiler_codegen_x86_64::emit_x86_64_elf(&module, output_path);
-            if !cg.ok { return CompileResult { ok:false, error: cg.error, ir_dump }; }
+            let output_path = if options.output_path.is_empty() { "a.out" } else { options.output_path.as_str() };
+            let mut target = options.target_arch.clone();
+            if target.is_empty() {
+                target = if cfg!(target_arch = "aarch64") { "aarch64".to_string() } else { "x86_64".to_string() };
+            }
+            let (ok, error) = if target == "x86_64" || target == "amd64" {
+                let cg = crate::compiler_codegen_x86_64::emit_x86_64_elf(&module, output_path);
+                (cg.ok, cg.error)
+            } else if target == "aarch64" || target == "arm64" {
+                let cg = crate::compiler_codegen_aarch64::emit_aarch64_elf(&module, output_path);
+                (cg.ok, cg.error)
+            } else if target == "windows-x64" || target == "x86_64-windows" || target == "win64" || target == "windows-arm64" || target == "aarch64-windows" {
+                (false, format!("native compiler: Windows target '{}' is recognized but PE codegen is not implemented yet (Linux ELF x86_64/aarch64 only)", target))
+            } else {
+                (false, format!("native compiler: unsupported target arch '{}' (supported: x86_64, aarch64; windows targets recognized but not implemented)", target))
+            };
+            if !ok { return CompileResult { ok:false, error, ir_dump }; }
             CompileResult { ok: true, error: String::new(), ir_dump }
         }
         Err(e) => CompileResult { ok: false, error: e, ir_dump: String::new() },

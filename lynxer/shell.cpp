@@ -2253,8 +2253,10 @@ int shellMain(int argc, char** argv) {
     if (args[0] == "--compile-native") {
         std::string input;
         std::string output = "a.out";
+        std::string arch;
         for (std::size_t i = 1; i < args.size(); ++i) {
             if ((args[i] == "-o" || args[i] == "--output") && i + 1 < args.size()) { output = args[++i]; continue; }
+            if ((args[i] == "--arch" || args[i] == "--target") && i + 1 < args.size()) { arch = args[++i]; continue; }
             if (input.empty()) { input = args[i]; continue; }
             std::cerr << "lynxer: unexpected argument '" << args[i] << "'\n"; return 1;
         }
@@ -2265,8 +2267,13 @@ int shellMain(int argc, char** argv) {
         compiler::CompileOptions options;
         options.inputPath = input;
         options.outputPath = output;
+        options.targetArch = arch;
         const compiler::CompileResult result = compiler::compileNativeFromSource(input, source, options);
         if (!result.ok) { std::cerr << "lynxer: " << result.error << "\n"; return 1; }
+        std::error_code chmodEc;
+        std::filesystem::permissions(output,
+                        std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec | std::filesystem::perms::others_exec,
+                        std::filesystem::perm_options::add, chmodEc);
         std::cout << "Compiled native: " << output << "\n";
         return 0;
     }

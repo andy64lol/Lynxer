@@ -8,7 +8,7 @@ PYTHON   ?= $(shell command -v python3 2>/dev/null || command -v python 2>/dev/n
 # Every path is repo-root relative.
 LYNXER_DIR := lynxer
 LYNXER_TARGET := $(LYNXER_DIR)/lynxer
-LYNXER_SOURCES := $(addprefix $(LYNXER_DIR)/,main.cpp shell.cpp lexer.cpp runtime.cpp types.cpp builtins.cpp ops.cpp ast.cpp optimizer.cpp formatter.cpp parser.cpp lint.cpp debugger.cpp config.cpp bundle.cpp compiler_ir.cpp compiler_opt.cpp compiler_elf.cpp compiler_codegen_x86_64.cpp compiler_pipeline.cpp interrupt.cpp native_value.cpp exports.cpp embed.cpp tool_abi.cpp platform.cpp winapi.cpp poll_win.cpp iocp.cpp)
+LYNXER_SOURCES := $(addprefix $(LYNXER_DIR)/,main.cpp shell.cpp lexer.cpp runtime.cpp types.cpp builtins.cpp ops.cpp ast.cpp optimizer.cpp formatter.cpp parser.cpp lint.cpp debugger.cpp config.cpp bundle.cpp compiler_ir.cpp compiler_opt.cpp compiler_elf.cpp compiler_codegen_x86_64.cpp compiler_codegen_aarch64.cpp compiler_pipeline.cpp interrupt.cpp native_value.cpp exports.cpp embed.cpp tool_abi.cpp platform.cpp winapi.cpp poll_win.cpp iocp.cpp)
 LYNXER_OBJECTS := $(LYNXER_SOURCES:.cpp=.o)
 LYNXER_OBJECTS_ARM64 := $(LYNXER_SOURCES:.cpp=.o-arm64)
 LYNXER_HEADERS := $(wildcard $(LYNXER_DIR)/*.hpp)

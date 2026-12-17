@@ -1,6 +1,7 @@
 #include "compiler_pipeline.hpp"
 
 #include "compiler_codegen_x86_64.hpp"
+#include "compiler_codegen_aarch64.hpp"
 #include "compiler_opt.hpp"
 #include "error.hpp"
 #include "lexer.hpp"
@@ -383,7 +384,15 @@ CompileResult compileProgramNative(const std::unordered_map<std::string, Functio
         }
     }
     optimizeIrModule(lowerer.module);
-    if (options.targetArch.empty() || options.targetArch == "x86_64" || options.targetArch == "amd64") {
+    auto target = options.targetArch;
+    if (target.empty()) {
+#if defined(__aarch64__) || defined(_M_ARM64)
+        target = "aarch64";
+#else
+        target = "x86_64";
+#endif
+    }
+    if (target == "x86_64" || target == "amd64") {
         CodegenResult cg = emitX86_64Elf(lowerer.module, options.outputPath.empty() ? "a.out" : options.outputPath);
         CompileResult r;
         r.ok = cg.ok;
@@ -391,10 +400,26 @@ CompileResult compileProgramNative(const std::unordered_map<std::string, Functio
         r.irDump = lowered.irDump;
         return r;
     }
+    if (target == "aarch64" || target == "arm64") {
+        AArch64CodegenResult cg = emitAArch64Elf(lowerer.module, options.outputPath.empty() ? "a.out" : options.outputPath);
+        CompileResult r;
+        r.ok = cg.ok;
+        r.error = cg.error;
+        r.irDump = lowered.irDump;
+        return r;
+    }
+    if (target == "windows-x64" || target == "x86_64-windows" || target == "win64" ||
+        target == "windows-arm64" || target == "aarch64-windows") {
+        CompileResult r;
+        r.ok = false;
+        r.irDump = lowered.irDump;
+        r.error = "native compiler: Windows target '" + target + "' is recognized but PE codegen is not implemented yet (Linux ELF x86_64/aarch64 only)";
+        return r;
+    }
     CompileResult r;
     r.ok = false;
     r.irDump = lowered.irDump;
-    r.error = "native compiler: unsupported target arch '" + options.targetArch + "' (M2 supports x86_64)";
+    r.error = "native compiler: unsupported target arch '" + target + "' (supported: x86_64, aarch64; windows targets recognized but not implemented)";
     return r;
 }
 

@@ -3434,10 +3434,14 @@ fn main() -> ExitCode {
     if arguments[0] == "--compile-native" {
         let mut input = String::new();
         let mut output = "a.out".to_string();
+        let mut arch = String::new();
         let mut i = 1usize;
         while i < arguments.len() {
             if (arguments[i] == "-o" || arguments[i] == "--output") && i + 1 < arguments.len() {
                 output = arguments[i+1].clone(); i += 2; continue;
+            }
+            if (arguments[i] == "--arch" || arguments[i] == "--target") && i + 1 < arguments.len() {
+                arch = arguments[i+1].clone(); i += 2; continue;
             }
             if input.is_empty() { input = arguments[i].clone(); i += 1; continue; }
             eprintln!("lynxer: unexpected argument '{}'", arguments[i]); return ExitCode::FAILURE;
@@ -3447,7 +3451,13 @@ fn main() -> ExitCode {
             Ok(s) => s,
             Err(e) => { eprintln!("lynxer: {}: {e}", input); return ExitCode::FAILURE; }
         };
-        let result = lynxer_rs::compiler_pipeline::compile_native_from_source(&input, &source, &output);
+        let options = lynxer_rs::compiler_pipeline::CompileOptions {
+            input_path: input.clone(),
+            output_path: output.clone(),
+            target_arch: arch,
+            emit_ir: false,
+        };
+        let result = lynxer_rs::compiler_pipeline::compile_native_from_source_with_options(&input, &source, &options);
         if !result.ok { eprintln!("lynxer: {}", result.error); return ExitCode::FAILURE; }
         println!("Compiled native: {}", output);
         return ExitCode::SUCCESS;

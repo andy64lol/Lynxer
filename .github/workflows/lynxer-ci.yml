@@ -71,6 +71,30 @@ jobs:
           actual="$(./lynxer/lynxer --version)"
           test "$actual" = "$expected"
           test "$actual" != "Lynxer 0.1.9b1"
+      - name: Native compiler smoke (host arch)
+        run: |
+          set -euo pipefail
+          cat > /tmp/hello.lynx <<'LYNX'
+          fn setup(){}
+          fn main(){ println("Hello, World!"); }
+          LYNX
+          cat > /tmp/fn.lynx <<'LYNX'
+          fn setup(){}
+          fn add(int a, int b) -> int { return a + b; }
+          fn main(){ int x = add(2, 3); println(x); }
+          LYNX
+          ./lynxer/lynxer --compile-native /tmp/hello.lynx -o /tmp/hello_native
+          out="$(/tmp/hello_native)"
+          test "$out" = "Hello, World!"
+          ./lynxer/lynxer --compile-native /tmp/fn.lynx -o /tmp/fn_native
+          out="$(/tmp/fn_native)"
+          test "$out" = "5"
+          ./lynxer-rs/target/release/lynxer-rs --compile-native /tmp/hello.lynx -o /tmp/hello_native_rs
+          out="$(/tmp/hello_native_rs)"
+          test "$out" = "Hello, World!"
+          ./lynxer-rs/target/release/lynxer-rs --compile-native /tmp/fn.lynx -o /tmp/fn_native_rs
+          out="$(/tmp/fn_native_rs)"
+          test "$out" = "5"
       - name: Build Lynxer Arch package
         env:
           PACKAGE_ARCH: ${{ matrix.package_arch }}
