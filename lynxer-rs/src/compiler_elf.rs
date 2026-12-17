@@ -1,4 +1,5 @@
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
 pub struct ElfWriteResult {
@@ -54,6 +55,9 @@ pub fn write_elf64_executable(output_path: &str, machine: u16, code: &[u8], entr
     if let Err(e) = fs::write(output_path, &out) {
         return ElfWriteResult { ok:false, error: format!("native compiler: cannot write '{}': {}", output_path, e) };
     }
-    let _ = fs::set_permissions(output_path, fs::Permissions::from_mode(0o755));
+    #[cfg(unix)]
+    {
+        let _ = fs::set_permissions(output_path, fs::Permissions::from_mode(0o755));
+    }
     ElfWriteResult { ok:true, error:String::new() }
 }
