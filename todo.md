@@ -15,7 +15,7 @@ Split the work into phases so the compiler can be implemented and tested increme
 - [x] Design the new compilation pipeline. (`docs/native-compiler.md`)
 - [x] Define an architecture-independent intermediate representation (IR). (`lynxer/compiler_ir.hpp`, `lynxer/compiler_ir.cpp`)
 - [x] Implement AST → IR lowering (M1 subset: literals, vars/assign, print/println, calls, if, return, basic bin/unary). (`lynxer/compiler_pipeline.cpp`, `--emit-ir`)
-- [~] Add semantic analysis and validation. (parse/unsupported-construct diagnostics exist; full semantic pass still needed)
+- [x] Add semantic analysis and validation. (pre-lowering semantic pass in C++/Rust: entry `main` required, duplicate params, unknown vars, undeclared assignment, call arity checks, unsupported construct/loop/import diagnostics)
 - [x] Define how Lynxer values are represented in native code. (`docs/native-compiler.md`)
 - [x] Define how runtime errors are handled. (`docs/native-compiler.md`)
 - [x] Separate the interpreter from the native compiler backend. (`compiler_*` modules; no interpreter embedding)

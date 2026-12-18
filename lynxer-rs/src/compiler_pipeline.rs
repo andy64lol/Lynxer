@@ -210,7 +210,88 @@ impl Lowerer {
     }
 }
 
+fn sem_expr(expr: &Expression, scopes: &[std::collections::HashMap<String, bool>], funcs: &std::collections::HashMap<String, Function>) -> Result<(), String> {
+    let declared = |n: &str| scopes.iter().rev().any(|s| s.contains_key(n));
+    match expr {
+        Expression::Int(_) | Expression::UInt64(_) | Expression::Bool(_) | Expression::Float(_) | Expression::Str(_) | Expression::None => Ok(()),
+        Expression::Variable { name, .. } => {
+            if !declared(name) { return Err(format!("native compiler: unknown variable '{}' (semantic analysis)", name)); }
+            Ok(())
+        }
+        Expression::Binary { left, right, .. } => { sem_expr(left, scopes, funcs)?; sem_expr(right, scopes, funcs) }
+        Expression::Unary { operand, .. } => sem_expr(operand, scopes, funcs),
+        Expression::Call { name, arguments, .. } => {
+            for a in arguments { sem_expr(a, scopes, funcs)?; }
+            if let Some(f) = funcs.get(name) {
+                if arguments.len() != f.parameters.len() {
+                    return Err(format!("native compiler: function '{}' expects {} argument(s), got {}", name, f.parameters.len(), arguments.len()));
+                }
+            }
+            if (name == "print" || name == "println") && arguments.is_empty() {
+                return Err(format!("native compiler: '{}' expects at least 1 argument", name));
+            }
+            Ok(())
+        }
+        _ => Err("native compiler: unsupported expression kind in native compilation".to_string()),
+    }
+}
+
+fn sem_stmt(stmt: &Statement, scopes: &mut Vec<std::collections::HashMap<String, bool>>, funcs: &std::collections::HashMap<String, Function>, loop_depth: i32) -> Result<(), String> {
+    match &stmt.kind {
+        StatementKind::Declare { name, value, .. } => { sem_expr(value, scopes, funcs)?; if let Some(s)=scopes.last_mut(){ s.insert(name.clone(), true); } Ok(()) }
+        StatementKind::Assign { name, value } => {
+            let declared = scopes.iter().rev().any(|s| s.contains_key(name));
+            if !declared { return Err(format!("native compiler: assignment to undeclared variable '{}' (semantic analysis)", name)); }
+            sem_expr(value, scopes, funcs)
+        }
+        StatementKind::Return(value) => { if let Some(v)=value { sem_expr(v, scopes, funcs)?; } Ok(()) }
+        StatementKind::Expression(expr) => sem_expr(expr, scopes, funcs),
+        StatementKind::If { branches, else_body } => {
+            for (cond, body) in branches {
+                sem_expr(cond, scopes, funcs)?;
+                scopes.push(std::collections::HashMap::new());
+                for s in body { sem_stmt(s, scopes, funcs, loop_depth)?; }
+                scopes.pop();
+            }
+            if let Some(body) = else_body {
+                scopes.push(std::collections::HashMap::new());
+                for s in body { sem_stmt(s, scopes, funcs, loop_depth)?; }
+                scopes.pop();
+            }
+            Ok(())
+        }
+        StatementKind::NestedFunction(_) => Ok(()),
+        StatementKind::While {..} | StatementKind::DoWhile {..} | StatementKind::For {..} | StatementKind::RangeFor {..} | StatementKind::Iterate {..} | StatementKind::Forever {..} => {
+            Err("native compiler: loops are not supported in native compilation yet".to_string())
+        }
+        StatementKind::Break | StatementKind::Continue => Err("native compiler: loop control is not supported in native compilation yet".to_string()),
+        StatementKind::Import {..} => Err("native compiler: import is not supported in native compilation yet".to_string()),
+        _ => Err("native compiler: unsupported statement kind in native compilation".to_string()),
+    }
+}
+
+fn analyze_function_semantics(func: &Function, funcs: &std::collections::HashMap<String, Function>) -> Result<(), String> {
+    let mut scopes: Vec<std::collections::HashMap<String, bool>> = vec![std::collections::HashMap::new()];
+    let mut seen = std::collections::HashSet::new();
+    for p in &func.parameters {
+        if !seen.insert(p.name.clone()) { return Err(format!("native compiler: duplicate parameter '{}' in function '{}'", p.name, func.name)); }
+        scopes.last_mut().unwrap().insert(p.name.clone(), true);
+    }
+    for s in &func.statements { sem_stmt(s, &mut scopes, funcs, 0)?; }
+    Ok(())
+}
+
+fn analyze_program_semantics(program: &Program) -> Result<(), String> {
+    if program.functions.is_empty() { return Err("native compiler: no functions to compile".to_string()); }
+    if !program.functions.contains_key("main") { return Err("native compiler: missing entry function 'main'".to_string()); }
+    let mut names: Vec<String> = program.functions.keys().cloned().collect();
+    names.sort();
+    for name in names { analyze_function_semantics(&program.functions[&name], &program.functions)?; }
+    Ok(())
+}
+
 pub fn lower_program_to_ir(program: &Program) -> Result<IrModule, String> {
+    analyze_program_semantics(program)?;
     let mut lowerer = Lowerer::new();
     lowerer.module.entry = if program.functions.contains_key("main") { "main".to_string() } else { program.function_order.first().cloned().unwrap_or_else(|| "main".to_string()) };
     let mut names: Vec<String> = program.functions.keys().cloned().collect();

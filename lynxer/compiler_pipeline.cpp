@@ -337,11 +337,136 @@ struct Lowerer {
     }
 };
 
+struct SemanticAnalyzer {
+    const std::unordered_map<std::string, Function>* functions = nullptr;
+    std::vector<std::unordered_map<std::string, bool>> scopes;
+    int loopDepth = 0;
+    std::string error;
+
+    bool fail(const std::string& msg) { if (error.empty()) error = msg; return false; }
+    void push() { scopes.emplace_back(); }
+    void pop() { if (!scopes.empty()) scopes.pop_back(); }
+    bool isDeclared(const std::string& n) const {
+        for (auto it = scopes.rbegin(); it != scopes.rend(); ++it) if (it->count(n)) return true;
+        return false;
+    }
+    void declare(const std::string& n) { if (!scopes.empty()) scopes.back()[n] = true; }
+
+    bool analyzeExpr(const Expression& expr) {
+        if (dynamic_cast<const LiteralExpression*>(&expr)) return true;
+        if (const auto* var = dynamic_cast<const VariableExpression*>(&expr)) {
+            if (!isDeclared(var->name())) return fail("native compiler: unknown variable '" + var->name() + "' (semantic analysis)");
+            return true;
+        }
+        if (const auto* bin = dynamic_cast<const BinaryExpression*>(&expr)) {
+            return analyzeExpr(bin->leftExpr()) && analyzeExpr(bin->rightExpr());
+        }
+        if (const auto* un = dynamic_cast<const UnaryExpression*>(&expr)) {
+            return analyzeExpr(un->operandExpr());
+        }
+        if (const auto* call = dynamic_cast<const CallExpression*>(&expr)) {
+            for (const auto& arg : call->arguments()) if (!analyzeExpr(*arg)) return false;
+            if (functions) {
+                auto it = functions->find(call->name());
+                if (it != functions->end()) {
+                    if (call->arguments().size() != it->second.parameters.size())
+                        return fail("native compiler: function '" + call->name() + "' expects " +
+                                    std::to_string(it->second.parameters.size()) + " argument(s), got " +
+                                    std::to_string(call->arguments().size()));
+                }
+            }
+            if ((call->name() == "print" || call->name() == "println") && call->arguments().empty())
+                return fail("native compiler: '" + call->name() + "' expects at least 1 argument");
+            return true;
+        }
+        return fail("native compiler: unsupported expression kind in native compilation");
+    }
+
+    bool analyzeStmt(const Statement& stmt) {
+        if (const auto* decl = dynamic_cast<const DeclarationStatement*>(&stmt)) {
+            if (isDeclared(decl->name())) {
+                // redeclare in same scope is allowed in Lynxer semantics? be permissive: treat as update
+            }
+            if (!analyzeExpr(decl->valueExpr())) return false;
+            declare(decl->name());
+            return true;
+        }
+        if (const auto* assign = dynamic_cast<const AssignmentStatement*>(&stmt)) {
+            if (!isDeclared(assign->name())) return fail("native compiler: assignment to undeclared variable '" + assign->name() + "' (semantic analysis)");
+            return analyzeExpr(assign->valueExpr());
+        }
+        if (const auto* ret = dynamic_cast<const ReturnStatement*>(&stmt)) {
+            if (ret->valueExpr()) return analyzeExpr(*ret->valueExpr());
+            return true;
+        }
+        if (const auto* exprStmt = dynamic_cast<const ExpressionStatement*>(&stmt)) {
+            return analyzeExpr(exprStmt->expression());
+        }
+        if (const auto* ifs = dynamic_cast<const IfStatement*>(&stmt)) {
+            if (!analyzeExpr(ifs->condition())) return false;
+            push();
+            for (const auto& s : ifs->thenStatements()) if (!analyzeStmt(*s)) return false;
+            pop();
+            if (ifs->hasElse()) {
+                push();
+                for (const auto& s : ifs->elseStatements()) if (!analyzeStmt(*s)) return false;
+                pop();
+            }
+            return true;
+        }
+        if (dynamic_cast<const WhileStatement*>(&stmt) || dynamic_cast<const DoWhileStatement*>(&stmt) ||
+            dynamic_cast<const ForStatement*>(&stmt) || dynamic_cast<const RangeForStatement*>(&stmt) ||
+            dynamic_cast<const ForeverStatement*>(&stmt) || dynamic_cast<const IterateStatement*>(&stmt)) {
+            return fail("native compiler: loops are not supported in native compilation yet");
+        }
+        if (dynamic_cast<const LoopControlStatement*>(&stmt)) {
+            return fail("native compiler: loop control is not supported in native compilation yet");
+        }
+        if (dynamic_cast<const FunctionDeclarationStatement*>(&stmt)) {
+            // nested function declarations are accepted/ignored by lowerer (M1)
+            return true;
+        }
+        if (dynamic_cast<const ImportStatement*>(&stmt)) {
+            return fail("native compiler: import is not supported in native compilation yet");
+        }
+        return fail("native compiler: unsupported statement kind in native compilation");
+    }
+
+    bool analyzeFunction(const Function& fn) {
+        push();
+        std::unordered_map<std::string,bool> seen;
+        for (const auto& p : fn.parameters) {
+            if (seen.count(p.name)) return fail("native compiler: duplicate parameter '" + p.name + "' in function '" + fn.name + "'");
+            seen[p.name]=true;
+            declare(p.name);
+        }
+        for (const auto& s : fn.statements) if (!analyzeStmt(*s)) return false;
+        pop();
+        return true;
+    }
+};
+
+static std::string analyzeProgramSemantics(const std::unordered_map<std::string, Function>& functions) {
+    if (functions.empty()) return "native compiler: no functions to compile";
+    if (!functions.count("main")) return "native compiler: missing entry function 'main'";
+    SemanticAnalyzer sa;
+    sa.functions = &functions;
+    for (const auto& [name, fn] : functions) {
+        (void)name;
+        if (!sa.analyzeFunction(fn)) return sa.error;
+    }
+    return "";
+}
+
 } // namespace
 
 CompileResult lowerProgramToIr(const std::unordered_map<std::string, Function>& functions,
                                const CompileOptions& options) {
     (void)options;
+    {
+        std::string semErr = analyzeProgramSemantics(functions);
+        if (!semErr.empty()) { CompileResult r; r.ok = false; r.error = semErr; return r; }
+    }
     Lowerer lowerer;
     std::vector<std::string> names;
     names.reserve(functions.size());
@@ -367,6 +492,10 @@ CompileResult lowerProgramToIr(const std::unordered_map<std::string, Function>& 
 
 CompileResult compileProgramNative(const std::unordered_map<std::string, Function>& functions,
                                    const CompileOptions& options) {
+    {
+        std::string semErr = analyzeProgramSemantics(functions);
+        if (!semErr.empty()) { CompileResult r; r.ok = false; r.error = semErr; return r; }
+    }
     CompileResult lowered = lowerProgramToIr(functions, options);
     if (!lowered.ok) return lowered;
     if (options.emitIr) {
