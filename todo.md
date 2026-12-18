@@ -121,7 +121,7 @@ Split the work into phases so the compiler can be implemented and tested increme
 | M2 | x86-64 compiles and runs `Hello World` |
 | M3 | x86-64 supports basic language features |
 | M4 | AArch64 backend works | (M1 subset: hello/fold/branch/fn-call; C++/Rust + CI smoke)
-| M5 | Runtime compatibility |
+| M5 | Runtime compatibility | (Windows x64 PE + Windows ARM64 PE M1 subset added in C++/Rust; Linux ELF x86_64/aarch64 + Win PE x64/arm64 emit)
 | M6 | Full `--compile` replacement |
 
 Recommendation: don't start with register allocation or complicated optimizations. First generate a tiny executable that prints `Hello World` directly, then gradually expand the supported language.

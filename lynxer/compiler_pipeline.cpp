@@ -3,6 +3,7 @@
 #include "compiler_codegen_x86_64.hpp"
 #include "compiler_codegen_aarch64.hpp"
 #include "compiler_codegen_win_x86_64.hpp"
+#include "compiler_codegen_win_aarch64.hpp"
 #include "compiler_opt.hpp"
 #include "error.hpp"
 #include "lexer.hpp"
@@ -414,16 +415,13 @@ CompileResult compileProgramNative(const std::unordered_map<std::string, Functio
         CompileResult r; r.ok = cg.ok; r.error = cg.error; r.irDump = lowered.irDump; return r;
     }
     if (target == "windows-arm64" || target == "aarch64-windows") {
-        CompileResult r;
-        r.ok = false;
-        r.irDump = lowered.irDump;
-        r.error = "native compiler: Windows AArch64 PE target '" + target + "' is recognized but not implemented yet (Windows x64 PE and Linux ELF x86_64/aarch64 supported)";
-        return r;
+        WinA64CodegenResult cg = emitWinA64Pe(lowerer.module, options.outputPath.empty() ? "a.exe" : options.outputPath);
+        CompileResult r; r.ok = cg.ok; r.error = cg.error; r.irDump = lowered.irDump; return r;
     }
     CompileResult r;
     r.ok = false;
     r.irDump = lowered.irDump;
-    r.error = "native compiler: unsupported target arch '" + target + "' (supported: x86_64, aarch64; windows targets recognized but not implemented)";
+    r.error = "native compiler: unsupported target arch '" + target + "' (supported: x86_64, aarch64, windows-x64, windows-arm64)";
     return r;
 }
 

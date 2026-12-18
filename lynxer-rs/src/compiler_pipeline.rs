@@ -263,9 +263,10 @@ pub fn compile_native_from_source_with_options(path: &str, source: &str, options
                 let cg = crate::compiler_codegen_win_x86_64::emit_win_x64_pe(&module, output_path);
                 (cg.ok, cg.error)
             } else if target == "windows-arm64" || target == "aarch64-windows" {
-                (false, format!("native compiler: Windows AArch64 PE target '{}' is recognized but not implemented yet (Windows x64 PE and Linux ELF x86_64/aarch64 supported)", target))
+                let cg = crate::compiler_codegen_win_aarch64::emit_win_aarch64_pe(&module, output_path);
+                (cg.ok, cg.error)
             } else {
-                (false, format!("native compiler: unsupported target arch '{}' (supported: x86_64, aarch64; windows targets recognized but not implemented)", target))
+                (false, format!("native compiler: unsupported target arch '{}' (supported: x86_64, aarch64, windows-x64, windows-arm64)", target))
             };
             if !ok { return CompileResult { ok:false, error, ir_dump }; }
             CompileResult { ok: true, error: String::new(), ir_dump }
