@@ -107,8 +107,8 @@ Split the work into phases so the compiler can be implemented and tested increme
 
 ### 8.1 Native compiler rejects (to fix)
 
-- [~] Loops: `while` / `doWhile` / `for` / `rangeFor` / `forever` / `iterate` (C++ native compiler lowering+semantic done; Rust lowering pending)
-- [~] Loop control: `break` / `continue` (C++ native compiler done; `restart`/Rust pending)
+- [x] Loops: `while` / `doWhile` / `for` / `rangeFor` / `forever` / `iterate` (C++ + Rust native compiler lowering+semantic done)
+- [~] Loop control: `break` / `continue` (C++ + Rust done; `restart` not in native subset)
 - [ ] Import statements / stdlib module loading in native compilation
 - [~] Bool print format on AArch64/Windows backends (`1/0` -> `true/false`) (x86-64 C++/Rust fixed; AArch64/Win backends pending)
 - [ ] Float literals/arithmetic/comparison/printing

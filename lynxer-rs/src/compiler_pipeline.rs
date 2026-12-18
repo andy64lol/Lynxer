@@ -21,6 +21,9 @@ pub struct CompileResult {
     pub ir_dump: String,
 }
 
+#[derive(Clone)]
+struct LoopCtx { break_label: String, continue_label: String }
+
 struct Lowerer {
     module: IrModule,
     locals: HashMap<String, i32>,
@@ -29,6 +32,7 @@ struct Lowerer {
     label_counter: i32,
     current: Option<IrFunction>,
     block_index: usize,
+    loop_stack: Vec<LoopCtx>,
 }
 
 impl Lowerer {
@@ -41,6 +45,13 @@ impl Lowerer {
             label_counter: 0,
             current: None,
             block_index: 0,
+            loop_stack: Vec::new(),
+        }
+    }
+    fn start_block(&mut self, label: String) {
+        if let Some(f) = &mut self.current {
+            f.blocks.push(IrBlock { label, instructions: Vec::new() });
+            self.block_index = f.blocks.len() - 1;
         }
     }
     fn new_reg(&mut self) -> i32 {
@@ -244,20 +255,124 @@ impl Lowerer {
                     IrValue::ImmBool(_) => IrType::Bool,
                     _ => IrType::I64,
                 };
-                let r = self.new_reg();
+                let r = if let Some(existing) = self.locals.get(name).copied() { existing } else { let r=self.new_reg(); self.locals.insert(name.clone(), r); r };
                 let mut ins = IrInstr::simple(IrOp::Move);
                 ins.dst = Some(r);
                 ins.ty = t;
                 ins.args.push(v);
                 self.push(ins);
                 self.reg_types.insert(r, t);
-                self.locals.insert(name.clone(), r);
                 Ok(())
             }
             StatementKind::If {
                 branches,
                 else_body,
             } => self.lower_if(branches, else_body),
+            StatementKind::While { condition, body } => {
+                let cond_l=self.new_label("while.cond"); let body_l=self.new_label("while.body"); let end_l=self.new_label("while.end");
+                let mut br=IrInstr::simple(IrOp::Br); br.label=cond_l.clone(); self.push(br);
+                self.start_block(cond_l.clone());
+                let cond=self.lower_expr(condition)?; let mut cbr=IrInstr::simple(IrOp::CBr); cbr.args.push(cond); cbr.label=body_l.clone(); cbr.label_false=end_l.clone(); self.push(cbr);
+                self.start_block(body_l);
+                self.loop_stack.push(LoopCtx{break_label:end_l.clone(), continue_label:cond_l.clone()});
+                for s in body { self.lower_statement(s)?; }
+                self.loop_stack.pop();
+                let mut br2=IrInstr::simple(IrOp::Br); br2.label=cond_l; self.push(br2);
+                self.start_block(end_l);
+                Ok(())
+            }
+            StatementKind::DoWhile { condition, body } => {
+                let body_l=self.new_label("do.body"); let cond_l=self.new_label("do.cond"); let end_l=self.new_label("do.end");
+                let mut br=IrInstr::simple(IrOp::Br); br.label=body_l.clone(); self.push(br);
+                self.start_block(body_l.clone());
+                self.loop_stack.push(LoopCtx{break_label:end_l.clone(), continue_label:cond_l.clone()});
+                for s in body { self.lower_statement(s)?; }
+                self.loop_stack.pop();
+                let mut br2=IrInstr::simple(IrOp::Br); br2.label=cond_l.clone(); self.push(br2);
+                self.start_block(cond_l);
+                if let Some(c)=condition { let cond=self.lower_expr(c)?; let mut cbr=IrInstr::simple(IrOp::CBr); cbr.args.push(cond); cbr.label=body_l; cbr.label_false=end_l.clone(); self.push(cbr); }
+                else { let mut br3=IrInstr::simple(IrOp::Br); br3.label=end_l.clone(); self.push(br3); }
+                self.start_block(end_l);
+                Ok(())
+            }
+            StatementKind::Forever { body } => {
+                let body_l=self.new_label("forever.body"); let end_l=self.new_label("forever.end");
+                let mut br=IrInstr::simple(IrOp::Br); br.label=body_l.clone(); self.push(br);
+                self.start_block(body_l.clone());
+                self.loop_stack.push(LoopCtx{break_label:end_l.clone(), continue_label:body_l.clone()});
+                for s in body { self.lower_statement(s)?; }
+                self.loop_stack.pop();
+                let mut br2=IrInstr::simple(IrOp::Br); br2.label=body_l; self.push(br2);
+                self.start_block(end_l);
+                Ok(())
+            }
+            StatementKind::Iterate { count, body } => {
+                let count_v=self.lower_expr(count)?; let counter=self.new_reg();
+                let mut zero=IrInstr::simple(IrOp::ConstI64); zero.dst=Some(counter); zero.ty=IrType::I64; zero.args.push(IrValue::ImmI64(0)); self.push(zero); self.reg_types.insert(counter,IrType::I64);
+                let cond_l=self.new_label("iter.cond"); let body_l=self.new_label("iter.body"); let step_l=self.new_label("iter.step"); let end_l=self.new_label("iter.end");
+                let mut br=IrInstr::simple(IrOp::Br); br.label=cond_l.clone(); self.push(br);
+                self.start_block(cond_l.clone());
+                let mut cmp=IrInstr::simple(IrOp::CmpLt); cmp.dst=Some(self.new_reg()); cmp.ty=IrType::Bool; cmp.args.push(IrValue::reg(counter)); cmp.args.push(count_v); let cmp_reg=cmp.dst.unwrap(); self.push(cmp); self.reg_types.insert(cmp_reg,IrType::Bool);
+                let mut cbr=IrInstr::simple(IrOp::CBr); cbr.args.push(IrValue::reg(cmp_reg)); cbr.label=body_l.clone(); cbr.label_false=end_l.clone(); self.push(cbr);
+                self.start_block(body_l);
+                self.loop_stack.push(LoopCtx{break_label:end_l.clone(), continue_label:step_l.clone()});
+                for s in body { self.lower_statement(s)?; }
+                self.loop_stack.pop();
+                let mut br2=IrInstr::simple(IrOp::Br); br2.label=step_l.clone(); self.push(br2);
+                self.start_block(step_l);
+                let one_r=self.new_reg(); let mut one=IrInstr::simple(IrOp::ConstI64); one.dst=Some(one_r); one.ty=IrType::I64; one.args.push(IrValue::ImmI64(1)); self.push(one); self.reg_types.insert(one_r,IrType::I64);
+                let nr=self.new_reg(); let mut add=IrInstr::simple(IrOp::Add); add.dst=Some(nr); add.ty=IrType::I64; add.args.push(IrValue::reg(counter)); add.args.push(IrValue::reg(one_r)); self.push(add); self.reg_types.insert(nr,IrType::I64);
+                let mut mv=IrInstr::simple(IrOp::Move); mv.dst=Some(counter); mv.ty=IrType::I64; mv.args.push(IrValue::reg(nr)); self.push(mv);
+                let mut br3=IrInstr::simple(IrOp::Br); br3.label=cond_l; self.push(br3);
+                self.start_block(end_l);
+                Ok(())
+            }
+            StatementKind::RangeFor { name, start, end, body, .. } => {
+                let start_v=self.lower_expr(start)?; let end_v=self.lower_expr(end)?;
+                let r=self.new_reg(); let mut mv=IrInstr::simple(IrOp::Move); mv.dst=Some(r); mv.ty=IrType::I64; mv.args.push(start_v); self.push(mv); self.reg_types.insert(r,IrType::I64); self.locals.insert(name.clone(), r);
+                let cond_l=self.new_label("range.cond"); let body_l=self.new_label("range.body"); let step_l=self.new_label("range.step"); let end_l=self.new_label("range.end");
+                let mut br=IrInstr::simple(IrOp::Br); br.label=cond_l.clone(); self.push(br);
+                self.start_block(cond_l.clone());
+                let mut cmp=IrInstr::simple(IrOp::CmpLe); cmp.dst=Some(self.new_reg()); cmp.ty=IrType::Bool; cmp.args.push(IrValue::reg(r)); cmp.args.push(end_v); let cmp_reg=cmp.dst.unwrap(); self.push(cmp); self.reg_types.insert(cmp_reg,IrType::Bool);
+                let mut cbr=IrInstr::simple(IrOp::CBr); cbr.args.push(IrValue::reg(cmp_reg)); cbr.label=body_l.clone(); cbr.label_false=end_l.clone(); self.push(cbr);
+                self.start_block(body_l);
+                self.loop_stack.push(LoopCtx{break_label:end_l.clone(), continue_label:step_l.clone()});
+                for s in body { self.lower_statement(s)?; }
+                self.loop_stack.pop();
+                let mut br2=IrInstr::simple(IrOp::Br); br2.label=step_l.clone(); self.push(br2);
+                self.start_block(step_l);
+                let one_r=self.new_reg(); let mut one=IrInstr::simple(IrOp::ConstI64); one.dst=Some(one_r); one.ty=IrType::I64; one.args.push(IrValue::ImmI64(1)); self.push(one); self.reg_types.insert(one_r,IrType::I64);
+                let nr=self.new_reg(); let mut add=IrInstr::simple(IrOp::Add); add.dst=Some(nr); add.ty=IrType::I64; add.args.push(IrValue::reg(r)); add.args.push(IrValue::reg(one_r)); self.push(add); self.reg_types.insert(nr,IrType::I64);
+                let mut mv2=IrInstr::simple(IrOp::Move); mv2.dst=Some(r); mv2.ty=IrType::I64; mv2.args.push(IrValue::reg(nr)); self.push(mv2);
+                let mut br3=IrInstr::simple(IrOp::Br); br3.label=cond_l; self.push(br3);
+                self.start_block(end_l);
+                Ok(())
+            }
+            StatementKind::For { initializer, condition, update, body } => {
+                self.lower_statement(initializer)?;
+                let cond_l=self.new_label("for.cond"); let body_l=self.new_label("for.body"); let step_l=self.new_label("for.step"); let end_l=self.new_label("for.end");
+                let mut br=IrInstr::simple(IrOp::Br); br.label=cond_l.clone(); self.push(br);
+                self.start_block(cond_l.clone());
+                let cond=self.lower_expr(condition)?; let mut cbr=IrInstr::simple(IrOp::CBr); cbr.args.push(cond); cbr.label=body_l.clone(); cbr.label_false=end_l.clone(); self.push(cbr);
+                self.start_block(body_l);
+                self.loop_stack.push(LoopCtx{break_label:end_l.clone(), continue_label:step_l.clone()});
+                for s in body { self.lower_statement(s)?; }
+                self.loop_stack.pop();
+                let mut br2=IrInstr::simple(IrOp::Br); br2.label=step_l.clone(); self.push(br2);
+                self.start_block(step_l);
+                self.lower_statement(update)?;
+                let mut br3=IrInstr::simple(IrOp::Br); br3.label=cond_l; self.push(br3);
+                self.start_block(end_l);
+                Ok(())
+            }
+            StatementKind::Break => {
+                if let Some(ctx)=self.loop_stack.last() { let mut br=IrInstr::simple(IrOp::Br); br.label=ctx.break_label.clone(); self.push(br); let lbl = self.new_label("after_break"); self.start_block(lbl); Ok(()) }
+                else { Err("native compiler: break outside loop".to_string()) }
+            }
+            StatementKind::Continue => {
+                if let Some(ctx)=self.loop_stack.last() { let mut br=IrInstr::simple(IrOp::Br); br.label=ctx.continue_label.clone(); self.push(br); let lbl = self.new_label("after_continue"); self.start_block(lbl); Ok(()) }
+                else { Err("native compiler: continue outside loop".to_string()) }
+            }
             StatementKind::NestedFunction(_) => Ok(()),
             _ => Err("native compiler: unsupported statement kind in M1 lowering".to_string()),
         }
@@ -560,17 +675,50 @@ fn sem_stmt(
             Ok(())
         }
         StatementKind::NestedFunction(_) => Ok(()),
-        StatementKind::While { .. }
-        | StatementKind::DoWhile { .. }
-        | StatementKind::For { .. }
-        | StatementKind::RangeFor { .. }
-        | StatementKind::Iterate { .. }
-        | StatementKind::Forever { .. } => {
-            Err("native compiler: loops are not supported in native compilation yet".to_string())
+        StatementKind::While { condition, body } => {
+            sem_expr(condition, scopes, funcs)?;
+            scopes.push(std::collections::HashMap::new());
+            for s in body { sem_stmt(s, scopes, funcs, loop_depth+1)?; }
+            scopes.pop(); Ok(())
         }
-        StatementKind::Break | StatementKind::Continue => Err(
-            "native compiler: loop control is not supported in native compilation yet".to_string(),
-        ),
+        StatementKind::DoWhile { condition, body } => {
+            scopes.push(std::collections::HashMap::new());
+            for s in body { sem_stmt(s, scopes, funcs, loop_depth+1)?; }
+            scopes.pop();
+            if let Some(c)=condition { sem_expr(c, scopes, funcs)?; }
+            Ok(())
+        }
+        StatementKind::Forever { body } => {
+            scopes.push(std::collections::HashMap::new());
+            for s in body { sem_stmt(s, scopes, funcs, loop_depth+1)?; }
+            scopes.pop(); Ok(())
+        }
+        StatementKind::Iterate { count, body } => {
+            sem_expr(count, scopes, funcs)?;
+            scopes.push(std::collections::HashMap::new());
+            for s in body { sem_stmt(s, scopes, funcs, loop_depth+1)?; }
+            scopes.pop(); Ok(())
+        }
+        StatementKind::RangeFor { name, start, end, step, body, .. } => {
+            sem_expr(start, scopes, funcs)?; sem_expr(end, scopes, funcs)?;
+            if let Some(st)=step { sem_expr(st, scopes, funcs)?; }
+            scopes.push(std::collections::HashMap::new());
+            scopes.last_mut().unwrap().insert(name.clone(), true);
+            for s in body { sem_stmt(s, scopes, funcs, loop_depth+1)?; }
+            scopes.pop(); Ok(())
+        }
+        StatementKind::For { initializer, condition, update, body } => {
+            scopes.push(std::collections::HashMap::new());
+            sem_stmt(initializer, scopes, funcs, loop_depth)?;
+            sem_expr(condition, scopes, funcs)?;
+            for s in body { sem_stmt(s, scopes, funcs, loop_depth+1)?; }
+            sem_stmt(update, scopes, funcs, loop_depth)?;
+            scopes.pop(); Ok(())
+        }
+        StatementKind::Break | StatementKind::Continue => {
+            if loop_depth <= 0 { return Err("native compiler: loop control statement outside of loop".to_string()); }
+            Ok(())
+        },
         StatementKind::Import { .. } => {
             Err("native compiler: import is not supported in native compilation yet".to_string())
         }
