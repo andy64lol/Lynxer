@@ -166,10 +166,7 @@
             <div class="search-results" aria-live="polite"></div>
         </div>
 <h1 id="operators">Operators</h1>
-<p>Every operator Lynxer has, with the canonical keyword spelling and the deprecated symbolic spellings that still parse.</p>
-<p>Symbolic spellings are <strong>deprecated</strong>: they compile and run, but each use prints</p>
-<pre><code>Warning: line N, column M: operator &#x27;X&#x27; is deprecated; use &#x27;Y&#x27; instead.</code></pre>
-<p>Use the keyword forms in new code. A bare <code>!</code> is not a spelling of anything — it is a syntax error.</p>
+<p>Every operator Lynxer has, with the canonical keyword spelling.</p>
 <h2 id="arithmetic-and-text">Arithmetic and text</h2>
 <table>
 <tr><th>Operator</th><th>Meaning</th></tr>
@@ -178,44 +175,45 @@
 <tr><td><code>*</code></td><td>Multiplication</td></tr>
 <tr><td><code>/</code></td><td>Division — always returns a float</td></tr>
 <tr><td><code>%</code></td><td>Modulo (integers only)</td></tr>
-<tr><td><code>/%</code></td><td>Floor division (integers only)</td></tr>
+<tr><td><code>/%</code></td><td>Floor division (integers only) — the "Lynxer" integer-divide operator</td></tr>
 <tr><td><code>**</code></td><td>Exponentiation, right-associative</td></tr>
 <tr><td>unary <code>-</code></td><td>Negation</td></tr>
 </table>
+<p>Notable/non-standard ones: <code>/%</code> (floor division), <code>**</code> (power), and the full keyword logic/bit families (<code>nand</code>/<code>nor</code>/<code>xor</code>/<code>xnor</code>, <code>bitnand</code>/<code>bitnor</code>/<code>bitxnor</code>, <code>bitleft</code>/<code>bitright</code>) — all usable with readable keyword spellings.</p>
 <p><code>//</code> is a line comment, never division. Integer division without a fraction is <code>/%</code>.</p>
 <h2 id="comparison-and-equality">Comparison and equality</h2>
 <table>
-<tr><th>Operator</th><th>Meaning</th><th>Deprecated spellings</th></tr>
-<tr><td><code>is</code></td><td>Equal</td><td><code>==</code></td></tr>
-<tr><td><code>isnt</code></td><td>Not equal</td><td><code>!=</code>, <code>not is</code></td></tr>
-<tr><td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Ordering (numbers, or two strings)</td><td>—</td></tr>
+<tr><th>Operator</th><th>Meaning</th></tr>
+<tr><td><code>is</code></td><td>Equal</td></tr>
+<tr><td><code>isnt</code></td><td>Not equal</td></tr>
+<tr><td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>Ordering (numbers, or two strings)</td></tr>
 </table>
 <p><code>is</code> / <code>isnt</code> compare any two values, including sentinels and enum variants, which compare by identity. Ordering applies to numbers and to two strings.</p>
 <h2 id="boolean-logic">Boolean logic</h2>
 <table>
-<tr><th>Operator</th><th>Meaning</th><th>Deprecated spellings</th></tr>
-<tr><td><code>and</code></td><td>Short-circuit AND</td><td><code>&amp;&amp;</code></td></tr>
-<tr><td><code>or</code></td><td>Short-circuit OR</td><td><code>||</code></td></tr>
-<tr><td><code>not</code></td><td>Unary NOT</td><td><code>!!</code></td></tr>
-<tr><td><code>nand</code></td><td>Logical NAND</td><td><code>!&amp;&amp;</code></td></tr>
-<tr><td><code>nor</code></td><td>Logical NOR</td><td><code>!||</code></td></tr>
-<tr><td><code>xor</code></td><td>Logical XOR</td><td>—</td></tr>
-<tr><td><code>xnor</code></td><td>Logical XNOR</td><td>—</td></tr>
+<tr><th>Operator</th><th>Meaning</th></tr>
+<tr><td><code>and</code></td><td>Short-circuit AND</td></tr>
+<tr><td><code>or</code></td><td>Short-circuit OR</td></tr>
+<tr><td><code>not</code></td><td>Unary NOT</td></tr>
+<tr><td><code>nand</code></td><td>Logical NAND</td></tr>
+<tr><td><code>nor</code></td><td>Logical NOR</td></tr>
+<tr><td><code>xor</code></td><td>Logical XOR</td></tr>
+<tr><td><code>xnor</code></td><td>Logical XNOR</td></tr>
 </table>
 <p><code>and</code> / <code>or</code> short-circuit. <code>nand</code>, <code>nor</code>, <code>xor</code> and <code>xnor</code> evaluate both sides.</p>
 <h2 id="bitwise-and-shifts">Bitwise and shifts</h2>
 <p>These require <code>int64</code> operands.</p>
 <table>
-<tr><th>Operator</th><th>Meaning</th><th>Deprecated spellings</th></tr>
-<tr><td><code>bitand</code></td><td>Bitwise AND</td><td><code>&amp;</code></td></tr>
-<tr><td><code>bitor</code></td><td>Bitwise OR</td><td><code>|</code></td></tr>
-<tr><td><code>bitxor</code></td><td>Bitwise XOR</td><td><code>^</code></td></tr>
-<tr><td><code>bitnot</code></td><td>Bitwise NOT</td><td><code>~</code></td></tr>
-<tr><td><code>bitnand</code></td><td>Bitwise NAND</td><td><code>!&amp;</code></td></tr>
-<tr><td><code>bitnor</code></td><td>Bitwise NOR</td><td><code>!|</code></td></tr>
-<tr><td><code>bitxnor</code></td><td>Bitwise XNOR</td><td><code>!^</code></td></tr>
-<tr><td><code>bitleft</code></td><td>Shift left</td><td><code>&lt;&lt;</code></td></tr>
-<tr><td><code>bitright</code></td><td>Shift right</td><td><code>&gt;&gt;</code></td></tr>
+<tr><th>Operator</th><th>Meaning</th></tr>
+<tr><td><code>bitand</code></td><td>Bitwise AND</td></tr>
+<tr><td><code>bitor</code></td><td>Bitwise OR</td></tr>
+<tr><td><code>bitxor</code></td><td>Bitwise XOR</td></tr>
+<tr><td><code>bitnot</code></td><td>Bitwise NOT</td></tr>
+<tr><td><code>bitnand</code></td><td>Bitwise NAND</td></tr>
+<tr><td><code>bitnor</code></td><td>Bitwise NOR</td></tr>
+<tr><td><code>bitxnor</code></td><td>Bitwise XNOR</td></tr>
+<tr><td><code>bitleft</code></td><td>Shift left</td></tr>
+<tr><td><code>bitright</code></td><td>Shift right</td></tr>
 </table>
 <h2 id="compound-assignment">Compound assignment</h2>
 <p><code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code>, <code>**=</code> and <code>/%=</code> are accepted. The result is validated against the variable's declared type, so <code>int x = 5; x /= 2;</code> is an error rather than a silent truncation.</p>
@@ -238,28 +236,6 @@
 <li>postfix and primary</li>
 </ol>
 <p>Parenthesise when in doubt: the parser follows this chain exactly.</p>
-<h2 id="deprecated-spellings-at-a-glance">Deprecated spellings at a glance</h2>
-<table>
-<tr><th>Deprecated</th><th>Use instead</th></tr>
-<tr><td><code>==</code></td><td><code>is</code></td></tr>
-<tr><td><code>!=</code></td><td><code>isnt</code></td></tr>
-<tr><td><code>not is</code></td><td><code>isnt</code></td></tr>
-<tr><td><code>&amp;&amp;</code></td><td><code>and</code></td></tr>
-<tr><td><code>||</code></td><td><code>or</code></td></tr>
-<tr><td><code>!!</code></td><td><code>not</code></td></tr>
-<tr><td><code>!&amp;&amp;</code></td><td><code>nand</code></td></tr>
-<tr><td><code>!||</code></td><td><code>nor</code></td></tr>
-<tr><td><code>&amp;</code></td><td><code>bitand</code></td></tr>
-<tr><td><code>|</code></td><td><code>bitor</code></td></tr>
-<tr><td><code>^</code></td><td><code>bitxor</code></td></tr>
-<tr><td><code>~</code></td><td><code>bitnot</code></td></tr>
-<tr><td><code>!&amp;</code></td><td><code>bitnand</code></td></tr>
-<tr><td><code>!|</code></td><td><code>bitnor</code></td></tr>
-<tr><td><code>!^</code></td><td><code>bitxnor</code></td></tr>
-<tr><td><code>&lt;&lt;</code></td><td><code>bitleft</code></td></tr>
-<tr><td><code>&gt;&gt;</code></td><td><code>bitright</code></td></tr>
-</table>
-<p>See <a href="language.html">language</a> for the surrounding language and <a href="limitations.html">limitations</a> for behaviour that is not implemented at all.</p>
     </main>
 </div>
 
