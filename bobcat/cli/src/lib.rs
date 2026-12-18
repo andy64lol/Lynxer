@@ -107,7 +107,7 @@ impl App {
                 app.open(entry);
             }
             app.status = format!(
-                "Wynxer project: {} ({} -> {}/{}) — F5 build+serve, F6 check, F7 format",
+                "Wynxer project: {} ({} -> {}/{}) — Ctrl+R build+serve, Ctrl+G check, Ctrl+F format",
                 p.name, p.script, p.output, "index.html"
             );
             app.log(&app.status.clone());
@@ -565,17 +565,17 @@ impl App {
             KeyCode::F(1) => {
                 if let Some(project) = &self.project {
                     self.log(&format!(
-                        "Wynxer project mode ({}): F5 build+serve :{} | F6 check | F7 format {} | Ctrl+O open | Ctrl+Q quit",
+                        "Wynxer project mode ({}): Ctrl+R build+serve :{} | Ctrl+G check | Ctrl+F format {} | Ctrl+O open | Ctrl+Q quit",
                         project.name, project.port, project.entry
                     ));
                 } else {
-                    self.log("Keys: Ctrl+O open | Ctrl+S save | F5 run | F6 lint | F7 format | Ctrl+P panel | Ctrl+Q quit | Ctrl+D duplicate  Ctrl+K delete line  Ctrl+/ comment  Ctrl+Left/Right word");
+                    self.log("Keys: Ctrl+O open | Ctrl+S save | Ctrl+R run | Ctrl+G lint | Ctrl+F format | Ctrl+P panel | Ctrl+Q quit | Ctrl+D duplicate  Ctrl+K delete line  Ctrl+/ comment  Ctrl+Left/Right word");
                 }
                 self.show_output = true;
             }
-            KeyCode::F(5) => self.run_command(Action::Run),
-            KeyCode::F(6) => self.run_command(Action::Lint),
-            KeyCode::F(7) => self.run_command(Action::Format),
+            KeyCode::Char('r') if ctrl => self.run_command(Action::Run),
+            KeyCode::Char('g') if ctrl => self.run_command(Action::Lint),
+            KeyCode::Char('f') if ctrl => self.run_command(Action::Format),
             KeyCode::Left => self.move_cursor(-1, 0),
             KeyCode::Right => self.move_cursor(1, 0),
             KeyCode::Up => self.move_cursor(0, -1),
@@ -751,7 +751,7 @@ fn ui(frame: &mut Frame, app: &App) {
     } else {
         let (line, col) = app.cursor;
         format!(
-            " {} | Ln {}, Col {} | {} | pane {} | Ctrl+\\ split  Ctrl+Tab next  Ctrl+` terminal  Ctrl+O open  Ctrl+S save  F5 run  Ctrl+Q quit",
+            " {} | Ln {}, Col {} | {} | pane {} | Ctrl+\\ split  Ctrl+Tab next  Ctrl+` terminal  Ctrl+O open  Ctrl+S save  Ctrl+R run  Ctrl+Q quit",
             app.status, line + 1, col + 1, app.engine(), app.active_pane + 1
         )
     };

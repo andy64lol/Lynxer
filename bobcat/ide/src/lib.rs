@@ -965,6 +965,67 @@ impl Ide {
         }
     }
 
+    fn view_problems_body(&self) -> Element<'_, Message> {
+        if self.diagnostics.is_empty() {
+            return container(
+                text("No problems detected. Open or save a .lynx file to lint it.")
+                    .size(12.0)
+                    .color(ui::muted()),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(8.0)
+            .into();
+        }
+        let mut col = column![].spacing(2.0);
+        for d in &self.diagnostics {
+            let sev = match d.severity {
+                Severity::Error => "ERROR",
+                Severity::Warning => "WARN ",
+                Severity::Info => "INFO ",
+            };
+            let file = d
+                .path
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| d.path.display().to_string());
+            let loc = if d.line > 0 {
+                format!("{}:{}", d.line, d.column)
+            } else {
+                "-".into()
+            };
+            let label = format!("{}  {}:{}  [{}]  {}", sev, file, loc, d.code, d.message);
+            col = col.push(
+                button(
+                    text(label)
+                        .size(11.0)
+                        .font(Font::MONOSPACE)
+                        .color(ui::severity_color(d.severity)),
+                )
+                .on_press(Message::GoToDiagnostic(d.path.clone(), d.line))
+                .style(button::text)
+                .width(Length::Fill),
+            );
+        }
+        scrollable(col).height(Length::Fill).into()
+    }
+
+    fn view_output_body(&self) -> Element<'_, Message> {
+        let body = if self.output.trim().is_empty() {
+            text("No output yet. Run (Ctrl/Cmd+R) or check your project to see output here.")
+                .size(12.0)
+                .color(ui::muted())
+        } else {
+            text(self.output.as_str())
+                .size(12.0)
+                .font(Font::MONOSPACE)
+                .color(ui::text())
+        };
+        scrollable(container(body).width(Length::Fill).padding(4.0))
+            .height(Length::Fill)
+            .into()
+    }
+
     fn view(&self) -> Element<'_, Message> {
         // ---------------------------------------------------------- top bar
         let run_label = if self.running {
@@ -1333,62 +1394,16 @@ impl Ide {
         .padding(4.0);
 
         let panel_body: Element<'_, Message> = match self.panel {
-            PanelTab::Problems => {
-                if self.diagnostics.is_empty() {
-                    container(
-                        text("No problems detected. Open or save a .lynx file to lint it.")
-                            .color(ui::muted()),
-                    )
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .padding(8.0)
-                    .into()
-                } else {
-                    let mut col = column![].spacing(2.0);
-                    for d in &self.diagnostics {
-                        let sev = match d.severity {
-                            Severity::Error => "ERROR",
-                            Severity::Warning => "WARN ",
-                            Severity::Info => "INFO ",
-                        };
-                        let file = d
-                            .path
-                            .file_name()
-                            .map(|n| n.to_string_lossy().to_string())
-                            .unwrap_or_else(|| d.path.display().to_string());
-                        let loc = if d.line > 0 {
-                            format!("{}:{}", d.line, d.column)
-                        } else {
-                            "-".into()
-                        };
-                        let label =
-                            format!("{}  {}:{}  [{}]  {}", sev, file, loc, d.code, d.message);
-                        col = col.push(
-                            button(
-                                text(label)
-                                    .size(11.0)
-                                    .font(Font::MONOSPACE)
-                                    .color(ui::severity_color(d.severity)),
-                            )
-                            .on_press(Message::GoToDiagnostic(d.path.clone(), d.line))
-                            .style(button::text)
-                            .width(Length::Fill),
-                        );
-                    }
-                    scrollable(col).height(Length::Fill).into()
-                }
-            }
-            PanelTab::Output => scrollable(text(self.output.as_str()).color(ui::text()))
-                .height(Length::Fill)
-                .into(),
+            PanelTab::Problems => self.view_problems_body(),
+            PanelTab::Output => self.view_output_body(),
         };
         let bottom_panel = column![
             panel_header,
             container(panel_body)
                 .width(Length::Fill)
-                .height(160.0)
+                .height(180.0)
                 .style(ui::output)
-                .padding(6.0),
+                .padding([6.0, 8.0]),
         ];
 
         // ------------------------------------------------------ status bar
