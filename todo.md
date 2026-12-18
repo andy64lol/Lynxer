@@ -129,7 +129,7 @@ Recommendation: don't start with register allocation or complicated optimization
 
 ## Active
 
-- [~] **Standalone pure-Rust interpreter (`lynxer-rs/`).** Active migration path: no C++ bridge/runtime dependency, Linux parity harness green (104/0/0) and gated in Linux CI, differential runs clean, stdlib bundles/packaging improved. Remaining: Windows parity gate, ARM64 real-host sign-off, full release/install parity.
+- [x] **Standalone pure-Rust interpreter (`lynxer-rs/`).** Pure-Rust path (no C++ bridge/runtime dependency), parity harness green (104 identical, 0 known-different, 0 unexpected, 0 stale) and gated in CI on Linux+Windows amd64/arm64; Rust unit/CLI tests green; stdlib bundles/packaging wired in CI. Remaining outside interpreter scope: ARM64 real-host manual sign-off (CI arm64 covered) and ongoing release/install parity polish.
 
 ## Done
 

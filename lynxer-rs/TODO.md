@@ -55,17 +55,18 @@ interpreters and run it.
 
 ## Goals
 
-- [ ] Make `lynxer-rs` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features).
-- [ ] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming).
-      Windows and Linux parity are CI gates on amd64/arm64 with both allowlists
-      empty (104 identical fixtures, 0 unexpected, 0 stale). Fixes included:
-      `\\?\` path prefixes, Windows `LoadLibraryExW` error detail, typed FFI
-      value marshalling, mixed C/Rust stdio ordering + binary mode, the POSIX-builtin
-      gate that mirrors the Windows C++ build's unsupported/unknown functions,
-      C++'s `/`-only source-directory rule and generic module display paths, and
-      a portable screenshot path in the GUI fixture. ARM64 real-host fixture
-      sign-off outside CI is still pending.
-- [ ] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
+- [x] Make `lynxer-rs` a drop-in replacement for the C++ `lynxer` interpreter on supported platforms (same CLI behavior, exit codes, stdout/stderr, and diagnostics for supported features). Parity harness green and CI-gated on Linux+Windows amd64/arm64 (104 identical, 0 known-different, 0 unexpected, 0 stale allowlist).
+- [~] Reach packaging/release parity so Rust Lynxer can ship as a primary artifact (Arch/AUR, Windows installer, manifests, install layout, artifact naming). CI builds/packages Rust Lynxer on Linux/Windows amd64+arm64; remaining: ARM64 real-host manual sign-off and ongoing install/layout polish.
+- [x] Preserve compatibility with existing `.lynx` programs and native stdlib/modules (`.so`/`.dll`) where the runtime contract allows.
+
+Notes: Windows and Linux parity are CI gates on amd64/arm64 with both allowlists
+empty (104 identical fixtures, 0 unexpected, 0 stale). Fixes included:
+`\\?\` path prefixes, Windows `LoadLibraryExW` error detail, typed FFI
+value marshalling, mixed C/Rust stdio ordering + binary mode, the POSIX-builtin
+gate that mirrors the Windows C++ build's unsupported/unknown functions,
+C++'s `/`-only source-directory rule and generic module display paths, and
+a portable screenshot path in the GUI fixture. ARM64 real-host fixture
+sign-off outside CI is still pending.
 
 ## What runs today
 
