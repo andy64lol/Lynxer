@@ -3831,13 +3831,10 @@ fn main() -> ExitCode {
     match arguments[0].as_str() {
         "--version" | "-v" => {
             let version = config.get("version", "0.0.0");
+            let line = format!("lynxer-rs {}", version);
             println!(
                 "{}",
-                lynxer_rs::error::paint(
-                    &config.format("version.line", "lynxer-rs {0}", "{0}", &version),
-                    "1;32",
-                    lynxer_rs::error::stdout_color(),
-                )
+                lynxer_rs::error::paint(&line, "1;32", lynxer_rs::error::stdout_color())
             );
             return ExitCode::SUCCESS;
         }
