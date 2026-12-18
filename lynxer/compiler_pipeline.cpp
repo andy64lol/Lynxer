@@ -517,7 +517,13 @@ CompileResult compileProgramNative(const std::unordered_map<std::string, Functio
     optimizeIrModule(lowerer.module);
     auto target = options.targetArch;
     if (target.empty()) {
+#if defined(_WIN32)
 #if defined(__aarch64__) || defined(_M_ARM64)
+        target = "windows-arm64";
+#else
+        target = "windows-x64";
+#endif
+#elif defined(__aarch64__) || defined(_M_ARM64)
         target = "aarch64";
 #else
         target = "x86_64";

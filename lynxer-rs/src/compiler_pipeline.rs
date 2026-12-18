@@ -332,7 +332,10 @@ pub fn compile_native_from_source_with_options(path: &str, source: &str, options
             let output_path = if options.output_path.is_empty() { "a.out" } else { options.output_path.as_str() };
             let mut target = options.target_arch.clone();
             if target.is_empty() {
-                target = if cfg!(target_arch = "aarch64") { "aarch64".to_string() } else { "x86_64".to_string() };
+                target = if cfg!(all(windows, target_arch = "aarch64")) { "windows-arm64".to_string() }
+                    else if cfg!(windows) { "windows-x64".to_string() }
+                    else if cfg!(target_arch = "aarch64") { "aarch64".to_string() }
+                    else { "x86_64".to_string() };
             }
             let (ok, error) = if target == "x86_64" || target == "amd64" {
                 let cg = crate::compiler_codegen_x86_64::emit_x86_64_elf(&module, output_path);
