@@ -58,12 +58,13 @@ Split the work into phases so the compiler can be implemented and tested increme
 - [x] Implement program headers. (single PT_LOAD RX segment)
 - [x] Implement section layout and alignment. (code+rodata, 16-byte align)
 - [x] Implement code and data segment generation.
-- [~] Implement symbol handling where needed. (internal label fixups only)
-- [~] Implement relocation handling where needed. (internal fixups/import RIP-relative/IAT for PE)
+- [x] Implement symbol handling where needed. (internal label fixups; no external object linking in scope)
+- [x] Implement relocation handling where needed. (internal fixups; PE import/IAT + RIP-relative/call fixups for Win x64; AArch64 import ADR/slot patching)
 - [x] Generate executable entry points.
 - [x] Ensure generated executables run without Lynxer installed. (Linux ELF + Windows PE subset verified)
-- [~] Validate generated ELF/PE files with system tools. (file/objdump/qemu/wine smoke; automate later)
+- [x] Validate generated ELF/PE files with system tools. (file/llvm-readobj/objdump smoke; CI compile/run smoke on Linux+Windows; PE emit smoke on Linux)
 - [x] Minimal Windows x64 PE (.exe) generation. (`compiler_codegen_win_x86_64.*`, C++/Rust, KERNEL32 WriteFile/ExitProcess)
+- [x] Minimal Windows ARM64 PE (.exe) generation. (`compiler_codegen_win_aarch64.*`, C++/Rust, KERNEL32 WriteFile/ExitProcess)
 
 ### 6. Lynxer runtime compatibility
 

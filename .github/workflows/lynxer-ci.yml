@@ -95,6 +95,12 @@ jobs:
           ./lynxer-rs/target/release/lynxer-rs --compile-native /tmp/fn.lynx -o /tmp/fn_native_rs
           out="$(/tmp/fn_native_rs)"
           test "$out" = "5"
+          # PE emit smoke (compile-only on Linux).
+          ./lynxer/lynxer --compile-native /tmp/hello.lynx --arch windows-x64 -o /tmp/hello_win_x64.exe
+          ./lynxer/lynxer --compile-native /tmp/hello.lynx --arch windows-arm64 -o /tmp/hello_win_arm64.exe
+          ./lynxer-rs/target/release/lynxer-rs --compile-native /tmp/hello.lynx --arch windows-x64 -o /tmp/hello_win_x64_rs.exe
+          ./lynxer-rs/target/release/lynxer-rs --compile-native /tmp/hello.lynx --arch windows-arm64 -o /tmp/hello_win_arm64_rs.exe
+          file /tmp/hello_win_x64.exe /tmp/hello_win_arm64.exe /tmp/hello_win_x64_rs.exe /tmp/hello_win_arm64_rs.exe
       - name: Build Lynxer Arch package
         env:
           PACKAGE_ARCH: ${{ matrix.package_arch }}
@@ -264,6 +270,29 @@ jobs:
           "$cxx" -std=c++17 -I"$work" lynxer/examples/export_test.cpp \
             "$work/libexport_basic.dll.a" -o "$work/export_test.exe"
           (cd "$work" && ./export_test.exe)
+      - name: Native compiler smoke (host arch, PE)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cat > /tmp/hello.lynx <<'LYNX'
+          fn setup(){}
+          fn main(){ println("Hello, World!"); }
+          LYNX
+          cat > /tmp/fn.lynx <<'LYNX'
+          fn setup(){}
+          fn add(int a, int b) -> int { return a + b; }
+          fn main(){ int x = add(2, 3); println(x); }
+          LYNX
+          ./lynxer/lynxer.exe --compile-native /tmp/hello.lynx -o /tmp/hello_native.exe
+          out="$(/tmp/hello_native.exe)"
+          test "$out" = "Hello, World!"
+          ./lynxer/lynxer.exe --compile-native /tmp/fn.lynx -o /tmp/fn_native.exe
+          out="$(/tmp/fn_native.exe)"
+          test "$out" = "5"
+          # Cross-target PE emit smoke (compile-only).
+          ./lynxer/lynxer.exe --compile-native /tmp/hello.lynx --arch windows-x64 -o /tmp/hello_win_x64.exe
+          ./lynxer/lynxer.exe --compile-native /tmp/hello.lynx --arch windows-arm64 -o /tmp/hello_win_arm64.exe
+          file /tmp/hello_win_x64.exe /tmp/hello_win_arm64.exe
       - name: Collect Lynxer runtime DLLs
         shell: msys2 {0}
         run: |
