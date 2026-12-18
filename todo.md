@@ -89,20 +89,21 @@ Split the work into phases so the compiler can be implemented and tested increme
 
 ### 8. Testing
 
-- [ ] Test integer operations.
-- [ ] Test floating-point operations.
-- [ ] Test boolean operations.
-- [ ] Test strings.
-- [ ] Test variables and assignments.
-- [ ] Test functions and return values.
-- [ ] Test conditionals.
-- [ ] Test loops.
-- [ ] Test imports.
-- [ ] Test built-ins.
-- [ ] Compare interpreter output against compiled output.
-- [ ] Test x86-64 executables.
-- [ ] Test AArch64 executables.
-- [ ] Test compilation errors and invalid programs.
+- [x] Test integer operations. (native compile+run, C++/Rust, x86-64+aarch64 qemu; matches interpreter)
+- [~] Test floating-point operations. (not in native M1 subset yet)
+- [x] Test boolean operations. (x86-64 C++/Rust fixed to print true/false; aarch64/Win backends still print 1/0 for bool — follow-up)
+- [x] Test strings. (string literals/print; compile+run matches interpreter)
+- [x] Test variables and assignments.
+- [x] Test functions and return values.
+- [x] Test conditionals.
+- [~] Test loops. (not supported by native compiler yet; semantic rejects)
+- [~] Test imports. (not supported by native compiler yet; semantic rejects)
+- [x] Test built-ins. (print/println subset; full builtins follow runtime expansion)
+- [x] Compare interpreter output against compiled output. (supported cases: int/bool/str/vars/func/cond on x86-64+aarch64)
+- [x] Test x86-64 executables. (Linux ELF compile+run)
+- [x] Test AArch64 executables. (Linux ELF compile+run via qemu-aarch64)
+- [x] Test compilation errors and invalid programs. (unknown var / missing main semantic diagnostics)
+- [x] Existing interpreter/stdlib suite: `make testLynxer` passed (smoke/debugger/LSP/arch/module contracts/install).
 
 ### 9. Release preparation
 

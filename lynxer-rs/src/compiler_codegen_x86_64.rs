@@ -261,6 +261,12 @@ pub fn emit_x86_64_elf(module: &IrModule, output_path: &str) -> CodegenResult {
     }
     rodata.push(b'\n');
     rodata.push(0);
+    while !rodata.len().is_multiple_of(8) { rodata.push(0); }
+    let true_offset = rodata.len() as u64;
+    let tlen: u64 = 4; for i in 0..8 { rodata.push(((tlen >> (8*i)) & 0xff) as u8); } rodata.extend_from_slice(b"true"); rodata.push(0);
+    while !rodata.len().is_multiple_of(8) { rodata.push(0); }
+    let false_offset = rodata.len() as u64;
+    let flen: u64 = 5; for i in 0..8 { rodata.push(((flen >> (8*i)) & 0xff) as u8); } rodata.extend_from_slice(b"false"); rodata.push(0);
 
     let mut code: Vec<u8> = Vec::new();
     let mut labels: HashMap<String, usize> = HashMap::new();
@@ -446,9 +452,18 @@ pub fn emit_x86_64_elf(module: &IrModule, output_path: &str) -> CodegenResult {
                         store_rax_to_vreg(&mut code, &alloc, dst);
                     }
                     IrOp::Call => {
-                        if (ins.symbol == "lynx_rt_print_i64" || ins.symbol == "lynx_rt_print_bool")
-                            && ins.args.len() == 1
-                        {
+                        if ins.symbol == "lynx_rt_print_bool" && ins.args.len() == 1 {
+                            if let IrValue::Reg(reg) = ins.args[0] {
+                                load_vreg_to_rax(&mut code, &alloc, reg);
+                                emit8(&mut code,0x48); emit8(&mut code,0xBE); fixups.push(Fixup { pos: code.len(), target: format!("__rodata__:{}", false_offset) }); emit64(&mut code,0);
+                                rex_w(&mut code); emit8(&mut code,0x83); emit8(&mut code,0xF8); emit8(&mut code,0x00);
+                                emit8(&mut code,0x74); emit8(&mut code,0x0A);
+                                emit8(&mut code,0x48); emit8(&mut code,0xBE); fixups.push(Fixup { pos: code.len(), target: format!("__rodata__:{}", true_offset) }); emit64(&mut code,0);
+                                rex_w(&mut code); emit8(&mut code,0x8B); emit8(&mut code,0x16);
+                                rex_w(&mut code); emit8(&mut code,0x83); emit8(&mut code,0xC6); emit8(&mut code,0x08);
+                                mov_rax_imm64(&mut code, 1); mov_rdi_imm64(&mut code, 1); syscall(&mut code);
+                            }
+                        } else if ins.symbol == "lynx_rt_print_i64" && ins.args.len() == 1 {
                             if let IrValue::Reg(reg) = ins.args[0] {
                                 load_vreg_to_rax(&mut code, &alloc, reg);
                                 // build decimal string on stack

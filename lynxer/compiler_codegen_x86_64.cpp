@@ -154,6 +154,13 @@ CodegenResult emitX86_64Elf(const IrModule& module, const std::string& outputPat
     while (rodata.size() % 8 != 0) rodata.push_back(0);
     uint64_t newlineOffset = rodata.size();
     { uint64_t len = 1; for(int i=0;i<8;i++) rodata.push_back((uint8_t)((len>>(8*i))&0xff)); rodata.push_back('\n'); rodata.push_back(0); }
+    // bool strings
+    while (rodata.size() % 8 != 0) rodata.push_back(0);
+    uint64_t trueOffset = rodata.size();
+    { const std::string ts = "true"; uint64_t len = ts.size(); for(int i=0;i<8;i++) rodata.push_back((uint8_t)((len>>(8*i))&0xff)); rodata.insert(rodata.end(), ts.begin(), ts.end()); rodata.push_back(0); }
+    while (rodata.size() % 8 != 0) rodata.push_back(0);
+    uint64_t falseOffset = rodata.size();
+    { const std::string fs = "false"; uint64_t len = fs.size(); for(int i=0;i<8;i++) rodata.push_back((uint8_t)((len>>(8*i))&0xff)); rodata.insert(rodata.end(), fs.begin(), fs.end()); rodata.push_back(0); }
 
     std::vector<uint8_t> code;
     std::unordered_map<std::string, size_t> labels;
@@ -273,7 +280,24 @@ CodegenResult emitX86_64Elf(const IrModule& module, const std::string& outputPat
                         break;
                     }
                     case IrOp::Call: {
-                        if ((ins.symbol == "lynx_rt_print_i64" || ins.symbol == "lynx_rt_print_bool") && ins.args.size() == 1 && ins.args[0].kind == IrValue::Kind::Reg) {
+                        if (ins.symbol == "lynx_rt_print_bool" && ins.args.size() == 1 && ins.args[0].kind == IrValue::Kind::Reg) {
+                            loadVRegToRax(code, alloc, ins.args[0].reg);
+                            // rsi = false blob by default
+                            emit8(code,0x48); emit8(code,0xBE); // movabs rsi, imm64
+                            fixups.push_back(Fixup{code.size(), "__rodata__:" + std::to_string(falseOffset), false});
+                            emit64(code, 0);
+                            emitRexW(code); emit8(code,0x83); emit8(code,0xF8); emit8(code,0x00); // cmp rax,0
+                            emit8(code,0x74); emit8(code,0x0A); // je skip (over movabs rsi,true)
+                            emit8(code,0x48); emit8(code,0xBE); // movabs rsi, imm64 true
+                            fixups.push_back(Fixup{code.size(), "__rodata__:" + std::to_string(trueOffset), false});
+                            emit64(code, 0);
+                            // skip label here
+                            emitRexW(code); emit8(code, 0x8B); emit8(code, 0x16); // mov rdx,[rsi]
+                            emitRexW(code); emit8(code, 0x83); emit8(code, 0xC6); emit8(code, 0x08); // add rsi,8
+                            emitMovRaxImm64(code, 1);
+                            emitMovRdiImm64(code, 1);
+                            emitSyscall(code);
+                        } else if (ins.symbol == "lynx_rt_print_i64" && ins.args.size() == 1 && ins.args[0].kind == IrValue::Kind::Reg) {
                             emit8(code,0x53); // push rbx (callee-saved)
                             loadVRegToRax(code, alloc, ins.args[0].reg);
                             // build decimal string on stack
