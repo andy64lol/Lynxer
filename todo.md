@@ -79,7 +79,7 @@ Split the work into phases so the compiler can be implemented and tested increme
 
 ### 7. CLI integration
 
-- [x] Replace the old `--compile` bundling implementation. (new native compiler exposed as `--compile-new`/`--compile-native` temporarily; old bundling `--compile` kept for compatibility per request)
+- [x] Replace the old `--compile` bundling implementation. (native compiler is now `--compile`; old bundling kept as `--compile-legacy`)
 - [x] Add architecture selection. (`--arch` / `--target`, e.g. `x86_64`, `aarch64`, `windows-x64`, `windows-arm64`)
 - [x] Add output-file selection (`-o`).
 - [x] Add compilation diagnostics. (semantic/lowering/codegen errors + `--verbose` summary)
@@ -126,7 +126,7 @@ Split the work into phases so the compiler can be implemented and tested increme
 - [x] Document architecture support. (`docs/native-compiler.md` architecture support)
 - [x] Add compiler examples. (`lynxer/examples/native_hello.lynx`)
 - [x] Benchmark interpreter vs compiled execution. (1e6-sum loop: interpreter ~1.95s real, native --compile-new ~0.01s real, same result)
-- [x] Remove obsolete bundling code. (kept intentionally for now per request; native compiler exposed as `--compile-new`)
+- [x] Remove obsolete bundling code. (kept intentionally for now as `--compile-legacy`; native compiler is `--compile`)
 - [x] Update version and changelog. (version remains 0.1.9b4; added `CHANGELOG.md`)
 
 ### Suggested implementation milestones

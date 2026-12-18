@@ -197,25 +197,27 @@ specific source-located error, and prints `ok <name>` per case plus a summary.
 It exits `1` if any check fails. It needs no external files, so it also works
 from an installed binary. The alias `--validate-executable` is accepted.
 
-## Compiling to an executable
+## Compiling to an executable (legacy bundler)
 
-`--compile` produces one self-contained executable that embeds the program, every
+`--compile-legacy` produces one self-contained executable that embeds the program, every
 transitively imported `.lynx` module and `.so` library, and anything added with
 `--include`. It is the interpreter with the program embedded, so it runs on its
 own — the target machine does not need a separate Lynxer installation. There is
 **no** `.lynxc` bytecode path.
 
 ```bash
-lynxer --compile app.lynx -o app
-lynxer --compile app.lynx helpers.lynx vendor/lib.so \
+lynxer --compile-legacy app.lynx -o app
+lynxer --compile-legacy app.lynx helpers.lynx vendor/lib.so \
         --include assets/message.txt -o app
 ```
 
 | Flag | Aliases | Effect |
 |------|---------|--------|
-| `--compile` | `-c`, `--c`, `-compile` | compile the input files |
+| `--compile-legacy` | — | bundle the input files into a standalone executable |
 | `--include <file>` | `-i` | embed an extra module, native library, or data file |
 | `-o <name>` | `--output`, `-name`, `--name` | name the output executable |
+
+For direct native machine-code compilation (no bundling), use `--compile` (see "Native compiler" below).
 
 The first `.lynx` input is the program; any further `.lynx` or `.so` input is
 embedded and importable by name. A `--include` file that is not `.lynx`/`.so` is
@@ -331,26 +333,25 @@ project and local stdlib paths before this bundled-stdlib location; see
 - [install.md](install.md) — build commands and artifacts.
 - [modules.md](modules.md) — imports and `--compile` resolution.
 
-## Native compiler (experimental, `--compile-new`)
+## Native compiler (`--compile`)
 
-`--compile-new` (alias: `--compile-native`) compiles a `.lynx` program directly
-to native machine code (no interpreter bundling). This is the M1 native compiler
-subset.
+`--compile` compiles a `.lynx` program directly to native machine code (no
+interpreter bundling). This is the M1 native compiler subset.
 
 ```bash
-lynxer --compile-new app.lynx -o app
-lynxer --compile-new app.lynx --arch x86_64 -o app
-lynxer --compile-new app.lynx --arch aarch64 -o app-arm64
-lynxer --compile-new app.lynx --arch windows-x64 -o app.exe
-lynxer --compile-new app.lynx --arch windows-arm64 -o app-arm64.exe
-lynxer --compile-new app.lynx --verbose -o app
+lynxer --compile app.lynx -o app
+lynxer --compile app.lynx --arch x86_64 -o app
+lynxer --compile app.lynx --arch aarch64 -o app-arm64
+lynxer --compile app.lynx --arch windows-x64 -o app.exe
+lynxer --compile app.lynx --arch windows-arm64 -o app-arm64.exe
+lynxer --compile app.lynx --verbose -o app
 ```
 
 Options:
 
 | Flag | Purpose |
 | ---- | ------- |
-| `--compile-new <file.lynx>` | native-compile source to machine code (alias: `--compile-native`) |
+| `--compile <file.lynx>` | native-compile source to machine code (aliases: `--compile-native`, `--compile-new`) |
 | `--arch <target>` / `--target <target>` | `x86_64`, `aarch64`, `windows-x64`, `windows-arm64` (default: host target) |
 | `-o <file>` / `--output <file>` | output executable name |
 | `--verbose` / `-v` | print compilation summary (input/target/output) |
@@ -362,3 +363,5 @@ and comparisons, `if/else`, `while/doWhile/for/range for/forever/iterate`,
 memory builtins on Linux x86-64 native backend (`memoryAllocate/Read/Write/Copy/Set/Free` etc.).
 Unsupported constructs produce semantic/lowering diagnostics. The interpreter
 (`lynxer <file.lynx>`) remains independent.
+
+Legacy bundling compiler (old behavior) is available as `--compile-legacy`.

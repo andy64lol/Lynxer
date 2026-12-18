@@ -115,7 +115,7 @@ Not yet in native subset (diagnosed): imports/modules, floats, string runtime op
 - `windows-x64`: PE64, KERNEL32 import (WriteFile/ExitProcess). ✅ (M1 subset)
 - `windows-arm64`: PE64 ARM64, KERNEL32 import. ✅ emit/compile (run smoke limited by unwind metadata).
 
-CLI: `--compile-new` / `--compile-native`, `--arch/--target`, `-o`, `--verbose`, `--emit-ir`.
+CLI: `--compile` (aliases: `--compile-native`, `--compile-new`), `--arch/--target`, `-o`, `--verbose`, `--emit-ir`. Legacy bundler: `--compile-legacy`.
 
 
 ## Benchmark (micro, local)

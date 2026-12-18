@@ -3434,7 +3434,7 @@ fn main() -> ExitCode {
         print!("{}", result.ir_dump);
         return ExitCode::SUCCESS;
     }
-    if arguments[0] == "--compile-new" || arguments[0] == "--compile-native" {
+    if arguments[0] == "--compile" || arguments[0] == "--compile-native" || arguments[0] == "--compile-new" || arguments[0] == "-c" || arguments[0] == "--c" || arguments[0] == "-compile" {
         let mut input = String::new();
         let mut output = String::new();
         let mut arch = String::new();
@@ -3504,7 +3504,7 @@ fn main() -> ExitCode {
     }
     if matches!(
         arguments[0].as_str(),
-        "--compile" | "-c" | "--c" | "--compiler" | "-compiler"
+        "--compile-legacy"
     ) {
         return if compile_program(&arguments[1..], &config) == 0 {
             ExitCode::SUCCESS

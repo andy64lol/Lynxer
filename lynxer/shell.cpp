@@ -2250,7 +2250,7 @@ int shellMain(int argc, char** argv) {
         std::cout << result.irDump;
         return 0;
     }
-    if (args[0] == "--compile-new" || args[0] == "--compile-native") {
+    if (args[0] == "--compile" || args[0] == "--compile-native" || args[0] == "--compile-new" || args[0] == "-c" || args[0] == "--c" || args[0] == "-compile") {
         std::string input;
         std::string output;
         std::string arch;
@@ -2293,8 +2293,7 @@ int shellMain(int argc, char** argv) {
         std::cout << "Compiled native: " << finalOut << "\n";
         return 0;
     }
-    if (args[0] == "--compile" || args[0] == "-c" || args[0] == "--c" ||
-        args[0] == "-compile") {
+    if (args[0] == "--compile-legacy") {
         return compileProgramToExecutable(
             std::vector<std::string>(args.begin() + 1, args.end()));
     }
