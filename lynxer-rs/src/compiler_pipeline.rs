@@ -199,6 +199,29 @@ impl Lowerer {
             Expression::Call {
                 name, arguments, ..
             } => {
+                // Compile-time fold for type size/alignment when arg is string literal.
+                if (name == "memoryTypeSize" || name == "memoryTypeAlignment" || name == "sizeOf") && arguments.len() == 1 {
+                    if let Expression::Str(sv) = &arguments[0] {
+                        let lower = sv.to_lowercase();
+                        let sz = |t: &str| -> i64 {
+                            match t {
+                                "int8"|"uint8"|"char"|"bool"|"byte" => 1,
+                                "int16"|"uint16"|"short" => 2,
+                                "int32"|"uint32"|"int"|"float"|"float32" => 4,
+                                "int64"|"uint64"|"long"|"long long"|"longlong"|"double"|"float64"|"size_t"|"uintptr_t"|"intptr_t"|"void*"|"ptr"|"pointer" => 8,
+                                _ => -1,
+                            }
+                        };
+                        let n = sz(&lower);
+                        if n >= 0 {
+                            let r = self.new_reg();
+                            let mut ins = IrInstr::simple(IrOp::ConstI64);
+                            ins.dst = Some(r); ins.ty = IrType::I64; ins.args.push(IrValue::ImmI64(n));
+                            self.push(ins); self.reg_types.insert(r, IrType::I64);
+                            return Ok(IrValue::reg(r));
+                        }
+                    }
+                }
                 // expression-position call (e.g. nested) - lower as call returning ptr
                 let mut args = Vec::new();
                 for a in arguments {

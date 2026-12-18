@@ -528,6 +528,90 @@ CodegenResult emitX86_64Elf(const IrModule& module, const std::string& outputPat
         emitMovRaxImm64(code, 9);                              // sys_mmap
         emitSyscall(code);
         emitRet(code);
+
+        // fn.memoryAllocate(size=rdi) -> rax
+        bindLabel("fn.memoryAllocate");
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xFE); // mov rsi,rdi (len)
+        emitMovRdiImm64(code,0);                              // addr=NULL
+        emitMovRdxImm64(code,3);                              // PROT_READ|PROT_WRITE
+        emitMovR10Imm64(code,0x22);                           // MAP_PRIVATE|MAP_ANONYMOUS
+        emitMovR8Imm64(code,(uint64_t)-1);                    // fd=-1
+        emitMovR9Imm64(code,0);                               // offset=0
+        emitMovRaxImm64(code,9); emitSyscall(code); emitRet(code);
+
+        // fn.memoryAllocateZeroed(count=rdi,size=rsi) -> rax
+        bindLabel("fn.memoryAllocateZeroed");
+        emitRexW(code); emit8(code,0x89); emit8(code,0xF8); // mov rax,rdi
+        emitRexW(code); emit8(code,0x0F); emit8(code,0xAF); emit8(code,0xC6); // imul rax,rsi
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xC6); // mov rsi,rax (len)
+        emitMovRdiImm64(code,0);
+        emitMovRdxImm64(code,3);
+        emitMovR10Imm64(code,0x22);
+        emitMovR8Imm64(code,(uint64_t)-1);
+        emitMovR9Imm64(code,0);
+        emitMovRaxImm64(code,9); emitSyscall(code); emitRet(code);
+
+        // fn.memoryFree(addr=rdi) -> 0 (no-op for M1)
+        bindLabel("fn.memoryFree");
+        emitMovRaxImm64(code,0); emitRet(code);
+
+        // fn.memoryReallocate(addr=rdi,newSize=rsi) -> allocate new
+        bindLabel("fn.memoryReallocate");
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xF7); // mov rdi,rsi
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xFE); // mov rsi,rdi
+        emitMovRdiImm64(code,0); emitMovRdxImm64(code,3); emitMovR10Imm64(code,0x22); emitMovR8Imm64(code,(uint64_t)-1); emitMovR9Imm64(code,0);
+        emitMovRaxImm64(code,9); emitSyscall(code); emitRet(code);
+
+        // fn.memoryCopy(dst=rdi,src=rsi,n=rdx)
+        bindLabel("fn.memoryCopy");
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xD1); // mov rcx,rdx
+        emit8(code,0xF3); emit8(code,0xA4); // rep movsb
+        emitMovRaxImm64(code,0); emitRet(code);
+
+        // fn.memorySet(dst=rdi,byte=rsi,n=rdx)
+        bindLabel("fn.memorySet");
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xF0); // mov rax,rsi
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xD1); // mov rcx,rdx
+        emit8(code,0xF3); emit8(code,0xAA); // rep stosb
+        emitMovRaxImm64(code,0); emitRet(code);
+
+        // read helpers: (addr=rdi, offset=rsi) -> rax
+        bindLabel("fn.memoryReadInt64");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); // add rdi,rsi
+        emit8(code,0x48); emit8(code,0x8B); emit8(code,0x07); // mov rax,[rdi]
+        emitRet(code);
+        bindLabel("fn.memoryReadUInt64");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x8B); emit8(code,0x07); emitRet(code);
+        bindLabel("fn.memoryReadInt32");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x63); emit8(code,0x07); emitRet(code); // movsxd rax,[rdi]
+        bindLabel("fn.memoryReadUInt32");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x8B); emit8(code,0x07); emitRet(code); // mov eax,[rdi]
+        bindLabel("fn.memoryReadInt16");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x0F); emit8(code,0xBF); emit8(code,0x07); emitRet(code); // movsx rax,word [rdi]
+        bindLabel("fn.memoryReadUInt16");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x0F); emit8(code,0xB7); emit8(code,0x07); emitRet(code); // movzx rax,word [rdi]
+        bindLabel("fn.memoryReadInt8");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x0F); emit8(code,0xBE); emit8(code,0x07); emitRet(code); // movsx rax,byte [rdi]
+        bindLabel("fn.memoryReadUInt8");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x0F); emit8(code,0xB6); emit8(code,0x07); emitRet(code); // movzx rax,byte [rdi]
+
+        // write helpers: (addr=rdi, offset=rsi, value=rdx) -> 0
+        bindLabel("fn.memoryWriteInt64");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x89); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+        bindLabel("fn.memoryWriteUInt64");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x48); emit8(code,0x89); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+        bindLabel("fn.memoryWriteInt32");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x89); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+        bindLabel("fn.memoryWriteUInt32");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x89); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+        bindLabel("fn.memoryWriteInt16");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x66); emit8(code,0x89); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+        bindLabel("fn.memoryWriteUInt16");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x66); emit8(code,0x89); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+        bindLabel("fn.memoryWriteInt8");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x88); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+        bindLabel("fn.memoryWriteUInt8");
+        emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x88); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
     }
 
     // ensure main exists

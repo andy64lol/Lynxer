@@ -62,6 +62,30 @@ struct Lowerer {
             return lowerUnary(*un);
         }
         if (const auto* call = dynamic_cast<const CallExpression*>(&expr)) {
+            // Compile-time fold for type size/alignment when arg is string literal.
+            if ((call->name() == "memoryTypeSize" || call->name() == "memoryTypeAlignment" || call->name() == "sizeOf") && call->arguments().size() == 1) {
+                if (const auto* lit = dynamic_cast<const LiteralExpression*>(call->arguments()[0].get())) {
+                    if (const auto* sv = std::get_if<std::string>(&lit->value())) {
+                        auto lower = *sv;
+                        for (auto& c: lower) c = (char)std::tolower((unsigned char)c);
+                        int64_t n = -1;
+                        auto sz = [&](const std::string& t)->int64_t{
+                            if(t=="int8"||t=="uint8"||t=="char"||t=="bool"||t=="byte") return 1;
+                            if(t=="int16"||t=="uint16"||t=="short") return 2;
+                            if(t=="int32"||t=="uint32"||t=="int"||t=="float"||t=="float32") return 4;
+                            if(t=="int64"||t=="uint64"||t=="long"||t=="long long"||t=="longlong"||t=="double"||t=="float64"||t=="size_t"||t=="uintptr_t"||t=="intptr_t"||t=="void*"||t=="ptr"||t=="pointer") return 8;
+                            return -1;
+                        };
+                        if (call->name() == "memoryTypeSize" || call->name() == "sizeOf") n = sz(lower);
+                        else { // alignment
+                            int64_t szz = sz(lower); n = szz;
+                        }
+                        if (n >= 0) {
+                            int r = newReg(); IrInstr ins; ins.op=IrOp::ConstI64; ins.dst=r; ins.type=IrType::I64; ins.args.push_back(IrValue::immI64(n)); emit(std::move(ins)); regTypes[r]=IrType::I64; return IrValue::regValue(r);
+                        }
+                    }
+                }
+            }
             std::vector<IrValue> args;
             for (const auto& arg : call->arguments()) {
                 auto v = lowerExpr(*arg);

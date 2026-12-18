@@ -935,6 +935,75 @@ pub fn emit_x86_64_elf(module: &IrModule, output_path: &str) -> CodegenResult {
         mov_rax_imm64(&mut code, 9);
         syscall(&mut code);
         ret(&mut code);
+
+        // memory builtins (native runtime)
+        let mut emit_mmap = |code: &mut Vec<u8>| {
+            // expects len in rsi
+            mov_rdi_imm64(code, 0);
+            mov_rdx_imm64(code, 3);
+            emit8(code, 0x49); emit8(code, 0xBA); for b in 0x22u64.to_le_bytes() { emit8(code,b); } // r10
+            emit8(code, 0x49); emit8(code, 0xB8); for b in (-1i64 as u64).to_le_bytes() { emit8(code,b); } // r8
+            emit8(code, 0x49); emit8(code, 0xB9); for b in 0u64.to_le_bytes() { emit8(code,b); } // r9
+            mov_rax_imm64(code, 9); syscall(code); ret(code);
+        };
+        bind("fn.memoryAllocate", &code, &mut labels);
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xFE); // mov rsi,rdi
+        emit_mmap(&mut code);
+
+        bind("fn.memoryAllocateZeroed", &code, &mut labels);
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xF8); // mov rax,rdi
+        emit8(&mut code,0x48); emit8(&mut code,0x0F); emit8(&mut code,0xAF); emit8(&mut code,0xC6); // imul rax,rsi
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xC6); // mov rsi,rax
+        emit_mmap(&mut code);
+
+        bind("fn.memoryFree", &code, &mut labels);
+        mov_rax_imm64(&mut code,0); ret(&mut code);
+
+        bind("fn.memoryReallocate", &code, &mut labels);
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xF7); // mov rdi,rsi
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xFE); // mov rsi,rdi
+        emit_mmap(&mut code);
+
+        bind("fn.memoryCopy", &code, &mut labels);
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xD1); // mov rcx,rdx
+        emit8(&mut code,0xF3); emit8(&mut code,0xA4); // rep movsb
+        mov_rax_imm64(&mut code,0); ret(&mut code);
+
+        bind("fn.memorySet", &code, &mut labels);
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xF0); // mov rax,rsi
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xD1); // mov rcx,rdx
+        emit8(&mut code,0xF3); emit8(&mut code,0xAA); // rep stosb
+        mov_rax_imm64(&mut code,0); ret(&mut code);
+
+        let read_stub = |name:&str, code:&mut Vec<u8>, labels:&mut HashMap<String,usize>, load:&[u8]| {
+            bind(name, code, labels);
+            emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); // add rdi,rsi
+            for b in load { emit8(code,*b); }
+            ret(code);
+        };
+        read_stub("fn.memoryReadInt64",&mut code,&mut labels,&[0x48,0x8B,0x07]);
+        read_stub("fn.memoryReadUInt64",&mut code,&mut labels,&[0x48,0x8B,0x07]);
+        read_stub("fn.memoryReadInt32",&mut code,&mut labels,&[0x48,0x63,0x07]);
+        read_stub("fn.memoryReadUInt32",&mut code,&mut labels,&[0x8B,0x07]);
+        read_stub("fn.memoryReadInt16",&mut code,&mut labels,&[0x48,0x0F,0xBF,0x07]);
+        read_stub("fn.memoryReadUInt16",&mut code,&mut labels,&[0x48,0x0F,0xB7,0x07]);
+        read_stub("fn.memoryReadInt8",&mut code,&mut labels,&[0x48,0x0F,0xBE,0x07]);
+        read_stub("fn.memoryReadUInt8",&mut code,&mut labels,&[0x48,0x0F,0xB6,0x07]);
+
+        let write_stub = |name:&str, code:&mut Vec<u8>, labels:&mut HashMap<String,usize>, store:&[u8]| {
+            bind(name, code, labels);
+            emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); // add rdi,rsi
+            for b in store { emit8(code,*b); }
+            mov_rax_imm64(code,0); ret(code);
+        };
+        write_stub("fn.memoryWriteInt64",&mut code,&mut labels,&[0x48,0x89,0x17]);
+        write_stub("fn.memoryWriteUInt64",&mut code,&mut labels,&[0x48,0x89,0x17]);
+        write_stub("fn.memoryWriteInt32",&mut code,&mut labels,&[0x89,0x17]);
+        write_stub("fn.memoryWriteUInt32",&mut code,&mut labels,&[0x89,0x17]);
+        write_stub("fn.memoryWriteInt16",&mut code,&mut labels,&[0x66,0x89,0x17]);
+        write_stub("fn.memoryWriteUInt16",&mut code,&mut labels,&[0x66,0x89,0x17]);
+        write_stub("fn.memoryWriteInt8",&mut code,&mut labels,&[0x88,0x17]);
+        write_stub("fn.memoryWriteUInt8",&mut code,&mut labels,&[0x88,0x17]);
     }
 
     if !labels.contains_key("fn.main") {
