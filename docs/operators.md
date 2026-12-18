@@ -21,9 +21,13 @@ it is a syntax error.
 | `*` | Multiplication |
 | `/` | Division — always returns a float |
 | `%` | Modulo (integers only) |
-| `/%` | Floor division (integers only) |
+| `/%` | Floor division (integers only) — the "Lynxer" integer-divide operator |
 | `**` | Exponentiation, right-associative |
 | unary `-` | Negation |
+
+Notable/non-standard ones: `/%` (floor division), `**` (power), and the full
+keyword logic/bit families (`nand`/`nor`/`xor`/`xnor`, `bitnand`/`bitnor`/`bitxnor`,
+`bitleft`/`bitright`) — all usable with readable keyword spellings.
 
 `//` is a line comment, never division. Integer division without a fraction is
 `/%`.

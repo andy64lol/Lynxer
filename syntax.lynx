@@ -425,6 +425,20 @@ fn main(){
     };
     exec("value"){{inferredBlock}};
 
+    // -------------------------------- weird / extra arithmetic & logic ops
+    // Lynxer has some non-standard-but-handy operators (keyword spellings).
+    println("op: /% floor=", 7 /% 2, " neg=", -7 /% 2);
+    println("op: ** pow=", 2 ** 10);
+    println("op: xor=", true xor false, " xnor=", true xnor true);
+    println("op: nand=", true nand true, " nor=", false nor false);
+    int ba = 6 bitand 3;
+    int bo = 6 bitor 3;
+    int bx = 6 bitxor 3;
+    int bn = bitnot 0;
+    println("op: bitand=", ba, " bitor=", bo, " bitxor=", bx, " bitnot=", bn);
+    println("op: bitnand=", 6 bitnand 3, " bitnor=", 6 bitnor 3, " bitxnor=", 6 bitxnor 3);
+    println("op: shifts=", 1 bitleft 4, " ", 256 bitright 3);
+
     // ---------------------------------------------------------------- async
     int task = asyncRun(add, [40, 2]);
     println("async: await=", await task);

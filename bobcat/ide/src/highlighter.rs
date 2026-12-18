@@ -18,7 +18,8 @@ pub const KEYWORDS: &[&str] = &[
     "switch", "case", "default", "try", "catch", "raise", "break", "continue",
     "restart", "new", "this", "super", "import", "importAs", "export", "const",
     "shared", "type", "of", "await", "exec", "codeblock", "inter", "true",
-    "false", "none", "and", "or", "not", "xor", "is", "isnt",
+    "false", "none", "and", "or", "not", "xor", "xnor", "nand", "nor", "is", "isnt",
+    "bitand", "bitor", "bitxor", "bitnot", "bitnand", "bitnor", "bitxnor", "bitleft", "bitright",
 ];
 
 pub const TYPES: &[&str] = &[
