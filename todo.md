@@ -105,6 +105,20 @@ Split the work into phases so the compiler can be implemented and tested increme
 - [x] Test compilation errors and invalid programs. (unknown var / missing main semantic diagnostics)
 - [x] Existing interpreter/stdlib suite: `make testLynxer` passed (smoke/debugger/LSP/arch/module contracts/install).
 
+### 8.1 Native compiler rejects (to fix)
+
+- [~] Loops: `while` / `doWhile` / `for` / `rangeFor` / `forever` / `iterate` (C++ native compiler lowering+semantic done; Rust lowering pending)
+- [~] Loop control: `break` / `continue` (C++ native compiler done; `restart`/Rust pending)
+- [ ] Import statements / stdlib module loading in native compilation
+- [~] Bool print format on AArch64/Windows backends (`1/0` -> `true/false`) (x86-64 C++/Rust fixed; AArch64/Win backends pending)
+- [ ] Float literals/arithmetic/comparison/printing
+- [ ] String concatenation/comparison and string runtime ops
+- [ ] Unary `not` / logical operators lowering
+- [ ] Lists/arrays/tuples/indexing
+- [ ] Try/catch/finally
+- [ ] Field/method access and OOP forms
+- [ ] Remaining unsupported statement/expression kinds reported by semantic/lowering
+
 ### 9. Release preparation
 
 - [ ] Update CLI documentation.

@@ -19,6 +19,7 @@ namespace compiler {
 
 namespace {
 
+struct LoopCtx { std::string breakLabel; std::string continueLabel; };
 struct Lowerer {
     IrModule module;
     std::unordered_map<std::string, int> locals;
@@ -27,6 +28,7 @@ struct Lowerer {
     IrBlock* block = nullptr;
     int labelCounter = 0;
     std::string error;
+    std::vector<LoopCtx> loopStack;
 
     int newReg() { return fn->nextRegister++; }
     std::string newLabel(const std::string& base) {
@@ -175,11 +177,163 @@ struct Lowerer {
         if (const auto* ifs = dynamic_cast<const IfStatement*>(&stmt)) {
             return lowerIf(*ifs);
         }
+        if (const auto* ws = dynamic_cast<const WhileStatement*>(&stmt)) return lowerWhile(*ws);
+        if (const auto* dw = dynamic_cast<const DoWhileStatement*>(&stmt)) return lowerDoWhile(*dw);
+        if (const auto* fe = dynamic_cast<const ForeverStatement*>(&stmt)) return lowerForever(*fe);
+        if (const auto* rf = dynamic_cast<const RangeForStatement*>(&stmt)) return lowerRangeFor(*rf);
+        if (const auto* fs = dynamic_cast<const ForStatement*>(&stmt)) return lowerFor(*fs);
+        if (const auto* it = dynamic_cast<const IterateStatement*>(&stmt)) return lowerIterate(*it);
+        if (const auto* lc = dynamic_cast<const LoopControlStatement*>(&stmt)) return lowerLoopControl(*lc);
         if (dynamic_cast<const FunctionDeclarationStatement*>(&stmt)) {
             return true; // nested function: ignored in M1
         }
         fail("native compiler: unsupported statement kind in M1 lowering");
         return false;
+    }
+
+    void startBlock(const std::string& label) {
+        IrBlock b; b.label = label; fn->blocks.push_back(std::move(b));
+        block = &fn->blocks.back();
+    }
+
+    bool lowerLoopControl(const LoopControlStatement& stmt) {
+        if (loopStack.empty()) return fail("native compiler: loop control outside loop");
+        IrInstr br; br.op = IrOp::Br;
+        br.label = (stmt.kind() == LoopControlKind::Break) ? loopStack.back().breakLabel : loopStack.back().continueLabel;
+        emit(std::move(br));
+        // dead block to keep lowering valid
+        startBlock(newLabel("after_loop_ctrl"));
+        return true;
+    }
+
+    bool lowerWhile(const WhileStatement& stmt) {
+        std::string condL = newLabel("while.cond");
+        std::string bodyL = newLabel("while.body");
+        std::string endL = newLabel("while.end");
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(condL);
+        auto cond = lowerExpr(stmt.condition());
+        if (!cond) return false;
+        { IrInstr cbr; cbr.op=IrOp::CBr; cbr.args.push_back(*cond); cbr.label=bodyL; cbr.labelFalse=endL; emit(std::move(cbr)); }
+        startBlock(bodyL);
+        loopStack.push_back({endL, condL});
+        for (const auto& s : stmt.statements()) if (!lowerStatement(*s)) { loopStack.pop_back(); return false; }
+        loopStack.pop_back();
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(endL);
+        return true;
+    }
+
+    bool lowerDoWhile(const DoWhileStatement& stmt) {
+        std::string bodyL = newLabel("do.body");
+        std::string condL = newLabel("do.cond");
+        std::string endL = newLabel("do.end");
+        { IrInstr br; br.op=IrOp::Br; br.label=bodyL; emit(std::move(br)); }
+        startBlock(bodyL);
+        loopStack.push_back({endL, condL});
+        for (const auto& s : stmt.statements()) if (!lowerStatement(*s)) { loopStack.pop_back(); return false; }
+        loopStack.pop_back();
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(condL);
+        auto cond = lowerExpr(stmt.condition());
+        if (!cond) return false;
+        { IrInstr cbr; cbr.op=IrOp::CBr; cbr.args.push_back(*cond); cbr.label=bodyL; cbr.labelFalse=endL; emit(std::move(cbr)); }
+        startBlock(endL);
+        return true;
+    }
+
+    bool lowerForever(const ForeverStatement& stmt) {
+        std::string bodyL = newLabel("forever.body");
+        std::string endL = newLabel("forever.end");
+        { IrInstr br; br.op=IrOp::Br; br.label=bodyL; emit(std::move(br)); }
+        startBlock(bodyL);
+        loopStack.push_back({endL, bodyL});
+        for (const auto& s : stmt.statements()) if (!lowerStatement(*s)) { loopStack.pop_back(); return false; }
+        loopStack.pop_back();
+        { IrInstr br; br.op=IrOp::Br; br.label=bodyL; emit(std::move(br)); }
+        startBlock(endL);
+        return true;
+    }
+
+    bool lowerRangeFor(const RangeForStatement& stmt) {
+        // for (name = start; name <= end; name++)
+        auto startV = lowerExpr(stmt.start());
+        auto endV = lowerExpr(stmt.end());
+        if (!startV || !endV) return false;
+        int r = newReg();
+        IrType t = IrType::I64;
+        IrInstr mov; mov.op=IrOp::Move; mov.dst=r; mov.type=t; mov.args.push_back(*startV); emit(std::move(mov));
+        regTypes[r]=t; locals[stmt.name()] = r;
+        std::string condL=newLabel("range.cond"), bodyL=newLabel("range.body"), stepL=newLabel("range.step"), endL=newLabel("range.end");
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(condL);
+        // cond: i <= end
+        IrInstr cmp; cmp.op=IrOp::CmpLe; cmp.dst=newReg(); cmp.type=IrType::Bool; cmp.args.push_back(IrValue::regValue(r)); cmp.args.push_back(*endV); emit(std::move(cmp));
+        int cmpReg = fn->nextRegister-1; regTypes[cmpReg]=IrType::Bool;
+        { IrInstr cbr; cbr.op=IrOp::CBr; cbr.args.push_back(IrValue::regValue(cmpReg)); cbr.label=bodyL; cbr.labelFalse=endL; emit(std::move(cbr)); }
+        startBlock(bodyL);
+        loopStack.push_back({endL, stepL});
+        for (const auto& s : stmt.statements()) if (!lowerStatement(*s)) { loopStack.pop_back(); return false; }
+        loopStack.pop_back();
+        { IrInstr br; br.op=IrOp::Br; br.label=stepL; emit(std::move(br)); }
+        startBlock(stepL);
+        // i = i + 1
+        IrInstr one; one.op=IrOp::ConstI64; one.dst=newReg(); one.type=IrType::I64; one.args.push_back(IrValue::immI64(1)); emit(std::move(one)); int oneR=fn->nextRegister-1; regTypes[oneR]=IrType::I64;
+        IrInstr add; add.op=IrOp::Add; add.dst=newReg(); add.type=IrType::I64; add.args.push_back(IrValue::regValue(r)); add.args.push_back(IrValue::regValue(oneR)); emit(std::move(add)); int nr=fn->nextRegister-1; regTypes[nr]=IrType::I64;
+        IrInstr mv; mv.op=IrOp::Move; mv.dst=r; mv.type=IrType::I64; mv.args.push_back(IrValue::regValue(nr)); emit(std::move(mv));
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(endL);
+        return true;
+    }
+
+    bool lowerIterate(const IterateStatement& stmt) {
+        auto countV = lowerExpr(stmt.count());
+        if (!countV) return false;
+        int counter = newReg();
+        IrInstr zero; zero.op=IrOp::ConstI64; zero.dst=counter; zero.type=IrType::I64; zero.args.push_back(IrValue::immI64(0)); emit(std::move(zero)); regTypes[counter]=IrType::I64;
+        std::string condL=newLabel("iter.cond"), bodyL=newLabel("iter.body"), stepL=newLabel("iter.step"), endL=newLabel("iter.end");
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(condL);
+        IrInstr cmp; cmp.op=IrOp::CmpLt; cmp.dst=newReg(); cmp.type=IrType::Bool; cmp.args.push_back(IrValue::regValue(counter)); cmp.args.push_back(*countV); emit(std::move(cmp)); int cmpReg=fn->nextRegister-1; regTypes[cmpReg]=IrType::Bool;
+        { IrInstr cbr; cbr.op=IrOp::CBr; cbr.args.push_back(IrValue::regValue(cmpReg)); cbr.label=bodyL; cbr.labelFalse=endL; emit(std::move(cbr)); }
+        startBlock(bodyL);
+        loopStack.push_back({endL, stepL});
+        for (const auto& s : stmt.statements()) if (!lowerStatement(*s)) { loopStack.pop_back(); return false; }
+        loopStack.pop_back();
+        { IrInstr br; br.op=IrOp::Br; br.label=stepL; emit(std::move(br)); }
+        startBlock(stepL);
+        IrInstr one; one.op=IrOp::ConstI64; one.dst=newReg(); one.type=IrType::I64; one.args.push_back(IrValue::immI64(1)); emit(std::move(one)); int oneR=fn->nextRegister-1; regTypes[oneR]=IrType::I64;
+        IrInstr add; add.op=IrOp::Add; add.dst=newReg(); add.type=IrType::I64; add.args.push_back(IrValue::regValue(counter)); add.args.push_back(IrValue::regValue(oneR)); emit(std::move(add)); int nr=fn->nextRegister-1; regTypes[nr]=IrType::I64;
+        IrInstr mv; mv.op=IrOp::Move; mv.dst=counter; mv.type=IrType::I64; mv.args.push_back(IrValue::regValue(nr)); emit(std::move(mv));
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(endL);
+        return true;
+    }
+
+    bool lowerFor(const ForStatement& stmt) {
+        // C-style for: initializer; condition; step; body
+        // initializer can be a Statement
+        if (stmt.initializer()) { if (!lowerStatement(*stmt.initializer())) return false; }
+        std::string condL=newLabel("for.cond"), bodyL=newLabel("for.body"), stepL=newLabel("for.step"), endL=newLabel("for.end");
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(condL);
+        if (stmt.condition()) {
+            auto cond = lowerExpr(*stmt.condition());
+            if (!cond) return false;
+            IrInstr cbr; cbr.op=IrOp::CBr; cbr.args.push_back(*cond); cbr.label=bodyL; cbr.labelFalse=endL; emit(std::move(cbr));
+        } else {
+            IrInstr br; br.op=IrOp::Br; br.label=bodyL; emit(std::move(br));
+        }
+        startBlock(bodyL);
+        loopStack.push_back({endL, stepL});
+        for (const auto& s : stmt.statements()) if (!lowerStatement(*s)) { loopStack.pop_back(); return false; }
+        loopStack.pop_back();
+        { IrInstr br; br.op=IrOp::Br; br.label=stepL; emit(std::move(br)); }
+        startBlock(stepL);
+        if (stmt.update()) { if (!lowerStatement(*stmt.update())) return false; }
+        { IrInstr br; br.op=IrOp::Br; br.label=condL; emit(std::move(br)); }
+        startBlock(endL);
+        return true;
     }
 
     bool lowerExpressionStatement(const ExpressionStatement& stmt) {
@@ -257,15 +411,21 @@ struct Lowerer {
     bool lowerAssign(const AssignmentStatement& stmt) {
         auto v = lowerExpr(stmt.valueExpr());
         if (!v) return false;
-        int r = newReg();
+        auto itLoc = locals.find(stmt.name());
         IrType t = IrType::I64;
         if (v->kind == IrValue::Kind::Reg) { auto it=regTypes.find(v->reg); if(it!=regTypes.end()) t=it->second; }
         else if (v->kind == IrValue::Kind::ImmF64) t = IrType::F64;
         else if (v->kind == IrValue::Kind::ImmBool) t = IrType::Bool;
+        int r;
+        if (itLoc != locals.end()) {
+            r = itLoc->second; // update existing vreg in place (loop-safe)
+        } else {
+            r = newReg();
+            locals[stmt.name()] = r;
+        }
         IrInstr mov; mov.op = IrOp::Move; mov.dst = r; mov.type = t; mov.args.push_back(*v);
         emit(std::move(mov));
         regTypes[r] = t;
-        locals[stmt.name()] = r;
         return true;
     }
 
@@ -414,13 +574,48 @@ struct SemanticAnalyzer {
             }
             return true;
         }
-        if (dynamic_cast<const WhileStatement*>(&stmt) || dynamic_cast<const DoWhileStatement*>(&stmt) ||
-            dynamic_cast<const ForStatement*>(&stmt) || dynamic_cast<const RangeForStatement*>(&stmt) ||
-            dynamic_cast<const ForeverStatement*>(&stmt) || dynamic_cast<const IterateStatement*>(&stmt)) {
-            return fail("native compiler: loops are not supported in native compilation yet");
+        if (const auto* ws = dynamic_cast<const WhileStatement*>(&stmt)) {
+            if (!analyzeExpr(ws->condition())) return false;
+            push(); loopDepth++;
+            for (const auto& s : ws->statements()) if (!analyzeStmt(*s)) return false;
+            loopDepth--; pop(); return true;
+        }
+        if (const auto* dw = dynamic_cast<const DoWhileStatement*>(&stmt)) {
+            push(); loopDepth++;
+            for (const auto& s : dw->statements()) if (!analyzeStmt(*s)) return false;
+            loopDepth--; pop();
+            return analyzeExpr(dw->condition());
+        }
+        if (const auto* fs = dynamic_cast<const ForStatement*>(&stmt)) {
+            push();
+            if (fs->initializer() && !analyzeStmt(*fs->initializer())) return false;
+            if (fs->condition() && !analyzeExpr(*fs->condition())) return false;
+            loopDepth++;
+            for (const auto& s : fs->statements()) if (!analyzeStmt(*s)) return false;
+            loopDepth--;
+            if (fs->update()) { if (!analyzeStmt(*fs->update())) return false; }
+            pop(); return true;
+        }
+        if (const auto* rf = dynamic_cast<const RangeForStatement*>(&stmt)) {
+            if (!analyzeExpr(rf->start()) || !analyzeExpr(rf->end())) return false;
+            push(); declare(rf->name()); loopDepth++;
+            for (const auto& s : rf->statements()) if (!analyzeStmt(*s)) return false;
+            loopDepth--; pop(); return true;
+        }
+        if (const auto* fe = dynamic_cast<const ForeverStatement*>(&stmt)) {
+            push(); loopDepth++;
+            for (const auto& s : fe->statements()) if (!analyzeStmt(*s)) return false;
+            loopDepth--; pop(); return true;
+        }
+        if (const auto* it = dynamic_cast<const IterateStatement*>(&stmt)) {
+            if (!analyzeExpr(it->count())) return false;
+            push(); loopDepth++;
+            for (const auto& s : it->statements()) if (!analyzeStmt(*s)) return false;
+            loopDepth--; pop(); return true;
         }
         if (dynamic_cast<const LoopControlStatement*>(&stmt)) {
-            return fail("native compiler: loop control is not supported in native compilation yet");
+            if (loopDepth <= 0) return fail("native compiler: loop control statement outside of loop");
+            return true;
         }
         if (dynamic_cast<const FunctionDeclarationStatement*>(&stmt)) {
             // nested function declarations are accepted/ignored by lowerer (M1)
