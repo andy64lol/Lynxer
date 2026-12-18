@@ -299,6 +299,24 @@ sudo lynxer --uninstall    # remove the installed interpreter</code></pre>
 <li><a href="install.html">install</a> — build commands and artifacts.</li>
 <li><a href="modules.html">modules</a> — imports and <code>--compile</code> resolution.</li>
 </ul>
+<h2 id="native-compiler-experimental---compile-new">Native compiler (experimental, <code>--compile-new</code>)</h2>
+<p><code>--compile-new</code> (alias: <code>--compile-native</code>) compiles a <code>.lynx</code> program directly to native machine code (no interpreter bundling). This is the M1 native compiler subset.</p>
+<pre><code>lynxer --compile-new app.lynx -o app
+lynxer --compile-new app.lynx --arch x86_64 -o app
+lynxer --compile-new app.lynx --arch aarch64 -o app-arm64
+lynxer --compile-new app.lynx --arch windows-x64 -o app.exe
+lynxer --compile-new app.lynx --arch windows-arm64 -o app-arm64.exe
+lynxer --compile-new app.lynx --verbose -o app</code></pre>
+<p>Options:</p>
+<table>
+<tr><th>Flag</th><th>Purpose</th></tr>
+<tr><td><code>--compile-new &lt;file.lynx&gt;</code></td><td>native-compile source to machine code (alias: <code>--compile-native</code>)</td></tr>
+<tr><td><code>--arch &lt;target&gt;</code> / <code>--target &lt;target&gt;</code></td><td><code>x86_64</code>, <code>aarch64</code>, <code>windows-x64</code>, <code>windows-arm64</code> (default: host target)</td></tr>
+<tr><td><code>-o &lt;file&gt;</code> / <code>--output &lt;file&gt;</code></td><td>output executable name</td></tr>
+<tr><td><code>--verbose</code> / <code>-v</code></td><td>print compilation summary (input/target/output)</td></tr>
+<tr><td><code>--emit-ir &lt;file.lynx&gt;</code></td><td>dump compiler IR and exit (debugging)</td></tr>
+</table>
+<p>Supported M1 subset: integer/bool/string literals, vars/assignment, arithmetic and comparisons, <code>if/else</code>, <code>while/doWhile/for/range for/forever/iterate</code>, <code>break/continue</code>, functions/return/calls, <code>print/println</code>, and core low-level memory builtins on Linux x86-64 native backend (<code>memoryAllocate/Read/Write/Copy/Set/Free</code> etc.). Unsupported constructs produce semantic/lowering diagnostics. The interpreter (<code>lynxer &lt;file.lynx&gt;</code>) remains independent.</p>
     </main>
 </div>
 

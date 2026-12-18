@@ -1,0 +1,16 @@
+fn setup(){}
+
+fn add(int a, int b) -> int {
+    return a + b;
+}
+
+fn main(){
+    println("hello from native compiler");
+    int x = add(2, 3);
+    println(x);
+    int i = 0;
+    while (i < 3) {
+        println(i);
+        i = i + 1;
+    }
+}

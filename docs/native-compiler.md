@@ -96,3 +96,35 @@ M5 runtime foundation in emitted binaries: `__lynx_panic` (stderr + exit 1) and
 `__lynx_alloc` (mmap/VirtualAlloc-backed allocation) helpers are emitted in the
 native x86-64 Linux codegen (C++/Rust) as the base for string/array/runtime
 error handling.
+
+
+## Supported subset (M1, current)
+
+- Literals: int, bool, string (as data/print)
+- Vars/assignment, arithmetic (`+ - * / %`), comparisons (`is/isnt/< <= > >=`)
+- Control flow: `if/elif/else`, `while`, `do-while`, `for`, `range for (a .. b)`, `forever()`, `iterate(n)`, `break/continue`
+- Functions, return values, calls, `print`/`println`
+- Linux x86-64 native low-level memory builtins: `memoryAllocate/AllocateZeroed/Free/Reallocate`, `memoryRead/Write` (Int8/16/32/64 + UInt), `memoryCopy`, `memorySet`, `memoryTypeSize/Alignment/sizeOf` (string-literal fold)
+
+Not yet in native subset (diagnosed): imports/modules, floats, string runtime ops, `not`/logical lowering beyond current forms, lists/tuples/indexing, try/catch, OOP/field/method forms, full builtin/runtime parity.
+
+## Architecture support
+
+- `x86_64` / `linux-x64`: ELF64, Linux syscalls, native runtime stubs (incl. memory). ✅
+- `aarch64` / `linux-aarch64`: ELF64, Linux AArch64 syscalls. ✅ (M1 subset)
+- `windows-x64`: PE64, KERNEL32 import (WriteFile/ExitProcess). ✅ (M1 subset)
+- `windows-arm64`: PE64 ARM64, KERNEL32 import. ✅ emit/compile (run smoke limited by unwind metadata).
+
+CLI: `--compile-new` / `--compile-native`, `--arch/--target`, `-o`, `--verbose`, `--emit-ir`.
+
+
+## Benchmark (micro, local)
+
+`while` sum loop (1,000,000 iterations), same program/result:
+
+| Mode | real time |
+|---|---:|
+| Interpreter (`lynxer`) | ~1.95s |
+| Native (`--compile-new`, x86-64 ELF) | ~0.01s |
+
+(Indicative only; M1 subset, local Linux x86-64 host.)

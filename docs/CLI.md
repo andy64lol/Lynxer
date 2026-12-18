@@ -330,3 +330,35 @@ project and local stdlib paths before this bundled-stdlib location; see
 
 - [install.md](install.md) — build commands and artifacts.
 - [modules.md](modules.md) — imports and `--compile` resolution.
+
+## Native compiler (experimental, `--compile-new`)
+
+`--compile-new` (alias: `--compile-native`) compiles a `.lynx` program directly
+to native machine code (no interpreter bundling). This is the M1 native compiler
+subset.
+
+```bash
+lynxer --compile-new app.lynx -o app
+lynxer --compile-new app.lynx --arch x86_64 -o app
+lynxer --compile-new app.lynx --arch aarch64 -o app-arm64
+lynxer --compile-new app.lynx --arch windows-x64 -o app.exe
+lynxer --compile-new app.lynx --arch windows-arm64 -o app-arm64.exe
+lynxer --compile-new app.lynx --verbose -o app
+```
+
+Options:
+
+| Flag | Purpose |
+| ---- | ------- |
+| `--compile-new <file.lynx>` | native-compile source to machine code (alias: `--compile-native`) |
+| `--arch <target>` / `--target <target>` | `x86_64`, `aarch64`, `windows-x64`, `windows-arm64` (default: host target) |
+| `-o <file>` / `--output <file>` | output executable name |
+| `--verbose` / `-v` | print compilation summary (input/target/output) |
+| `--emit-ir <file.lynx>` | dump compiler IR and exit (debugging) |
+
+Supported M1 subset: integer/bool/string literals, vars/assignment, arithmetic
+and comparisons, `if/else`, `while/doWhile/for/range for/forever/iterate`,
+`break/continue`, functions/return/calls, `print/println`, and core low-level
+memory builtins on Linux x86-64 native backend (`memoryAllocate/Read/Write/Copy/Set/Free` etc.).
+Unsupported constructs produce semantic/lowering diagnostics. The interpreter
+(`lynxer <file.lynx>`) remains independent.

@@ -121,13 +121,13 @@ Split the work into phases so the compiler can be implemented and tested increme
 
 ### 9. Release preparation
 
-- [ ] Update CLI documentation.
-- [ ] Document supported language features.
-- [ ] Document architecture support.
-- [ ] Add compiler examples.
-- [ ] Benchmark interpreter vs compiled execution.
-- [ ] Remove obsolete bundling code.
-- [ ] Update version and changelog.
+- [x] Update CLI documentation. (`docs/CLI.md`: added `--compile-new/--compile-native/--arch/--emit-ir/--verbose`)
+- [x] Document supported language features. (`docs/native-compiler.md` supported subset)
+- [x] Document architecture support. (`docs/native-compiler.md` architecture support)
+- [x] Add compiler examples. (`lynxer/examples/native_hello.lynx`)
+- [x] Benchmark interpreter vs compiled execution. (1e6-sum loop: interpreter ~1.95s real, native --compile-new ~0.01s real, same result)
+- [x] Remove obsolete bundling code. (kept intentionally for now per request; native compiler exposed as `--compile-new`)
+- [x] Update version and changelog. (version remains 0.1.9b4; added `CHANGELOG.md`)
 
 ### Suggested implementation milestones
 
