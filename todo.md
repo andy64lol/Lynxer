@@ -133,7 +133,7 @@ Recommendation: don't start with register allocation or complicated optimization
 
 ## Done
 
-- Standalone pure-Rust interpreter (`lynxer-rs/`): pure-Rust path (no C++ bridge/runtime dependency), parity harness green (104 identical, 0 known-different, 0 unexpected, 0 stale) and gated in CI on Linux+Windows amd64/arm64; Rust unit/CLI tests green; stdlib bundles/packaging wired in CI. (ARM64 real-host manual sign-off/packaging polish remain outside interpreter scope.)
+- Standalone pure-Rust interpreter (`lynxer-rs/`): pure-Rust implementation (no C++ bridge/runtime dependency), parity harness green (104 identical, 0 known-different, 0 unexpected, 0 stale) and gated in CI on Linux+Windows amd64/arm64; Rust unit/CLI tests green; stdlib bundles/packaging wired in CI. (ARM64 real-host manual sign-off/packaging polish remain outside interpreter scope.)
 - Compiler/runtime groundwork (Rust migration): migration plan/boundaries (`docs/rust-migration.md`), `lynxer/rust/optimizer` slice (5 unit tests, `make testRustMigration`), Rust optimizer slice linked via C ABI staticlib (`LYNXER_OPT_REPORT` prints `optimizer: rust slice v1`).
 - Windows support: WinAPI/Win32 surface (`winapi`, `winreg`, Win32 file/process/console/shell/clipboard/pipe/socket support), `stdcall:`/handle/UTF-16/struct FFI boundary, release zips+Inno Setup installers, signing workflow/scripts, Windows parity script/CI artifacts, package-manager publish workflow, IOCP readiness/backend, Task Scheduler + SCM service wrappers.
 - Distribution: AUR PKGBUILDs for `lynxer`, `lynxer-bin`, `wynxer`, `bobcat` staged locally (`packaging/aur/`); publish blocked on AUR account/SSH registration (`AUR_PUSH=1` opt-in).
