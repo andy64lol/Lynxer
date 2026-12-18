@@ -2,7 +2,7 @@
 //! stderr and the exit status. These cover the subset documented in TODO.md.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -32,11 +32,11 @@ fn run_source(source: &str, stdin: &str) -> Output {
     output
 }
 
-fn run_file(path: &PathBuf, stdin: &str) -> Output {
+fn run_file(path: &Path, stdin: &str) -> Output {
     run_file_in(path, stdin, None)
 }
 
-fn run_file_in(path: &PathBuf, stdin: &str, cwd: Option<&PathBuf>) -> Output {
+fn run_file_in(path: &Path, stdin: &str, cwd: Option<&PathBuf>) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"));
     // C++ derives a module source directory only from '/' in the displayed
     // path. Windows accepts forward slashes, so tests pass that form to keep

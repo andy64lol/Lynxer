@@ -31,17 +31,27 @@ pub enum IrValue {
 }
 
 impl IrValue {
-    pub fn reg(id: i32) -> Self { IrValue::Reg(id) }
+    pub fn reg(id: i32) -> Self {
+        IrValue::Reg(id)
+    }
     pub fn name(&self) -> String {
         match self {
             IrValue::Reg(r) => format!("%r{r}"),
             IrValue::ImmI64(v) => v.to_string(),
             IrValue::ImmF64(v) => {
                 let mut s = v.to_string();
-                if !s.contains('.') && !s.contains('e') && !s.contains('E') { s.push_str(".0"); }
+                if !s.contains('.') && !s.contains('e') && !s.contains('E') {
+                    s.push_str(".0");
+                }
                 s
             }
-            IrValue::ImmBool(v) => if *v { "true".into() } else { "false".into() },
+            IrValue::ImmBool(v) => {
+                if *v {
+                    "true".into()
+                } else {
+                    "false".into()
+                }
+            }
             IrValue::Null => "null".into(),
         }
     }
@@ -115,7 +125,17 @@ pub struct IrInstr {
 
 impl IrInstr {
     pub fn simple(op: IrOp) -> Self {
-        Self { op, dst: None, args: Vec::new(), symbol: String::new(), label: String::new(), label_false: String::new(), string_index: -1, ty: IrType::Void, line: 0 }
+        Self {
+            op,
+            dst: None,
+            args: Vec::new(),
+            symbol: String::new(),
+            label: String::new(),
+            label_false: String::new(),
+            string_index: -1,
+            ty: IrType::Void,
+            line: 0,
+        }
     }
 }
 
@@ -143,7 +163,9 @@ pub struct IrModule {
 
 impl IrModule {
     pub fn add_string(&mut self, value: &str) -> i32 {
-        if let Some(i) = self.strings.iter().position(|s| s == value) { return i as i32; }
+        if let Some(i) = self.strings.iter().position(|s| s == value) {
+            return i as i32;
+        }
         self.strings.push(value.to_string());
         (self.strings.len() - 1) as i32
     }
@@ -174,7 +196,9 @@ pub fn dump_ir_module(module: &IrModule) -> String {
         out.push('\n');
         let _ = write!(out, "fn @{}(", f.name);
         for (i, p) in f.params.iter().enumerate() {
-            if i > 0 { out.push_str(", "); }
+            if i > 0 {
+                out.push_str(", ");
+            }
             out.push_str(p.name());
         }
         let _ = writeln!(out, ") -> {} {{", f.return_type.name());
@@ -182,14 +206,29 @@ pub fn dump_ir_module(module: &IrModule) -> String {
             let _ = writeln!(out, "{}:", b.label);
             for ins in &b.instructions {
                 out.push_str("  ");
-                if let Some(dst) = ins.dst { let _ = write!(out, "%r{} = ", dst); }
+                if let Some(dst) = ins.dst {
+                    let _ = write!(out, "%r{} = ", dst);
+                }
                 out.push_str(ins.op.name());
-                if ins.op == IrOp::ConstStr { let _ = write!(out, " str.{}", ins.string_index); }
-                if !ins.symbol.is_empty() { let _ = write!(out, " @{}", ins.symbol); }
-                for a in &ins.args { out.push(' '); out.push_str(&a.name()); }
-                if !ins.label.is_empty() { let _ = write!(out, " {}", ins.label); }
-                if !ins.label_false.is_empty() { let _ = write!(out, " else {}", ins.label_false); }
-                if ins.line > 0 { let _ = write!(out, "  ; line {}", ins.line); }
+                if ins.op == IrOp::ConstStr {
+                    let _ = write!(out, " str.{}", ins.string_index);
+                }
+                if !ins.symbol.is_empty() {
+                    let _ = write!(out, " @{}", ins.symbol);
+                }
+                for a in &ins.args {
+                    out.push(' ');
+                    out.push_str(&a.name());
+                }
+                if !ins.label.is_empty() {
+                    let _ = write!(out, " {}", ins.label);
+                }
+                if !ins.label_false.is_empty() {
+                    let _ = write!(out, " else {}", ins.label_false);
+                }
+                if ins.line > 0 {
+                    let _ = write!(out, "  ; line {}", ins.line);
+                }
                 out.push('\n');
             }
         }

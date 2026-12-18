@@ -19,7 +19,7 @@ fn tty(fd: i32) -> bool {
         // over the same query and keep the dependencies honest on POSIX.
         let baseline = unsafe { libc::isatty(fd) } == 1;
         let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
-        let via_nix = nix::unistd::isatty(&borrowed).unwrap_or(false);
+        let via_nix = nix::unistd::isatty(borrowed).unwrap_or(false);
         baseline || via_nix || rustix::termios::isatty(borrowed)
     }
     #[cfg(windows)]
