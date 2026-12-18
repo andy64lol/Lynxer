@@ -21,6 +21,10 @@ void emitRexW(std::vector<uint8_t>& c) { emit8(c, 0x48); } // REX.W
 void emitMovRaxImm64(std::vector<uint8_t>& c, uint64_t v) { emitRexW(c); emit8(c, 0xB8); emit64(c, v); }
 void emitMovRdiImm64(std::vector<uint8_t>& c, uint64_t v) { emitRexW(c); emit8(c, 0xBF); emit64(c, v); }
 void emitMovRdxImm64(std::vector<uint8_t>& c, uint64_t v) { emitRexW(c); emit8(c, 0xBA); emit64(c, v); }
+void emitMovRsiImm64(std::vector<uint8_t>& c, uint64_t v) { emit8(c,0x48); emit8(c,0xBE); emit64(c, v); }
+void emitMovR10Imm64(std::vector<uint8_t>& c, uint64_t v) { emit8(c,0x49); emit8(c,0xBA); emit64(c, v); }
+void emitMovR8Imm64(std::vector<uint8_t>& c, uint64_t v)  { emit8(c,0x49); emit8(c,0xB8); emit64(c, v); }
+void emitMovR9Imm64(std::vector<uint8_t>& c, uint64_t v)  { emit8(c,0x49); emit8(c,0xB9); emit64(c, v); }
 void emitSyscall(std::vector<uint8_t>& c) { emit8(c, 0x0F); emit8(c, 0x05); }
 void emitRet(std::vector<uint8_t>& c) { emit8(c, 0xC3); }
 void emitPushRbp(std::vector<uint8_t>& c) { emit8(c, 0x55); }
@@ -463,6 +467,43 @@ CodegenResult emitX86_64Elf(const IrModule& module, const std::string& outputPat
 
         // ensure function ends with ret
         if (code.empty() || code.back() != 0xC3) { emit8(code, 0xC9); emitRet(code); }
+    }
+
+    // --- M5 runtime helpers (Linux x86-64) ---
+    {
+        uint64_t panicMsgOff = (uint64_t)rodata.size();
+        const std::string panicMsg = "native runtime error\n";
+        uint64_t panicLen = panicMsg.size();
+        // store as blob: [len:u64][bytes][0]
+        for (int i=0;i<8;i++) rodata.push_back((uint8_t)((panicLen>>(8*i))&0xff));
+        rodata.insert(rodata.end(), panicMsg.begin(), panicMsg.end());
+        rodata.push_back(0);
+
+        // __lynx_panic: write fixed message to stderr and exit(1)
+        bindLabel("__lynx_panic");
+        emitMovRaxImm64(code, 1);            // sys_write
+        emitMovRdiImm64(code, 2);            // fd=stderr
+        emit8(code,0x48); emit8(code,0xBE); // movabs rsi, imm64
+        fixups.push_back({code.size(), "__rodata__:" + std::to_string(panicMsgOff + 8), false});
+        emit64(code, 0);
+        emitMovRdxImm64(code, panicLen);
+        emitSyscall(code);
+        emitMovRaxImm64(code, 60);           // sys_exit
+        emitMovRdiImm64(code, 1);
+        emitSyscall(code);
+        emitRet(code);
+
+        // __lynx_alloc: rdi=size -> rax=ptr (mmap anonymous RW)
+        bindLabel("__lynx_alloc");
+        emit8(code,0x48); emit8(code,0x89); emit8(code,0xFE); // mov rsi, rdi (len)
+        emitMovRdiImm64(code, 0);                              // addr=NULL
+        emitMovRdxImm64(code, 3);                              // PROT_READ|PROT_WRITE
+        emitMovR10Imm64(code, 0x22);                           // MAP_PRIVATE|MAP_ANONYMOUS
+        emitMovR8Imm64(code, (uint64_t)-1);                    // fd=-1
+        emitMovR9Imm64(code, 0);                               // offset=0
+        emitMovRaxImm64(code, 9);                              // sys_mmap
+        emitSyscall(code);
+        emitRet(code);
     }
 
     // ensure main exists

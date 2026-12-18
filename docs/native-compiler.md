@@ -74,3 +74,25 @@ status (same message/code contract as the interpreter).
 The existing bundling compiler (`makeBundlePayload`/`writeBundledExecutable`)
 remains only until the native path reaches feature parity for supported
 targets, then is removed (phase 9).
+
+
+## Native libraries (.so) / C ABI
+
+Native libraries (`.so`/`.dll`) interact with compiled Lynxer programs the same
+way they do with C:
+
+- Calls use the platform C ABI (SysV AMD64 on Linux x86-64, AAPCS64 on Linux
+  AArch64, Microsoft x64 on Windows x64).
+- Lynxer FFI type signatures map to C types the same as the interpreter
+  (`int/i64` -> int64_t, `float` -> double, `str` -> C string pointer/len by
+  ABI, pointers/handles as pointer-sized integers).
+- Dynamic modules are loaded/resolved by symbol name (dlopen/dlsym on Linux,
+  LoadLibrary/GetProcAddress on Windows) with C symbol names; no C++ name
+  mangling.
+- A compiled program passes/receives values using the same C-compatible layout as
+  a C caller would. This keeps Lynxer native modules interchangeable with C.
+
+M5 runtime foundation in emitted binaries: `__lynx_panic` (stderr + exit 1) and
+`__lynx_alloc` (mmap/VirtualAlloc-backed allocation) helpers are emitted in the
+native x86-64 Linux codegen (C++/Rust) as the base for string/array/runtime
+error handling.

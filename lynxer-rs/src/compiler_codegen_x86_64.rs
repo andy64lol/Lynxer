@@ -347,6 +347,40 @@ pub fn emit_x86_64_elf(module: &IrModule, output_path: &str) -> CodegenResult {
         }
     }
 
+    // --- M5 runtime helpers (Linux x86-64) ---
+    {
+        let panic_msg_off = rodata.len() as u64;
+        let panic_msg = b"native runtime error\n";
+        let panic_len = panic_msg.len() as u64;
+        rodata.extend_from_slice(&panic_len.to_le_bytes());
+        rodata.extend_from_slice(panic_msg);
+        rodata.push(0);
+
+        bind("__lynx_panic", &code, &mut labels);
+        mov_rax_imm64(&mut code, 1); // sys_write
+        mov_rdi_imm64(&mut code, 2);
+        emit8(&mut code,0x48); emit8(&mut code,0xBE); // movabs rsi, imm64
+        fixups.push(Fixup { pos: code.len(), target: format!("__rodata__:{}", panic_msg_off + 8) });
+        for b in 0u64.to_le_bytes() { emit8(&mut code,b); }
+        mov_rdx_imm64(&mut code, panic_len);
+        syscall(&mut code);
+        mov_rax_imm64(&mut code, 60);
+        mov_rdi_imm64(&mut code, 1);
+        syscall(&mut code);
+        ret(&mut code);
+
+        bind("__lynx_alloc", &code, &mut labels);
+        emit8(&mut code,0x48); emit8(&mut code,0x89); emit8(&mut code,0xFE); // mov rsi,rdi
+        mov_rdi_imm64(&mut code, 0);
+        mov_rdx_imm64(&mut code, 3);
+        emit8(&mut code,0x49); emit8(&mut code,0xBA); for b in 0x22u64.to_le_bytes(){ emit8(&mut code,b);} // mov r10,0x22
+        emit8(&mut code,0x49); emit8(&mut code,0xB8); for b in (-1i64 as u64).to_le_bytes(){ emit8(&mut code,b);} // mov r8,-1
+        emit8(&mut code,0x49); emit8(&mut code,0xB9); for b in 0u64.to_le_bytes(){ emit8(&mut code,b);} // mov r9,0
+        mov_rax_imm64(&mut code, 9);
+        syscall(&mut code);
+        ret(&mut code);
+    }
+
     if !labels.contains_key("fn.main") {
         bind("fn.main", &code, &mut labels);
         push_rbp(&mut code); mov_rbp_rsp(&mut code); emit8(&mut code,0xC9); ret(&mut code);
