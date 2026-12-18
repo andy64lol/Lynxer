@@ -3962,7 +3962,7 @@ fn main() -> ExitCode {
                 pargs.extend(raw.iter().skip(pos + 1).cloned());
             }
             lynxer_rs::set_program_args(pargs);
-            match execute_program_from(&report.program, source_directory) {
+            match execute_program_from(&report.program, &source_directory) {
                 Ok(()) => {
                     lynxer_rs::report_optimization();
                     ExitCode::SUCCESS
