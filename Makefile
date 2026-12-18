@@ -1037,7 +1037,7 @@ expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [LE000 charAtIndexIsOutOfRang
 	@for fixture in hello conditions loops comments builtins milestone4 milestone5 milestone5_codeblocks; do \
 	$(CLYX) $(LYNXER_DIR)/examples/$$fixture.lynx < $(CLYX_TMP)_stdin > $(CLYX_TMP)_direct.out 2>$(CLYX_TMP)_direct.err; \
 	direct_status=$$?; \
-	if ! $(CLYX) --compile $(LYNXER_DIR)/examples/$$fixture.lynx $(CLYX_TMP)_compiled > /dev/null; then \
+	if ! $(CLYX) --compile-legacy $(LYNXER_DIR)/examples/$$fixture.lynx $(CLYX_TMP)_compiled > /dev/null; then \
 	echo "compile failed for $$fixture"; exit 1; fi; \
 	$(CLYX_TMP)_compiled < $(CLYX_TMP)_stdin > $(CLYX_TMP)_compiled.out 2>$(CLYX_TMP)_compiled.err; \
 	compiled_status=$$?; \
@@ -1053,7 +1053,7 @@ expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [LE000 charAtIndexIsOutOfRang
 	run="$(LYNXER_DIR)/examples/$$fixture.lynx"; \
 	for mode in direct compiled; do \
 	if [ "$$mode" = compiled ]; then \
-	if ! $(CLYX) --compile "$$run" $(CLYX_TMP)_exit_test > /dev/null; then \
+	if ! $(CLYX) --compile-legacy "$$run" $(CLYX_TMP)_exit_test > /dev/null; then \
 	echo "compile failed for $$fixture"; exit 1; fi; \
 	executable="$(CLYX_TMP)_exit_test"; \
 	else executable="$(CLYX)"; fi; \
@@ -1072,7 +1072,7 @@ expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [LE000 charAtIndexIsOutOfRang
 	for mode in direct compiled; do \
 	run="$(LYNXER_DIR)/examples/$$fixture.lynx"; \
 	if [ "$$mode" = compiled ]; then \
-	if ! $(CLYX) --compile "$$run" $(CLYX_TMP)_exit_test > /dev/null; then \
+	if ! $(CLYX) --compile-legacy "$$run" $(CLYX_TMP)_exit_test > /dev/null; then \
 	echo "compile failed for $$fixture"; exit 1; fi; \
 	executable="$(CLYX_TMP)_exit_test"; \
 	else executable="$(CLYX)"; fi; \
@@ -1096,7 +1096,7 @@ expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [LE000 charAtIndexIsOutOfRang
 	run="$(CLYX_TMP)_arch.lynx"; fi; \
 	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 LYNXER_SOUND_NULL=1 $(CLYX) "$$run" < /dev/null > $(CLYX_TMP)_direct.out 2>&1; \
 	direct_status=$$?; \
-	if ! $(CLYX) --compile "$$run" $(CLYX_TMP)_compiled > /dev/null; then \
+		if ! $(CLYX) --compile-legacy "$$run" $(CLYX_TMP)_compiled > /dev/null; then \
 	echo "compile failed for $$fixture (imports)"; exit 1; fi; \
 	LYNXER_GAME_HEADLESS=1 LYNXER_GRAPHICS_HEADLESS=1 LYNXER_SOUND_NULL=1 $(CLYX_TMP)_compiled < /dev/null > $(CLYX_TMP)_compiled.out 2>&1; \
 	compiled_status=$$?; \
@@ -1108,18 +1108,18 @@ expected="lynxer: $(LYNXER_MODULE_ERROR_LIB):7:19: [LE000 charAtIndexIsOutOfRang
 	fi; \
 	rm -f $(CLYX_TMP)_arch.lynx; \
 	done
-	@$(CLYX) --compile $(LYNXER_DIR)/examples/hello.lynx $(CLYX_TMP)_bundled > /dev/null; \
+		@$(CLYX) --compile-legacy $(LYNXER_DIR)/examples/hello.lynx $(CLYX_TMP)_bundled > /dev/null; \
 	bundled_output="$$($(CLYX_TMP)_bundled < $(CLYX_TMP)_stdin)"; \
 	case "$$bundled_output" in \
 	*"Hello, Lynxer!") ;; \
 	*) echo "bundled executable output mismatch: $$bundled_output"; exit 1;; \
 	esac
-	@$(CLYX) --compile $(LYNXER_DIR)/examples/bundle_app.lynx $(LYNXER_DIR)/examples/bundle_extras/greeter.lynx $(LYNXER_DIR)/examples/bundle_extras/counter.lynx -o $(CLYX_TMP)_multi > /dev/null; \
+		@$(CLYX) --compile-legacy $(LYNXER_DIR)/examples/bundle_app.lynx $(LYNXER_DIR)/examples/bundle_extras/greeter.lynx $(LYNXER_DIR)/examples/bundle_extras/counter.lynx -o $(CLYX_TMP)_multi > /dev/null; \
 	multi_output="$$($(CLYX_TMP)_multi)"; \
 	expected="$$(printf 'hello, LYNXER!\n1,2,3')"; \
 	if [ "$$multi_output" != "$$expected" ]; then \
 	echo "multi-file bundle output mismatch:"; printf '%s\n' "$$multi_output"; exit 1; fi
-	@$(CLYX) --compile $(LYNXER_DIR)/examples/bundle_assets.lynx --include $(LYNXER_DIR)/examples/bundle_extras/message.txt -o $(CLYX_TMP)_assets > /dev/null; \
+		@$(CLYX) --compile-legacy $(LYNXER_DIR)/examples/bundle_assets.lynx --include $(LYNXER_DIR)/examples/bundle_extras/message.txt -o $(CLYX_TMP)_assets > /dev/null; \
 	assets_output="$$($(CLYX_TMP)_assets)"; \
 	expected="$$(printf '[message.txt]\nbundled payload')"; \
 	if [ "$$assets_output" != "$$expected" ]; then \

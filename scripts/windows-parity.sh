@@ -54,7 +54,7 @@ run_binary() {
 
 compile_fixture() {
     local fixture="$1" executable="$2" output="$3"
-    local command=("$INTERPRETER" --compile "$fixture" "$executable")
+    local command=("$INTERPRETER" --compile-legacy "$fixture" "$executable")
     if [[ "$RUNNER" != direct ]]; then
         command=("$RUNNER" "${command[@]}")
     fi

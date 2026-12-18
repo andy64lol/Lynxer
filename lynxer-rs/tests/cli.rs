@@ -2022,7 +2022,7 @@ fn compile_bundles_included_assets() {
     .expect("write source");
     std::fs::write(&asset, "hello-asset").expect("write asset");
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
-        .arg("--compile")
+        .arg("--compile-legacy")
         .arg(&source)
         .args(["--include"])
         .arg(&asset)
@@ -2241,7 +2241,7 @@ fn compiled_payloads_are_self_contained() {
     )
     .expect("write source");
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
-        .arg("--compile")
+        .arg("--compile-legacy")
         .arg(&source)
         .arg("-o")
         .arg(&executable)
@@ -2273,7 +2273,7 @@ fn compile_accepts_a_positional_output_name_like_cpp() {
     std::fs::create_dir_all(&dir).expect("create output dir");
     let output_path = dir.join("positional-out");
     let output = Command::new(env!("CARGO_BIN_EXE_lynxer-rs"))
-        .arg("--compile")
+        .arg("--compile-legacy")
         .arg(root.join("lynxer/examples/hello.lynx"))
         .arg(&output_path)
         .stdin(Stdio::null())
