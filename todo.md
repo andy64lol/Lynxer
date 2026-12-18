@@ -79,13 +79,13 @@ Split the work into phases so the compiler can be implemented and tested increme
 
 ### 7. CLI integration
 
-- [ ] Replace the old `--compile` bundling implementation.
-- [ ] Add architecture selection.
-- [ ] Add output-file selection (`-o`).
-- [ ] Add compilation diagnostics.
-- [ ] Add a verbose compilation mode.
-- [ ] Add target architecture detection.
-- [ ] Keep interpreter execution independent of compilation.
+- [~] Replace the old `--compile` bundling implementation. (new native compiler exposed as `--compile-new`/`--compile-native`; old bundling `--compile` kept temporarily)
+- [x] Add architecture selection. (`--arch` / `--target`, e.g. `x86_64`, `aarch64`, `windows-x64`, `windows-arm64`)
+- [x] Add output-file selection (`-o`).
+- [x] Add compilation diagnostics. (semantic/lowering/codegen errors + `--verbose` summary)
+- [x] Add a verbose compilation mode. (`--verbose`)
+- [x] Add target architecture detection. (host default; Windows hosts default to PE target)
+- [x] Keep interpreter execution independent of compilation.
 
 ### 8. Testing
 

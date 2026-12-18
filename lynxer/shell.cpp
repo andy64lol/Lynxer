@@ -2250,17 +2250,19 @@ int shellMain(int argc, char** argv) {
         std::cout << result.irDump;
         return 0;
     }
-    if (args[0] == "--compile-native") {
+    if (args[0] == "--compile-new" || args[0] == "--compile-native") {
         std::string input;
-        std::string output = "a.out";
+        std::string output;
         std::string arch;
+        bool verbose = false;
         for (std::size_t i = 1; i < args.size(); ++i) {
             if ((args[i] == "-o" || args[i] == "--output") && i + 1 < args.size()) { output = args[++i]; continue; }
             if ((args[i] == "--arch" || args[i] == "--target") && i + 1 < args.size()) { arch = args[++i]; continue; }
+            if (args[i] == "--verbose" || args[i] == "-v") { verbose = true; continue; }
             if (input.empty()) { input = args[i]; continue; }
             std::cerr << "lynxer: unexpected argument '" << args[i] << "'\n"; return 1;
         }
-        if (input.empty()) { std::cerr << "lynxer: --compile-native requires a .lynx file\n"; return 1; }
+        if (input.empty()) { std::cerr << "lynxer: " << args[0] << " requires a .lynx file\n"; return 1; }
         bool ok = false;
         const std::string source = readFile(input, input, ok);
         if (!ok) return 1;
@@ -2270,11 +2272,25 @@ int shellMain(int argc, char** argv) {
         options.targetArch = arch;
         const compiler::CompileResult result = compiler::compileNativeFromSource(input, source, options);
         if (!result.ok) { std::cerr << "lynxer: " << result.error << "\n"; return 1; }
+        std::string finalOut = output;
+        if (finalOut.empty()) {
+#if defined(_WIN32)
+            finalOut = (arch == "x86_64" || arch == "amd64" || arch == "aarch64" || arch == "arm64") ? "a.out" : "a.exe";
+#else
+            finalOut = (arch.rfind("windows", 0) == 0) ? "a.exe" : "a.out";
+#endif
+        }
         std::error_code chmodEc;
-        std::filesystem::permissions(output,
+        std::filesystem::permissions(finalOut,
                         std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec | std::filesystem::perms::others_exec,
                         std::filesystem::perm_options::add, chmodEc);
-        std::cout << "Compiled native: " << output << "\n";
+        if (verbose) {
+            std::cerr << "lynxer: native compile ok\n";
+            std::cerr << "lynxer: input: " << input << "\n";
+            std::cerr << "lynxer: target: " << (arch.empty() ? "(host default)" : arch) << "\n";
+            std::cerr << "lynxer: output: " << finalOut << "\n";
+        }
+        std::cout << "Compiled native: " << finalOut << "\n";
         return 0;
     }
     if (args[0] == "--compile" || args[0] == "-c" || args[0] == "--c" ||

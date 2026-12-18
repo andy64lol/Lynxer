@@ -3434,10 +3434,11 @@ fn main() -> ExitCode {
         print!("{}", result.ir_dump);
         return ExitCode::SUCCESS;
     }
-    if arguments[0] == "--compile-native" {
+    if arguments[0] == "--compile-new" || arguments[0] == "--compile-native" {
         let mut input = String::new();
-        let mut output = "a.out".to_string();
+        let mut output = String::new();
         let mut arch = String::new();
+        let mut verbose = false;
         let mut i = 1usize;
         while i < arguments.len() {
             if (arguments[i] == "-o" || arguments[i] == "--output") && i + 1 < arguments.len() {
@@ -3450,6 +3451,11 @@ fn main() -> ExitCode {
                 i += 2;
                 continue;
             }
+            if arguments[i] == "--verbose" || arguments[i] == "-v" {
+                verbose = true;
+                i += 1;
+                continue;
+            }
             if input.is_empty() {
                 input = arguments[i].clone();
                 i += 1;
@@ -3459,7 +3465,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
         if input.is_empty() {
-            eprintln!("lynxer: --compile-native requires a .lynx file");
+            eprintln!("lynxer: {} requires a .lynx file", arguments[0]);
             return ExitCode::FAILURE;
         }
         let source = match std::fs::read_to_string(&input) {
@@ -3472,7 +3478,7 @@ fn main() -> ExitCode {
         let options = lynxer_rs::compiler_pipeline::CompileOptions {
             input_path: input.clone(),
             output_path: output.clone(),
-            target_arch: arch,
+            target_arch: arch.clone(),
             emit_ir: false,
         };
         let result = lynxer_rs::compiler_pipeline::compile_native_from_source_with_options(
@@ -3482,7 +3488,18 @@ fn main() -> ExitCode {
             eprintln!("lynxer: {}", result.error);
             return ExitCode::FAILURE;
         }
-        println!("Compiled native: {}", output);
+        let final_out = if output.is_empty() {
+            if cfg!(windows) {
+                if arch == "x86_64" || arch == "amd64" || arch == "aarch64" || arch == "arm64" { "a.out".to_string() } else { "a.exe".to_string() }
+            } else if arch.starts_with("windows") { "a.exe".to_string() } else { "a.out".to_string() }
+        } else { output.clone() };
+        if verbose {
+            eprintln!("lynxer: native compile ok");
+            eprintln!("lynxer: input: {}", input);
+            eprintln!("lynxer: target: {}", if arch.is_empty() { "(host default)".to_string() } else { arch.clone() });
+            eprintln!("lynxer: output: {}", final_out);
+        }
+        println!("Compiled native: {}", final_out);
         return ExitCode::SUCCESS;
     }
     if matches!(
