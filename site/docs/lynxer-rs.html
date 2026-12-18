@@ -171,8 +171,8 @@
 <h2 id="build-and-run">Build and run</h2>
 <pre><code>make buildRustLynxer                            # builds lynxer-rs/target/release/lynxer-rs
 lynxer-rs/target/release/lynxer-rs program.lynx</code></pre>
-<p>The binary name is <code>lynxer-rs</code>. It accepts the same program arguments as the C++ binary, including <code>--no-opt</code>, <code>--debug</code>, <code>--lint</code>, <code>--format</code>, <code>--format-oneline</code>, <code>--emit-library</code>, <code>--install</code>/<code>--uninstall</code>, <code>--compile</code>, <code>--build</code>/<code>--run</code> and <code>--list-stdlibs</code>. It additionally exposes <code>--check</code>, <code>--tokens</code>, <code>--lsp</code> and a source debugger REPL for port diagnostics.</p>
-<p><code>--compile</code> embeds the program, its transitive imports and every <code>--include</code> file into a copy of the Rust interpreter, producing one self-contained executable: no C++ compiler, shim, shared runtime or DLL is required at run time. The compiled program reports the executable path and its arguments as argv.</p>
+<p>The binary name is <code>lynxer-rs</code>. It accepts the same program arguments as the C++ binary, including <code>--no-opt</code>, <code>--debug</code>, <code>--lint</code>, <code>--format</code>, <code>--format-oneline</code>, <code>--emit-library</code>, <code>--install</code>/<code>--uninstall</code>, <code>--compile</code> (native), <code>--compile-legacy</code> (bundler), <code>--build</code>/<code>--run</code> and <code>--list-stdlibs</code>. It additionally exposes <code>--check</code>, <code>--tokens</code>, <code>--lsp</code> and a source debugger REPL for port diagnostics.</p>
+<p><code>--compile-legacy</code> embeds the program, its transitive imports and every <code>--include</code> file into a copy of the Rust interpreter, producing one self-contained executable: no C++ compiler, shim, shared runtime or DLL is required at run time. The compiled program reports the executable path and its arguments as argv.</p>
 <h2 id="verification">Verification</h2>
 <p>From the repository root:</p>
 <ul>

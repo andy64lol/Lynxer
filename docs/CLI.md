@@ -24,7 +24,7 @@ not an option. `lynxer --bogus-flag` therefore reports
 `lynxer: file not found: '--bogus-flag'` and exits `1`.
 
 A `.lynxc` argument is rejected explicitly:
-`lynxer: bytecode files are no longer supported; compile the .lynx source with --compile instead`.
+`lynxer: bytecode files are no longer supported; compile the .lynx source with --compile or --compile-legacy instead`.
 
 ## Projects
 
@@ -331,7 +331,7 @@ project and local stdlib paths before this bundled-stdlib location; see
 ## See also
 
 - [install.md](install.md) — build commands and artifacts.
-- [modules.md](modules.md) — imports and `--compile` resolution.
+- [modules.md](modules.md) — imports and `--compile-legacy` bundling resolution.
 
 ## Native compiler (`--compile`)
 

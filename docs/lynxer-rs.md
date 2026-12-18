@@ -22,11 +22,11 @@ lynxer-rs/target/release/lynxer-rs program.lynx
 
 The binary name is `lynxer-rs`. It accepts the same program arguments as the
 C++ binary, including `--no-opt`, `--debug`, `--lint`, `--format`,
-`--format-oneline`, `--emit-library`, `--install`/`--uninstall`, `--compile`,
+`--format-oneline`, `--emit-library`, `--install`/`--uninstall`, `--compile` (native), `--compile-legacy` (bundler),
 `--build`/`--run` and `--list-stdlibs`. It additionally exposes `--check`,
 `--tokens`, `--lsp` and a source debugger REPL for port diagnostics.
 
-`--compile` embeds the program, its transitive imports and every `--include`
+`--compile-legacy` embeds the program, its transitive imports and every `--include`
 file into a copy of the Rust interpreter, producing one self-contained
 executable: no C++ compiler, shim, shared runtime or DLL is required at run
 time. The compiled program reports the executable path and its arguments as

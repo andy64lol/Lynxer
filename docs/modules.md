@@ -156,7 +156,7 @@ lynxer: lynxer/examples/module_error_lib.lynx:7:23: charAt() index is out of ran
 
 ## Compiled programs
 
-`--compile` embeds every transitively imported `.lynx` source and `.so` library
+`--compile-legacy` embeds every transitively imported `.lynx` source and `.so` library
 into the executable, so a compiled program needs nothing from the build tree.
 Positional extra inputs and `--include` files are embedded too. See
 [CLI.md](CLI.md).

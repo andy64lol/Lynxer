@@ -122,7 +122,7 @@ See [CLI.md](CLI.md#installing).
 ```bash
 ./lynxer/lynxer lynxer/examples/milestone5.lynx
 ./lynxer/lynxer --list-stdlibs
-./lynxer/lynxer --compile lynxer/examples/milestone5.lynx -o /tmp/demo
+./lynxer/lynxer --compile-legacy lynxer/examples/milestone5.lynx -o /tmp/demo
 ```
 
 Example programs live under `lynxer/examples/`, so run them with that prefix

@@ -239,7 +239,7 @@ lynxer/lynxer --list-stdlibs</code></pre>
 <ol>
 <li><code>lynxer/scripts/check_module_contracts.py</code> — wrapper/backend contract check.</li>
 <li>Every <code>lynxer/examples/*.expected</code> fixture, diffed on stdout+stderr, including the optimizer and low-level native-memory/syscall fixtures.</li>
-<li>Interpreted-versus-<code>--compile</code> parity for a set of fixtures.</li>
+<li>Interpreted-versus-<code>--compile-legacy</code> bundler parity for a set of fixtures (and native <code>--compile</code> smoke tests).</li>
 <li>The <code>--format</code>/<code>--format-oneline</code> formatter fixture (output, idempotence, and that the formatted file still runs) and the <code>--validate-executeable</code> self-check.</li>
 <li>The bundled-executable, <code>--include</code>, and bytecode-removal checks.</li>
 </ol>

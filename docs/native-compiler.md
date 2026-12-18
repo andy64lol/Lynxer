@@ -1,7 +1,7 @@
-# Native compiler (`--compile` rewrite)
+# Native compiler (`--compile`)
 
 Status: **in progress (Job 1 / M1 foundation)**. This replaces the current
-bundle-the-interpreter `--compile` path with direct native machine-code
+bundle-the-interpreter path with direct native machine-code (`--compile`; legacy bundler is `--compile-legacy`)
 generation.
 
 ## Pipeline

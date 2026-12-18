@@ -92,7 +92,7 @@ The root `Makefile` builds both implementations; `make` alone builds everything.
 1. `lynxer/scripts/check_module_contracts.py` — wrapper/backend contract check.
 2. Every `lynxer/examples/*.expected` fixture, diffed on stdout+stderr,
    including the optimizer and low-level native-memory/syscall fixtures.
-3. Interpreted-versus-`--compile` parity for a set of fixtures.
+3. Interpreted-versus-`--compile-legacy` bundler parity for a set of fixtures (and native `--compile` smoke tests).
 4. The `--format`/`--format-oneline` formatter fixture (output, idempotence, and
    that the formatted file still runs) and the `--validate-executeable`
    self-check.

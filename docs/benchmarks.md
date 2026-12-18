@@ -13,7 +13,7 @@ It measures five cases:
 
 - an arithmetic loop through the interpreter with optimization enabled;
 - the same loop with `--no-opt`, to show the optimizer's runtime effect;
-- the loop in a self-contained executable made with `--compile`;
+- the loop in a self-contained executable made with `--compile-legacy` (bundler); native `--compile` is benchmarked separately;
 - an empty program launched through the interpreter;
 - the same empty program launched as a compiled executable.
 

@@ -116,7 +116,7 @@ alternative. See [builtins.md](builtins.md#explicit-native-module-handles).
 
 | Feature | Status | Replacement |
 | --- | --- | --- |
-| Bytecode (`.lynxc`, `--view-bytecode`, `--benchmark-compile`, `--no-cache`) | Removed | `--compile` produces a standalone ELF executable |
+| Bytecode (`.lynxc`, `--view-bytecode`, `--benchmark-compile`, `--no-cache`) | Removed | `--compile-legacy` produces a standalone bundled executable; `--compile` is native codegen |
 | Python `migration/` guide | Removed | The language reference in [language.md](language.md) |
 | Python-only build paths (`clynxer/`, PyInstaller targets) | Removed | `make buildLynxer` and the root `Makefile` |
 

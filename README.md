@@ -77,7 +77,7 @@ See [bobcat/README.md](bobcat/README.md) for keys and details.
 Lynxer supports **64-bit Linux** and **64-bit Windows** on `amd64` and `arm64`.
 The Linux-specific system calls in `os` (and the `sys` module) are excluded on
 Windows; builds **fail early** rather than mix syscall tables. Windows builds
-provide the interpreter, `--compile`, the embedding runtime, and
+provide the interpreter, `--compile` (native compiler), `--compile-legacy` (bundler), the embedding runtime, and
 `--emit-library` through MSYS2 MinGW-w64/CLANGARM64. See
 [docs/windows.md](docs/windows.md).
 
@@ -92,7 +92,7 @@ provide the interpreter, `--compile`, the embedding runtime, and
 - a frozen native-module ABI for third-party backends;
 - template inheritance with `extending` and `build ... named`, plus the legacy class form with `extends` and `super(...)`, first-class functions and closures, inferred generic parameters, and scoped named lambdas;
 - static analysis via `--lint`, a source debugger via `--debug`, and a language server in `lynxer/lsp.py`;
-- single-file executables via `--compile` and C ABI shared libraries via `--emit-library`;
+- native machine-code executables via `--compile` (and legacy bundled executables via `--compile-legacy`), plus C ABI shared libraries via `--emit-library`;
 - performance benchmarks via `make benchLynxer`;
 - a full test suite on `amd64` and `arm64`.
 
@@ -105,7 +105,8 @@ Planned gaps are tracked in [docs/limitations.md](docs/limitations.md).
 ```bash
 make build                                       # build Lynxer + Wynxer + Bobcat
 ./lynxer/lynxer syntax.lynx                      # run a source file
-./lynxer/lynxer --compile syntax.lynx -o syntax  # compile to a standalone executable
+./lynxer/lynxer --compile syntax.lynx -o syntax  # native-compile to a standalone executable
+./lynxer/lynxer --compile-legacy syntax.lynx -o syntax_legacy  # legacy bundled executable
 ./lynxer/lynxer --init                           # scaffold a Lynxer project here
 ./lynxer/lynxer --build                          # compile the project into build/
 ./lynxer/lynxer --run                            # build and run the project

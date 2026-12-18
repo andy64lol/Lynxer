@@ -174,7 +174,7 @@ lynxer/lynxer --help</code></pre>
 <pre><code>lynxer program.lynx
 lynxer --no-opt program.lynx    # run without the AST optimizer</code></pre>
 <p>Anything the parser does not recognise as a flag is treated as a <strong>file path</strong>, not an option. <code>lynxer --bogus-flag</code> therefore reports <code>lynxer: file not found: &#x27;--bogus-flag&#x27;</code> and exits <code>1</code>.</p>
-<p>A <code>.lynxc</code> argument is rejected explicitly: <code>lynxer: bytecode files are no longer supported; compile the .lynx source with --compile instead</code>.</p>
+<p>A <code>.lynxc</code> argument is rejected explicitly: <code>lynxer: bytecode files are no longer supported; compile the .lynx source with --compile or --compile-legacy instead</code>.</p>
 <h2 id="projects">Projects</h2>
 <p><code>--init</code> scaffolds a Lynxer project in the current directory:</p>
 <pre><code>mkdir my-app &amp;&amp; cd my-app
@@ -298,7 +298,7 @@ sudo lynxer --uninstall    # remove the installed interpreter</code></pre>
 <h2 id="see-also">See also</h2>
 <ul>
 <li><a href="install.html">install</a> — build commands and artifacts.</li>
-<li><a href="modules.html">modules</a> — imports and <code>--compile</code> resolution.</li>
+<li><a href="modules.html">modules</a> — imports and <code>--compile-legacy</code> bundling resolution.</li>
 </ul>
 <h2 id="native-compiler---compile">Native compiler (<code>--compile</code>)</h2>
 <p><code>--compile</code> compiles a <code>.lynx</code> program directly to native machine code (no interpreter bundling). This is the M1 native compiler subset.</p>

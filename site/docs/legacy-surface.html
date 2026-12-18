@@ -231,7 +231,7 @@
 <h2 id="toolchain-surface-removed">Toolchain surface removed</h2>
 <table>
 <tr><th>Feature</th><th>Status</th><th>Replacement</th></tr>
-<tr><td>Bytecode (<code>.lynxc</code>, <code>--view-bytecode</code>, <code>--benchmark-compile</code>, <code>--no-cache</code>)</td><td>Removed</td><td><code>--compile</code> produces a standalone ELF executable</td></tr>
+<tr><td>Bytecode (<code>.lynxc</code>, <code>--view-bytecode</code>, <code>--benchmark-compile</code>, <code>--no-cache</code>)</td><td>Removed</td><td><code>--compile-legacy</code> produces a standalone bundled executable; <code>--compile</code> is native codegen</td></tr>
 <tr><td>Python <code>migration/</code> guide</td><td>Removed</td><td>The language reference in <a href="language.html">language</a></td></tr>
 <tr><td>Python-only build paths (<code>clynxer/</code>, PyInstaller targets)</td><td>Removed</td><td><code>make buildLynxer</code> and the root <code>Makefile</code></td></tr>
 </table>
