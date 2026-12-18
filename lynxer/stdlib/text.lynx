@@ -66,7 +66,7 @@ fn isBlank(str value) -> bool { return returnLength(trim(value)) is 0; }
 // Space, tab, carriage return and newline. Python's text helpers strip all
 // Unicode whitespace; the ASCII set is what Lynxer matches.
 fn textIsSpace(str value) -> bool {
-    return returnLength(value) is 1 and contains(" \t\n\r", value);
+    return returnLength(value) is 1 and (value is " " or value is "\t" or value is "\n" or value is "\r");
 }
 
 // Forwarders to the interpreter's own string builtins, so that

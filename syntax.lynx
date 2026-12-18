@@ -517,6 +517,42 @@ fn main(){
             sys.isFrozen());
     println("sys versionInfo: ", sys.versionInfo());
 
+    // -------------------------------------------------- low-level memory
+    // Native memory + buffer primitives (low-level; works in interpreter).
+    println("memory: int32 size=", memoryTypeSize("int32"),
+            " align=", memoryTypeAlignment("int32"));
+    int buffer = memoryAllocate(64);
+    memoryWriteInt32(buffer, 0, -2147483648);
+    memoryWriteInt32(buffer, 4, 2147483647);
+    memoryWriteInt64(buffer, 8, 9007199254740993);
+    memoryWriteUInt8(buffer, 16, 255);
+    println("memory: int32=", memoryReadInt32(buffer, 0), " ",
+            memoryReadInt32(buffer, 4));
+    println("memory: int64 2^53+1=", memoryReadInt64(buffer, 8));
+    println("memory: uint8=", memoryReadUInt8(buffer, 16));
+    int source = memoryAllocate(16);
+    int destination = memoryAllocate(16);
+    memoryWriteInt32(source, 0, 1234);
+    memoryWriteInt32(source, 4, 5678);
+    memoryCopy(destination, source, 8);
+    println("memory: copy=", memoryReadInt32(destination, 0), " ",
+            memoryReadInt32(destination, 4));
+    memorySet(destination, 0, 8);
+    println("memory: zeroed=", memoryReadInt32(destination, 0));
+    memoryFree(source);
+    memoryFree(destination);
+    memoryFree(buffer);
+
+    int block = memoryBlockAllocate("int32", 4);
+    memoryBlockSet(block, 0, 10);
+    memoryBlockSet(block, 1, 20);
+    memoryBlockSet(block, 2, 30);
+    println("block: len=", memoryBlockLength(block), " b0=", memoryBlockGet(block, 0),
+            " b2=", memoryBlockGet(block, 2));
+    memoryBlockSet(block, 3, 40);
+    println("block: b3=", memoryBlockGet(block, 3));
+    memoryFree(block);
+
     // --------------------------------------------------------------- raylib
     // Window-free smoke test (no display needed).
     println("raylib: flagWindowHidden=", raylib.flagWindowHidden(),
