@@ -32,6 +32,7 @@ fn setup(){
     import("time");
     import("random");
     import("sys");
+    import("numutils");
     import("raylib");
 
     // The empty-forever delay can only be set from setup().
