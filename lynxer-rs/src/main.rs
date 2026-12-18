@@ -3834,7 +3834,7 @@ fn main() -> ExitCode {
             println!(
                 "{}",
                 lynxer_rs::error::paint(
-                    &config.format("version.line", "Lynxer {0}", "{0}", &version),
+                    &config.format("version.line", "lynxer-rs {0}", "{0}", &version),
                     "1;32",
                     lynxer_rs::error::stdout_color(),
                 )
