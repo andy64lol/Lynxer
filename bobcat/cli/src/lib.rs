@@ -37,6 +37,7 @@ enum Action {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PromptAction {
     Open,
+    Command,
 }
 
 struct App {
@@ -75,7 +76,7 @@ impl App {
             lines: vec![String::new()],
             cursor: (0, 0),
             scroll: 0,
-            output: vec!["Bobcat IDE — press Ctrl+O to open, F1 for help.".to_string()],
+            output: vec!["Bobcat IDE — Ctrl+O open, Ctrl+H help, Ctrl+E command console.".to_string()],
             status: "Ready".to_string(),
             show_output: true,
             dirty: false,
@@ -107,7 +108,7 @@ impl App {
                 app.open(entry);
             }
             app.status = format!(
-                "Wynxer project: {} ({} -> {}/{}) — Ctrl+R build+serve, Ctrl+G check, Ctrl+F format",
+                "Wynxer project: {} ({} -> {}/{}) — Ctrl+R build+serve, Ctrl+G check, Ctrl+F format, Ctrl+E commands",
                 p.name, p.script, p.output, "index.html"
             );
             app.log(&app.status.clone());
@@ -146,7 +147,7 @@ impl App {
 
     fn save(&mut self) {
         let Some(path) = self.path.clone() else {
-            self.status = "No file open (Ctrl+O to open)".to_string();
+            self.status = "No file open (Ctrl+O to open, Ctrl+E commands)".to_string();
             return;
         };
         let mut text = self.lines.join("\n");
@@ -232,7 +233,7 @@ impl App {
         }
 
         let Some(path) = self.path.clone() else {
-            self.status = "No file open (Ctrl+O to open)".to_string();
+            self.status = "No file open (Ctrl+O to open, Ctrl+E commands)".to_string();
             return;
         };
         let engine = self.engine().to_string();
@@ -390,6 +391,33 @@ impl App {
         }
     }
 
+    fn run_command_prompt(&mut self, input: &str) {
+        let cmd = input.trim().to_lowercase();
+        match cmd.as_str() {
+            "" => {}
+            "help" | "?" => {
+                self.log("Keys: Ctrl+O open | Ctrl+S save | Ctrl+R run | Ctrl+G lint | Ctrl+F format | Ctrl+P panel | Ctrl+E commands | Ctrl+H help | Ctrl+Q quit");
+                self.log("Edit: Ctrl+D duplicate | Ctrl+K delete line | Ctrl+B comment | Ctrl+Left/Right word");
+                self.log("Panes/terminal: Ctrl+/ split | Ctrl+Tab next pane | Ctrl+` terminal");
+                self.show_output = true;
+            }
+            "open" => { self.prompt = Some((PromptAction::Open, String::new())); }
+            "save" => self.save(),
+            "run" | "build" => self.run_command(Action::Run),
+            "lint" | "check" => self.run_command(Action::Lint),
+            "format" | "fmt" => self.run_command(Action::Format),
+            "split" => self.toggle_split(),
+            "panel" | "output" => { self.show_output = !self.show_output; }
+            "terminal" | "term" => { self.terminal_open = !self.terminal_open; }
+            "quit" | "exit" => self.quit = true,
+            _ => {
+                self.status = format!("Unknown command: {} (try: help open save run lint format split panel terminal quit)", input.trim());
+                self.log(&self.status.clone());
+                self.show_output = true;
+            }
+        }
+    }
+
     fn toggle_split(&mut self) {
         if self.secondary.is_none() {
             let path = self.path.clone().unwrap_or_else(|| PathBuf::from("<untitled>"));
@@ -494,10 +522,11 @@ impl App {
             match key.code {
                 KeyCode::Esc => self.prompt = None,
                 KeyCode::Enter => {
-                    let path = PathBuf::from(value.clone());
+                    let input = value.clone();
                     self.prompt = None;
                     match action {
-                        PromptAction::Open => self.open(path),
+                        PromptAction::Open => self.open(PathBuf::from(input)),
+                        PromptAction::Command => self.run_command_prompt(&input),
                     }
                 }
                 KeyCode::Backspace => {
@@ -554,22 +583,24 @@ impl App {
             KeyCode::Char('p') if ctrl && !self.config.matches("panel", true, "p") => {
                 self.show_output = !self.show_output;
             }
-            KeyCode::Char('\\') if ctrl => self.toggle_split(),
+            KeyCode::Char('e') if ctrl => {
+                self.prompt = Some((PromptAction::Command, String::new()));
+            }
+            KeyCode::Char('/') if ctrl => self.toggle_split(),
             KeyCode::Tab if ctrl => self.next_pane(),
             KeyCode::Char('`') if ctrl => self.terminal_open = !self.terminal_open,
             KeyCode::Left if ctrl => self.move_word(-1),
             KeyCode::Right if ctrl => self.move_word(1),
             KeyCode::Char('d') if ctrl => self.duplicate_line(),
             KeyCode::Char('k') if ctrl => self.delete_line(),
-            KeyCode::Char('/') if ctrl => self.toggle_comment(),
-            KeyCode::F(1) => {
+            KeyCode::Char('b') if ctrl => self.toggle_comment(),
+            KeyCode::Char('h') if ctrl => {
+                self.log("Keys: Ctrl+O open | Ctrl+S save | Ctrl+R run | Ctrl+G lint | Ctrl+F format | Ctrl+P panel | Ctrl+E commands | Ctrl+H help | Ctrl+Q quit");
+                self.log("Edit: Ctrl+D duplicate | Ctrl+K delete line | Ctrl+B comment | Ctrl+Left/Right word");
+                self.log("Panes/terminal: Ctrl+/ split | Ctrl+Tab next pane | Ctrl+` terminal");
+                self.log("Commands (Ctrl+E): help, open, save, run, lint, format, split, panel, terminal, quit");
                 if let Some(project) = &self.project {
-                    self.log(&format!(
-                        "Wynxer project mode ({}): Ctrl+R build+serve :{} | Ctrl+G check | Ctrl+F format {} | Ctrl+O open | Ctrl+Q quit",
-                        project.name, project.port, project.entry
-                    ));
-                } else {
-                    self.log("Keys: Ctrl+O open | Ctrl+S save | Ctrl+R run | Ctrl+G lint | Ctrl+F format | Ctrl+P panel | Ctrl+Q quit | Ctrl+D duplicate  Ctrl+K delete line  Ctrl+/ comment  Ctrl+Left/Right word");
+                    self.log(&format!("Wynxer project ({}): Ctrl+R build+serve :{} | Ctrl+G check | Ctrl+F format {}", project.name, project.port, project.entry));
                 }
                 self.show_output = true;
             }
@@ -746,12 +777,15 @@ fn ui(frame: &mut Frame, app: &App) {
         frame.render_widget(Paragraph::new(""), chunks[2]);
     }
 
-    let status = if let Some((_, value)) = &app.prompt {
-        format!(" Open file: {}_", value)
+    let status = if let Some((action, value)) = &app.prompt {
+        match action {
+            PromptAction::Open => format!(" Open file: {}_", value),
+            PromptAction::Command => format!(" Command (help/open/save/run/lint/format/split/panel/terminal/quit): {}_", value),
+        }
     } else {
         let (line, col) = app.cursor;
         format!(
-            " {} | Ln {}, Col {} | {} | pane {} | Ctrl+\\ split  Ctrl+Tab next  Ctrl+` terminal  Ctrl+O open  Ctrl+S save  Ctrl+R run  Ctrl+Q quit",
+            " {} | Ln {}, Col {} | {} | pane {} | Ctrl+/ split  Ctrl+Tab next  Ctrl+` terminal  Ctrl+E commands  Ctrl+H help  Ctrl+Q quit",
             app.status, line + 1, col + 1, app.engine(), app.active_pane + 1
         )
     };

@@ -1,6 +1,6 @@
 [package]
 name = "bobcat"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Bobcat - the Lynxer and Wynxer IDE, GUI and terminal in one binary"
 publish = false
