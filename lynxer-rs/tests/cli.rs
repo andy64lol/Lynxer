@@ -762,7 +762,7 @@ fn version_matches_the_cpp_config() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),
-        "lynxer-rs 0.1.9b4"
+        "lynxer-rs 0.1.9b5"
     );
 }
 

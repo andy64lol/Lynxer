@@ -85,7 +85,7 @@ provide the interpreter, `--compile` (native compiler), `--compile-legacy` (bund
 
 ## Status
 
-**v0.1.9b4** — a standalone C++ implementation (`lynxer/`) and a parity-tracking Rust port (`lynxer-rs/`) with:
+**v0.1.9b5** — a standalone C++ implementation (`lynxer/`) and a parity-tracking Rust port (`lynxer-rs/`) with:
 
 - a native interpreter and an AST optimizer;
 - 50 standard-library modules, native (C++/Rust) backends included;
