@@ -27,23 +27,58 @@ ensure(y is 7)
 - [ ] Add tests/fixtures (pass/fail cases) and parity coverage.
 - [ ] Update docs (`syntax.lynx`, language docs, site).
 
-### 2. Existence check (`type variable exists`)
+### 2. Existence check (`exists`)
 
 Add an existence/value-presence check expression.
 
-Syntax:
+Syntax (type optional):
 
 ```lynx
 int age exists
+age exists
 ```
 
+- `int age exists`: checks whether an `int` variable named `age` exists.
+- `age exists`: checks whether a variable named `age` exists (no type check).
+
 - [ ] Define semantics precisely (what "exists" means: declared/initialized/non-null/non-sentinel; and behavior for invalid use).
-- [ ] Parse `exists` expression form.
+- [ ] Parse `exists` expression form (both `age exists` and `type age exists`).
 - [ ] Implement evaluation in C++ interpreter.
 - [ ] Implement evaluation in Rust interpreter (`lynxer-rs`) with parity.
 - [ ] Add diagnostics for malformed usage.
 - [ ] Add tests/fixtures and parity coverage.
 - [ ] Update docs (`syntax.lynx`, language docs, site).
+
+### 3. SIMD
+
+Add SIMD support.
+
+Proposed syntax (matches existing explicit typed declarations/builtins):
+
+```lynx
+int32x4 a = int32x4(1, 2, 3, 4);
+int32x4 b = int32x4(5, 6, 7, 8);
+int32x4 c = a + b;                 // elementwise
+bool32x4 m = a < b;                // lane mask
+
+int x = simdGet(a, 0);
+a = simdSet(a, 0, 99);
+int lanes = simdLanes(a);
+
+int addr = memoryAllocate(16);
+simdStoreInt32x4(addr, 0, a);
+int32x4 r = simdLoadInt32x4(addr, 0);
+memoryFree(addr);
+
+int32x4 ones = simdSplatInt32(1);
+```
+
+- [ ] Define SIMD scope/API (vector types, constructors, lane ops, load/store, masks, supported operations/targets).
+- [ ] Design representation and lowering strategy (interpreter + native compiler).
+- [ ] Implement C++ interpreter support.
+- [ ] Implement Rust interpreter (`lynxer-rs`) support with parity.
+- [ ] Implement native compiler/codegen support (x86-64/AArch64 where applicable).
+- [ ] Add tests/benchmarks and docs.
 
 ## Done
 
