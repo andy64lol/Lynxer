@@ -372,6 +372,10 @@ LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module test
 	lowlevel_memory lowlevel_syscalls lowlevel_arch language_fields ownership \
 	templates class_template_deprecations foo_example range_for exists
 LYNXER_PARITY_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURES),$(LYNXER_PARITY_FIXTURES))
+# SIMD native compile uses x86-64 memory-helper codegen path currently.
+ifeq ($(shell uname -m),x86_64)
+LYNXER_PARITY_FIXTURES += simd_basic
+endif
 
 # --- Checks that cannot run on Windows -------------------------------------
 # The named syscalls and native memory/sync surface are Linux-only. The `sys`

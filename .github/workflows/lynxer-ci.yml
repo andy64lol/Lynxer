@@ -101,6 +101,42 @@ jobs:
           ./lynxer-rs/target/release/lynxer-rs --compile-native /tmp/hello.lynx --arch windows-x64 -o /tmp/hello_win_x64_rs.exe
           ./lynxer-rs/target/release/lynxer-rs --compile-native /tmp/hello.lynx --arch windows-arm64 -o /tmp/hello_win_arm64_rs.exe
           file /tmp/hello_win_x64.exe /tmp/hello_win_arm64.exe /tmp/hello_win_x64_rs.exe /tmp/hello_win_arm64_rs.exe
+          # exists/contracts/simd smoke
+          ./lynxer/lynxer --lint syntax.lynx
+          cat > /tmp/exists.lynx <<'LYNX'
+          fn setup(){}
+          fn main(){
+              int age = 20;
+              if(age exists){ println("ok"); } else { println("bad"); }
+              if(nope exists){ println("bad"); } else { println("ok"); }
+              return 0;
+          }
+          LYNX
+          ./lynxer/lynxer --compile-native /tmp/exists.lynx -o /tmp/exists_native
+          out="$(/tmp/exists_native)"
+          test "$(printf '%s\n%s' ok ok)" = "$out"
+          if [ "$(uname -m)" = x86_64 ]; then
+            cat > /tmp/simd.lynx <<'LYNX'
+          fn setup(){}
+          fn main(){
+              int32x4 a = int32x4(1, 2, 3, 4);
+              int32x4 b = int32x4(5, 6, 7, 8);
+              int32x4 c = a + b;
+              println(simdGet(c, 0));
+              println(simdGet(c, 3));
+              println(simdLanes(c));
+              int32x4 d = simdSet(a, 0, 99);
+              println(simdGet(d, 0));
+              println(simdGet(simdSplatInt32(1), 2));
+              return 0;
+          }
+          LYNX
+            ./lynxer/lynxer --compile-native /tmp/simd.lynx -o /tmp/simd_native
+            out="$(/tmp/simd_native)"
+            test "$(printf '6\n12\n4\n99\n1')" = "$out"
+          else
+            echo "SIMD native compile smoke is currently x86_64-only (AArch64 memory-helper parity pending)."
+          fi
       - name: Build Lynxer Arch package
         env:
           PACKAGE_ARCH: ${{ matrix.package_arch }}
