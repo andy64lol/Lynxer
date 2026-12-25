@@ -2374,7 +2374,7 @@ ExpressionPtr Parser::parsePostfix(ExpressionPtr expression,
         if (auto* var = dynamic_cast<VariableExpression*>(expression.get())) {
             // Untyped: `age exists`
             if (current().kind == TokenKind::Identifier && current().text == "exists") {
-                if (isTypeName(Token{TokenKind::Identifier, var->name(), start.line, start.column, start.column + (int)var->name().size()})) {
+                if (isTypeName(Token{TokenKind::Identifier, var->name(), start.line, start.column, static_cast<std::size_t>(start.column) + var->name().size()})) {
                     fail("expected variable name in typed exists check (use '<type> <name> exists')", current());
                 }
                 const Token existsTok = advance();
@@ -2382,7 +2382,7 @@ ExpressionPtr Parser::parsePostfix(ExpressionPtr expression,
                 continue;
             }
             // Typed: `int age exists` (type name was parsed as variable)
-            if (isTypeName(Token{TokenKind::Identifier, var->name(), start.line, start.column, start.column + (int)var->name().size()}) &&
+            if (isTypeName(Token{TokenKind::Identifier, var->name(), start.line, start.column, static_cast<std::size_t>(start.column) + var->name().size()}) &&
                 current().kind == TokenKind::Identifier &&
                 peekAt(1).kind == TokenKind::Identifier && peekAt(1).text == "exists") {
                 const Token nameTok = advance();
