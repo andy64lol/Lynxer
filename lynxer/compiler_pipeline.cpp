@@ -156,6 +156,10 @@ struct Lowerer {
                 auto zero = emitConstI64(0);
                 return emitCall("memoryReadInt64", {args[0], *zero}, IrType::I64);
             }
+            if (call->name().rfind("simdLoad",0)==0 || call->name().rfind("simdStore",0)==0) {
+                fail("native compiler: SIMD load/store ('" + call->name() + "') is not supported by the native compiler yet");
+                return std::nullopt;
+            }
             // Compile-time fold for type size/alignment when arg is string literal.
             if ((call->name() == "memoryTypeSize" || call->name() == "memoryTypeAlignment" || call->name() == "sizeOf") && call->arguments().size() == 1) {
                 if (const auto* lit = dynamic_cast<const LiteralExpression*>(call->arguments()[0].get())) {

@@ -444,6 +444,17 @@ AArch64CodegenResult emitAArch64Elf(const IrModule& module, const std::string& o
     emit_mov_imm64(code,0,0);
     emit32(code, ret_instr());
 
+    bindLabel("fn.memoryReadInt32");
+    emit32(code, add_rr(0,0,1));
+    emit32(code, 0xB9400000u | rn(0) | rt(0)); // ldr w0,[x0]
+    emit32(code, ret_instr());
+
+    bindLabel("fn.memoryWriteInt32");
+    emit32(code, add_rr(0,0,1));
+    emit32(code, 0xB9000000u | rn(0) | rt(2)); // str w2,[x0]
+    emit_mov_imm64(code,0,0);
+    emit32(code, ret_instr());
+
     if (labels.find("fn.main") == labels.end()) {
         bindLabel("fn.main"); emit32(code, ret_instr());
     }

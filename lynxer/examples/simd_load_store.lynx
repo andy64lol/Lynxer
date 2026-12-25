@@ -1,0 +1,11 @@
+fn setup(){}
+fn main(){
+    int addr = memoryAllocate(16);
+    int32x4 a = int32x4(1,2,3,4);
+    simdStoreInt32x4(addr, 0, a);
+    int32x4 r = simdLoadInt32x4(addr, 0);
+    println(simdGet(r,0));
+    println(simdGet(r,3));
+    memoryFree(addr);
+    return 0;
+}

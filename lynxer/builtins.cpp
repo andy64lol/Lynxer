@@ -2145,6 +2145,54 @@ Value builtinSimdSplatInt64(const std::vector<Value>& args, Environment&, int li
 Value builtinSimdSplatFloat32(const std::vector<Value>& args, Environment&, int line, int column){ return simdSplat("float32x4",4,true,args,"simdSplatFloat32(x)",line,column); }
 Value builtinSimdSplatFloat64(const std::vector<Value>& args, Environment&, int line, int column){ return simdSplat("float64x2",2,true,args,"simdSplatFloat64(x)",line,column); }
 
+static Value simdLoad(const std::string& typeName, int lanes, bool isFloat, const std::vector<Value>& args, const char* who, int line, int column) {
+    if (args.size()!=2) fail(std::string(who) + " expects 2 arguments (addr, offset)", line, column);
+    std::int64_t addr = toInt(args[0], line, column);
+    std::int64_t off = toInt(args[1], line, column);
+    if (addr == 0) fail(std::string(who) + " address is null", line, column);
+    std::vector<Value> out; out.reserve(lanes);
+    for (int i=0;i<lanes;i++) {
+        std::int64_t p = addr + off + i*(isFloat ? (lanes==4?4:8) : (lanes==4?4:8));
+        if (isFloat) {
+            if (typeName=="float32x4") { float v=0; std::memcpy(&v, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(p)), sizeof(v)); out.push_back((double)v); }
+            else { double v=0; std::memcpy(&v, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(p)), sizeof(v)); out.push_back(v); }
+        } else {
+            if (typeName=="int32x4") { int32_t v=0; std::memcpy(&v, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(p)), sizeof(v)); out.push_back((std::int64_t)v); }
+            else { int64_t v=0; std::memcpy(&v, reinterpret_cast<const void*>(static_cast<std::uintptr_t>(p)), sizeof(v)); out.push_back((std::int64_t)v); }
+        }
+    }
+    return makeSimd(typeName, std::move(out));
+}
+static Value simdStore(const std::string& typeName, int lanes, bool isFloat, const std::vector<Value>& args, const char* who, int line, int column) {
+    if (args.size()!=3) fail(std::string(who) + " expects 3 arguments (addr, offset, value)", line, column);
+    std::int64_t addr = toInt(args[0], line, column);
+    std::int64_t off = toInt(args[1], line, column);
+    auto r = asSimd(args[2], who, line, column);
+    if (r->typeName != typeName) fail(std::string(who) + " type mismatch", line, column);
+    if (addr == 0) fail(std::string(who) + " address is null", line, column);
+    auto& ls = simdLanes(r);
+    if ((int)ls.size()!=lanes) fail(std::string(who) + " lane count mismatch", line, column);
+    for (int i=0;i<lanes;i++) {
+        std::int64_t p = addr + off + i*(isFloat ? (lanes==4?4:8) : (lanes==4?4:8));
+        if (isFloat) {
+            if (typeName=="float32x4") { float v=(float)std::get<double>(ls[i]); std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(p)), &v, sizeof(v)); }
+            else { double v=std::get<double>(ls[i]); std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(p)), &v, sizeof(v)); }
+        } else {
+            if (typeName=="int32x4") { int32_t v=(int32_t)std::get<std::int64_t>(ls[i]); std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(p)), &v, sizeof(v)); }
+            else { int64_t v=(int64_t)std::get<std::int64_t>(ls[i]); std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(p)), &v, sizeof(v)); }
+        }
+    }
+    return (std::int64_t)0;
+}
+Value builtinSimdLoadInt32x4(const std::vector<Value>& args, Environment&, int line, int column){ return simdLoad("int32x4",4,false,args,"simdLoadInt32x4(addr,offset)",line,column); }
+Value builtinSimdStoreInt32x4(const std::vector<Value>& args, Environment&, int line, int column){ return simdStore("int32x4",4,false,args,"simdStoreInt32x4(addr,offset,v)",line,column); }
+Value builtinSimdLoadInt64x2(const std::vector<Value>& args, Environment&, int line, int column){ return simdLoad("int64x2",2,false,args,"simdLoadInt64x2(addr,offset)",line,column); }
+Value builtinSimdStoreInt64x2(const std::vector<Value>& args, Environment&, int line, int column){ return simdStore("int64x2",2,false,args,"simdStoreInt64x2(addr,offset,v)",line,column); }
+Value builtinSimdLoadFloat32x4(const std::vector<Value>& args, Environment&, int line, int column){ return simdLoad("float32x4",4,true,args,"simdLoadFloat32x4(addr,offset)",line,column); }
+Value builtinSimdStoreFloat32x4(const std::vector<Value>& args, Environment&, int line, int column){ return simdStore("float32x4",4,true,args,"simdStoreFloat32x4(addr,offset,v)",line,column); }
+Value builtinSimdLoadFloat64x2(const std::vector<Value>& args, Environment&, int line, int column){ return simdLoad("float64x2",2,true,args,"simdLoadFloat64x2(addr,offset)",line,column); }
+Value builtinSimdStoreFloat64x2(const std::vector<Value>& args, Environment&, int line, int column){ return simdStore("float64x2",2,true,args,"simdStoreFloat64x2(addr,offset,v)",line,column); }
+
 Value builtinMemoryAllocate(const std::vector<Value>& args, Environment&,
                             int line, int column) {
     const std::int64_t size =
@@ -6880,6 +6928,14 @@ const std::unordered_map<std::string, Handler>& handlerTable() {
         {"simdSplatInt64", builtinSimdSplatInt64},
         {"simdSplatFloat32", builtinSimdSplatFloat32},
         {"simdSplatFloat64", builtinSimdSplatFloat64},
+        {"simdLoadInt32x4", builtinSimdLoadInt32x4},
+        {"simdStoreInt32x4", builtinSimdStoreInt32x4},
+        {"simdLoadInt64x2", builtinSimdLoadInt64x2},
+        {"simdStoreInt64x2", builtinSimdStoreInt64x2},
+        {"simdLoadFloat32x4", builtinSimdLoadFloat32x4},
+        {"simdStoreFloat32x4", builtinSimdStoreFloat32x4},
+        {"simdLoadFloat64x2", builtinSimdLoadFloat64x2},
+        {"simdStoreFloat64x2", builtinSimdStoreFloat64x2},
         {"memoryWriteUInt64", TYPED_HANDLER("UInt64", "uint64", true)},
         {"memoryReadFloat32", TYPED_HANDLER("Float32", "float32", false)},
         {"memoryWriteFloat32", TYPED_HANDLER("Float32", "float32", true)},

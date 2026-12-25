@@ -325,7 +325,7 @@ LYNXER_RANGE_FIXTURES := $(LYNXER_DIR)/examples/range_for.lynx
 # functions, showing how modules are loaded (and embedded under --compile).
 LYNXER_MODULE_EXAMPLE_FIXTURES := $(LYNXER_DIR)/examples/foo_example.lynx
 # Language feature fixtures (exists/contracts/SIMD).
-LYNXER_FEATURE_FIXTURES := $(LYNXER_DIR)/examples/exists.lynx $(LYNXER_DIR)/examples/contracts.lynx $(LYNXER_DIR)/examples/contract_require_fail.lynx $(LYNXER_DIR)/examples/contract_ensure_fail.lynx $(LYNXER_DIR)/examples/simd_basic.lynx
+LYNXER_FEATURE_FIXTURES := $(LYNXER_DIR)/examples/exists.lynx $(LYNXER_DIR)/examples/contracts.lynx $(LYNXER_DIR)/examples/contract_require_fail.lynx $(LYNXER_DIR)/examples/contract_ensure_fail.lynx $(LYNXER_DIR)/examples/simd_basic.lynx $(LYNXER_DIR)/examples/simd_load_store.lynx
 # Low-level fixtures: native-memory typed/endian access and the portable named
 # syscalls. They assert only host-independent behaviour, so the same expected
 # output holds on amd64 and arm64, and both CI jobs run them.
