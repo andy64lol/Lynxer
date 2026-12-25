@@ -48,7 +48,7 @@ age exists
 - [ ] Add diagnostics for malformed usage.
 - [ ] Add tests/fixtures and parity coverage.
 - [ ] Update docs (`syntax.lynx`, language docs, site).
-- [ ] Add native-compiler lowering/support for `exists`.
+- [ ] Add native-compiler lowering/support for `exists`. (C++ native compiler currently emits a clear unsupported diagnostic.)
 
 ### 3. SIMD
 
