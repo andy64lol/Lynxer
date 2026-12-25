@@ -83,7 +83,7 @@ int32x4 ones = simdSplatInt32(1);
 
 ## Next tasks
 
-- [ ] AArch64 native-compiler SIMD parity: add memory helper symbols used by SIMD lowering (`memoryAllocate`/`memoryReadInt64`/`memoryWriteInt64`/`memoryCopy`) to `lynxer/compiler_codegen_aarch64.cpp`, then unguard SIMD native-compile/parity in CI/Makefile.
+- [x] AArch64 native-compiler SIMD parity: added memory helper symbols used by SIMD lowering (`memoryAllocate`/`memoryReadInt64`/`memoryWriteInt64`/`memoryCopy`) to `lynxer/compiler_codegen_aarch64.cpp`; unguarded SIMD native-compile/parity in CI/Makefile.
 - [ ] More SIMD coverage: support/verify `simdStore*`/`simdLoad*` + lane masks (`<` producing mask) in native compiler path; add fixtures/tests.
 - [ ] Native-compiler contracts: add `require`/`ensure` handling in native compiler (or document explicit limitation) and add tests.
 - [ ] More tests: native-compile smoke/parity fixtures for contracts (supported cases) and SIMD edge cases (out-of-range get/set, type mismatch) with stable expected errors.

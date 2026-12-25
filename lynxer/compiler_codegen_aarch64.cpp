@@ -369,6 +369,81 @@ AArch64CodegenResult emitAArch64Elf(const IrModule& module, const std::string& o
         }
     }
 
+    // Memory helpers (needed by SIMD lowering and memory builtins)
+    bindLabel("fn.memoryAllocate");
+    // size in x0 -> len in x1
+    emit32(code, orr_mov(1,0)); // mov x1,x0
+    emit_mov_imm64(code,0,0);   // x0 = NULL
+    emit_mov_imm64(code,2,3);   // prot
+    emit_mov_imm64(code,3,0x22);// flags MAP_PRIVATE|MAP_ANONYMOUS
+    emit_mov_imm64(code,4,(uint64_t)-1); // fd
+    emit_mov_imm64(code,5,0);   // offset
+    emit_mov_imm64(code,8,222); // mmap
+    emit32(code, svc0());
+    emit32(code, ret_instr());
+
+    bindLabel("fn.memoryAllocateZeroed");
+    // count x0, size x1
+    emit32(code, mul_rr(0,0,1)); // x0 = count*size
+    emit32(code, orr_mov(1,0));
+    emit_mov_imm64(code,0,0);
+    emit_mov_imm64(code,2,3);
+    emit_mov_imm64(code,3,0x22);
+    emit_mov_imm64(code,4,(uint64_t)-1);
+    emit_mov_imm64(code,5,0);
+    emit_mov_imm64(code,8,222);
+    emit32(code, svc0());
+    emit32(code, ret_instr());
+
+    bindLabel("fn.memoryFree");
+    emit_mov_imm64(code,0,0);
+    emit32(code, ret_instr());
+
+    bindLabel("fn.memoryReallocate");
+    // (addr x0, newSize x1) -> allocate new
+    emit32(code, orr_mov(0,1));
+    emit32(code, orr_mov(1,0));
+    emit_mov_imm64(code,0,0);
+    emit_mov_imm64(code,2,3);
+    emit_mov_imm64(code,3,0x22);
+    emit_mov_imm64(code,4,(uint64_t)-1);
+    emit_mov_imm64(code,5,0);
+    emit_mov_imm64(code,8,222);
+    emit32(code, svc0());
+    emit32(code, ret_instr());
+
+    bindLabel("fn.memoryCopy");
+    // dst x0, src x1, n x2 (multiple of 8 in our use)
+    {
+        size_t loop = code.size();
+        // cbz x2, done
+        size_t cbzPos = code.size(); emit32(code, cbz(2,0));
+        emit32(code, ldr_uoff(3,1,0)); // ldr x3,[x1]
+        emit32(code, str_uoff(3,0,0)); // str x3,[x0]
+        emit32(code, add_imm(0,0,8));
+        emit32(code, add_imm(1,1,8));
+        emit32(code, sub_imm(2,2,8));
+        // b loop
+        int32_t back = (int32_t)((int64_t)loop - (int64_t)code.size()) / 4;
+        emit32(code, b(back));
+        // patch cbz
+        int32_t doneOff = (int32_t)((int64_t)code.size() - (int64_t)cbzPos) / 4;
+        patch32(code, cbzPos, cbz(2, doneOff));
+    }
+    emit_mov_imm64(code,0,0);
+    emit32(code, ret_instr());
+
+    bindLabel("fn.memoryReadInt64");
+    emit32(code, add_rr(0,0,1));
+    emit32(code, ldr_uoff(0,0,0));
+    emit32(code, ret_instr());
+
+    bindLabel("fn.memoryWriteInt64");
+    emit32(code, add_rr(0,0,1));
+    emit32(code, str_uoff(2,0,0));
+    emit_mov_imm64(code,0,0);
+    emit32(code, ret_instr());
+
     if (labels.find("fn.main") == labels.end()) {
         bindLabel("fn.main"); emit32(code, ret_instr());
     }

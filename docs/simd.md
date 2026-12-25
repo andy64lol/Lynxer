@@ -40,11 +40,11 @@ and elementwise `+ - * /` on matching SIMD values.
 ### Native compiler
 
 - Native compiler (C++ pipeline) lowers SIMD constructors/get/set/lanes/splats and elementwise `+ - * /` to heap-backed runtime helper calls (`memoryAllocate`/`memoryReadInt64`/`memoryWriteInt64`/`memoryCopy`) in the shared IR.
-- This works on the x86-64 native codegen target (which provides those memory helpers). AArch64 codegen memory-helper parity is still needed for the same path.
+- x86-64 and AArch64 native codegens provide the required memory helpers for this lowering.
 - Future optimization: replace scalar/heap helper lowering with typed vector IR + target-specific vector instruction selection (SSE/AVX/NEON).
 
 ## Status
 
 - C++ interpreter: basic support implemented.
 - Rust interpreter (`lynxer-rs`): basic support implemented with parity.
-- Native compiler: basic subset supported (x86-64 codegen target); AArch64 codegen helper parity pending.
+- Native compiler: basic subset supported (x86-64 and AArch64 memory-helper path).

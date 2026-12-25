@@ -115,8 +115,7 @@ jobs:
           ./lynxer/lynxer --compile-native /tmp/exists.lynx -o /tmp/exists_native
           out="$(/tmp/exists_native)"
           test "$(printf '%s\n%s' ok ok)" = "$out"
-          if [ "$(uname -m)" = x86_64 ]; then
-            cat > /tmp/simd.lynx <<'LYNX'
+          cat > /tmp/simd.lynx <<'LYNX'
           fn setup(){}
           fn main(){
               int32x4 a = int32x4(1, 2, 3, 4);
@@ -131,12 +130,9 @@ jobs:
               return 0;
           }
           LYNX
-            ./lynxer/lynxer --compile-native /tmp/simd.lynx -o /tmp/simd_native
-            out="$(/tmp/simd_native)"
-            test "$(printf '6\n12\n4\n99\n1')" = "$out"
-          else
-            echo "SIMD native compile smoke is currently x86_64-only (AArch64 memory-helper parity pending)."
-          fi
+          ./lynxer/lynxer --compile-native /tmp/simd.lynx -o /tmp/simd_native
+          out="$(/tmp/simd_native)"
+          test "$(printf '6\n12\n4\n99\n1')" = "$out"
       - name: Build Lynxer Arch package
         env:
           PACKAGE_ARCH: ${{ matrix.package_arch }}
