@@ -10,7 +10,7 @@ use lynxer_lexer::{Token, TokenKind};
 
 use crate::ast::{
     CatchClause, CatchSelector, ClassDefinition, ClassField, EnumDefinition, EnumField,
-    EnumVariant, ExportSignature, ExportType, Expression, Function, InterpPart, Parameter, Program,
+    EnumVariant, ExportSignature, ExportType, Expression, Function, InterpPart, Parameter, Program, ContractClause,
     Statement, StatementKind, StructDefinition, SwitchCase, TemplateDefinition, VargroupField,
 };
 use crate::error::{named_code_for, Diagnostic, Warning};
@@ -45,6 +45,14 @@ const SCALAR_TYPES: &[&str] = &[
     "functionAddress",
     "bytes",
     "vargroup",
+    "int32x4",
+    "int64x2",
+    "float32x4",
+    "float64x2",
+    "uint32x4",
+    "uint64x2",
+    "bool32x4",
+    "bool64x2",
 ];
 
 #[derive(Debug)]
@@ -674,6 +682,8 @@ impl Parser {
             codeblock_parameters: Vec::new(),
             return_type,
             export_signature: Some(signature.text.clone()),
+            requires: Vec::new(),
+            ensures: Vec::new(),
             statements: Vec::new(),
             line: name.line,
             column: name.column,
@@ -762,6 +772,19 @@ impl Parser {
                 &name,
             ));
         }
+        // Function contracts: require(<expr>) / ensure(<expr>)
+        let mut requires = Vec::new();
+        let mut ensures = Vec::new();
+        while self.current().kind == TokenKind::Identifier
+            && (self.current().text == "require" || self.current().text == "ensure")
+        {
+            let clause = self.advance();
+            self.expect_symbol("(", &format!("expected '(' after '{}'", clause.text))?;
+            let expression = self.parse_expression()?;
+            self.expect_symbol(")", &format!("expected ')' after {} condition", clause.text))?;
+            let cc = ContractClause { expression, line: clause.line, column: clause.column };
+            if clause.text == "require" { requires.push(cc); } else { ensures.push(cc); }
+        }
         let statements = self.parse_block("function body")?;
         self.generic_type_names = outer_generic_types;
         Ok(Function {
@@ -770,6 +793,8 @@ impl Parser {
             codeblock_parameters,
             return_type,
             export_signature: None,
+            requires,
+            ensures,
             statements,
             line: name.line,
             column: name.column,
@@ -2077,6 +2102,34 @@ impl Parser {
                             &token,
                         ));
                     }
+                    // Typed exists: `int age exists`
+                    if self.is_type_name(&token)
+                        && self.current().kind == TokenKind::Identifier
+                        && self.peek(1).kind == TokenKind::Identifier
+                        && self.peek(1).text == "exists"
+                    {
+                        let name_tok = self.advance();
+                        self.advance(); // exists
+                        return Ok(Expression::Exists {
+                            type_name: token.text.clone(),
+                            name: name_tok.text.clone(),
+                            line: token.line,
+                            column: token.column,
+                        });
+                    }
+                    // Untyped exists: `age exists`
+                    if self.current().kind == TokenKind::Identifier && self.current().text == "exists" {
+                        if self.is_type_name(&token) {
+                            return Err(self.fail_at("expected variable name in typed exists check (use '<type> <name> exists')".to_string(), self.current()));
+                        }
+                        self.advance(); // exists
+                        return Ok(Expression::Exists {
+                            type_name: String::new(),
+                            name: token.text.clone(),
+                            line: token.line,
+                            column: token.column,
+                        });
+                    }
                     let expression = Expression::Variable {
                         name: token.text.clone(),
                         line: token.line,
@@ -2317,6 +2370,31 @@ impl Parser {
         start: &Token,
     ) -> Result<Expression, Diagnostic> {
         loop {
+            // Exists checks (postfix safety net)
+            if let Expression::Variable { name, .. } = &expression {
+                // Untyped: age exists
+                if self.current().kind == TokenKind::Identifier && self.current().text == "exists" {
+                    let is_ty = matches!(name.as_str(), "int"|"float"|"str"|"bool"|"char"|"byte"|"bytes"|"any"|"num"|"list"|"tuple"|"function"|"codeblock"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|"float32"|"float64"|"numBool"|"bit"|"sentinel"|"object"|"functionAddress");
+                    if is_ty {
+                        return Err(Diagnostic::new("expected variable name in typed exists check (use '<type> <name> exists')", self.current().line, self.current().column));
+                    }
+                    let exists_tok = self.advance();
+                    expression = Expression::Exists { type_name: String::new(), name: name.clone(), line: exists_tok.line, column: exists_tok.column };
+                    continue;
+                }
+                // Typed: int age exists (type parsed as variable)
+                let is_ty = matches!(name.as_str(), "int"|"float"|"str"|"bool"|"char"|"byte"|"bytes"|"any"|"num"|"list"|"tuple"|"function"|"codeblock"|"int8"|"int16"|"int32"|"int64"|"uint8"|"uint16"|"uint32"|"uint64"|"float32"|"float64"|"numBool"|"bit"|"sentinel"|"object"|"functionAddress");
+                if is_ty
+                    && self.current().kind == TokenKind::Identifier
+                    && self.peek(1).kind == TokenKind::Identifier
+                    && self.peek(1).text == "exists"
+                {
+                    let name_tok = self.advance();
+                    let exists_tok = self.advance();
+                    expression = Expression::Exists { type_name: name.clone(), name: name_tok.text.clone(), line: exists_tok.line, column: exists_tok.column };
+                    continue;
+                }
+            }
             if self.check_symbol("(") {
                 self.advance();
                 let arguments = self.parse_arguments()?;
@@ -3077,6 +3155,7 @@ fn expression_location(expression: &Expression) -> (i32, i32) {
         Expression::Interp { line, column, .. }
         | Expression::Coerce { line, column, .. }
         | Expression::Variable { line, column, .. }
+        | Expression::Exists { line, column, .. }
         | Expression::Unary { line, column, .. }
         | Expression::Binary { line, column, .. }
         | Expression::Call { line, column, .. }

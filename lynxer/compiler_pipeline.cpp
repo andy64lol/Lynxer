@@ -55,6 +55,10 @@ struct Lowerer {
             }
             return IrValue::regValue(it->second);
         }
+        if (dynamic_cast<const ExistsExpression*>(&expr)) {
+            fail("native compiler: 'exists' is not supported by the native compiler yet");
+            return std::nullopt;
+        }
         if (const auto* bin = dynamic_cast<const BinaryExpression*>(&expr)) {
             return lowerBinary(*bin);
         }
@@ -541,6 +545,9 @@ struct SemanticAnalyzer {
         if (const auto* var = dynamic_cast<const VariableExpression*>(&expr)) {
             if (!isDeclared(var->name())) return fail("native compiler: unknown variable '" + var->name() + "' (semantic analysis)");
             return true;
+        }
+        if (dynamic_cast<const ExistsExpression*>(&expr)) {
+            return fail("native compiler: 'exists' is not supported by the native compiler yet");
         }
         if (const auto* bin = dynamic_cast<const BinaryExpression*>(&expr)) {
             return analyzeExpr(bin->leftExpr()) && analyzeExpr(bin->rightExpr());

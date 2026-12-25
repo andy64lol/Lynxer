@@ -81,12 +81,21 @@ pub struct EnumField {
 }
 
 #[derive(Debug, Clone)]
+pub struct ContractClause {
+    pub expression: Expression,
+    pub line: i32,
+    pub column: i32,
+}
+
+#[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
     pub parameters: Vec<Parameter>,
     pub codeblock_parameters: Vec<String>,
     pub return_type: Option<String>,
     pub export_signature: Option<String>,
+    pub requires: Vec<ContractClause>,
+    pub ensures: Vec<ContractClause>,
     pub statements: Vec<Statement>,
     pub line: i32,
     pub column: i32,
@@ -287,6 +296,12 @@ pub enum Expression {
         column: i32,
     },
     Variable {
+        name: String,
+        line: i32,
+        column: i32,
+    },
+    Exists {
+        type_name: String, // empty => no type check
         name: String,
         line: i32,
         column: i32,

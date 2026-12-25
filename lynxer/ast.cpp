@@ -2293,6 +2293,14 @@ Value invokeFunction(
                 Variable{"codeblock", block, false});
         }
 
+        // require contracts
+        for (const auto& req : function.requires) {
+            Value ok = req.expression->evaluate(environment);
+            if (!isTruthy(ok)) {
+                throw SourceError("require contract failed in function '" + function.name + "'", req.line, req.column);
+            }
+        }
+
         Value result;
         try {
             executeStatements(function.statements, environment);
@@ -2302,6 +2310,18 @@ Value invokeFunction(
         if (function.returnType != "any") {
             result = environment.convertWithTypeBindings(
                 std::move(result), function.returnType, line, column);
+        }
+        // ensure contracts (can see locals/params and result via implicit name? we expose `result` not by name; example uses local y)
+        // Bind special name 'result' for ensure clauses when not already present.
+        const bool hadResult = environment.hasVariable("result");
+        if (!function.ensures.empty() && !hadResult) {
+            environment.setVariableRawCurrent("result", Variable{function.returnType == "any" ? typeNameOf(result) : environment.resolveTypeName(function.returnType), result, false});
+        }
+        for (const auto& ens : function.ensures) {
+            Value ok = ens.expression->evaluate(environment);
+            if (!isTruthy(ok)) {
+                throw SourceError("ensure contract failed in function '" + function.name + "'", ens.line, ens.column);
+            }
         }
         environment.popScope();
         return result;
@@ -3620,6 +3640,30 @@ void LiteralExpression::dump(std::ostream& out, int indent) const {
 
 void VariableExpression::dump(std::ostream& out, int indent) const {
     dumpScalarLine(out, indent, "VariableExpression");
+    dumpStringField(out, indent, "name", name_);
+}
+
+ExistsExpression::ExistsExpression(std::string typeName, std::string name, int line, int column)
+    : typeName_(std::move(typeName)), name_(std::move(name)), line_(line), column_(column) {}
+
+Value ExistsExpression::evaluate(Environment& environment) const {
+    if (!environment.hasVariable(name_)) {
+        return false;
+    }
+    if (typeName_.empty()) {
+        return true;
+    }
+    const std::string error = environment.ownershipError(name_, "read");
+    if (!error.empty()) {
+        throw SourceError(error, line_, column_);
+    }
+    const Value value = environment.get(name_, line_, column_);
+    return typeMatches(typeName_, value);
+}
+
+void ExistsExpression::dump(std::ostream& out, int indent) const {
+    dumpScalarLine(out, indent, "ExistsExpression");
+    if (!typeName_.empty()) dumpStringField(out, indent, "type", typeName_);
     dumpStringField(out, indent, "name", name_);
 }
 

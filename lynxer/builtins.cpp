@@ -2079,6 +2079,72 @@ std::int64_t allocationArg(const std::vector<Value>& args, std::size_t index,
     return toInt(args[index], line, column);
 }
 
+static Value makeSimd(const std::string& typeName, std::vector<Value> lanes) {
+    auto rec = std::make_shared<RecordValue>();
+    rec->kind = RecordKind::Struct;
+    rec->typeName = typeName;
+    auto list = std::make_shared<List>();
+    list->elements = std::move(lanes);
+    rec->fields.push_back(RecordField{"list", "__lanes__", list, false});
+    return rec;
+}
+static std::shared_ptr<RecordValue> asSimd(const Value& v, const char* who, int line, int column) {
+    if (const auto* r = std::get_if<std::shared_ptr<RecordValue>>(&v)) {
+        if (*r) { for (auto& f : (*r)->fields) if (f.name == "__lanes__") return *r; }
+    }
+    fail(std::string(who) + " expects a SIMD vector", line, column);
+    return {};
+}
+static std::vector<Value>& simdLanes(std::shared_ptr<RecordValue>& r) {
+    for (auto& f : r->fields) if (f.name == "__lanes__") return std::get<std::shared_ptr<List>>(f.value)->elements;
+    throw std::runtime_error("invalid SIMD value");
+}
+static Value simdCtor(const std::string& typeName, int lanes, bool isFloat, const std::vector<Value>& args, int line, int column) {
+    if ((int)args.size() != lanes) fail(typeName + " constructor expects " + std::to_string(lanes) + " lane(s)", line, column);
+    std::vector<Value> out; out.reserve(lanes);
+    for (int i=0;i<lanes;i++) {
+        double n = asNumber(args[i], line, column);
+        out.push_back(isFloat ? Value{n} : Value{(std::int64_t)n});
+    }
+    return makeSimd(typeName, std::move(out));
+}
+Value builtinInt32x4(const std::vector<Value>& args, Environment&, int line, int column) { return simdCtor("int32x4",4,false,args,line,column); }
+Value builtinInt64x2(const std::vector<Value>& args, Environment&, int line, int column) { return simdCtor("int64x2",2,false,args,line,column); }
+Value builtinFloat32x4(const std::vector<Value>& args, Environment&, int line, int column) { return simdCtor("float32x4",4,true,args,line,column); }
+Value builtinFloat64x2(const std::vector<Value>& args, Environment&, int line, int column) { return simdCtor("float64x2",2,true,args,line,column); }
+Value builtinSimdLanes(const std::vector<Value>& args, Environment&, int line, int column) {
+    auto r = asSimd(args.at(0), "simdLanes(v)", line, column);
+    return (std::int64_t)simdLanes(r).size();
+}
+Value builtinSimdGet(const std::vector<Value>& args, Environment&, int line, int column) {
+    auto r = asSimd(args.at(0), "simdGet(v,i)", line, column);
+    std::int64_t i = toInt(args.at(1), line, column);
+    auto& ls = simdLanes(r);
+    if (i < 0 || (size_t)i >= ls.size()) fail("simdGet() lane index out of range", line, column);
+    return ls[(size_t)i];
+}
+Value builtinSimdSet(const std::vector<Value>& args, Environment&, int line, int column) {
+    auto r = asSimd(args.at(0), "simdSet(v,i,x)", line, column);
+    std::int64_t i = toInt(args.at(1), line, column);
+    auto& ls = simdLanes(r);
+    if (i < 0 || (size_t)i >= ls.size()) fail("simdSet() lane index out of range", line, column);
+    std::vector<Value> copy = ls;
+    bool isFloat = r->typeName.rfind("float",0)==0;
+    double n = asNumber(args.at(2), line, column);
+    copy[(size_t)i] = isFloat ? Value{n} : Value{(std::int64_t)n};
+    return makeSimd(r->typeName, std::move(copy));
+}
+static Value simdSplat(const std::string& typeName, int lanes, bool isFloat, const std::vector<Value>& args, const char* who, int line, int column) {
+    if (args.size()!=1) fail(std::string(who) + " expects 1 argument", line, column);
+    double n = asNumber(args[0], line, column);
+    std::vector<Value> out(lanes, isFloat ? Value{n} : Value{(std::int64_t)n});
+    return makeSimd(typeName, std::move(out));
+}
+Value builtinSimdSplatInt32(const std::vector<Value>& args, Environment&, int line, int column){ return simdSplat("int32x4",4,false,args,"simdSplatInt32(x)",line,column); }
+Value builtinSimdSplatInt64(const std::vector<Value>& args, Environment&, int line, int column){ return simdSplat("int64x2",2,false,args,"simdSplatInt64(x)",line,column); }
+Value builtinSimdSplatFloat32(const std::vector<Value>& args, Environment&, int line, int column){ return simdSplat("float32x4",4,true,args,"simdSplatFloat32(x)",line,column); }
+Value builtinSimdSplatFloat64(const std::vector<Value>& args, Environment&, int line, int column){ return simdSplat("float64x2",2,true,args,"simdSplatFloat64(x)",line,column); }
+
 Value builtinMemoryAllocate(const std::vector<Value>& args, Environment&,
                             int line, int column) {
     const std::int64_t size =
@@ -6803,6 +6869,17 @@ const std::unordered_map<std::string, Handler>& handlerTable() {
         {"memoryReadUInt32", TYPED_HANDLER("UInt32", "uint32", false)},
         {"memoryWriteUInt32", TYPED_HANDLER("UInt32", "uint32", true)},
         {"memoryReadUInt64", TYPED_HANDLER("UInt64", "uint64", false)},
+        {"int32x4", builtinInt32x4},
+        {"int64x2", builtinInt64x2},
+        {"float32x4", builtinFloat32x4},
+        {"float64x2", builtinFloat64x2},
+        {"simdLanes", builtinSimdLanes},
+        {"simdGet", builtinSimdGet},
+        {"simdSet", builtinSimdSet},
+        {"simdSplatInt32", builtinSimdSplatInt32},
+        {"simdSplatInt64", builtinSimdSplatInt64},
+        {"simdSplatFloat32", builtinSimdSplatFloat32},
+        {"simdSplatFloat64", builtinSimdSplatFloat64},
         {"memoryWriteUInt64", TYPED_HANDLER("UInt64", "uint64", true)},
         {"memoryReadFloat32", TYPED_HANDLER("Float32", "float32", false)},
         {"memoryWriteFloat32", TYPED_HANDLER("Float32", "float32", true)},

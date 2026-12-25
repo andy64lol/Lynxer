@@ -432,7 +432,9 @@ bool Parser::isTypeName(const Token& token) const {
         "uint16", "uint32", "uint64", "float32", "float64", "list",
         "tuple", "sentinel", "object", "codeblock", "function",
         "functionAddress",
-        "bytes"};
+        "bytes",
+        "int32x4", "int64x2", "float32x4", "float64x2", "uint32x4", "uint64x2",
+        "bool32x4", "bool64x2"};
     return scalarTypes.count(token.text) != 0 ||
            TypeRegistry::instance().hasNamedType(token.text);
 }
@@ -607,6 +609,20 @@ Function Parser::parseFunction(const std::string& kind, bool topLevel) {
     if ((name.text == "setup" || name.text == "main") &&
         !function.codeblockParameters.empty()) {
         fail("entry-point functions cannot declare codeblock parameters", name);
+    }
+    // Function contracts: require(<bool expr>) / ensure(<bool expr>)
+    while (current().kind == TokenKind::Identifier &&
+           (current().text == "require" || current().text == "ensure")) {
+        const Token clause = advance();
+        expectText("(", "expected '(' after '" + clause.text + "'");
+        ExpressionPtr expr = parseExpression();
+        expectText(")", "expected ')' after " + clause.text + " condition");
+        ContractClause cc;
+        cc.expression = std::move(expr);
+        cc.line = clause.line;
+        cc.column = clause.column;
+        if (clause.text == "require") function.requires.push_back(std::move(cc));
+        else function.ensures.push_back(std::move(cc));
     }
     const std::string savedConstructorParent = currentConstructorParent_;
     currentConstructorParent_.clear();
@@ -2242,6 +2258,21 @@ ExpressionPtr Parser::parsePrimary() {
                      "' instead",
                  token);
         }
+        // Typed exists check: `int age exists`
+        if (isTypeName(token) && current().kind == TokenKind::Identifier &&
+            peekAt(1).kind == TokenKind::Identifier && peekAt(1).text == "exists") {
+            const Token name = advance();
+            advance(); // consume 'exists'
+            return std::make_unique<ExistsExpression>(token.text, name.text, token.line, token.column);
+        }
+        // Untyped exists check: `age exists`
+        if (current().kind == TokenKind::Identifier && current().text == "exists") {
+            if (isTypeName(token)) {
+                fail("expected variable name in typed exists check (use '<type> <name> exists')", current());
+            }
+            advance(); // consume 'exists'
+            return std::make_unique<ExistsExpression>("", token.text, token.line, token.column);
+        }
         return parsePostfix(
             std::make_unique<VariableExpression>(token.text, token.line,
                                                   token.column),
@@ -2339,6 +2370,27 @@ ExpressionPtr Parser::parseTypedElement() {
 ExpressionPtr Parser::parsePostfix(ExpressionPtr expression,
                                    const Token& start) {
     while (true) {
+        // Exists checks
+        if (auto* var = dynamic_cast<VariableExpression*>(expression.get())) {
+            // Untyped: `age exists`
+            if (current().kind == TokenKind::Identifier && current().text == "exists") {
+                if (isTypeName(Token{TokenKind::Identifier, var->name(), start.line, start.column, start.column + (int)var->name().size()})) {
+                    fail("expected variable name in typed exists check (use '<type> <name> exists')", current());
+                }
+                const Token existsTok = advance();
+                expression = std::make_unique<ExistsExpression>("", var->name(), existsTok.line, existsTok.column);
+                continue;
+            }
+            // Typed: `int age exists` (type name was parsed as variable)
+            if (isTypeName(Token{TokenKind::Identifier, var->name(), start.line, start.column, start.column + (int)var->name().size()}) &&
+                current().kind == TokenKind::Identifier &&
+                peekAt(1).kind == TokenKind::Identifier && peekAt(1).text == "exists") {
+                const Token nameTok = advance();
+                const Token existsTok = advance();
+                expression = std::make_unique<ExistsExpression>(var->name(), nameTok.text, existsTok.line, existsTok.column);
+                continue;
+            }
+        }
         if (match("(")) {
             auto* variable = dynamic_cast<VariableExpression*>(expression.get());
             if (variable != nullptr) {

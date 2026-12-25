@@ -291,6 +291,9 @@ impl<'a> Interpreter<'a> {
     ) -> Result<Value, Diagnostic> {
         let resolved = self.resolve_type_name(type_name);
         if let Value::Struct(record) = &value {
+            if record.type_name == resolved { return Ok(value); }
+        }
+        if let Value::Struct(record) = &value {
             let mut current = record.type_name.as_str();
             while current != resolved.as_str() {
                 let parent = self
@@ -523,12 +526,37 @@ impl<'a> Interpreter<'a> {
                 );
             }
 
+            // require contracts
+            for req in &function.requires {
+                let ok = self.evaluate(&req.expression)?;
+                if !ok.is_truthy() {
+                    return Err(Diagnostic::new(format!("require contract failed in function '{}'", function.name), req.line, req.column));
+                }
+            }
+
             let mut result = Value::None;
             if let Flow::Return(value) = self.execute_statements(&function.statements)? {
                 result = value;
             }
             if let Some(return_type) = &function.return_type {
                 result = self.convert_with_type_bindings(result, return_type, line, column)?;
+            }
+            // ensure contracts
+            if !function.ensures.is_empty() {
+                let has_result = self.frames.last().map(|f| f.contains_key("result")).unwrap_or(false);
+                if !has_result {
+                    let ty = function.return_type.clone().unwrap_or_else(|| "any".to_string());
+                    self.frames.last_mut().expect("pushed frame").insert(
+                        "result".to_string(),
+                        Variable { type_name: ty, value: result.clone(), constant: false, alias_of: None, borrow_mutable: false, borrowers: HashSet::new(), moved: false },
+                    );
+                }
+            }
+            for ens in &function.ensures {
+                let ok = self.evaluate(&ens.expression)?;
+                if !ok.is_truthy() {
+                    return Err(Diagnostic::new(format!("ensure contract failed in function '{}'", function.name), ens.line, ens.column));
+                }
             }
             Ok(result)
         })();
@@ -1500,6 +1528,65 @@ impl<'a> Interpreter<'a> {
                         Err(error)
                     }
                 }
+            },
+            Expression::Exists { type_name, name, line, column } => {
+                // Resolve aliases like get() does, but treat moved bindings as existing.
+                let mut current = name.as_str();
+                let mut seen = std::collections::HashSet::new();
+                let mut found = false;
+                let mut moved = false;
+                loop {
+                    if !seen.insert(current.to_string()) {
+                        break;
+                    }
+                    let variable = self.frames.iter().rev().find_map(|frame| frame.get(current));
+                    let Some(variable) = variable else {
+                        break;
+                    };
+                    if let Some(source) = &variable.alias_of {
+                        current = source.as_str();
+                    } else {
+                        found = true;
+                        moved = variable.moved;
+                        break;
+                    }
+                }
+                if !found {
+                    return Ok(Value::Bool(false));
+                }
+                if type_name.is_empty() || type_name == "any" {
+                    return Ok(Value::Bool(true));
+                }
+                if moved {
+                    return Err(Diagnostic::new(
+                        format!("Cannot read moved variable '{current}'; reinitialize it before using it again"),
+                        *line,
+                        *column,
+                    ));
+                }
+                let value = self.get(name, *line, *column)?;
+                let matches = match type_name.as_str() {
+                    "int" | "int8" | "int16" | "int32" | "int64" | "uint8" | "uint16" | "uint32" | "uint64" => matches!(value, Value::Int(_) | Value::UInt64(_)),
+                    "float" | "float32" | "float64" => matches!(value, Value::Float(_)),
+                    "num" => matches!(value, Value::Int(_) | Value::UInt64(_) | Value::Float(_)),
+                    "str" => matches!(value, Value::Str(_)),
+                    "bool" | "numBool" | "bit" => matches!(value, Value::Bool(_)),
+                    "char" => matches!(value, Value::Char(_)),
+                    "byte" => matches!(value, Value::Int(_) | Value::UInt64(_)),
+                    "list" => matches!(value, Value::List(_)),
+                    "tuple" => matches!(value, Value::Tuple(_)),
+                    "function" | "functionAddress" => matches!(value, Value::Function(_)),
+                    "codeblock" => matches!(value, Value::Codeblock(_)),
+                    "bytes" => matches!(value, Value::Bytes(_)),
+                    "none" => matches!(value, Value::None),
+                    "object" => matches!(value, Value::Object(_)),
+                    "sentinel" => matches!(value, Value::Sentinel(_)),
+                    _ => {
+                        let tn = value.type_name();
+                        tn == type_name.as_str() || value.type_name_owned() == *type_name
+                    }
+                };
+                Ok(Value::Bool(matches))
             },
             Expression::Unary {
                 operation,
@@ -2884,7 +2971,49 @@ impl<'a> Interpreter<'a> {
                 _ => Diagnostic::new(format!("unknown function '{name}'"), line, column),
             });
         }
+        fn make_simd(type_name:&str, lanes:Vec<Value>) -> Value {
+            Value::Struct(std::rc::Rc::new(crate::value::StructValue { type_name: type_name.to_string(), fields: std::rc::Rc::new(std::cell::RefCell::new(vec![
+                ("__lanes__".to_string(), crate::value::VargroupFieldValue { type_name: "list".to_string(), value: Value::List(std::rc::Rc::new(lanes)), constant: false })
+            ])) }))
+        }
+        fn simd_lanes(v:&Value) -> Option<(String, Vec<Value>)> {
+            if let Value::Struct(s) = v {
+                for (n, f) in s.fields.borrow().iter() {
+                    if n == "__lanes__" { if let Value::List(items) = &f.value { return Some((s.type_name.clone(), items.as_ref().clone())); } }
+                }
+            }
+            None
+        }
         match name {
+            "int32x4" | "int64x2" | "float32x4" | "float64x2" => {
+                let (lanes, is_float) = match name { "int32x4"=> (4usize,false), "int64x2"=> (2,false), "float32x4"=> (4,true), "float64x2"=> (2,true), _ => (0,false) };
+                if arguments.len()!=lanes { return Err(Diagnostic::new(format!("{name} constructor expects {lanes} lane(s)"), line, column)); }
+                let mut out=Vec::new();
+                for a in &arguments { let n=a.as_number(line, column)?; out.push(if is_float { Value::Float(n) } else { Value::Int(n as i64) }); }
+                return Ok(make_simd(name, out));
+            }
+            "simdLanes" => {
+                let Some((_, ls)) = simd_lanes(arguments.get(0).unwrap_or(&Value::None)) else { return Err(Diagnostic::new("simdLanes(v) expects a SIMD vector".to_string(), line, column)); };
+                return Ok(Value::Int(ls.len() as i64));
+            }
+            "simdGet" => {
+                let Some((_, ls)) = simd_lanes(arguments.get(0).unwrap_or(&Value::None)) else { return Err(Diagnostic::new("simdGet(v,i) expects a SIMD vector".to_string(), line, column)); };
+                let i = arguments.get(1).unwrap_or(&Value::None).as_number(line, column)? as i64;
+                if i < 0 || (i as usize) >= ls.len() { return Err(Diagnostic::new("simdGet() lane index out of range".to_string(), line, column)); }
+                return Ok(ls[i as usize].clone());
+            }
+            "simdSet" => {
+                let Some((ty, ls)) = simd_lanes(arguments.get(0).unwrap_or(&Value::None)) else { return Err(Diagnostic::new("simdSet(v,i,x) expects a SIMD vector".to_string(), line, column)); };
+                let i = arguments.get(1).unwrap_or(&Value::None).as_number(line, column)? as i64;
+                if i < 0 || (i as usize) >= ls.len() { return Err(Diagnostic::new("simdSet() lane index out of range".to_string(), line, column)); }
+                let mut outv=ls.clone(); let n=arguments.get(2).unwrap_or(&Value::None).as_number(line, column)?; let is_float = ty.starts_with("float");
+                outv[i as usize] = if is_float { Value::Float(n) } else { Value::Int(n as i64) };
+                return Ok(make_simd(&ty, outv));
+            }
+            "simdSplatInt32" => { let n=arguments.get(0).unwrap_or(&Value::None).as_number(line, column)?; return Ok(make_simd("int32x4", vec![Value::Int(n as i64);4])); }
+            "simdSplatInt64" => { let n=arguments.get(0).unwrap_or(&Value::None).as_number(line, column)?; return Ok(make_simd("int64x2", vec![Value::Int(n as i64);2])); }
+            "simdSplatFloat32" => { let n=arguments.get(0).unwrap_or(&Value::None).as_number(line, column)?; return Ok(make_simd("float32x4", vec![Value::Float(n);4])); }
+            "simdSplatFloat64" => { let n=arguments.get(0).unwrap_or(&Value::None).as_number(line, column)?; return Ok(make_simd("float64x2", vec![Value::Float(n);2])); }
             "print" | "printf" => {
                 let mut output = String::new();
                 for argument in &arguments {

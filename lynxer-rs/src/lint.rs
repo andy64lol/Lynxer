@@ -542,6 +542,12 @@ fn infer(
             }
             String::new()
         }
+        Expression::Exists { name, .. } => {
+            if let Some(info) = context.find_variable(name) {
+                info.borrow_mut().reads += 1;
+            }
+            "bool".to_string()
+        }
         Expression::Unary {
             operation, operand, ..
         } => {

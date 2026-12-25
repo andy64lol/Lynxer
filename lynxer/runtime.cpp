@@ -992,17 +992,24 @@ Value Environment::convertForType(Value value, const std::string& type,
             return value;
         }
         if (const auto* record = std::get_if<std::shared_ptr<RecordValue>>(&value);
-            record != nullptr && *record != nullptr &&
-            (*record)->kind == RecordKind::Class &&
-            TypeRegistry::instance().findClass(type) != nullptr &&
-            classIsA((*record)->typeName, type)) {
-            return value;
+            record != nullptr && *record != nullptr) {
+            if (((*record)->kind == RecordKind::Class &&
+                 TypeRegistry::instance().findClass(type) != nullptr &&
+                 classIsA((*record)->typeName, type)) ||
+                ((*record)->typeName == type)) {
+                return value;
+            }
         }
         if (const auto* enumValue = std::get_if<std::shared_ptr<EnumValue>>(&value);
             enumValue != nullptr && *enumValue != nullptr &&
             (*enumValue)->enumName == type) {
             return value;
         }
+    }
+    // SIMD / record values with matching type name (not necessarily registered in TypeRegistry)
+    if (const auto* record = std::get_if<std::shared_ptr<RecordValue>>(&value);
+        record != nullptr && *record != nullptr && (*record)->typeName == type) {
+        return value;
     }
     fail("value cannot be assigned to type '" + type + "'", line, column);
 }

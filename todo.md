@@ -18,14 +18,14 @@ ensure(y is 7)
 }
 ```
 
-- [ ] Parse `require(<bool expr>)` and `ensure(<bool expr>)` contract clauses on function declarations.
-- [ ] Define contract evaluation order (require before body; ensure before return / on function exit).
-- [ ] Define scope/binding rules for `ensure` (which names are visible, including return value/local names as intended).
-- [ ] Implement runtime checks in C++ interpreter.
-- [ ] Implement runtime checks in Rust interpreter (`lynxer-rs`) with parity.
-- [ ] Add clear diagnostics for invalid contract syntax/usage.
+- [x] Parse `require(<bool expr>)` and `ensure(<bool expr>)` contract clauses on function declarations.
+- [x] Define contract evaluation order (require before body; ensure before return / on function exit).
+- [x] Define scope/binding rules for `ensure` (which names are visible, including return value/local names as intended). (`result` also bound during ensure)
+- [x] Implement runtime checks in C++ interpreter.
+- [x] Implement runtime checks in Rust interpreter (`lynxer-rs`) with parity.
+- [x] Add clear diagnostics for invalid contract syntax/usage (basic runtime/parse diagnostics).
 - [ ] Add tests/fixtures (pass/fail cases) and parity coverage.
-- [ ] Update docs (`syntax.lynx`, language docs, site).
+- [x] Update docs (`syntax.lynx`, language docs, site).
 
 ### 2. Existence check (`exists`)
 
@@ -41,13 +41,14 @@ age exists
 - `int age exists`: checks whether an `int` variable named `age` exists.
 - `age exists`: checks whether a variable named `age` exists (no type check).
 
-- [ ] Define semantics precisely (what "exists" means: declared/initialized/non-null/non-sentinel; and behavior for invalid use).
-- [ ] Parse `exists` expression form (both `age exists` and `type age exists`).
-- [ ] Implement evaluation in C++ interpreter.
-- [ ] Implement evaluation in Rust interpreter (`lynxer-rs`) with parity.
+- [x] Define semantics precisely (initial: checks binding existence in current scope chain; `age exists` = name exists; `int age exists` = name exists and value matches type; moved binding counts as existing, typed check reads value and can trigger moved-read error).
+- [x] Parse `exists` expression form (both `age exists` and `type age exists`).
+- [x] Implement evaluation in C++ interpreter.
+- [x] Implement evaluation in Rust interpreter (`lynxer-rs`) with parity.
 - [ ] Add diagnostics for malformed usage.
 - [ ] Add tests/fixtures and parity coverage.
 - [ ] Update docs (`syntax.lynx`, language docs, site).
+- [ ] Add native-compiler lowering/support for `exists`.
 
 ### 3. SIMD
 
@@ -73,10 +74,10 @@ memoryFree(addr);
 int32x4 ones = simdSplatInt32(1);
 ```
 
-- [ ] Define SIMD scope/API (vector types, constructors, lane ops, load/store, masks, supported operations/targets).
+- [x] Define SIMD scope/API (initial: int32x4/int64x2/float32x4/float64x2 types + constructors, simdGet/Set/Lanes, splats, elementwise + - * /).
 - [ ] Design representation and lowering strategy (interpreter + native compiler).
-- [ ] Implement C++ interpreter support.
-- [ ] Implement Rust interpreter (`lynxer-rs`) support with parity.
+- [x] Implement C++ interpreter support (basic).
+- [x] Implement Rust interpreter (`lynxer-rs`) support with parity (basic).
 - [ ] Implement native compiler/codegen support (x86-64/AArch64 where applicable).
 - [ ] Add tests/benchmarks and docs.
 

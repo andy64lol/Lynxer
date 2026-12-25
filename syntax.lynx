@@ -21,6 +21,13 @@ macro show!(*args){println("macro: ", *args)}
 
 // Imports are statements, so they run here and bind modules under their name
 // or an explicit alias.
+fn contractDemo(int x) -> int
+require(x > 0)
+ensure(result > 0)
+{
+    return x + 1;
+}
+
 fn setup(){
     importAs("math", "m");
     importAs("typing", "types");
@@ -135,6 +142,10 @@ fn main(){
     const int MAX = 100;
     println("types: ", number, ", ", decimal, ", ", greeting, ", ",
             enabled, ", ", anything, ", const=", MAX);
+    // Exists checks (name / typed name) and function contracts.
+    println("exists: ", number exists, ", ", int number exists, ", ", str number exists);
+    println("missing exists: ", definitelyMissing exists);
+    println("contract: ", contractDemo(4));
     println("scalars: ", letter, ", ", mask, ", ", tiny, ", ", port, ", ",
             ratio, ", ", measure, ", ", flag, ", ", yes);
 
@@ -586,5 +597,13 @@ fn main(){
 
     // --------------------------------------------------------------- asserts
     assert(true, "assert passes");
+    // ------------------------------------------------------------- SIMD (basic)
+    int32x4 va = int32x4(1, 2, 3, 4);
+    int32x4 vb = int32x4(5, 6, 7, 8);
+    int32x4 vc = va + vb;
+    println("simd: ", simdGet(vc, 0), ", ", simdGet(vc, 3), ", lanes=", simdLanes(vc));
+    int32x4 vd = simdSet(va, 0, 99);
+    println("simd set/splat: ", simdGet(vd, 0), ", ", simdGet(simdSplatInt32(1), 2));
+
     println("=== done ===");
 }

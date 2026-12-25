@@ -66,6 +66,23 @@ private:
     int column_;
 };
 
+class ExistsExpression final : public Expression {
+public:
+    void dump(std::ostream& out, int indent) const override;
+    ExistsExpression(std::string typeName, std::string name, int line, int column);
+
+    Value evaluate(Environment& environment) const override;
+
+    const std::string& typeName() const { return typeName_; }
+    const std::string& name() const { return name_; }
+
+private:
+    std::string typeName_; // empty => no type check
+    std::string name_;
+    int line_;
+    int column_;
+};
+
 class UnaryExpression final : public Expression {
 public:
     void dump(std::ostream& out, int indent) const override;
@@ -663,6 +680,12 @@ struct Parameter {
     bool infersGenericType = false;
 };
 
+struct ContractClause {
+    ExpressionPtr expression;
+    int line = 0;
+    int column = 0;
+};
+
 struct Function {
     std::string name;
     int sourceLine = 0;
@@ -673,6 +696,8 @@ struct Function {
     bool isGlobal = false;
     bool isFileFunction = false;
     bool isLambda = false;
+    std::vector<ContractClause> requires;
+    std::vector<ContractClause> ensures;
     StatementList statements;
     std::vector<std::shared_ptr<Function>> nestedFunctions;
 };

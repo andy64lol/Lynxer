@@ -73,6 +73,25 @@ fn integer_power(base: i64, exponent: i64) -> i64 {
 }
 
 /// `binOpFromString` plus `applyBinary` from ops.cpp.
+fn simd_binary(op:&str, left:&Value, right:&Value, line:i32, column:i32) -> Option<Result<Value, Diagnostic>> {
+    let (lt, lv) = if let Value::Struct(s)=left { let tn=s.type_name.clone(); let mut lanes=None; for (n,f) in s.fields.borrow().iter(){ if n=="__lanes__" { if let Value::List(v)=&f.value { lanes=Some(v.as_ref().clone()); } } } (tn, lanes?) } else { return None; };
+    let (rt, rv) = if let Value::Struct(s)=right { let tn=s.type_name.clone(); let mut lanes=None; for (n,f) in s.fields.borrow().iter(){ if n=="__lanes__" { if let Value::List(v)=&f.value { lanes=Some(v.as_ref().clone()); } } } (tn, lanes?) } else { return None; };
+    if lt!=rt { return Some(Err(Diagnostic::new("SIMD operands must have same type".to_string(), line, column))); }
+    if lv.len()!=rv.len() { return Some(Err(Diagnostic::new("SIMD lane count mismatch".to_string(), line, column))); }
+    let is_float = lt.starts_with("float");
+    let mut out=Vec::new();
+    for i in 0..lv.len() {
+        let a = match lv[i].as_number(line,column){Ok(v)=>v,Err(e)=>return Some(Err(e))};
+        let b = match rv[i].as_number(line,column){Ok(v)=>v,Err(e)=>return Some(Err(e))};
+        let r = match op { "+"=>a+b, "-"=>a-b, "*"=>a*b, "/"=>{ if b==0.0 { return Some(Err(Diagnostic::new("division by zero".to_string(), line, column))); } a/b }, _=> return None };
+        out.push(if is_float { Value::Float(r) } else { Value::Int(r as i64) });
+    }
+    let sv = Value::Struct(std::rc::Rc::new(crate::value::StructValue { type_name: lt, fields: std::rc::Rc::new(std::cell::RefCell::new(vec![
+        ("__lanes__".to_string(), crate::value::VargroupFieldValue { type_name: "list".to_string(), value: Value::List(std::rc::Rc::new(out)), constant: false })
+    ])) }));
+    Some(Ok(sv))
+}
+
 pub fn apply_binary(
     operation: &str,
     left: Value,
@@ -82,6 +101,9 @@ pub fn apply_binary(
 ) -> Result<Value, Diagnostic> {
     // Keyword and symbol spellings share a target operation.
     let canonical = canonical_binary(operation);
+    if matches!(canonical, "+"|"-"|"*"|"/") {
+        if let Some(r) = simd_binary(canonical, &left, &right, line, column) { return r; }
+    }
     match canonical {
         "+" => {
             if let (Value::Bytes(left_bytes), Value::Bytes(right_bytes)) = (&left, &right) {

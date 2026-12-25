@@ -3,6 +3,7 @@
 #include "error.hpp"
 
 #include <cmath>
+#include <optional>
 #include <cstdint>
 #include <variant>
 
@@ -130,8 +131,53 @@ BinOp binOpFromString(const std::string& operation, int line, int column) {
                       line, column);
 }
 
+static bool isSimdRecord(const Value& v, std::shared_ptr<RecordValue>& out) {
+    if (const auto* r = std::get_if<std::shared_ptr<RecordValue>>(&v)) {
+        if (*r && ((*r)->typeName.size() > 2 && (*r)->typeName.find('x') != std::string::npos)) {
+            // crude check for simd type names like int32x4
+            const auto& t = (*r)->typeName;
+            if (t == "int32x4" || t == "int64x2" || t == "float32x4" || t == "float64x2" || t == "uint32x4" || t == "uint64x2") { out=*r; return true; }
+        }
+    }
+    return false;
+}
+static std::vector<Value>& simdLanesRef(std::shared_ptr<RecordValue>& r) {
+    for (auto& f : r->fields) if (f.name == "__lanes__") return std::get<std::shared_ptr<List>>(f.value)->elements;
+    throw std::runtime_error("invalid SIMD value");
+}
+static Value makeSimdRecord(const std::string& typeName, std::vector<Value> lanes) {
+    auto rec = std::make_shared<RecordValue>();
+    rec->kind = RecordKind::Struct;
+    rec->typeName = typeName;
+    auto list = std::make_shared<List>();
+    list->elements = std::move(lanes);
+    rec->fields.push_back(RecordField{"list", "__lanes__", list, false});
+    return rec;
+}
+static std::optional<Value> trySimdBinary(BinOp op, const Value& left, const Value& right, int line, int column) {
+    std::shared_ptr<RecordValue> lr, rr;
+    if (!isSimdRecord(left, lr) || !isSimdRecord(right, rr)) return std::nullopt;
+    if (lr->typeName != rr->typeName) throw SourceError("SIMD operands must have same type", line, column);
+    auto& a = simdLanesRef(lr); auto& b = simdLanesRef(rr);
+    if (a.size() != b.size()) throw SourceError("SIMD lane count mismatch", line, column);
+    std::vector<Value> out; out.reserve(a.size());
+    for (size_t i=0;i<a.size();++i) {
+        if (op == BinOp::Add) out.push_back(asNumber(a[i],line,column) + asNumber(b[i],line,column));
+        else if (op == BinOp::Sub) out.push_back(asNumber(a[i],line,column) - asNumber(b[i],line,column));
+        else if (op == BinOp::Mul) out.push_back(asNumber(a[i],line,column) * asNumber(b[i],line,column));
+        else if (op == BinOp::Div) { if (asNumber(b[i],line,column)==0.0) throw SourceError("division by zero",line,column); out.push_back(asNumber(a[i],line,column) / asNumber(b[i],line,column)); }
+        else return std::nullopt;
+    }
+    // normalize ints for int types
+    if (lr->typeName.rfind("int",0)==0 || lr->typeName.rfind("uint",0)==0) {
+        for (auto& v: out) v = (std::int64_t)asNumber(v,line,column);
+    }
+    return makeSimdRecord(lr->typeName, std::move(out));
+}
+
 Value applyBinary(BinOp op, const Value& left, const Value& right, int line,
                   int column) {
+    if (auto simd = trySimdBinary(op, left, right, line, column)) return *simd;
     switch (op) {
     case BinOp::Add:
         if (const auto* leftBytes =
