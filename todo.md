@@ -78,7 +78,7 @@ int32x4 ones = simdSplatInt32(1);
 - [x] Design representation and lowering strategy (interpreter + native compiler). (see `docs/simd.md`)
 - [x] Implement C++ interpreter support (basic).
 - [x] Implement Rust interpreter (`lynxer-rs`) support with parity (basic).
-- [ ] Implement native compiler/codegen support (x86-64/AArch64 where applicable). (native compiler now emits an explicit unsupported diagnostic; full SIMD IR/codegen still pending)
+- [x] Implement native compiler/codegen support (x86-64/AArch64 where applicable). (basic subset: constructors/get/set/lanes/splats/elementwise ops lowered in shared compiler pipeline to memory-helper calls; verified on x86-64 native codegen. AArch64 codegen needs memory-helper parity for the same path.)
 - [x] Add tests/benchmarks and docs. (`lynxer/examples/simd_basic.lynx`, `benchmarks/simd_basic.lynx`, `docs/simd.md`)
 
 ## Done

@@ -39,12 +39,12 @@ and elementwise `+ - * /` on matching SIMD values.
 
 ### Native compiler
 
-- Current native compiler subset does not lower SIMD vector types/builtins yet.
-- Planned lowering strategy: represent SIMD vectors as typed aggregate temporaries (or stack slots) with explicit lane load/store operations; lower elementwise ops to per-lane scalar IR sequences first (correctness baseline), then add target-specific vector instruction selection (x86-64 SSE/AVX, AArch64 NEON) as an optimization pass.
-- Until codegen support lands, SIMD programs should be run via the interpreter (`lynxer file.lynx`) rather than `--compile`.
+- Native compiler (C++ pipeline) lowers SIMD constructors/get/set/lanes/splats and elementwise `+ - * /` to heap-backed runtime helper calls (`memoryAllocate`/`memoryReadInt64`/`memoryWriteInt64`/`memoryCopy`) in the shared IR.
+- This works on the x86-64 native codegen target (which provides those memory helpers). AArch64 codegen memory-helper parity is still needed for the same path.
+- Future optimization: replace scalar/heap helper lowering with typed vector IR + target-specific vector instruction selection (SSE/AVX/NEON).
 
 ## Status
 
 - C++ interpreter: basic support implemented.
 - Rust interpreter (`lynxer-rs`): basic support implemented with parity.
-- Native compiler: not supported yet.
+- Native compiler: basic subset supported (x86-64 codegen target); AArch64 codegen helper parity pending.

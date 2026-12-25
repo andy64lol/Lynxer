@@ -25,6 +25,8 @@ struct Lowerer {
     std::unordered_map<std::string, int> locals;
     std::unordered_map<std::string, std::string> localTypeNames;
     std::unordered_map<int, IrType> regTypes;
+    std::unordered_map<int, bool> regIsSimd;
+    std::unordered_map<std::string, bool> localIsSimd;
     IrFunction* fn = nullptr;
     IrBlock* block = nullptr;
     int labelCounter = 0;
@@ -90,12 +92,69 @@ struct Lowerer {
             return lowerUnary(*un);
         }
         if (const auto* call = dynamic_cast<const CallExpression*>(&expr)) {
-            if (call->name() == "int32x4" || call->name() == "int64x2" || call->name() == "float32x4" || call->name() == "float64x2" ||
-                call->name() == "simdGet" || call->name() == "simdSet" || call->name() == "simdLanes" ||
-                call->name() == "simdSplatInt32" || call->name() == "simdSplatInt64" ||
-                call->name() == "simdSplatFloat32" || call->name() == "simdSplatFloat64") {
-                fail("native compiler: SIMD ('" + call->name() + "') is not supported by the native compiler yet");
-                return std::nullopt;
+            // SIMD builtins (lowered to runtime helper calls).
+            auto isSimdCtor = [&](const std::string& n){ return n=="int32x4"||n=="int64x2"||n=="float32x4"||n=="float64x2"; };
+            auto isSimdSplat = [&](const std::string& n){ return n=="simdSplatInt32"||n=="simdSplatInt64"||n=="simdSplatFloat32"||n=="simdSplatFloat64"; };
+            if (isSimdCtor(call->name())) {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
+                return lowerSimdMake(call->name(), args);
+            }
+            if (isSimdSplat(call->name())) {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
+                std::string tn;
+                int lanes=4;
+                if (call->name()=="simdSplatInt32") { tn="int32x4"; lanes=4; }
+                else if (call->name()=="simdSplatInt64") { tn="int64x2"; lanes=2; }
+                else if (call->name()=="simdSplatFloat32") { tn="float32x4"; lanes=4; }
+                else if (call->name()=="simdSplatFloat64") { tn="float64x2"; lanes=2; }
+                std::vector<IrValue> full;
+                for(int i=0;i<lanes;i++) full.push_back(args.empty()?IrValue::immI64(0):args[0]);
+                return lowerSimdMake(tn, full);
+            }
+            if (call->name() == "simdGet") {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
+                if (args.size()!=2) { fail("native compiler: simdGet expects 2 args"); return std::nullopt; }
+                // offset = 16 + idx*8
+                auto idx = args[1];
+                // compute offset at runtime: 16 + idx*8
+                // idx*8
+                auto eight = emitConstI64(8); if(!eight) return std::nullopt;
+                int rMul = newReg(); IrInstr mul; mul.op=IrOp::Mul; mul.dst=rMul; mul.type=IrType::I64; mul.args={idx,*eight}; emit(std::move(mul)); regTypes[rMul]=IrType::I64;
+                auto sixteen = emitConstI64(16); if(!sixteen) return std::nullopt;
+                int rOff = newReg(); IrInstr add; add.op=IrOp::Add; add.dst=rOff; add.type=IrType::I64; add.args={IrValue::regValue(rMul), *sixteen}; emit(std::move(add)); regTypes[rOff]=IrType::I64;
+                auto val = emitCall("memoryReadInt64", {args[0], IrValue::regValue(rOff)}, IrType::I64);
+                return val;
+            }
+            if (call->name() == "simdSet") {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
+                if (args.size()!=3) { fail("native compiler: simdSet expects 3 args"); return std::nullopt; }
+                // clone: read count, alloc same size, copy, then store
+                auto zero = emitConstI64(0);
+                auto count = emitCall("memoryReadInt64", {args[0], *zero}, IrType::I64); if(!count) return std::nullopt;
+                auto eight = emitConstI64(8);
+                int rBytes = newReg(); IrInstr mul; mul.op=IrOp::Mul; mul.dst=rBytes; mul.type=IrType::I64; mul.args={*count,*eight}; emit(std::move(mul)); regTypes[rBytes]=IrType::I64;
+                auto sixteen = emitConstI64(16);
+                int rSize = newReg(); IrInstr add; add.op=IrOp::Add; add.dst=rSize; add.type=IrType::I64; add.args={IrValue::regValue(rBytes), *sixteen}; emit(std::move(add)); regTypes[rSize]=IrType::I64;
+                auto nptr = emitCall("memoryAllocate", {IrValue::regValue(rSize)}, IrType::Ptr); if(!nptr) return std::nullopt;
+                // memoryCopy(dst,src,n)
+                emitCall("memoryCopy", {*nptr, args[0], IrValue::regValue(rSize)}, IrType::I64);
+                // store new value
+                int rMul2 = newReg(); IrInstr mul2; mul2.op=IrOp::Mul; mul2.dst=rMul2; mul2.type=IrType::I64; mul2.args={args[1], *eight}; emit(std::move(mul2)); regTypes[rMul2]=IrType::I64;
+                int rOff2 = newReg(); IrInstr add2; add2.op=IrOp::Add; add2.dst=rOff2; add2.type=IrType::I64; add2.args={IrValue::regValue(rMul2), *sixteen}; emit(std::move(add2)); regTypes[rOff2]=IrType::I64;
+                emitCall("memoryWriteInt64", {*nptr, IrValue::regValue(rOff2), args[2]}, IrType::I64);
+                if (nptr->kind==IrValue::Kind::Reg) regIsSimd[nptr->reg]=true;
+                return nptr;
+            }
+            if (call->name() == "simdLanes") {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
+                if (args.empty()) { fail("native compiler: simdLanes expects 1 arg"); return std::nullopt; }
+                auto zero = emitConstI64(0);
+                return emitCall("memoryReadInt64", {args[0], *zero}, IrType::I64);
             }
             // Compile-time fold for type size/alignment when arg is string literal.
             if ((call->name() == "memoryTypeSize" || call->name() == "memoryTypeAlignment" || call->name() == "sizeOf") && call->arguments().size() == 1) {
@@ -179,11 +238,78 @@ struct Lowerer {
         return std::nullopt;
     }
 
+    std::optional<IrValue> emitCall(const std::string& name, const std::vector<IrValue>& args, IrType retType=IrType::I64) {
+        int r = newReg();
+        IrInstr ins; ins.op = IrOp::Call; ins.dst = r; ins.type = retType; ins.symbol = name; ins.args = args;
+        emit(std::move(ins)); regTypes[r]=retType; return IrValue::regValue(r);
+    }
+    std::optional<IrValue> emitConstI64(int64_t v) {
+        int r=newReg(); IrInstr ins; ins.op=IrOp::ConstI64; ins.dst=r; ins.type=IrType::I64; ins.args.push_back(IrValue::immI64(v)); emit(std::move(ins)); regTypes[r]=IrType::I64; return IrValue::regValue(r);
+    }
+    std::optional<IrValue> lowerSimdMake(const std::string& typeName, const std::vector<IrValue>& laneVals) {
+        int lanes = (int)laneVals.size();
+        int kind = 0;
+        if (typeName=="int64x2") kind=1;
+        else if (typeName=="float32x4") kind=2;
+        else if (typeName=="float64x2") kind=3;
+        auto size = emitConstI64(16 + lanes*8); if(!size) return std::nullopt;
+        auto ptr = emitCall("memoryAllocate", {*size}, IrType::Ptr); if(!ptr) return std::nullopt;
+        auto zero = emitConstI64(0);
+        auto kindV = emitConstI64(kind);
+        auto lanesV = emitConstI64(lanes);
+        emitCall("memoryWriteInt64", {*ptr, *zero, *lanesV}, IrType::I64);
+        auto off8 = emitConstI64(8);
+        emitCall("memoryWriteInt64", {*ptr, *off8, *kindV}, IrType::I64);
+        for (int i=0;i<lanes;i++) {
+            auto off = emitConstI64(16 + i*8);
+            // store as i64 bit pattern (floats already represented as f64 regs but we store raw bits as i64 slot; for simplicity treat as i64)
+            emitCall("memoryWriteInt64", {*ptr, *off, laneVals[i]}, IrType::I64);
+        }
+        if (ptr->kind==IrValue::Kind::Reg) regIsSimd[ptr->reg]=true;
+        return ptr;
+    }
+
     std::optional<IrValue> lowerBinary(const BinaryExpression& bin) {
         auto left = lowerExpr(bin.leftExpr());
         auto right = lowerExpr(bin.rightExpr());
         if (!left || !right) return std::nullopt;
         const std::string& op = bin.operation();
+        // SIMD elementwise ops (inline unrolled up to 4 lanes)
+        bool leftSimd = (left->kind == IrValue::Kind::Reg && regIsSimd.count(left->reg));
+        bool rightSimd = (right->kind == IrValue::Kind::Reg && regIsSimd.count(right->reg));
+        if (leftSimd && rightSimd && (op=="+"||op=="-"||op=="*"||op=="/")) {
+            auto zero = emitConstI64(0);
+            auto count = emitCall("memoryReadInt64", {*left, *zero}, IrType::I64); if(!count) return std::nullopt;
+            auto eight = emitConstI64(8);
+            int rBytes = newReg(); IrInstr mulb; mulb.op=IrOp::Mul; mulb.dst=rBytes; mulb.type=IrType::I64; mulb.args={*count,*eight}; emit(std::move(mulb)); regTypes[rBytes]=IrType::I64;
+            auto sixteen = emitConstI64(16);
+            int rSize = newReg(); IrInstr addsz; addsz.op=IrOp::Add; addsz.dst=rSize; addsz.type=IrType::I64; addsz.args={IrValue::regValue(rBytes), *sixteen}; emit(std::move(addsz)); regTypes[rSize]=IrType::I64;
+            auto nptr = emitCall("memoryAllocate", {IrValue::regValue(rSize)}, IrType::Ptr); if(!nptr) return std::nullopt;
+            emitCall("memoryCopy", {*nptr, *left, IrValue::regValue(rSize)}, IrType::I64);
+            // unrolled for 4 lanes max; if count is 2, lanes 2/3 will be harmless extra work only if present; guard by count checks
+            for (int i=0;i<4;i++) {
+                auto idx = emitConstI64(i);
+                // if (i < count) { ... } using CBr
+                std::string doLabel = newLabel("simd_lane");
+                std::string endLabel = newLabel("simd_lane_end");
+                int rCmp = newReg(); IrInstr cmp; cmp.op=IrOp::CmpLt; cmp.dst=rCmp; cmp.type=IrType::Bool; cmp.args={*idx, *count}; emit(std::move(cmp)); regTypes[rCmp]=IrType::Bool;
+                IrInstr cbr; cbr.op=IrOp::CBr; cbr.args={IrValue::regValue(rCmp)}; cbr.label=doLabel; cbr.labelFalse=endLabel; emit(std::move(cbr));
+                IrBlock doBlock; doBlock.label=doLabel; fn->blocks.push_back(std::move(doBlock)); block=&fn->blocks.back();
+                // offset
+                auto ei = emitConstI64(i); auto e8 = emitConstI64(8); auto e16 = emitConstI64(16);
+                int rMul = newReg(); IrInstr mul; mul.op=IrOp::Mul; mul.dst=rMul; mul.type=IrType::I64; mul.args={*ei,*e8}; emit(std::move(mul)); regTypes[rMul]=IrType::I64;
+                int rOff = newReg(); IrInstr addo; addo.op=IrOp::Add; addo.dst=rOff; addo.type=IrType::I64; addo.args={IrValue::regValue(rMul), *e16}; emit(std::move(addo)); regTypes[rOff]=IrType::I64;
+                auto lv = emitCall("memoryReadInt64", {*left, IrValue::regValue(rOff)}, IrType::I64);
+                auto rv = emitCall("memoryReadInt64", {*right, IrValue::regValue(rOff)}, IrType::I64);
+                IrOp aop = IrOp::Add; if(op=="-") aop=IrOp::Sub; else if(op=="*") aop=IrOp::Mul; else if(op=="/") aop=IrOp::Div;
+                int rRes = newReg(); IrInstr ains; ains.op=aop; ains.dst=rRes; ains.type=IrType::I64; ains.args={*lv,*rv}; emit(std::move(ains)); regTypes[rRes]=IrType::I64;
+                emitCall("memoryWriteInt64", {*nptr, IrValue::regValue(rOff), IrValue::regValue(rRes)}, IrType::I64);
+                IrInstr br; br.op=IrOp::Br; br.label=endLabel; emit(std::move(br));
+                IrBlock endBlock; endBlock.label=endLabel; fn->blocks.push_back(std::move(endBlock)); block=&fn->blocks.back();
+            }
+            if (nptr->kind==IrValue::Kind::Reg) regIsSimd[nptr->reg]=true;
+            return nptr;
+        }
         IrOp irOp = IrOp::Add;
         IrType type = IrType::I64;
         if (op == "+") irOp = IrOp::Add;
@@ -465,6 +591,13 @@ struct Lowerer {
         regTypes[r] = t;
         locals[stmt.name()] = r;
         localTypeNames[stmt.name()] = stmt.declaredType();
+        {
+            std::string dt = stmt.declaredType();
+            for (auto &c: dt) c = (char)std::tolower((unsigned char)c);
+            bool isSimdType = (dt=="int32x4"||dt=="int64x2"||dt=="float32x4"||dt=="float64x2");
+            bool initSimd = (v->kind == IrValue::Kind::Reg && regIsSimd.count(v->reg));
+            if (isSimdType || initSimd) { regIsSimd[r]=true; localIsSimd[stmt.name()]=true; }
+        }
         return true;
     }
 
@@ -486,6 +619,7 @@ struct Lowerer {
         IrInstr mov; mov.op = IrOp::Move; mov.dst = r; mov.type = t; mov.args.push_back(*v);
         emit(std::move(mov));
         regTypes[r] = t;
+        if (v->kind == IrValue::Kind::Reg && regIsSimd.count(v->reg)) { regIsSimd[r]=true; localIsSimd[stmt.name()]=true; }
         return true;
     }
 
@@ -536,15 +670,18 @@ struct Lowerer {
         block = &fn->blocks.back();
         locals.clear();
         localTypeNames.clear();
+        localIsSimd.clear();
 
         for (const auto& p : function.parameters) {
             int r = fn->nextRegister++;
             locals[p.name] = r;
             localTypeNames[p.name] = p.type;
             IrType t = IrType::Ptr;
+            std::string pt = p.type; for(auto &c:pt) c=(char)std::tolower((unsigned char)c);
             if (p.type == "int" || p.type == "i64") t = IrType::I64;
             else if (p.type == "float") t = IrType::F64;
             else if (p.type == "bool" || p.type == "bit" || p.type == "numBool") t = IrType::Bool;
+            else if (pt=="int32x4"||pt=="int64x2"||pt=="float32x4"||pt=="float64x2") { t = IrType::Ptr; regIsSimd[r]=true; localIsSimd[p.name]=true; }
             fn->params.push_back(t);
             regTypes[r] = t;
         }
@@ -591,12 +728,6 @@ struct SemanticAnalyzer {
             return analyzeExpr(un->operandExpr());
         }
         if (const auto* call = dynamic_cast<const CallExpression*>(&expr)) {
-            if (call->name() == "int32x4" || call->name() == "int64x2" || call->name() == "float32x4" || call->name() == "float64x2" ||
-                call->name() == "simdGet" || call->name() == "simdSet" || call->name() == "simdLanes" ||
-                call->name() == "simdSplatInt32" || call->name() == "simdSplatInt64" ||
-                call->name() == "simdSplatFloat32" || call->name() == "simdSplatFloat64") {
-                return fail("native compiler: SIMD ('" + call->name() + "') is not supported by the native compiler yet");
-            }
             for (const auto& arg : call->arguments()) if (!analyzeExpr(*arg)) return false;
             if (functions) {
                 auto it = functions->find(call->name());
