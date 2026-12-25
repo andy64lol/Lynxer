@@ -81,6 +81,14 @@ int32x4 ones = simdSplatInt32(1);
 - [x] Implement native compiler/codegen support (x86-64/AArch64 where applicable). (basic subset: constructors/get/set/lanes/splats/elementwise ops lowered in shared compiler pipeline to memory-helper calls; verified on x86-64 native codegen. AArch64 codegen needs memory-helper parity for the same path.)
 - [x] Add tests/benchmarks and docs. (`lynxer/examples/simd_basic.lynx`, `benchmarks/simd_basic.lynx`, `docs/simd.md`)
 
+## Next tasks
+
+- [ ] AArch64 native-compiler SIMD parity: add memory helper symbols used by SIMD lowering (`memoryAllocate`/`memoryReadInt64`/`memoryWriteInt64`/`memoryCopy`) to `lynxer/compiler_codegen_aarch64.cpp`, then unguard SIMD native-compile/parity in CI/Makefile.
+- [ ] More SIMD coverage: support/verify `simdStore*`/`simdLoad*` + lane masks (`<` producing mask) in native compiler path; add fixtures/tests.
+- [ ] Native-compiler contracts: add `require`/`ensure` handling in native compiler (or document explicit limitation) and add tests.
+- [ ] More tests: native-compile smoke/parity fixtures for contracts (supported cases) and SIMD edge cases (out-of-range get/set, type mismatch) with stable expected errors.
+- [ ] Docs polish: add native compiler support matrix note (exists/SIMD/contracts: interpreter vs native x86-64 vs native AArch64).
+
 ## Done
 
 - Previous native-compiler/CI/release TODOs completed (see git history).
