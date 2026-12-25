@@ -6,5 +6,10 @@ ensure(y is 7)
     return y;
 }
 fn main(){
-    bad();
+    try {
+        bad();
+        println("no");
+    } catch {
+        println("ensure failed");
+    }
 }

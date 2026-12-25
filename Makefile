@@ -324,6 +324,8 @@ LYNXER_RANGE_FIXTURES := $(LYNXER_DIR)/examples/range_for.lynx
 # Module example: a program that imports a module and calls one of its
 # functions, showing how modules are loaded (and embedded under --compile).
 LYNXER_MODULE_EXAMPLE_FIXTURES := $(LYNXER_DIR)/examples/foo_example.lynx
+# Language feature fixtures (exists/contracts/SIMD).
+LYNXER_FEATURE_FIXTURES := $(LYNXER_DIR)/examples/exists.lynx $(LYNXER_DIR)/examples/contracts.lynx $(LYNXER_DIR)/examples/contract_require_fail.lynx $(LYNXER_DIR)/examples/contract_ensure_fail.lynx $(LYNXER_DIR)/examples/simd_basic.lynx
 # Low-level fixtures: native-memory typed/endian access and the portable named
 # syscalls. They assert only host-independent behaviour, so the same expected
 # output holds on amd64 and arm64, and both CI jobs run them.
@@ -368,7 +370,7 @@ LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module test
  stdlib_toml stdlib_ini stdlib_xml stdlib_yaml stdlib_watch stdlib_numutils stdlib_sound \
 	stdlib_re stdlib_path stdlib_text stdlib_game stdlib_graphics stdlib_image stdlib_image_svg stdlib_image_formats stdlib_lua stdlib_raylib stdlib_sqldb stdlib_tui deprecated_operators optimizer \
 	lowlevel_memory lowlevel_syscalls lowlevel_arch language_fields ownership \
-	templates class_template_deprecations foo_example range_for
+	templates class_template_deprecations foo_example range_for exists
 LYNXER_PARITY_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURES),$(LYNXER_PARITY_FIXTURES))
 
 # --- Checks that cannot run on Windows -------------------------------------
@@ -1419,7 +1421,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [LE000 vargroupAn
 	echo "stdlib fixture output mismatch: $(LYNXER_SERVER_TLS_FIXTURE)"; \
 	rm -f $(CLYX_TMP)_tls.out; exit 1; fi; \
 	rm -f $(CLYX_TMP)_tls.out; fi
-	@for fixture in $(LYNXER_MILESTONE7_NEW_FIXTURES) $(LYNXER_OWNERSHIP_FIXTURES) $(LYNXER_TUPLE_FIXTURES) $(LYNXER_RANGE_FIXTURES) $(LYNXER_LOWLEVEL_FIXTURES) $(LYNXER_MODULE_EXAMPLE_FIXTURES); do \
+	@for fixture in $(LYNXER_MILESTONE7_NEW_FIXTURES) $(LYNXER_OWNERSHIP_FIXTURES) $(LYNXER_TUPLE_FIXTURES) $(LYNXER_RANGE_FIXTURES) $(LYNXER_LOWLEVEL_FIXTURES) $(LYNXER_MODULE_EXAMPLE_FIXTURES) $(LYNXER_FEATURE_FIXTURES); do \
 	expected="$${fixture%.lynx}.expected"; \
 	if [ ! -f "$$expected" ]; then \
 	echo "missing expected output for $$fixture"; exit 1; fi; \

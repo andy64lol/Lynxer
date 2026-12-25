@@ -23,6 +23,7 @@ struct LoopCtx { std::string breakLabel; std::string continueLabel; };
 struct Lowerer {
     IrModule module;
     std::unordered_map<std::string, int> locals;
+    std::unordered_map<std::string, std::string> localTypeNames;
     std::unordered_map<int, IrType> regTypes;
     IrFunction* fn = nullptr;
     IrBlock* block = nullptr;
@@ -55,9 +56,32 @@ struct Lowerer {
             }
             return IrValue::regValue(it->second);
         }
-        if (dynamic_cast<const ExistsExpression*>(&expr)) {
-            fail("native compiler: 'exists' is not supported by the native compiler yet");
-            return std::nullopt;
+        if (const auto* existsExpr = dynamic_cast<const ExistsExpression*>(&expr)) {
+            auto it = locals.find(existsExpr->name());
+            bool result = false;
+            if (it != locals.end()) {
+                if (existsExpr->typeName().empty()) {
+                    result = true;
+                } else {
+                    auto tnIt = localTypeNames.find(existsExpr->name());
+                    const std::string declared = (tnIt == localTypeNames.end()) ? "" : tnIt->second;
+                    auto norm = [](std::string t) {
+                        for (auto& c : t) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                        if (t == "i64" || t == "long" || t == "long long" || t == "longlong") return std::string("int");
+                        if (t == "f64" || t == "double") return std::string("float");
+                        if (t == "bit" || t == "numbool" || t == "boolean") return std::string("bool");
+                        if (t == "string") return std::string("str");
+                        return t;
+                    };
+                    result = !declared.empty() && norm(declared) == norm(existsExpr->typeName());
+                }
+            }
+            int r = newReg();
+            IrInstr ins; ins.op = IrOp::ConstBool; ins.dst = r; ins.type = IrType::Bool;
+            ins.args.push_back(IrValue::immBool(result));
+            emit(std::move(ins));
+            regTypes[r] = IrType::Bool;
+            return IrValue::regValue(r);
         }
         if (const auto* bin = dynamic_cast<const BinaryExpression*>(&expr)) {
             return lowerBinary(*bin);
@@ -66,6 +90,13 @@ struct Lowerer {
             return lowerUnary(*un);
         }
         if (const auto* call = dynamic_cast<const CallExpression*>(&expr)) {
+            if (call->name() == "int32x4" || call->name() == "int64x2" || call->name() == "float32x4" || call->name() == "float64x2" ||
+                call->name() == "simdGet" || call->name() == "simdSet" || call->name() == "simdLanes" ||
+                call->name() == "simdSplatInt32" || call->name() == "simdSplatInt64" ||
+                call->name() == "simdSplatFloat32" || call->name() == "simdSplatFloat64") {
+                fail("native compiler: SIMD ('" + call->name() + "') is not supported by the native compiler yet");
+                return std::nullopt;
+            }
             // Compile-time fold for type size/alignment when arg is string literal.
             if ((call->name() == "memoryTypeSize" || call->name() == "memoryTypeAlignment" || call->name() == "sizeOf") && call->arguments().size() == 1) {
                 if (const auto* lit = dynamic_cast<const LiteralExpression*>(call->arguments()[0].get())) {
@@ -433,6 +464,7 @@ struct Lowerer {
         emit(std::move(mov));
         regTypes[r] = t;
         locals[stmt.name()] = r;
+        localTypeNames[stmt.name()] = stmt.declaredType();
         return true;
     }
 
@@ -503,10 +535,12 @@ struct Lowerer {
         fn = &module.functions.back();
         block = &fn->blocks.back();
         locals.clear();
+        localTypeNames.clear();
 
         for (const auto& p : function.parameters) {
             int r = fn->nextRegister++;
             locals[p.name] = r;
+            localTypeNames[p.name] = p.type;
             IrType t = IrType::Ptr;
             if (p.type == "int" || p.type == "i64") t = IrType::I64;
             else if (p.type == "float") t = IrType::F64;
@@ -547,7 +581,8 @@ struct SemanticAnalyzer {
             return true;
         }
         if (dynamic_cast<const ExistsExpression*>(&expr)) {
-            return fail("native compiler: 'exists' is not supported by the native compiler yet");
+            // exists is a compile-time scope/name check in the native compiler subset.
+            return true;
         }
         if (const auto* bin = dynamic_cast<const BinaryExpression*>(&expr)) {
             return analyzeExpr(bin->leftExpr()) && analyzeExpr(bin->rightExpr());
@@ -556,6 +591,12 @@ struct SemanticAnalyzer {
             return analyzeExpr(un->operandExpr());
         }
         if (const auto* call = dynamic_cast<const CallExpression*>(&expr)) {
+            if (call->name() == "int32x4" || call->name() == "int64x2" || call->name() == "float32x4" || call->name() == "float64x2" ||
+                call->name() == "simdGet" || call->name() == "simdSet" || call->name() == "simdLanes" ||
+                call->name() == "simdSplatInt32" || call->name() == "simdSplatInt64" ||
+                call->name() == "simdSplatFloat32" || call->name() == "simdSplatFloat64") {
+                return fail("native compiler: SIMD ('" + call->name() + "') is not supported by the native compiler yet");
+            }
             for (const auto& arg : call->arguments()) if (!analyzeExpr(*arg)) return false;
             if (functions) {
                 auto it = functions->find(call->name());

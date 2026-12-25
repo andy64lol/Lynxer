@@ -5,5 +5,10 @@ require(x is 2)
     return x;
 }
 fn main(){
-    bad(1);
+    try {
+        bad(1);
+        println("no");
+    } catch {
+        println("require failed");
+    }
 }

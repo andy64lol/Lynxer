@@ -45,10 +45,10 @@ age exists
 - [x] Parse `exists` expression form (both `age exists` and `type age exists`).
 - [x] Implement evaluation in C++ interpreter.
 - [x] Implement evaluation in Rust interpreter (`lynxer-rs`) with parity.
-- [ ] Add diagnostics for malformed usage.
-- [ ] Add tests/fixtures and parity coverage.
-- [ ] Update docs (`syntax.lynx`, language docs, site).
-- [ ] Add native-compiler lowering/support for `exists`. (C++ native compiler currently emits a clear unsupported diagnostic.)
+- [x] Add diagnostics for malformed usage. (parser reports missing variable name for typed form; invalid forms produce normal syntax/unknown-name diagnostics)
+- [x] Add tests/fixtures and parity coverage. (`lynxer/examples/exists.lynx` wired in Makefile feature/parity fixtures)
+- [x] Update docs (`syntax.lynx`, language docs, site).
+- [x] Add native-compiler lowering/support for `exists`. (C++ native compiler lowers static scope/name/type checks to bool constants; compiler rejects no longer emitted)
 
 ### 3. SIMD
 
@@ -75,11 +75,11 @@ int32x4 ones = simdSplatInt32(1);
 ```
 
 - [x] Define SIMD scope/API (initial: int32x4/int64x2/float32x4/float64x2 types + constructors, simdGet/Set/Lanes, splats, elementwise + - * /).
-- [ ] Design representation and lowering strategy (interpreter + native compiler).
+- [x] Design representation and lowering strategy (interpreter + native compiler). (see `docs/simd.md`)
 - [x] Implement C++ interpreter support (basic).
 - [x] Implement Rust interpreter (`lynxer-rs`) support with parity (basic).
-- [ ] Implement native compiler/codegen support (x86-64/AArch64 where applicable).
-- [ ] Add tests/benchmarks and docs.
+- [ ] Implement native compiler/codegen support (x86-64/AArch64 where applicable). (native compiler now emits an explicit unsupported diagnostic; full SIMD IR/codegen still pending)
+- [x] Add tests/benchmarks and docs. (`lynxer/examples/simd_basic.lynx`, `benchmarks/simd_basic.lynx`, `docs/simd.md`)
 
 ## Done
 

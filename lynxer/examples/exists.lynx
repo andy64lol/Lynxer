@@ -1,0 +1,14 @@
+fn setup(){}
+
+fn main(){
+    int age = 20;
+    if(age exists){ println("age exists"); }
+    if(int age exists){ println("int age exists"); }
+    if(str age exists){ println("str age exists"); } else { println("str age missing"); }
+    if(nope exists){ println("nope exists"); } else { println("nope missing"); }
+
+    str name = "lynx";
+    if(name exists){ println("name exists"); }
+    if(str name exists){ println("str name exists"); }
+    return 0;
+}

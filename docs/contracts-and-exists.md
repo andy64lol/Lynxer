@@ -35,3 +35,4 @@ println(nope exists);     // false
 - `name exists`: true if a variable binding named `name` exists (type is not checked).
 - `type name exists`: true if `name` exists and its current value matches `type`.
 - A moved binding still counts as existing; typed checks may read the value and follow normal moved-read rules.
+- The native compiler (`--compile`) supports `exists` in the supported subset (static scope/name checks).
