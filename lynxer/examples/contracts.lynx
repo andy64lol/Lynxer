@@ -1,0 +1,21 @@
+fn setup(){}
+
+fn addOne(int x) -> int
+require(x > 0)
+ensure(result > 1)
+{
+    return x + 1;
+}
+
+fn greet(str name) -> str
+require(name isnt "")
+ensure(result isnt "")
+{
+    str out = "hi " + name;
+    return out;
+}
+
+fn main(){
+    println(addOne(4));
+    println(greet("lynx"));
+}

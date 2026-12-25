@@ -1,0 +1,10 @@
+fn setup(){}
+fn bad() -> int
+ensure(y is 7)
+{
+    int y = 8;
+    return y;
+}
+fn main(){
+    bad();
+}

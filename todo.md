@@ -24,7 +24,7 @@ ensure(y is 7)
 - [x] Implement runtime checks in C++ interpreter.
 - [x] Implement runtime checks in Rust interpreter (`lynxer-rs`) with parity.
 - [x] Add clear diagnostics for invalid contract syntax/usage (basic runtime/parse diagnostics).
-- [ ] Add tests/fixtures (pass/fail cases) and parity coverage.
+- [x] Add tests/fixtures (pass/fail cases) and parity coverage. (`lynxer/examples/contracts.lynx`, `contract_require_fail.lynx`, `contract_ensure_fail.lynx`)
 - [x] Update docs (`syntax.lynx`, language docs, site).
 
 ### 2. Existence check (`exists`)

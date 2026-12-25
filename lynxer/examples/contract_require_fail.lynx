@@ -1,0 +1,9 @@
+fn setup(){}
+fn bad(int x) -> int
+require(x is 2)
+{
+    return x;
+}
+fn main(){
+    bad(1);
+}
