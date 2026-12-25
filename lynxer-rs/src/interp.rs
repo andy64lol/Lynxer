@@ -3014,6 +3014,60 @@ impl<'a> Interpreter<'a> {
             "simdSplatInt64" => { let n=arguments.get(0).unwrap_or(&Value::None).as_number(line, column)?; return Ok(make_simd("int64x2", vec![Value::Int(n as i64);2])); }
             "simdSplatFloat32" => { let n=arguments.get(0).unwrap_or(&Value::None).as_number(line, column)?; return Ok(make_simd("float32x4", vec![Value::Float(n);4])); }
             "simdSplatFloat64" => { let n=arguments.get(0).unwrap_or(&Value::None).as_number(line, column)?; return Ok(make_simd("float64x2", vec![Value::Float(n);2])); }
+            "simdLoadInt32x4" | "simdLoadInt64x2" | "simdLoadFloat32x4" | "simdLoadFloat64x2" => {
+                if arguments.len()!=2 { return Err(Diagnostic::new(format!("{name}(addr,offset) expects 2 arguments"), line, column)); }
+                let addr = arguments[0].as_number(line,column)? as i64 as u64;
+                let off = arguments[1].as_number(line,column)? as i64 as u64;
+                let (type_name, lanes, is_float, lane_bytes) = match name {
+                    "simdLoadInt32x4" => ("int32x4",4,false,4usize),
+                    "simdLoadInt64x2" => ("int64x2",2,false,8usize),
+                    "simdLoadFloat32x4" => ("float32x4",4,true,4usize),
+                    _ => ("float64x2",2,true,8usize),
+                };
+                let mut outv = Vec::new();
+                for i in 0..lanes {
+                    let p = (addr + off + (i*lane_bytes) as u64) as *const u8;
+                    unsafe {
+                        if is_float {
+                            if lane_bytes==4 { let mut v:f32=0.0; std::ptr::copy_nonoverlapping(p, &mut v as *mut f32 as *mut u8, 4); outv.push(Value::Float(v as f64)); }
+                            else { let mut v:f64=0.0; std::ptr::copy_nonoverlapping(p, &mut v as *mut f64 as *mut u8, 8); outv.push(Value::Float(v)); }
+                        } else {
+                            if lane_bytes==4 { let mut v:i32=0; std::ptr::copy_nonoverlapping(p, &mut v as *mut i32 as *mut u8, 4); outv.push(Value::Int(v as i64)); }
+                            else { let mut v:i64=0; std::ptr::copy_nonoverlapping(p, &mut v as *mut i64 as *mut u8, 8); outv.push(Value::Int(v)); }
+                        }
+                    }
+                }
+                return Ok(make_simd(type_name, outv));
+            }
+            "simdStoreInt32x4" | "simdStoreInt64x2" | "simdStoreFloat32x4" | "simdStoreFloat64x2" => {
+                if arguments.len()!=3 { return Err(Diagnostic::new(format!("{name}(addr,offset,v) expects 3 arguments"), line, column)); }
+                let addr = arguments[0].as_number(line,column)? as i64 as u64;
+                let off = arguments[1].as_number(line,column)? as i64 as u64;
+                let Some((ty, ls)) = simd_lanes(&arguments[2]) else { return Err(Diagnostic::new(format!("{name} expects a SIMD vector"), line, column)); };
+                let (type_name, lanes, is_float, lane_bytes) = match name {
+                    "simdStoreInt32x4" => ("int32x4",4,false,4usize),
+                    "simdStoreInt64x2" => ("int64x2",2,false,8usize),
+                    "simdStoreFloat32x4" => ("float32x4",4,true,4usize),
+                    _ => ("float64x2",2,true,8usize),
+                };
+                if ty != type_name { return Err(Diagnostic::new(format!("{name} type mismatch"), line, column)); }
+                if ls.len()!=lanes { return Err(Diagnostic::new(format!("{name} lane count mismatch"), line, column)); }
+                for i in 0..lanes {
+                    let p = (addr + off + (i*lane_bytes) as u64) as *mut u8;
+                    unsafe {
+                        if is_float {
+                            let n = ls[i].as_number(line,column)?;
+                            if lane_bytes==4 { let v:f32 = n as f32; std::ptr::copy_nonoverlapping(&v as *const f32 as *const u8, p, 4); }
+                            else { let v:f64 = n; std::ptr::copy_nonoverlapping(&v as *const f64 as *const u8, p, 8); }
+                        } else {
+                            let n = ls[i].as_number(line,column)? as i64;
+                            if lane_bytes==4 { let v:i32 = n as i32; std::ptr::copy_nonoverlapping(&v as *const i32 as *const u8, p, 4); }
+                            else { let v:i64 = n; std::ptr::copy_nonoverlapping(&v as *const i64 as *const u8, p, 8); }
+                        }
+                    }
+                }
+                return Ok(Value::None);
+            }
             "print" | "printf" => {
                 let mut output = String::new();
                 for argument in &arguments {
