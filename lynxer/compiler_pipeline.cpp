@@ -588,7 +588,7 @@ struct Lowerer {
         }
         if (currentFunction) {
             for (const auto& ens : currentFunction->ensures) {
-                auto cv = lowerExpr(*ens.condition);
+                auto cv = lowerExpr(*ens.expression);
                 if (!cv) return false;
                 std::string okL = newLabel("ens.ok");
                 std::string badL = newLabel("ens.bad");
@@ -720,7 +720,7 @@ struct Lowerer {
         currentFunction = &function;
         // require contracts
         for (const auto& req : function.requires) {
-            auto cv = lowerExpr(*req.condition);
+            auto cv = lowerExpr(*req.expression);
             if (!cv) return false;
             std::string okL = newLabel("req.ok");
             std::string badL = newLabel("req.bad");
@@ -737,7 +737,7 @@ struct Lowerer {
         if (block->instructions.empty() || block->instructions.back().op != IrOp::Ret) {
             if (currentFunction) {
                 for (const auto& ens : currentFunction->ensures) {
-                    auto cv = lowerExpr(*ens.condition);
+                    auto cv = lowerExpr(*ens.expression);
                     if (!cv) return false;
                     std::string okL = newLabel("ens.ok");
                     std::string badL = newLabel("ens.bad");
