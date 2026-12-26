@@ -28,6 +28,7 @@ struct Lowerer {
     std::unordered_map<int, bool> regIsSimd;
     std::unordered_map<std::string, bool> localIsSimd;
     IrFunction* fn = nullptr;
+    const Function* currentFunction = nullptr;
     IrBlock* block = nullptr;
     int labelCounter = 0;
     std::string error;
@@ -160,7 +161,7 @@ struct Lowerer {
                 fail("native compiler: SIMD load/store ('" + call->name() + "') is not supported by the native compiler yet");
                 return std::nullopt;
             }
-            // Compile-time fold for type size/alignment when arg is string literal.
+                        // Compile-time fold for type size/alignment when arg is string literal.
             if ((call->name() == "memoryTypeSize" || call->name() == "memoryTypeAlignment" || call->name() == "sizeOf") && call->arguments().size() == 1) {
                 if (const auto* lit = dynamic_cast<const LiteralExpression*>(call->arguments()[0].get())) {
                     if (const auto* sv = std::get_if<std::string>(&lit->value())) {
@@ -567,12 +568,39 @@ struct Lowerer {
     }
 
     bool lowerReturn(const ReturnStatement& stmt) {
-        IrInstr ins; ins.op = IrOp::Ret;
+        std::optional<IrValue> retVal;
         if (stmt.valueExpr() != nullptr) {
-            auto v = lowerExpr(*stmt.valueExpr());
-            if (!v) return false;
-            ins.args.push_back(*v);
+            retVal = lowerExpr(*stmt.valueExpr());
+            if (!retVal) return false;
+            // bind result for ensure
+            if (currentFunction && !currentFunction->ensures.empty()) {
+                // store in a local named "result" (if not already present)
+                int r = newReg();
+                IrType t = IrType::I64;
+                if (retVal->kind == IrValue::Kind::Reg) { auto it=regTypes.find(retVal->reg); if(it!=regTypes.end()) t=it->second; }
+                else if (retVal->kind == IrValue::Kind::ImmF64) t = IrType::F64;
+                else if (retVal->kind == IrValue::Kind::ImmBool) t = IrType::Bool;
+                IrInstr mov; mov.op=IrOp::Move; mov.dst=r; mov.type=t; mov.args.push_back(*retVal); emit(std::move(mov));
+                regTypes[r]=t; locals["result"]=r; localTypeNames["result"]=currentFunction->returnType;
+                if (retVal->kind==IrValue::Kind::Reg && regIsSimd.count(retVal->reg)) { regIsSimd[r]=true; localIsSimd["result"]=true; }
+                retVal = IrValue::regValue(r);
+            }
         }
+        if (currentFunction) {
+            for (const auto& ens : currentFunction->ensures) {
+                auto cv = lowerExpr(*ens.condition);
+                if (!cv) return false;
+                std::string okL = newLabel("ens.ok");
+                std::string badL = newLabel("ens.bad");
+                IrInstr cbr; cbr.op = IrOp::CBr; cbr.args.push_back(*cv); cbr.label = okL; cbr.labelFalse = badL; emit(std::move(cbr));
+                startBlock(badL);
+                { IrInstr call; call.op=IrOp::Call; call.symbol="lynx_rt_abort"; call.type=IrType::Void; emit(std::move(call)); }
+                { IrInstr ret; ret.op=IrOp::Ret; emit(std::move(ret)); }
+                startBlock(okL);
+            }
+        }
+        IrInstr ins; ins.op = IrOp::Ret;
+        if (retVal.has_value()) ins.args.push_back(*retVal);
         emit(std::move(ins));
         return true;
     }
@@ -689,13 +717,40 @@ struct Lowerer {
             fn->params.push_back(t);
             regTypes[r] = t;
         }
+        currentFunction = &function;
+        // require contracts
+        for (const auto& req : function.requires) {
+            auto cv = lowerExpr(*req.condition);
+            if (!cv) return false;
+            std::string okL = newLabel("req.ok");
+            std::string badL = newLabel("req.bad");
+            IrInstr cbr; cbr.op = IrOp::CBr; cbr.args.push_back(*cv); cbr.label = okL; cbr.labelFalse = badL; emit(std::move(cbr));
+            startBlock(badL);
+            { IrInstr call; call.op=IrOp::Call; call.symbol="lynx_rt_abort"; call.type=IrType::Void; emit(std::move(call)); }
+            { IrInstr ret; ret.op=IrOp::Ret; emit(std::move(ret)); }
+            startBlock(okL);
+        }
 
         for (const auto& s : function.statements) {
             if (!lowerStatement(*s)) return false;
         }
         if (block->instructions.empty() || block->instructions.back().op != IrOp::Ret) {
+            if (currentFunction) {
+                for (const auto& ens : currentFunction->ensures) {
+                    auto cv = lowerExpr(*ens.condition);
+                    if (!cv) return false;
+                    std::string okL = newLabel("ens.ok");
+                    std::string badL = newLabel("ens.bad");
+                    IrInstr cbr; cbr.op = IrOp::CBr; cbr.args.push_back(*cv); cbr.label = okL; cbr.labelFalse = badL; emit(std::move(cbr));
+                    startBlock(badL);
+                    { IrInstr call; call.op=IrOp::Call; call.symbol="lynx_rt_abort"; call.type=IrType::Void; emit(std::move(call)); }
+                    { IrInstr ret; ret.op=IrOp::Ret; emit(std::move(ret)); }
+                    startBlock(okL);
+                }
+            }
             IrInstr ret; ret.op = IrOp::Ret; emit(std::move(ret));
         }
+        currentFunction = nullptr;
         return true;
     }
 };

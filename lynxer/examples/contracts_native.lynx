@@ -1,0 +1,11 @@
+fn setup(){}
+fn addOne(int x) -> int
+require(x > 0)
+ensure(result > 1)
+{
+    return x + 1;
+}
+fn main(){
+    println(addOne(4));
+    return 0;
+}

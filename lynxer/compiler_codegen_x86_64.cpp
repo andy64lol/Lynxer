@@ -612,6 +612,12 @@ CodegenResult emitX86_64Elf(const IrModule& module, const std::string& outputPat
         emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x88); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
         bindLabel("fn.memoryWriteUInt8");
         emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x88); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
+
+        bindLabel("fn.lynx_rt_abort");
+        emitMovRdiImm64(code,1);
+        emitMovRaxImm64(code,60);
+        emitSyscall(code);
+        emitRet(code);
     }
 
     // ensure main exists

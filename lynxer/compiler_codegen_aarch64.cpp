@@ -455,6 +455,12 @@ AArch64CodegenResult emitAArch64Elf(const IrModule& module, const std::string& o
     emit_mov_imm64(code,0,0);
     emit32(code, ret_instr());
 
+    bindLabel("fn.lynx_rt_abort");
+    emit_mov_imm64(code,0,1);
+    emit_mov_imm64(code,8,93); // exit
+    emit32(code, svc0());
+    emit32(code, ret_instr());
+
     if (labels.find("fn.main") == labels.end()) {
         bindLabel("fn.main"); emit32(code, ret_instr());
     }
