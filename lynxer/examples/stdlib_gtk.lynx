@@ -1,0 +1,6 @@
+fn setup(){ import("gtk"); }
+fn main(){
+    // Smoke test: module loads and reports availability (no GUI init/window).
+    println(gtk.available());
+    return 0;
+}

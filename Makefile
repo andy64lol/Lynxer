@@ -119,6 +119,10 @@ LYNXER_WINDOWS_ONLY_MODULES := winreg winpipe
 ifneq ($(LYNXER_ON_WINDOWS),1)
 LYNXER_NATIVE_SOURCES := $(filter-out $(addprefix $(LYNXER_DIR)/stdlib/,$(addsuffix .cpp,$(LYNXER_WINDOWS_ONLY_MODULES))),$(LYNXER_NATIVE_SOURCES))
 endif
+# Optional GUI bindings: require system GTK/Qt dev packages. Built only via
+# explicit targets so default/CI builds do not fail when those libs are absent.
+LYNXER_OPTIONAL_GUI_MODULES := gtk qt
+LYNXER_NATIVE_SOURCES := $(filter-out $(addprefix $(LYNXER_DIR)/stdlib/,$(addsuffix .cpp,$(LYNXER_OPTIONAL_GUI_MODULES))),$(LYNXER_NATIVE_SOURCES))
 LYNXER_NATIVE_MODULES := $(LYNXER_NATIVE_SOURCES:.cpp=.so)
 
 $(LYNXER_DIR)/stdlib/winapi_native.so: $(LYNXER_DIR)/stdlib/winapi_native.cpp $(LYNXER_DIR)/winapi.cpp $(LYNXER_DIR)/winapi.hpp $(LYNXER_DIR)/runtime.hpp $(LYNXER_DIR)/ffi_abi.h
@@ -363,8 +367,8 @@ LYNXER_OPTIMIZER_DEPRECATED_FIXTURE := $(LYNXER_DIR)/examples/optimizer_deprecat
 # Formatter fixture: a deliberately messy source file and its canonical form.
 LYNXER_FORMATTER_INPUT := $(LYNXER_DIR)/examples/formatter_input.lynx
 LYNXER_FORMATTER_EXPECTED := $(LYNXER_DIR)/examples/formatter_expected.lynx
-LYNXER_LIST_STDLIB_MODULES := cli colorlib compress crypto csv debug email encoding fileIO game graphics html image js json lua markdown math \
-	multiprocessing network numutils os path pdf random raylib re regex server shell sound sqldb sys linux-amd64 linux-arm64 text time toml tui turtle typing uuid watch winAPI-amd64 winAPI-arm64 xml yaml
+LYNXER_LIST_STDLIB_MODULES := cli colorlib compress crypto csv debug email encoding fileIO game graphics gtk html image js json lua markdown math \
+	multiprocessing network numutils os path pdf qt random raylib re regex server shell sound sqldb sys linux-amd64 linux-arm64 text time toml tui turtle typing uuid watch winAPI-amd64 winAPI-arm64 xml yaml
 # Import-parity fixtures (interpreted vs compiled).
 LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module testPathImport importAll importAll_collision importAll_local_collision functions_fn macros milestone6_math_native stdlib_encoding stdlib_crypto stdlib_compress stdlib_json stdlib_uuid \
  stdlib_toml stdlib_ini stdlib_xml stdlib_yaml stdlib_watch stdlib_numutils stdlib_sound \
@@ -825,6 +829,19 @@ $(LYNXER_DIR)/%.o-arm64: $(LYNXER_DIR)/%.cpp $(LYNXER_HEADERS) $(LYNXER_FFI_ABI_
 # Remaining C++ stdlib modules, compiled to lynxer/stdlib/<name>.so.
 $(LYNXER_DIR)/stdlib/%.so: $(LYNXER_DIR)/stdlib/%.cpp
 	$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS)
+
+# Optional GUI bindings (GTK3 / Qt5 Widgets). These are not part of the
+# default build because CI/dev hosts may not have the system dev packages.
+$(LYNXER_DIR)/stdlib/gtk.so: $(LYNXER_DIR)/stdlib/gtk.cpp
+	@if pkg-config --exists gtk+-3.0 2>/dev/null; then 		echo "Building optional GTK stdlib backend..."; 		$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS) $$(pkg-config --cflags --libs gtk+-3.0); 	else 		echo "lynxer: skipping gtk stdlib (pkg-config gtk+-3.0 not found)"; 	fi
+
+$(LYNXER_DIR)/stdlib/qt.so: $(LYNXER_DIR)/stdlib/qt.cpp
+	@if pkg-config --exists Qt5Widgets 2>/dev/null; then 		echo "Building optional Qt stdlib backend..."; 		$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS) $$(pkg-config --cflags --libs Qt5Widgets); 	else 		echo "lynxer: skipping qt stdlib (pkg-config Qt5Widgets not found)"; 	fi
+
+.PHONY: buildGtkStdlib buildQtStdlib buildOptionalGuiStdlibs
+buildGtkStdlib: $(LYNXER_DIR)/stdlib/gtk.so
+buildQtStdlib: $(LYNXER_DIR)/stdlib/qt.so
+buildOptionalGuiStdlibs: buildGtkStdlib buildQtStdlib
 
 # Rust backends: self-contained cdylibs exporting lynxer_module_init_v1 and
 # their ops, copied to lynxer/stdlib/<name>.so for the interpreter to dlopen.

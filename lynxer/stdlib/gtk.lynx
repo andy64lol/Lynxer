@@ -1,0 +1,54 @@
+////
+Lynxer standard library: gtk.
+GTK3 GUI bindings (native C++ backend, built with pkg-config gtk+-3.0).
+
+The backend is an optional module: build it with `make buildGtkStdlib`. It
+exposes a small handle-based API for creating windows/widgets, pumping the GTK
+event loop, and reading simple widget state. Operations return in-band
+sentinels on failure (0/empty string/false-equivalent ints) rather than
+throwing across the ABI.
+
+Callbacks into Lynx are not supported; use `mainIterationDo()`/`eventsPending()`
+to pump events and `buttonWasClicked()` (edge-triggered) for button clicks.
+////
+
+fn setup(){
+    importAs("gtk.so", "nativeGtk");
+}
+
+fn available() -> bool { return nativeGtk.gtkAvailable() isnt 0; }
+fn init() -> int { return nativeGtk.gtkInit(); }
+fn mainIterationDo(bool blocking) -> int {
+    if (blocking) { return nativeGtk.gtkMainIterationDo(1); }
+    return nativeGtk.gtkMainIterationDo(0);
+}
+fn eventsPending() -> bool { return nativeGtk.gtkEventsPending() isnt 0; }
+
+fn windowNew(str title, int width, int height) -> int { return nativeGtk.gtkWindowNew(title, width, height); }
+fn windowShow(int handle) -> int { return nativeGtk.gtkWindowShow(handle); }
+fn windowHide(int handle) -> int { return nativeGtk.gtkWindowHide(handle); }
+fn windowSetTitle(int handle, str title) -> int { return nativeGtk.gtkWindowSetTitle(handle, title); }
+fn windowSetDefaultSize(int handle, int width, int height) -> int { return nativeGtk.gtkWindowSetDefaultSize(handle, width, height); }
+fn windowClose(int handle) -> int { return nativeGtk.gtkWindowClose(handle); }
+
+fn boxNew(str orientation, int spacing) -> int { return nativeGtk.gtkBoxNew(orientation, spacing); }
+fn containerAdd(int container, int widget) -> int { return nativeGtk.gtkContainerAdd(container, widget); }
+
+fn labelNew(str text) -> int { return nativeGtk.gtkLabelNew(text); }
+fn labelSetText(int handle, str text) -> int { return nativeGtk.gtkLabelSetText(handle, text); }
+fn labelGetText(int handle) -> str { return nativeGtk.gtkLabelGetText(handle); }
+
+fn buttonNew(str label) -> int { return nativeGtk.gtkButtonNew(label); }
+fn buttonGetLabel(int handle) -> str { return nativeGtk.gtkButtonGetLabel(handle); }
+fn buttonWasClicked(int handle) -> bool { return nativeGtk.gtkButtonWasClicked(handle) isnt 0; }
+
+fn entryNew() -> int { return nativeGtk.gtkEntryNew(); }
+fn entrySetText(int handle, str text) -> int { return nativeGtk.gtkEntrySetText(handle, text); }
+fn entryGetText(int handle) -> str { return nativeGtk.gtkEntryGetText(handle); }
+
+fn widgetShowAll(int handle) -> int { return nativeGtk.gtkWidgetShowAll(handle); }
+fn widgetDestroy(int handle) -> int { return nativeGtk.gtkWidgetDestroy(handle); }
+fn widgetSetSensitive(int handle, bool sensitive) -> int {
+    if (sensitive) { return nativeGtk.gtkWidgetSetSensitive(handle, 1); }
+    return nativeGtk.gtkWidgetSetSensitive(handle, 0);
+}

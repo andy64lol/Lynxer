@@ -1,0 +1,6 @@
+fn setup(){ import("qt"); }
+fn main(){
+    // Smoke test: module loads and reports availability (no GUI init/window).
+    println(qt.available());
+    return 0;
+}

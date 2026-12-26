@@ -1,0 +1,50 @@
+////
+Lynxer standard library: qt.
+Qt5 Widgets GUI bindings (native C++ backend, built with pkg-config Qt5Widgets).
+
+The backend is an optional module: build it with `make buildQtStdlib`. It
+exposes a small handle-based API for creating a QApplication, basic widgets,
+layouts, and pumping the Qt event loop. Operations return in-band sentinels on
+failure (0/empty string/false-equivalent ints) rather than throwing across the
+ABI.
+
+Callbacks into Lynx are not supported; use `processEvents()` to pump the loop
+and `buttonWasClicked()` (edge-triggered) for button clicks.
+////
+
+fn setup(){
+    importAs("qt.so", "nativeQt");
+}
+
+fn available() -> bool { return nativeQt.qtAvailable() isnt 0; }
+fn appInit() -> int { return nativeQt.qtAppInit(); }
+fn processEvents(int maxMs) -> int { return nativeQt.qtProcessEvents(maxMs); }
+fn appQuit() -> int { return nativeQt.qtAppQuit(); }
+
+fn widgetNew() -> int { return nativeQt.qtWidgetNew(); }
+fn windowNew(str title, int width, int height) -> int { return nativeQt.qtWindowNew(title, width, height); }
+fn widgetShow(int handle) -> int { return nativeQt.qtWidgetShow(handle); }
+fn widgetHide(int handle) -> int { return nativeQt.qtWidgetHide(handle); }
+fn widgetClose(int handle) -> int { return nativeQt.qtWidgetClose(handle); }
+fn widgetSetWindowTitle(int handle, str title) -> int { return nativeQt.qtWidgetSetWindowTitle(handle, title); }
+fn widgetResize(int handle, int width, int height) -> int { return nativeQt.qtWidgetResize(handle, width, height); }
+fn widgetSetEnabled(int handle, bool enabled) -> int {
+    if (enabled) { return nativeQt.qtWidgetSetEnabled(handle, 1); }
+    return nativeQt.qtWidgetSetEnabled(handle, 0);
+}
+
+fn vboxNew(int parent) -> int { return nativeQt.qtVboxNew(parent); }
+fn layoutAddWidget(int layout, int widget) -> int { return nativeQt.qtLayoutAddWidget(layout, widget); }
+fn widgetSetLayout(int widget, int layout) -> int { return nativeQt.qtWidgetSetLayout(widget, layout); }
+
+fn labelNew(str text, int parent) -> int { return nativeQt.qtLabelNew(text, parent); }
+fn labelSetText(int handle, str text) -> int { return nativeQt.qtLabelSetText(handle, text); }
+fn labelText(int handle) -> str { return nativeQt.qtLabelText(handle); }
+
+fn buttonNew(str text, int parent) -> int { return nativeQt.qtButtonNew(text, parent); }
+fn buttonText(int handle) -> str { return nativeQt.qtButtonText(handle); }
+fn buttonWasClicked(int handle) -> bool { return nativeQt.qtButtonWasClicked(handle) isnt 0; }
+
+fn lineEditNew(int parent) -> int { return nativeQt.qtLineEditNew(parent); }
+fn lineEditSetText(int handle, str text) -> int { return nativeQt.qtLineEditSetText(handle, text); }
+fn lineEditText(int handle) -> str { return nativeQt.qtLineEditText(handle); }

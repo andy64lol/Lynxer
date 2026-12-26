@@ -48,7 +48,7 @@ STDLIB_MODULES = [
     "cli", "colorlib", "compress", "crypto", "csv", "debug", "email", "encoding", "fileIO", "game", "graphics", "html",
     "image", "ini",
     "js", "json",
-    "lua", "markdown", "math", "multiprocessing", "network", "numutils", "os", "path", "pdf", "random", "raylib", "re",
+    "lua", "markdown", "math", "multiprocessing", "network", "numutils", "os", "path", "pdf", "qt", "random", "raylib", "re",
     "regex", "server", "shell", "sound", "sqldb", "sys", "linux-amd64", "linux-arm64", "text", "time", "toml", "tui",
     "turtle", "typing", "uuid", "watch", "winAPI-amd64", "winAPI-arm64", "winpipe", "winreg", "xml", "yaml",
 ]

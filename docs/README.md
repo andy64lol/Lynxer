@@ -129,6 +129,8 @@ need no shared library.
 | [fileIO](stdlib/fileIO.md) | native | `<fstream>`, `<filesystem>` |
 | [game](stdlib/game.md) | Rust | `macroquad` (`rust/game`) |
 | [graphics](stdlib/graphics.md) | Rust | `macroquad` (`rust/graphics`) |
+| [gtk](stdlib/gtk.md) | C++ (optional) | GTK3 (`gtk+-3.0`, pkg-config) |
+| [qt](stdlib/qt.md) | C++ (optional) | Qt5 Widgets (`Qt5Widgets`, pkg-config) |
 | [image](stdlib/image.md) | Rust | `image` (`rust/image`) |
 | [ini](stdlib/ini.md) | Rust | `rust-ini` (`rust/ini`) |
 | [js](stdlib/js.md) | native | the `node` binary |
