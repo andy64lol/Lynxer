@@ -3348,7 +3348,7 @@ fn init_windows_console() {
 #[cfg(not(windows))]
 fn init_windows_console() {}
 
-fn main() -> ExitCode {
+fn run() -> ExitCode {
     init_windows_console();
     // Bundled executable: if this binary carries a payload, run it.
     if let Some(code) = run_compiled_payload() {
@@ -3994,5 +3994,14 @@ fn main() -> ExitCode {
             eprintln!("{}", render_error(display, &source, &error));
             ExitCode::FAILURE
         }
+    }
+}
+
+
+fn main() -> ExitCode {
+    const STACK_SIZE: usize = 16 * 1024 * 1024;
+    match std::thread::Builder::new().name("lynxer-main".into()).stack_size(STACK_SIZE).spawn(run) {
+        Ok(handle) => handle.join().unwrap_or(ExitCode::FAILURE),
+        Err(_) => run(),
     }
 }
