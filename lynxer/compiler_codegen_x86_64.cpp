@@ -613,6 +613,94 @@ CodegenResult emitX86_64Elf(const IrModule& module, const std::string& outputPat
         bindLabel("fn.memoryWriteUInt8");
         emit8(code,0x48); emit8(code,0x01); emit8(code,0xF7); emit8(code,0x88); emit8(code,0x17); emitMovRaxImm64(code,0); emitRet(code);
 
+        // SIMD load/store helpers (unrolled, constant-shape by name)
+        auto emitCallFn = [&](const std::string& name){
+            emit8(code,0xE8); fixups.push_back(Fixup{code.size(), "fn."+name, true}); emit32(code,0);
+        };
+        auto emitPush = [&](uint8_t b){ emit8(code,b); };
+        auto emitPop = [&](uint8_t b){ emit8(code,b); };
+        // fn.lynx_rt_simdLoadInt32x4(addr=rdi, offset=rsi) -> rax ptr
+        bindLabel("fn.lynx_rt_simdLoadInt32x4");
+        emitPush(0x53); emitPush(0x41); emitPush(0x54); emitPush(0x41); emitPush(0x55); emitPush(0x41); emitPush(0x56); // push rbx,r12,r13,r14
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xFC); // mov r12,rdi
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xF5); // mov r13,rsi
+        emitMovRdiImm64(code,48); emitCallFn("memoryAllocate");
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xC6); // mov r14,rax
+        // lanes=4 at [r14]
+        emit8(code,0x49); emit8(code,0xC7); emit8(code,0x06); emit32(code,4); // mov qword [r14],4
+        // kind=0 at [r14+8]
+        emit8(code,0x49); emit8(code,0xC7); emit8(code,0x46); emit8(code,0x08); emit32(code,0); // mov qword [r14+8],0
+        for(int i=0;i<4;i++){
+            // rdi = r12 + r13 + i*4
+            emit8(code,0x4C); emit8(code,0x89); emit8(code,0xE7); // mov rdi,r12
+            emit8(code,0x4C); emit8(code,0x01); emit8(code,0xEF); // add rdi,r13
+            if(i>0){ emit8(code,0x48); emit8(code,0x83); emit8(code,0xC7); emit8(code,(uint8_t)(i*4)); } // add rdi,imm8
+            // movsxd rax, [rdi]
+            emit8(code,0x48); emit8(code,0x63); emit8(code,0x07);
+            // mov [r14 + 16 + i*8], rax
+            emit8(code,0x49); emit8(code,0x89); emit8(code,0x46); emit8(code,(uint8_t)(16+i*8));
+        }
+        emit8(code,0x4C); emit8(code,0x89); emit8(code,0xF0); // mov rax,r14
+        emitPop(0x41); emitPop(0x5E); emitPop(0x41); emitPop(0x5D); emitPop(0x41); emitPop(0x5C); emitPop(0x5B); // pop r14,r13,r12,rbx
+        emitRet(code);
+
+        // fn.lynx_rt_simdLoadInt64x2(addr=rdi, offset=rsi) -> rax ptr
+        bindLabel("fn.lynx_rt_simdLoadInt64x2");
+        emitPush(0x53); emitPush(0x41); emitPush(0x54); emitPush(0x41); emitPush(0x55); emitPush(0x41); emitPush(0x56);
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xFC);
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xF5);
+        emitMovRdiImm64(code,32); emitCallFn("memoryAllocate");
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xC6);
+        emit8(code,0x49); emit8(code,0xC7); emit8(code,0x06); emit32(code,2);
+        emit8(code,0x49); emit8(code,0xC7); emit8(code,0x46); emit8(code,0x08); emit32(code,1);
+        for(int i=0;i<2;i++){
+            emit8(code,0x4C); emit8(code,0x89); emit8(code,0xE7);
+            emit8(code,0x4C); emit8(code,0x01); emit8(code,0xEF);
+            if(i>0){ emit8(code,0x48); emit8(code,0x83); emit8(code,0xC7); emit8(code,(uint8_t)(i*8)); }
+            emit8(code,0x48); emit8(code,0x8B); emit8(code,0x07); // mov rax,[rdi]
+            emit8(code,0x49); emit8(code,0x89); emit8(code,0x46); emit8(code,(uint8_t)(16+i*8));
+        }
+        emit8(code,0x4C); emit8(code,0x89); emit8(code,0xF0);
+        emitPop(0x41); emitPop(0x5E); emitPop(0x41); emitPop(0x5D); emitPop(0x41); emitPop(0x5C); emitPop(0x5B);
+        emitRet(code);
+
+        // fn.lynx_rt_simdStoreInt32x4(addr=rdi, offset=rsi, vec=rdx) -> rax 0
+        bindLabel("fn.lynx_rt_simdStoreInt32x4");
+        emitPush(0x53); emitPush(0x41); emitPush(0x54); emitPush(0x41); emitPush(0x55); emitPush(0x41); emitPush(0x56);
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xFC); // r12=addr
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xF5); // r13=offset
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xD6); // r14=vec
+        for(int i=0;i<4;i++){
+            // rax = [r14 + 16 + i*8] (lane value)
+            emit8(code,0x49); emit8(code,0x8B); emit8(code,0x46); emit8(code,(uint8_t)(16+i*8));
+            // rdi = r12 + r13 + i*4
+            emit8(code,0x4C); emit8(code,0x89); emit8(code,0xE7);
+            emit8(code,0x4C); emit8(code,0x01); emit8(code,0xEF);
+            if(i>0){ emit8(code,0x48); emit8(code,0x83); emit8(code,0xC7); emit8(code,(uint8_t)(i*4)); }
+            // mov [rdi], eax
+            emit8(code,0x89); emit8(code,0x07);
+        }
+        emitMovRaxImm64(code,0);
+        emitPop(0x41); emitPop(0x5E); emitPop(0x41); emitPop(0x5D); emitPop(0x41); emitPop(0x5C); emitPop(0x5B);
+        emitRet(code);
+
+        // fn.lynx_rt_simdStoreInt64x2(addr=rdi, offset=rsi, vec=rdx) -> rax 0
+        bindLabel("fn.lynx_rt_simdStoreInt64x2");
+        emitPush(0x53); emitPush(0x41); emitPush(0x54); emitPush(0x41); emitPush(0x55); emitPush(0x41); emitPush(0x56);
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xFC);
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xF5);
+        emit8(code,0x49); emit8(code,0x89); emit8(code,0xD6);
+        for(int i=0;i<2;i++){
+            emit8(code,0x49); emit8(code,0x8B); emit8(code,0x46); emit8(code,(uint8_t)(16+i*8));
+            emit8(code,0x4C); emit8(code,0x89); emit8(code,0xE7);
+            emit8(code,0x4C); emit8(code,0x01); emit8(code,0xEF);
+            if(i>0){ emit8(code,0x48); emit8(code,0x83); emit8(code,0xC7); emit8(code,(uint8_t)(i*8)); }
+            emit8(code,0x48); emit8(code,0x89); emit8(code,0x07);
+        }
+        emitMovRaxImm64(code,0);
+        emitPop(0x41); emitPop(0x5E); emitPop(0x41); emitPop(0x5D); emitPop(0x41); emitPop(0x5C); emitPop(0x5B);
+        emitRet(code);
+
         bindLabel("fn.lynx_rt_abort");
         emitMovRdiImm64(code,1);
         emitMovRaxImm64(code,60);

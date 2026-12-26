@@ -157,8 +157,23 @@ struct Lowerer {
                 auto zero = emitConstI64(0);
                 return emitCall("memoryReadInt64", {args[0], *zero}, IrType::I64);
             }
-            if (call->name().rfind("simdLoad",0)==0 || call->name().rfind("simdStore",0)==0) {
-                fail("native compiler: SIMD load/store ('" + call->name() + "') is not supported by the native compiler yet");
+            if (call->name() == "simdLoadInt32x4" || call->name() == "simdLoadInt64x2") {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
+                if (args.size()!=2) { fail("native compiler: simdLoad expects (addr,offset)"); return std::nullopt; }
+                auto ptr = emitCall("lynx_rt_" + call->name(), args, IrType::Ptr);
+                if (ptr && ptr->kind==IrValue::Kind::Reg) regIsSimd[ptr->reg]=true;
+                return ptr;
+            }
+            if (call->name() == "simdStoreInt32x4" || call->name() == "simdStoreInt64x2") {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
+                if (args.size()!=3) { fail("native compiler: simdStore expects (addr,offset,v)"); return std::nullopt; }
+                return emitCall("lynx_rt_" + call->name(), args, IrType::I64);
+            }
+            if (call->name() == "simdLoadFloat32x4" || call->name() == "simdLoadFloat64x2" ||
+                call->name() == "simdStoreFloat32x4" || call->name() == "simdStoreFloat64x2") {
+                fail("native compiler: SIMD float load/store ('" + call->name() + "') is not supported by the native compiler yet");
                 return std::nullopt;
             }
                         // Compile-time fold for type size/alignment when arg is string literal.
@@ -551,6 +566,14 @@ struct Lowerer {
                     IrInstr ins; ins.op = IrOp::Call; ins.symbol = "lynx_rt_print_newline";
                     ins.type = IrType::Void; emit(std::move(ins));
                 }
+                return true;
+            }
+            if (name == "simdStoreInt32x4" || name == "simdStoreInt64x2") {
+                std::vector<IrValue> args;
+                for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if (!v) return false; args.push_back(*v); }
+                if (args.size()!=3) { fail("native compiler: simdStore expects (addr,offset,v)"); return false; }
+                IrInstr ins; ins.op = IrOp::Call; ins.symbol = "lynx_rt_" + name; ins.type = IrType::I64;
+                ins.args = std::move(args); emit(std::move(ins));
                 return true;
             }
             std::vector<IrValue> args;

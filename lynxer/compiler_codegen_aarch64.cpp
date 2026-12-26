@@ -455,6 +455,84 @@ AArch64CodegenResult emitAArch64Elf(const IrModule& module, const std::string& o
     emit_mov_imm64(code,0,0);
     emit32(code, ret_instr());
 
+    auto emitCallFnA = [&](const std::string& name){
+        fixups.push_back({code.size(), "fn."+name, Fixup::BL26}); emit32(code, bl(0));
+    };
+    auto emitSubSp = [&](int imm){ emit32(code, sub_imm(31,31,(uint32_t)imm)); }; // sub sp,sp,imm
+    auto emitAddSp = [&](int imm){ emit32(code, add_imm(31,31,(uint32_t)imm)); };
+    // SIMD load/store helpers (AArch64)
+    // fn.lynx_rt_simdLoadInt32x4(addr=x0, offset=x1) -> x0 ptr
+    bindLabel("fn.lynx_rt_simdLoadInt32x4");
+    emitSubSp(48);
+    emit32(code, str_uoff(19,31,0)); emit32(code, str_uoff(20,31,1)); emit32(code, str_uoff(21,31,2)); emit32(code, str_uoff(22,31,3)); emit32(code, str_uoff(30,31,4));
+    emit32(code, orr_mov(19,0)); // x19=addr
+    emit32(code, orr_mov(20,1)); // x20=offset
+    emit_mov_imm64(code,0,48);
+    emitCallFnA("memoryAllocate");
+    emit32(code, orr_mov(22,0)); // x22=result
+    emit_mov_imm64(code,1,4); emit32(code, str_uoff(1,22,0));
+    emit_mov_imm64(code,1,0); emit32(code, str_uoff(1,22,1));
+    for(int i=0;i<4;i++){
+        emit32(code, add_rr(9,19,20));
+        if(i>0){ emit32(code, add_imm(9,9,(uint32_t)(i*4))); }
+        emit32(code, 0xB9800120u | rn(9) | rt(0)); // ldrsw x0,[x9]
+        emit32(code, str_uoff(0,22,(16+i*8)/8));
+    }
+    emit32(code, orr_mov(0,22));
+    emit32(code, ldr_uoff(19,31,0)); emit32(code, ldr_uoff(20,31,1)); emit32(code, ldr_uoff(21,31,2)); emit32(code, ldr_uoff(22,31,3)); emit32(code, ldr_uoff(30,31,4));
+    emitAddSp(48);
+    emit32(code, ret_instr());
+
+    bindLabel("fn.lynx_rt_simdLoadInt64x2");
+    emitSubSp(48);
+    emit32(code, str_uoff(19,31,0)); emit32(code, str_uoff(20,31,1)); emit32(code, str_uoff(21,31,2)); emit32(code, str_uoff(22,31,3)); emit32(code, str_uoff(30,31,4));
+    emit32(code, orr_mov(19,0)); emit32(code, orr_mov(20,1));
+    emit_mov_imm64(code,0,32);
+    emitCallFnA("memoryAllocate");
+    emit32(code, orr_mov(22,0));
+    emit_mov_imm64(code,1,2); emit32(code, str_uoff(1,22,0));
+    emit_mov_imm64(code,1,1); emit32(code, str_uoff(1,22,1));
+    for(int i=0;i<2;i++){
+        emit32(code, add_rr(9,19,20));
+        if(i>0){ emit32(code, add_imm(9,9,(uint32_t)(i*8))); }
+        emit32(code, ldr_uoff(0,9,0));
+        emit32(code, str_uoff(0,22,(16+i*8)/8));
+    }
+    emit32(code, orr_mov(0,22));
+    emit32(code, ldr_uoff(19,31,0)); emit32(code, ldr_uoff(20,31,1)); emit32(code, ldr_uoff(21,31,2)); emit32(code, ldr_uoff(22,31,3)); emit32(code, ldr_uoff(30,31,4));
+    emitAddSp(48);
+    emit32(code, ret_instr());
+
+    bindLabel("fn.lynx_rt_simdStoreInt32x4");
+    emitSubSp(48);
+    emit32(code, str_uoff(19,31,0)); emit32(code, str_uoff(20,31,1)); emit32(code, str_uoff(21,31,2)); emit32(code, str_uoff(30,31,4));
+    emit32(code, orr_mov(19,0)); emit32(code, orr_mov(20,1)); emit32(code, orr_mov(21,2));
+    for(int i=0;i<4;i++){
+        emit32(code, ldr_uoff(0,21,(16+i*8)/8));
+        emit32(code, add_rr(9,19,20));
+        if(i>0){ emit32(code, add_imm(9,9,(uint32_t)(i*4))); }
+        emit32(code, 0xB9000120u | rn(9) | rt(0)); // str w0,[x9]
+    }
+    emit_mov_imm64(code,0,0);
+    emit32(code, ldr_uoff(19,31,0)); emit32(code, ldr_uoff(20,31,1)); emit32(code, ldr_uoff(21,31,2)); emit32(code, ldr_uoff(30,31,4));
+    emitAddSp(48);
+    emit32(code, ret_instr());
+
+    bindLabel("fn.lynx_rt_simdStoreInt64x2");
+    emitSubSp(48);
+    emit32(code, str_uoff(19,31,0)); emit32(code, str_uoff(20,31,1)); emit32(code, str_uoff(21,31,2)); emit32(code, str_uoff(30,31,4));
+    emit32(code, orr_mov(19,0)); emit32(code, orr_mov(20,1)); emit32(code, orr_mov(21,2));
+    for(int i=0;i<2;i++){
+        emit32(code, ldr_uoff(0,21,(16+i*8)/8));
+        emit32(code, add_rr(9,19,20));
+        if(i>0){ emit32(code, add_imm(9,9,(uint32_t)(i*8))); }
+        emit32(code, str_uoff(0,9,0));
+    }
+    emit_mov_imm64(code,0,0);
+    emit32(code, ldr_uoff(19,31,0)); emit32(code, ldr_uoff(20,31,1)); emit32(code, ldr_uoff(21,31,2)); emit32(code, ldr_uoff(30,31,4));
+    emitAddSp(48);
+    emit32(code, ret_instr());
+
     bindLabel("fn.lynx_rt_abort");
     emit_mov_imm64(code,0,1);
     emit_mov_imm64(code,8,93); // exit

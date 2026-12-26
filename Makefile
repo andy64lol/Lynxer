@@ -373,7 +373,7 @@ LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module test
 	templates class_template_deprecations foo_example range_for exists
 LYNXER_PARITY_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURES),$(LYNXER_PARITY_FIXTURES))
 # SIMD native compile supported (x86-64 and AArch64 memory helpers present).
-LYNXER_PARITY_FIXTURES += simd_basic contracts_native
+LYNXER_PARITY_FIXTURES += simd_basic simd_load_store contracts_native
 
 # --- Checks that cannot run on Windows -------------------------------------
 # The named syscalls and native memory/sync surface are Linux-only. The `sys`
