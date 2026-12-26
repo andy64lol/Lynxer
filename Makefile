@@ -838,9 +838,17 @@ $(LYNXER_DIR)/stdlib/gtk.so: $(LYNXER_DIR)/stdlib/gtk.cpp
 $(LYNXER_DIR)/stdlib/qt.so: $(LYNXER_DIR)/stdlib/qt.cpp
 	@if pkg-config --exists Qt5Widgets 2>/dev/null; then 		echo "Building optional Qt stdlib backend..."; 		$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS) $$(pkg-config --cflags --libs Qt5Widgets); 	else 		echo "lynxer: skipping qt stdlib (pkg-config Qt5Widgets not found)"; 	fi
 
-.PHONY: buildGtkStdlib buildQtStdlib buildOptionalGuiStdlibs
+$(LYNXER_DIR)/stdlib/gtk.so.rust: $(LYNXER_RUST_DIR)/gtk/src/lib.rs $(LYNXER_RUST_DIR)/gtk/build.rs $(LYNXER_RUST_DIR)/gtk/Cargo.toml
+	@if pkg-config --exists gtk+-3.0 2>/dev/null; then 		echo "Building optional GTK stdlib backend (Rust)..."; 		$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/gtk/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/gtk; 		cp $(LYNXER_RUST_TARGET_DIR)/gtk/release/$(LYNXER_CDYLIB_PREFIX)lynxer_gtk$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/gtk.so; 	else 		echo "lynxer: skipping gtk Rust stdlib (pkg-config gtk+-3.0 not found)"; 	fi
+
+$(LYNXER_DIR)/stdlib/qt.so.rust: $(LYNXER_RUST_DIR)/qt/src/lib.rs $(LYNXER_RUST_DIR)/qt/src/qt_shim.cpp $(LYNXER_RUST_DIR)/qt/build.rs $(LYNXER_RUST_DIR)/qt/Cargo.toml
+	@if pkg-config --exists Qt5Widgets 2>/dev/null; then 		echo "Building optional Qt stdlib backend (Rust)..."; 		$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/qt/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/qt; 		cp $(LYNXER_RUST_TARGET_DIR)/qt/release/$(LYNXER_CDYLIB_PREFIX)lynxer_qt$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/qt.so; 	else 		echo "lynxer: skipping qt Rust stdlib (pkg-config Qt5Widgets not found)"; 	fi
+
+.PHONY: buildGtkStdlib buildQtStdlib buildGtkStdlibRust buildQtStdlibRust buildOptionalGuiStdlibs
 buildGtkStdlib: $(LYNXER_DIR)/stdlib/gtk.so
 buildQtStdlib: $(LYNXER_DIR)/stdlib/qt.so
+buildGtkStdlibRust: $(LYNXER_DIR)/stdlib/gtk.so.rust
+buildQtStdlibRust: $(LYNXER_DIR)/stdlib/qt.so.rust
 buildOptionalGuiStdlibs: buildGtkStdlib buildQtStdlib
 
 # Rust backends: self-contained cdylibs exporting lynxer_module_init_v1 and

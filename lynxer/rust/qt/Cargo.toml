@@ -1,0 +1,16 @@
+[package]
+name = "lynxer_qt"
+version = "0.1.0"
+edition = "2021"
+description = "Qt5 Widgets backend for the Lynxer `qt` stdlib module (optional)"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "lynxer_qt"
+crate-type = ["cdylib"]
+
+[dependencies]
+lynxer_abi = { path = "../abi" }
+
+[workspace]

@@ -1,0 +1,15 @@
+[package]
+name = "lynxer_gtk"
+version = "0.1.0"
+edition = "2021"
+description = "GTK3 backend for the Lynxer `gtk` stdlib module (optional)"
+publish = false
+
+[lib]
+name = "lynxer_gtk"
+crate-type = ["cdylib"]
+
+[dependencies]
+lynxer_abi = { path = "../abi" }
+
+[workspace]

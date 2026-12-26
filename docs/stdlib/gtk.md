@@ -2,12 +2,18 @@
 
 GTK3 GUI bindings (optional native C++ backend).
 
+## Backends
+
+- C++: `lynxer/stdlib/gtk.cpp` (optional, built via pkg-config `gtk+-3.0`)
+- Rust: `lynxer/rust/gtk/` (optional separate crate)
+
 ## Build
 
 Requires `pkg-config` and GTK3 dev packages (`gtk+-3.0`).
 
 ```bash
-make buildGtkStdlib
+make buildGtkStdlib        # C++ backend
+make buildGtkStdlibRust    # Rust backend
 ```
 
 The backend is not built by default CI/build targets; the wrapper is installed as `lynxer/stdlib/gtk.lynx`.

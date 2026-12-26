@@ -2,12 +2,18 @@
 
 Qt5 Widgets GUI bindings (optional native C++ backend).
 
+## Backends
+
+- C++: `lynxer/stdlib/qt.cpp` (optional, built via pkg-config `Qt5Widgets`)
+- Rust: `lynxer/rust/qt/` (optional separate crate)
+
 ## Build
 
 Requires `pkg-config` and Qt5 Widgets dev packages (`Qt5Widgets`).
 
 ```bash
-make buildQtStdlib
+make buildQtStdlib        # C++ backend
+make buildQtStdlibRust    # Rust backend
 ```
 
 The backend is not built by default CI/build targets; the wrapper is installed as `lynxer/stdlib/qt.lynx`.
