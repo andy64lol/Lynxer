@@ -1,0 +1,11 @@
+fn setup(){}
+fn main(){
+    int addr = memoryAllocate(16);
+    int64x2 a = int64x2(10,20);
+    simdStoreInt64x2(addr, 0, a);
+    int64x2 r = simdLoadInt64x2(addr, 0);
+    println(simdGet(r,0));
+    println(simdGet(r,1));
+    memoryFree(addr);
+    return 0;
+}

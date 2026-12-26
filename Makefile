@@ -325,7 +325,7 @@ LYNXER_RANGE_FIXTURES := $(LYNXER_DIR)/examples/range_for.lynx
 # functions, showing how modules are loaded (and embedded under --compile).
 LYNXER_MODULE_EXAMPLE_FIXTURES := $(LYNXER_DIR)/examples/foo_example.lynx
 # Language feature fixtures (exists/contracts/SIMD).
-LYNXER_FEATURE_FIXTURES := $(LYNXER_DIR)/examples/exists.lynx $(LYNXER_DIR)/examples/contracts.lynx $(LYNXER_DIR)/examples/contracts_native.lynx $(LYNXER_DIR)/examples/contract_require_fail.lynx $(LYNXER_DIR)/examples/contract_ensure_fail.lynx $(LYNXER_DIR)/examples/simd_basic.lynx $(LYNXER_DIR)/examples/simd_load_store.lynx $(LYNXER_DIR)/examples/simd_edge_cases.lynx
+LYNXER_FEATURE_FIXTURES := $(LYNXER_DIR)/examples/exists.lynx $(LYNXER_DIR)/examples/contracts.lynx $(LYNXER_DIR)/examples/contracts_native.lynx $(LYNXER_DIR)/examples/contract_require_fail.lynx $(LYNXER_DIR)/examples/contract_ensure_fail.lynx $(LYNXER_DIR)/examples/simd_basic.lynx $(LYNXER_DIR)/examples/simd_load_store.lynx $(LYNXER_DIR)/examples/simd_load_store_i64.lynx $(LYNXER_DIR)/examples/simd_edge_cases.lynx
 # Low-level fixtures: native-memory typed/endian access and the portable named
 # syscalls. They assert only host-independent behaviour, so the same expected
 # output holds on amd64 and arm64, and both CI jobs run them.
@@ -373,7 +373,7 @@ LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module test
 	templates class_template_deprecations foo_example range_for exists
 LYNXER_PARITY_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURES),$(LYNXER_PARITY_FIXTURES))
 # SIMD native compile supported (x86-64 and AArch64 memory helpers present).
-LYNXER_PARITY_FIXTURES += simd_basic simd_load_store contracts_native
+LYNXER_PARITY_FIXTURES += simd_basic simd_load_store simd_load_store_i64 contracts_native
 
 # --- Checks that cannot run on Windows -------------------------------------
 # The named syscalls and native memory/sync surface are Linux-only. The `sys`
