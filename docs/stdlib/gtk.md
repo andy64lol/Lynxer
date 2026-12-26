@@ -16,8 +16,6 @@ make buildGtkStdlib        # C++ backend
 make buildGtkStdlibRust    # Rust backend
 ```
 
-The backend is not built by default CI/build targets; the wrapper is installed as `lynxer/stdlib/gtk.lynx`.
-
 ## API
 
 | Function | Description |

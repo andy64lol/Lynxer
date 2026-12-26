@@ -119,10 +119,6 @@ LYNXER_WINDOWS_ONLY_MODULES := winreg winpipe
 ifneq ($(LYNXER_ON_WINDOWS),1)
 LYNXER_NATIVE_SOURCES := $(filter-out $(addprefix $(LYNXER_DIR)/stdlib/,$(addsuffix .cpp,$(LYNXER_WINDOWS_ONLY_MODULES))),$(LYNXER_NATIVE_SOURCES))
 endif
-# Optional GUI bindings: require system GTK/Qt dev packages. Built only via
-# explicit targets so default/CI builds do not fail when those libs are absent.
-LYNXER_OPTIONAL_GUI_MODULES := gtk qt
-LYNXER_NATIVE_SOURCES := $(filter-out $(addprefix $(LYNXER_DIR)/stdlib/,$(addsuffix .cpp,$(LYNXER_OPTIONAL_GUI_MODULES))),$(LYNXER_NATIVE_SOURCES))
 LYNXER_NATIVE_MODULES := $(LYNXER_NATIVE_SOURCES:.cpp=.so)
 
 $(LYNXER_DIR)/stdlib/winapi_native.so: $(LYNXER_DIR)/stdlib/winapi_native.cpp $(LYNXER_DIR)/winapi.cpp $(LYNXER_DIR)/winapi.hpp $(LYNXER_DIR)/runtime.hpp $(LYNXER_DIR)/ffi_abi.h
@@ -372,7 +368,7 @@ LYNXER_LIST_STDLIB_MODULES := cli colorlib compress crypto csv debug email encod
 # Import-parity fixtures (interpreted vs compiled).
 LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module testPathImport importAll importAll_collision importAll_local_collision functions_fn macros milestone6_math_native stdlib_encoding stdlib_crypto stdlib_compress stdlib_json stdlib_uuid \
  stdlib_toml stdlib_ini stdlib_xml stdlib_yaml stdlib_watch stdlib_numutils stdlib_sound \
-	stdlib_re stdlib_path stdlib_text stdlib_game stdlib_graphics stdlib_image stdlib_image_svg stdlib_image_formats stdlib_lua stdlib_raylib stdlib_sqldb stdlib_tui deprecated_operators optimizer \
+	stdlib_re stdlib_path stdlib_text stdlib_game stdlib_graphics stdlib_gtk stdlib_image stdlib_image_svg stdlib_image_formats stdlib_lua stdlib_qt stdlib_raylib stdlib_sqldb stdlib_tui deprecated_operators optimizer \
 	lowlevel_memory lowlevel_syscalls lowlevel_arch language_fields ownership \
 	templates class_template_deprecations foo_example range_for exists
 LYNXER_PARITY_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURES),$(LYNXER_PARITY_FIXTURES))
@@ -830,26 +826,26 @@ $(LYNXER_DIR)/%.o-arm64: $(LYNXER_DIR)/%.cpp $(LYNXER_HEADERS) $(LYNXER_FFI_ABI_
 $(LYNXER_DIR)/stdlib/%.so: $(LYNXER_DIR)/stdlib/%.cpp
 	$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS)
 
-# Optional GUI bindings (GTK3 / Qt5 Widgets). These are not part of the
-# default build because CI/dev hosts may not have the system dev packages.
+# GTK/Qt stdlib backends (require system dev packages).
 $(LYNXER_DIR)/stdlib/gtk.so: $(LYNXER_DIR)/stdlib/gtk.cpp
-	@if pkg-config --exists gtk+-3.0 2>/dev/null; then 		echo "Building optional GTK stdlib backend..."; 		$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS) $$(pkg-config --cflags --libs gtk+-3.0); 	else 		echo "lynxer: skipping gtk stdlib (pkg-config gtk+-3.0 not found)"; 	fi
+	$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS) $$(pkg-config --cflags --libs gtk+-3.0)
 
 $(LYNXER_DIR)/stdlib/qt.so: $(LYNXER_DIR)/stdlib/qt.cpp
-	@if pkg-config --exists Qt5Widgets 2>/dev/null; then 		echo "Building optional Qt stdlib backend..."; 		$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS) $$(pkg-config --cflags --libs Qt5Widgets); 	else 		echo "lynxer: skipping qt stdlib (pkg-config Qt5Widgets not found)"; 	fi
+	$(LYNXER_CXX) -std=c++17 -O2 -Wall -Wextra -pedantic -fPIC $(LYNXER_ISA_CXXFLAGS) -shared $< -o $@ $(LYNXER_MODULE_LDFLAGS) $$(pkg-config --cflags --libs Qt5Widgets)
 
 $(LYNXER_DIR)/stdlib/gtk.so.rust: $(LYNXER_RUST_DIR)/gtk/src/lib.rs $(LYNXER_RUST_DIR)/gtk/build.rs $(LYNXER_RUST_DIR)/gtk/Cargo.toml
-	@if pkg-config --exists gtk+-3.0 2>/dev/null; then 		echo "Building optional GTK stdlib backend (Rust)..."; 		$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/gtk/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/gtk; 		cp $(LYNXER_RUST_TARGET_DIR)/gtk/release/$(LYNXER_CDYLIB_PREFIX)lynxer_gtk$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/gtk.so; 	else 		echo "lynxer: skipping gtk Rust stdlib (pkg-config gtk+-3.0 not found)"; 	fi
+	$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/gtk/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/gtk
+	cp $(LYNXER_RUST_TARGET_DIR)/gtk/release/$(LYNXER_CDYLIB_PREFIX)lynxer_gtk$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/gtk.so
 
 $(LYNXER_DIR)/stdlib/qt.so.rust: $(LYNXER_RUST_DIR)/qt/src/lib.rs $(LYNXER_RUST_DIR)/qt/src/qt_shim.cpp $(LYNXER_RUST_DIR)/qt/build.rs $(LYNXER_RUST_DIR)/qt/Cargo.toml
-	@if pkg-config --exists Qt5Widgets 2>/dev/null; then 		echo "Building optional Qt stdlib backend (Rust)..."; 		$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/qt/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/qt; 		cp $(LYNXER_RUST_TARGET_DIR)/qt/release/$(LYNXER_CDYLIB_PREFIX)lynxer_qt$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/qt.so; 	else 		echo "lynxer: skipping qt Rust stdlib (pkg-config Qt5Widgets not found)"; 	fi
+	$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/qt/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/qt
+	cp $(LYNXER_RUST_TARGET_DIR)/qt/release/$(LYNXER_CDYLIB_PREFIX)lynxer_qt$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/qt.so
 
-.PHONY: buildGtkStdlib buildQtStdlib buildGtkStdlibRust buildQtStdlibRust buildOptionalGuiStdlibs
+.PHONY: buildGtkStdlib buildQtStdlib buildGtkStdlibRust buildQtStdlibRust
 buildGtkStdlib: $(LYNXER_DIR)/stdlib/gtk.so
 buildQtStdlib: $(LYNXER_DIR)/stdlib/qt.so
 buildGtkStdlibRust: $(LYNXER_DIR)/stdlib/gtk.so.rust
 buildQtStdlibRust: $(LYNXER_DIR)/stdlib/qt.so.rust
-buildOptionalGuiStdlibs: buildGtkStdlib buildQtStdlib
 
 # Rust backends: self-contained cdylibs exporting lynxer_module_init_v1 and
 # their ops, copied to lynxer/stdlib/<name>.so for the interpreter to dlopen.

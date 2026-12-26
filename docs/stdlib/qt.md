@@ -16,8 +16,6 @@ make buildQtStdlib        # C++ backend
 make buildQtStdlibRust    # Rust backend
 ```
 
-The backend is not built by default CI/build targets; the wrapper is installed as `lynxer/stdlib/qt.lynx`.
-
 ## API
 
 | Function | Description |
