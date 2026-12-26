@@ -360,6 +360,7 @@ jobs:
           LYNXER_WINDOWS_RUNNER: direct
           LYNXER_WINDOWS_EXE: ./lynxer/lynxer.exe
         run: |
+          mkdir -p dist
           set -o pipefail
           bash scripts/windows-parity.sh | tee "dist/parity-${{ matrix.target }}.txt"
       - name: Upload Windows parity report
