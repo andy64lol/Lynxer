@@ -3999,8 +3999,13 @@ fn run() -> ExitCode {
 
 
 fn main() -> ExitCode {
-    const STACK_SIZE: usize = 16 * 1024 * 1024;
-    match std::thread::Builder::new().name("lynxer-main".into()).stack_size(STACK_SIZE).spawn(run) {
+    let stack_size = std::env::var("LYNXER_RS_STACK_MB")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(64)
+        * 1024
+        * 1024;
+    match std::thread::Builder::new().name("lynxer-main".into()).stack_size(stack_size).spawn(run) {
         Ok(handle) => handle.join().unwrap_or(ExitCode::FAILURE),
         Err(_) => run(),
     }
