@@ -157,7 +157,8 @@ struct Lowerer {
                 auto zero = emitConstI64(0);
                 return emitCall("memoryReadInt64", {args[0], *zero}, IrType::I64);
             }
-            if (call->name() == "simdLoadInt32x4" || call->name() == "simdLoadInt64x2") {
+            if (call->name() == "simdLoadInt32x4" || call->name() == "simdLoadInt64x2" ||
+                call->name() == "simdLoadFloat32x4" || call->name() == "simdLoadFloat64x2") {
                 std::vector<IrValue> args;
                 for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
                 if (args.size()!=2) { fail("native compiler: simdLoad expects (addr,offset)"); return std::nullopt; }
@@ -165,16 +166,12 @@ struct Lowerer {
                 if (ptr && ptr->kind==IrValue::Kind::Reg) regIsSimd[ptr->reg]=true;
                 return ptr;
             }
-            if (call->name() == "simdStoreInt32x4" || call->name() == "simdStoreInt64x2") {
+            if (call->name() == "simdStoreInt32x4" || call->name() == "simdStoreInt64x2" ||
+                call->name() == "simdStoreFloat32x4" || call->name() == "simdStoreFloat64x2") {
                 std::vector<IrValue> args;
                 for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if(!v) return std::nullopt; args.push_back(*v); }
                 if (args.size()!=3) { fail("native compiler: simdStore expects (addr,offset,v)"); return std::nullopt; }
                 return emitCall("lynx_rt_" + call->name(), args, IrType::I64);
-            }
-            if (call->name() == "simdLoadFloat32x4" || call->name() == "simdLoadFloat64x2" ||
-                call->name() == "simdStoreFloat32x4" || call->name() == "simdStoreFloat64x2") {
-                fail("native compiler: SIMD float load/store ('" + call->name() + "') is not supported by the native compiler yet");
-                return std::nullopt;
             }
                         // Compile-time fold for type size/alignment when arg is string literal.
             if ((call->name() == "memoryTypeSize" || call->name() == "memoryTypeAlignment" || call->name() == "sizeOf") && call->arguments().size() == 1) {
@@ -297,7 +294,7 @@ struct Lowerer {
         // SIMD elementwise ops (inline unrolled up to 4 lanes)
         bool leftSimd = (left->kind == IrValue::Kind::Reg && regIsSimd.count(left->reg));
         bool rightSimd = (right->kind == IrValue::Kind::Reg && regIsSimd.count(right->reg));
-        if (leftSimd && rightSimd && (op=="+"||op=="-"||op=="*"||op=="/")) {
+        if (leftSimd && rightSimd && (op=="+"||op=="-"||op=="*"||op=="/"||op=="<"||op=="<="||op==">"||op==">="||op=="=="||op=="!="||op=="is"||op=="isnt")) {
             auto zero = emitConstI64(0);
             auto count = emitCall("memoryReadInt64", {*left, *zero}, IrType::I64); if(!count) return std::nullopt;
             auto eight = emitConstI64(8);
@@ -321,9 +318,34 @@ struct Lowerer {
                 int rOff = newReg(); IrInstr addo; addo.op=IrOp::Add; addo.dst=rOff; addo.type=IrType::I64; addo.args={IrValue::regValue(rMul), *e16}; emit(std::move(addo)); regTypes[rOff]=IrType::I64;
                 auto lv = emitCall("memoryReadInt64", {*left, IrValue::regValue(rOff)}, IrType::I64);
                 auto rv = emitCall("memoryReadInt64", {*right, IrValue::regValue(rOff)}, IrType::I64);
-                IrOp aop = IrOp::Add; if(op=="-") aop=IrOp::Sub; else if(op=="*") aop=IrOp::Mul; else if(op=="/") aop=IrOp::Div;
-                int rRes = newReg(); IrInstr ains; ains.op=aop; ains.dst=rRes; ains.type=IrType::I64; ains.args={*lv,*rv}; emit(std::move(ains)); regTypes[rRes]=IrType::I64;
-                emitCall("memoryWriteInt64", {*nptr, IrValue::regValue(rOff), IrValue::regValue(rRes)}, IrType::I64);
+                if (op=="+"||op=="-"||op=="*"||op=="/") {
+                    IrOp aop = IrOp::Add; if(op=="-") aop=IrOp::Sub; else if(op=="*") aop=IrOp::Mul; else if(op=="/") aop=IrOp::Div;
+                    int rRes = newReg(); IrInstr ains; ains.op=aop; ains.dst=rRes; ains.type=IrType::I64; ains.args={*lv,*rv}; emit(std::move(ains)); regTypes[rRes]=IrType::I64;
+                    emitCall("memoryWriteInt64", {*nptr, IrValue::regValue(rOff), IrValue::regValue(rRes)}, IrType::I64);
+                } else {
+                    IrOp cop = IrOp::CmpLt;
+                    if (op=="<") cop=IrOp::CmpLt;
+                    else if (op=="<=") cop=IrOp::CmpLe;
+                    else if (op==">") cop=IrOp::CmpGt;
+                    else if (op==">=") cop=IrOp::CmpGe;
+                    else if (op=="=="||op=="is") cop=IrOp::CmpEq;
+                    else if (op=="!="||op=="isnt") cop=IrOp::CmpNe;
+                    int rCmp2 = newReg(); IrInstr cins; cins.op=cop; cins.dst=rCmp2; cins.type=IrType::Bool; cins.args={*lv,*rv}; emit(std::move(cins)); regTypes[rCmp2]=IrType::Bool;
+                    // bool -> i64 0/1 via zext-like: select by branch
+                    std::string tLab = newLabel("simd_cmp_t");
+                    std::string fLab = newLabel("simd_cmp_f");
+                    std::string mLab = newLabel("simd_cmp_m");
+                    IrInstr bc; bc.op=IrOp::CBr; bc.args={IrValue::regValue(rCmp2)}; bc.label=tLab; bc.labelFalse=fLab; emit(std::move(bc));
+                    IrBlock tb; tb.label=tLab; fn->blocks.push_back(std::move(tb)); block=&fn->blocks.back();
+                    auto one = emitConstI64(1);
+                    emitCall("memoryWriteInt64", {*nptr, IrValue::regValue(rOff), *one}, IrType::I64);
+                    IrInstr brt; brt.op=IrOp::Br; brt.label=mLab; emit(std::move(brt));
+                    IrBlock fb; fb.label=fLab; fn->blocks.push_back(std::move(fb)); block=&fn->blocks.back();
+                    auto zero2 = emitConstI64(0);
+                    emitCall("memoryWriteInt64", {*nptr, IrValue::regValue(rOff), *zero2}, IrType::I64);
+                    IrInstr brf; brf.op=IrOp::Br; brf.label=mLab; emit(std::move(brf));
+                    IrBlock mb; mb.label=mLab; fn->blocks.push_back(std::move(mb)); block=&fn->blocks.back();
+                }
                 IrInstr br; br.op=IrOp::Br; br.label=endLabel; emit(std::move(br));
                 IrBlock endBlock; endBlock.label=endLabel; fn->blocks.push_back(std::move(endBlock)); block=&fn->blocks.back();
             }
@@ -568,7 +590,8 @@ struct Lowerer {
                 }
                 return true;
             }
-            if (name == "simdStoreInt32x4" || name == "simdStoreInt64x2") {
+            if (name == "simdStoreInt32x4" || name == "simdStoreInt64x2" ||
+                name == "simdStoreFloat32x4" || name == "simdStoreFloat64x2") {
                 std::vector<IrValue> args;
                 for (const auto& arg : call->arguments()) { auto v = lowerExpr(*arg); if (!v) return false; args.push_back(*v); }
                 if (args.size()!=3) { fail("native compiler: simdStore expects (addr,offset,v)"); return false; }

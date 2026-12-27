@@ -1,0 +1,17 @@
+fn setup(){}
+fn main(){
+    int32x4 a = int32x4(1,2,3,4);
+    int32x4 b = int32x4(4,3,2,1);
+    int32x4 lt = a < b;
+    int32x4 eq = a is b;
+    int32x4 gt = a > b;
+    println(simdGet(lt,0));
+    println(simdGet(lt,1));
+    println(simdGet(lt,2));
+    println(simdGet(lt,3));
+    println(simdGet(eq,0));
+    println(simdGet(eq,1));
+    println(simdGet(gt,0));
+    println(simdGet(gt,3));
+    return 0;
+}

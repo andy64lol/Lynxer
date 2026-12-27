@@ -1,0 +1,29 @@
+fn setup(){}
+fn main(){
+    int addr = memoryAllocate(16);
+    int out = memoryAllocate(16);
+    memoryWriteInt32(addr, 0, 1065353216);
+    memoryWriteInt32(addr, 4, 1073741824);
+    memoryWriteInt32(addr, 8, 1077936128);
+    memoryWriteInt32(addr, 12, 1082130432);
+    float32x4 v = simdLoadFloat32x4(addr, 0);
+    simdStoreFloat32x4(out, 0, v);
+    println(memoryReadInt32(out, 0));
+    println(memoryReadInt32(out, 4));
+    println(memoryReadInt32(out, 8));
+    println(memoryReadInt32(out, 12));
+
+    int addr2 = memoryAllocate(16);
+    int out2 = memoryAllocate(16);
+    memoryWriteInt64(addr2, 0, 4607182418800017408);
+    memoryWriteInt64(addr2, 8, 4611686018427387904);
+    float64x2 w = simdLoadFloat64x2(addr2, 0);
+    simdStoreFloat64x2(out2, 0, w);
+    println(memoryReadInt64(out2, 0));
+    println(memoryReadInt64(out2, 8));
+    memoryFree(addr);
+    memoryFree(out);
+    memoryFree(addr2);
+    memoryFree(out2);
+    return 0;
+}

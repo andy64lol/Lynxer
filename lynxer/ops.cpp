@@ -162,17 +162,34 @@ static std::optional<Value> trySimdBinary(BinOp op, const Value& left, const Val
     if (a.size() != b.size()) throw SourceError("SIMD lane count mismatch", line, column);
     std::vector<Value> out; out.reserve(a.size());
     for (size_t i=0;i<a.size();++i) {
-        if (op == BinOp::Add) out.push_back(asNumber(a[i],line,column) + asNumber(b[i],line,column));
-        else if (op == BinOp::Sub) out.push_back(asNumber(a[i],line,column) - asNumber(b[i],line,column));
-        else if (op == BinOp::Mul) out.push_back(asNumber(a[i],line,column) * asNumber(b[i],line,column));
-        else if (op == BinOp::Div) { if (asNumber(b[i],line,column)==0.0) throw SourceError("division by zero",line,column); out.push_back(asNumber(a[i],line,column) / asNumber(b[i],line,column)); }
+        double lv = asNumber(a[i],line,column);
+        double rv = asNumber(b[i],line,column);
+        if (op == BinOp::Add) out.push_back(lv + rv);
+        else if (op == BinOp::Sub) out.push_back(lv - rv);
+        else if (op == BinOp::Mul) out.push_back(lv * rv);
+        else if (op == BinOp::Div) { if (rv==0.0) throw SourceError("division by zero",line,column); out.push_back(lv / rv); }
+        else if (op == BinOp::Lt) out.push_back((std::int64_t)(lv < rv ? 1 : 0));
+        else if (op == BinOp::Gt) out.push_back((std::int64_t)(lv > rv ? 1 : 0));
+        else if (op == BinOp::Le) out.push_back((std::int64_t)(lv <= rv ? 1 : 0));
+        else if (op == BinOp::Ge) out.push_back((std::int64_t)(lv >= rv ? 1 : 0));
+        else if (op == BinOp::Eq) out.push_back((std::int64_t)(lv == rv ? 1 : 0));
+        else if (op == BinOp::Neq) out.push_back((std::int64_t)(lv != rv ? 1 : 0));
         else return std::nullopt;
     }
-    // normalize ints for int types
+    // normalize ints for int types (comparisons already produced int 0/1)
     if (lr->typeName.rfind("int",0)==0 || lr->typeName.rfind("uint",0)==0) {
         for (auto& v: out) v = (std::int64_t)asNumber(v,line,column);
+    } else if (op == BinOp::Lt || op == BinOp::Gt || op == BinOp::Le || op == BinOp::Ge || op == BinOp::Eq || op == BinOp::Neq) {
+        // float vector comparisons produce int 0/1 lanes (mask) but keep as int64 values
+        for (auto& v: out) v = (std::int64_t)asNumber(v,line,column);
     }
-    return makeSimdRecord(lr->typeName, std::move(out));
+    // comparisons on float vectors return an int-width mask vector; use int32x4/int64x2.
+    std::string outType = lr->typeName;
+    if (op == BinOp::Lt || op == BinOp::Gt || op == BinOp::Le || op == BinOp::Ge || op == BinOp::Eq || op == BinOp::Neq) {
+        if (lr->typeName == "float32x4") outType = "int32x4";
+        else if (lr->typeName == "float64x2") outType = "int64x2";
+    }
+    return makeSimdRecord(outType, std::move(out));
 }
 
 Value applyBinary(BinOp op, const Value& left, const Value& right, int line,
