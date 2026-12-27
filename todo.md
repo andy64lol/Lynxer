@@ -84,9 +84,11 @@ int32x4 ones = simdSplatInt32(1);
 ## Next tasks
 
 - [x] AArch64 native-compiler SIMD parity: added memory helper symbols used by SIMD lowering (`memoryAllocate`/`memoryReadInt64`/`memoryWriteInt64`/`memoryCopy`) to `lynxer/compiler_codegen_aarch64.cpp`; unguarded SIMD native-compile/parity in CI/Makefile.
-- [~] More SIMD coverage: `simdStore*`/`simdLoad*` (int32x4/int64x2) now lower in native compiler (x86-64 + AArch64 codegen helpers) and `simd_load_store` is in native parity. Float SIMD load/store still unsupported in native compiler (explicit diagnostic). Lane masks (`<` producing mask) in native compiler path still pending; add fixtures/tests.
+- [x] Native compiler SIMD load/store (int vectors): `simdLoadInt32x4/Int64x2` and `simdStoreInt32x4/Int64x2` lower in native compiler (x86-64 + AArch64 codegen helpers); `simd_load_store`/`simd_load_store_i64` wired in native parity.
+- [ ] Native compiler SIMD float load/store: `simdLoad/StoreFloat32x4/Float64x2` (explicit unsupported diagnostic for now).
+- [ ] Native compiler SIMD lane masks/comparisons: `<` producing mask (and related mask semantics) + fixtures/tests.
 - [x] Native-compiler contracts: basic `require`/`ensure` handling added in native compiler (shared pipeline; aborts on failure) + native-compatible fixture (`contracts_native.lynx`) wired to feature/parity tests.
-- [x] More tests: SIMD edge cases (out-of-range get/set, type mismatch) added as catch-based interpreter fixture (`simd_edge_cases.lynx`) wired in feature fixtures; contracts_native native smoke/parity already wired. (Native-compiler SIMD load/store/mask still pending.)
+- [x] More tests: SIMD edge cases (out-of-range get/set, type mismatch) added as catch-based interpreter fixture (`simd_edge_cases.lynx`) wired in feature fixtures; contracts_native native smoke/parity already wired.
 - [x] Docs polish: added native compiler support matrix note (`docs/native-compiler-support-matrix.md`).
 
 ## Done
