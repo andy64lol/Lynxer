@@ -205,11 +205,30 @@ WinX64CodegenResult emitWinX64Pe(const IrModule& module, const std::string& outp
                         emit8(code,0xFF);emit8(code,0x15); fixups.push_back({code.size(),"__imp_WriteFile",false}); emit32(code,0);
                         addRspImm32(code,48);
                     } else {
-                        // generic call (Win64: rcx,rdx,r8,r9)
-                        for(size_t ai=0; ai<ins.args.size() && ai<4; ++ai){ const auto& v=ins.args[ai]; if(v.kind==IrValue::Kind::Reg) loadVReg(code,a,v.reg); else if(v.kind==IrValue::Kind::ImmI64) movRaxImm64(code,(uint64_t)v.i64); else if(v.kind==IrValue::Kind::ImmBool) movRaxImm64(code,v.b?1:0); else movRaxImm64(code,0); switch(ai){case 0: rexW(code);emit8(code,0x89);emit8(code,0xC1); break; case 1: rexW(code);emit8(code,0x89);emit8(code,0xC2); break; case 2: emit8(code,0x49);emit8(code,0x89);emit8(code,0xC0); break; case 3: emit8(code,0x49);emit8(code,0x89);emit8(code,0xC1); break;} }
+                        // generic call (Win64: rcx,rdx,r8,r9, stack...)
+                        size_t stackArgs = ins.args.size() > 4 ? (ins.args.size() - 4) : 0;
+                        size_t shadow = 32 + stackArgs * 8;
+                        if (shadow % 16 != 0) shadow += 8; // keep alignment
+                        // push extra args right-to-left so 5th arg ends up at [rsp+0x20] after sub
+                        for (size_t i = ins.args.size(); i > 4; --i) {
+                            const auto& v = ins.args[i-1];
+                            if(v.kind==IrValue::Kind::Reg) loadVReg(code,a,v.reg);
+                            else if(v.kind==IrValue::Kind::ImmI64) movRaxImm64(code,(uint64_t)v.i64);
+                            else if(v.kind==IrValue::Kind::ImmBool) movRaxImm64(code,v.b?1:0);
+                            else movRaxImm64(code,0);
+                            emit8(code,0x50); // push rax
+                        }
+                        // load first 4 args
+                        // Save them to temp stack slots to avoid clobbering; simple approach: evaluate into r11.. then move
+                        // but easier: load in reverse and push/pop. For simplicity handle common <=4.
+                        // Load arg3..0 into r9,r8,rdx,rcx (reverse to avoid clobber)
+                        if (ins.args.size() >= 4) { const auto& v=ins.args[3]; if(v.kind==IrValue::Kind::Reg) loadVReg(code,a,v.reg); else if(v.kind==IrValue::Kind::ImmI64) movRaxImm64(code,(uint64_t)v.i64); else if(v.kind==IrValue::Kind::ImmBool) movRaxImm64(code,v.b?1:0); else movRaxImm64(code,0); emit8(code,0x49);emit8(code,0x89);emit8(code,0xC1); }
+                        if (ins.args.size() >= 3) { const auto& v=ins.args[2]; if(v.kind==IrValue::Kind::Reg) loadVReg(code,a,v.reg); else if(v.kind==IrValue::Kind::ImmI64) movRaxImm64(code,(uint64_t)v.i64); else if(v.kind==IrValue::Kind::ImmBool) movRaxImm64(code,v.b?1:0); else movRaxImm64(code,0); emit8(code,0x49);emit8(code,0x89);emit8(code,0xC0); }
+                        if (ins.args.size() >= 2) { const auto& v=ins.args[1]; if(v.kind==IrValue::Kind::Reg) loadVReg(code,a,v.reg); else if(v.kind==IrValue::Kind::ImmI64) movRaxImm64(code,(uint64_t)v.i64); else if(v.kind==IrValue::Kind::ImmBool) movRaxImm64(code,v.b?1:0); else movRaxImm64(code,0); rexW(code);emit8(code,0x89);emit8(code,0xC2); }
+                        if (ins.args.size() >= 1) { const auto& v=ins.args[0]; if(v.kind==IrValue::Kind::Reg) loadVReg(code,a,v.reg); else if(v.kind==IrValue::Kind::ImmI64) movRaxImm64(code,(uint64_t)v.i64); else if(v.kind==IrValue::Kind::ImmBool) movRaxImm64(code,v.b?1:0); else movRaxImm64(code,0); rexW(code);emit8(code,0x89);emit8(code,0xC1); }
                         subRspImm32(code,32); // shadow space
                         emit8(code,0xE8); fixups.push_back({code.size(), "fn."+ins.symbol, true}); emit32(code,0);
-                        addRspImm32(code,32);
+                        addRspImm32(code,(int32_t)(32 + stackArgs*8));
                         if(ins.dst.has_value()) storeVReg(code,a,*ins.dst);
                     }
                     break; }
@@ -227,6 +246,142 @@ WinX64CodegenResult emitWinX64Pe(const IrModule& module, const std::string& outp
         // fallback epilogue
         if(code.empty() || code.back()!=0xC3){ if(frameBytes>0) addRspImm32(code,frameBytes); for(auto it=a.usedCalleeSaved.rbegin(); it!=a.usedCalleeSaved.rend(); ++it){ int phys=*it; if(phys==PH_RBX){emit8(code,0x5B);} else if(phys==PH_R12){emit8(code,0x41);emit8(code,0x5C);} else if(phys==PH_R13){emit8(code,0x41);emit8(code,0x5D);} else if(phys==PH_R14){emit8(code,0x41);emit8(code,0x5E);} else if(phys==PH_R15){emit8(code,0x41);emit8(code,0x5F);} } emit8(code,0x5D); ret(code); }
     }
+
+    // --- memory helpers (Win64 internal ABI: rcx,rdx,r8,r9; rax return) ---
+    auto emitCallImport=[&](const std::string& nm){
+        emit8(code,0xFF); emit8(code,0x15); fixups.push_back({code.size(), "__imp_"+nm, false}); emit32(code,0);
+    };
+    auto emitPushRcx=[&](){ emit8(code,0x51); };
+    auto emitPopRcx =[&](){ emit8(code,0x59); };
+    auto emitPopR8  =[&](){ emit8(code,0x41); emit8(code,0x58); };
+    auto emitPopRdx =[&](){ emit8(code,0x5A); };
+    auto emitPopR9  =[&](){ emit8(code,0x41); emit8(code,0x59); };
+    auto emitPushRdx=[&](){ emit8(code,0x52); };
+    auto emitPushR8 =[&](){ emit8(code,0x41); emit8(code,0x50); };
+    auto emitXorEdxEdx=[&](){ emit8(code,0x31); emit8(code,0xD2); };
+    auto emitMovRcxRax=[&](){ rexW(code);emit8(code,0x89);emit8(code,0xC1); };
+    auto emitMovR8Rcx=[&](){ emit8(code,0x49);emit8(code,0x89);emit8(code,0xC8); };
+    auto emitMovR8Rdx=[&](){ emit8(code,0x49);emit8(code,0x89);emit8(code,0xD0); };
+    auto emitMovR9Rcx=[&](){ emit8(code,0x49);emit8(code,0x89);emit8(code,0xC9); };
+    auto emitMovRdxRax=[&](){ rexW(code);emit8(code,0x89);emit8(code,0xC2); };
+    auto emitAddRcxRdx=[&](){ rexW(code);emit8(code,0x01);emit8(code,0xD1); };
+    auto emitMovRaxMemRcx=[&](){ rexW(code);emit8(code,0x8B);emit8(code,0x01); }; // mov rax,[rcx]
+    auto emitMovMemRcxR8=[&](){ emit8(code,0x4C);emit8(code,0x89);emit8(code,0x01); }; // mov [rcx],r8
+    auto emitMovEaxMemRcx=[&](){ emit8(code,0x8B);emit8(code,0x01); }; // mov eax,[rcx]
+    auto emitMovMemRcxR8d=[&](){ emit8(code,0x44);emit8(code,0x89);emit8(code,0x01); }; // mov [rcx],r8d
+
+    // memoryAllocate(size=rcx) -> rax
+    bindLabel("fn.memoryAllocate");
+    emitPushRcx();
+    subRspImm32(code,32); emitCallImport("GetProcessHeap"); addRspImm32(code,32);
+    emitPopR8();               // r8 = size
+    emitMovRcxRax();           // rcx = heap
+    emitXorEdxEdx();           // rdx = 0
+    subRspImm32(code,32); emitCallImport("HeapAlloc"); addRspImm32(code,32);
+    ret(code);
+
+    // memoryAllocateZeroed(count=rcx, size=rdx) -> rax
+    bindLabel("fn.memoryAllocateZeroed");
+    rexW(code);emit8(code,0x89);emit8(code,0xC8); // mov rax, rcx
+    rexW(code);emit8(code,0xF7);emit8(code,0xE2); // mul rdx
+    emit8(code,0x50); // push rax (total size)
+    subRspImm32(code,32); emitCallImport("GetProcessHeap"); addRspImm32(code,32);
+    emitPopR8();               // r8 = total
+    emitMovRcxRax();           // rcx = heap
+    movRegImm64(code,2,8);     // rdx = HEAP_ZERO_MEMORY
+    subRspImm32(code,32); emitCallImport("HeapAlloc"); addRspImm32(code,32);
+    ret(code);
+
+    // memoryReallocate(ptr=rcx, newSize=rdx) -> rax
+    bindLabel("fn.memoryReallocate");
+    emitPushRdx();             // save newSize
+    emitPushRcx();             // save ptr
+    subRspImm32(code,40); emitCallImport("GetProcessHeap"); addRspImm32(code,40);
+    emitPopRcx();              // ptr
+    emitPopRdx();              // newSize
+    emitMovR9Rcx();            // r9 = ptr
+    emitMovR8Rdx();            // r8 = size
+    emitMovRcxRax();           // rcx = heap
+    emitXorEdxEdx();           // flags 0
+    subRspImm32(code,40); emitCallImport("HeapReAlloc"); addRspImm32(code,40);
+    ret(code);
+
+    // memoryFree(ptr=rcx) -> rax
+    bindLabel("fn.memoryFree");
+    emitPushRcx();
+    subRspImm32(code,32); emitCallImport("GetProcessHeap"); addRspImm32(code,32);
+    emitPopR8();               // r8 = ptr
+    emitMovRcxRax();           // rcx = heap
+    emitXorEdxEdx();
+    subRspImm32(code,32); emitCallImport("HeapFree"); addRspImm32(code,32);
+    movRaxImm64(code,0); ret(code);
+
+    // memoryReadInt64(ptr=rcx, offset=rdx) -> rax
+    bindLabel("fn.memoryReadInt64");
+    emitAddRcxRdx(); emitMovRaxMemRcx(); ret(code);
+
+    // memoryWriteInt64(ptr=rcx, offset=rdx, value=r8) -> rax
+    bindLabel("fn.memoryWriteInt64");
+    emitAddRcxRdx(); emitMovMemRcxR8(); movRaxImm64(code,0); ret(code);
+
+    // memoryReadInt32(ptr=rcx, offset=rdx) -> rax
+    bindLabel("fn.memoryReadInt32");
+    emitAddRcxRdx(); emitMovEaxMemRcx(); ret(code);
+
+    // memoryWriteInt32(ptr=rcx, offset=rdx, value=r8) -> rax
+    bindLabel("fn.memoryWriteInt32");
+    emitAddRcxRdx(); emitMovMemRcxR8d(); movRaxImm64(code,0); ret(code);
+
+    // memoryReadDouble(ptr=rcx, offset=rdx) -> rax (bits)
+    bindLabel("fn.memoryReadDouble");
+    emitAddRcxRdx(); emitMovRaxMemRcx(); ret(code);
+
+    // memoryWriteDouble(ptr=rcx, offset=rdx, value=r8) -> rax
+    bindLabel("fn.memoryWriteDouble");
+    emitAddRcxRdx(); emitMovMemRcxR8(); movRaxImm64(code,0); ret(code);
+
+    // memoryCopy(dst=rcx,dstOff=rdx,src=r8,srcOff=r9,size=[rsp+0x28]) -> rax
+    bindLabel("fn.memoryCopy");
+    // r10 = dst+dstOff
+    emit8(code,0x4C);emit8(code,0x8D);emit8(code,0x14);emit8(code,0x11); // lea r10,[rcx+rdx]
+    // r11 = src+srcOff
+    emit8(code,0x4F);emit8(code,0x8D);emit8(code,0x1C);emit8(code,0x08); // lea r11,[r8+r9]
+    // rcx = size (5th arg at [rsp+0x28] on entry; but we are at entry so [rsp+0x28])
+    rexW(code);emit8(code,0x8B);emit8(code,0x4C);emit8(code,0x24);emit8(code,0x28); // mov rcx,[rsp+0x28]
+    // loop: test rcx,rcx; jz done; mov al,[r11]; mov [r10],al; inc r10; inc r11; dec rcx; jmp loop
+    { size_t loop = code.size();
+      rexW(code);emit8(code,0x85);emit8(code,0xC9); // test rcx,rcx
+      emit8(code,0x74);emit8(code,0x12); // jz done (+18 bytes ahead)
+      emit8(code,0x41);emit8(code,0x8A);emit8(code,0x03); // mov al,[r11]
+      emit8(code,0x41);emit8(code,0x88);emit8(code,0x02); // mov [r10],al
+      emit8(code,0x49);emit8(code,0xFF);emit8(code,0xC2); // inc r10
+      emit8(code,0x49);emit8(code,0xFF);emit8(code,0xC3); // inc r11
+      rexW(code);emit8(code,0xFF);emit8(code,0xC9); // dec rcx
+      // jmp loop
+      int32_t rel = (int32_t)((int64_t)loop - (int64_t)(code.size()+5));
+      emit8(code,0xE9); emit32(code,(uint32_t)rel);
+    }
+    movRaxImm64(code,0); ret(code);
+
+    // memoryFill(dst=rcx,dstOff=rdx,size=r8,value=r9) -> rax
+    bindLabel("fn.memoryFill");
+    // r10 = dst+dstOff
+    emit8(code,0x4C);emit8(code,0x8D);emit8(code,0x14);emit8(code,0x11); // lea r10,[rcx+rdx]
+    // rcx = size (r8)
+    emit8(code,0x4C);emit8(code,0x89);emit8(code,0xC1); // mov rcx, r8
+    // al = value (r9b)
+    emit8(code,0x44);emit8(code,0x88);emit8(code,0xC8); // mov al,r9b? wait: 44 88 C8 is mov al,r9b (needs REX)
+    // actually: 44 88 C8 => mov al,r9b (REX.R + mov r/m8,r8) - yes
+    { size_t loop = code.size();
+      rexW(code);emit8(code,0x85);emit8(code,0xC9); // test rcx,rcx
+      emit8(code,0x74);emit8(code,0x0D); // jz done
+      emit8(code,0x41);emit8(code,0x88);emit8(code,0x02); // mov [r10],al
+      emit8(code,0x49);emit8(code,0xFF);emit8(code,0xC2); // inc r10
+      rexW(code);emit8(code,0xFF);emit8(code,0xC9); // dec rcx
+      int32_t rel = (int32_t)((int64_t)loop - (int64_t)(code.size()+5));
+      emit8(code,0xE9); emit32(code,(uint32_t)rel);
+    }
+    movRaxImm64(code,0); ret(code);
 
     if(labels.find("fn.main")==labels.end()){ bindLabel("fn.main"); ret(code); }
 
@@ -248,9 +403,9 @@ WinX64CodegenResult emitWinX64Pe(const IrModule& module, const std::string& outp
     uint32_t rdataRVA = (uint32_t)alignUp(textRVA + textVirtSize, sectAlign);
 
     // Build idata
-    // We need imports: KERNEL32.dll -> GetStdHandle, WriteFile, ExitProcess
+    // Imports: KERNEL32.dll
     struct Imp { std::string name; uint32_t iatRvaFieldOffset; };
-    std::vector<std::string> impNames = {"ExitProcess","GetStdHandle","WriteFile"};
+    std::vector<std::string> impNames = {"ExitProcess","GetStdHandle","WriteFile","GetProcessHeap","HeapAlloc","HeapFree","HeapReAlloc"};
     // Layout idata: descriptor(20)*2 + ILT entries + IAT entries + hint/names + dll name
     std::vector<uint8_t> idata;
     auto idataPut16=[&](uint16_t v){ idata.push_back((uint8_t)(v&0xff)); idata.push_back((uint8_t)((v>>8)&0xff)); };
