@@ -1,13 +1,18 @@
-// Lynxer `slint` stdlib backend.
-// Minimal Slint integration surface. This backend compiles without Slint
-// development headers; when no Slint runtime bridge is available it returns
-// safe sentinel values.
+// Lynxer `slint` stdlib backend (binding).
+// Tries to detect a Slint runtime/library at runtime; returns safe sentinels when unavailable.
 
 #include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <utility>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 
 using RegisterFunction = int (*)(const char*, const char*, const char*);
 using RegisterConstant = int (*)(const char*, std::int64_t);
@@ -27,13 +32,28 @@ static std::string readFileText(const std::string& path) {
     return ss.str();
 }
 
+static bool slintRuntimePresent() {
+#if defined(_WIN32)
+    HMODULE h = LoadLibraryA("slint_cpp.dll");
+    if (!h) return false;
+    FreeLibrary(h);
+    return true;
+#else
+    void* h = dlopen("libslint_cpp.so", RTLD_LAZY | RTLD_LOCAL);
+    if (!h) h = dlopen("libslint_cpp.so.1", RTLD_LAZY | RTLD_LOCAL);
+    if (!h) return false;
+    dlclose(h);
+    return true;
+#endif
+}
+
 extern "C" {
 
 int lynx_slintAvailable(void) {
 #if defined(LYNXER_HAS_SLINT)
     return 1;
 #else
-    return 0;
+    return slintRuntimePresent() ? 1 : 0;
 #endif
 }
 
@@ -41,13 +61,13 @@ const char* lynx_slintVersion(void) {
 #if defined(LYNXER_HAS_SLINT)
     return stable(std::string("slint (linked)"));
 #else
-    return stable(std::string("slint-unavailable"));
+    return stable(slintRuntimePresent() ? std::string("slint (runtime-detected)") : std::string("slint-unavailable"));
 #endif
 }
 
 int lynx_slintRunString(const char* source) {
     (void)source;
-    // No linked Slint runtime in this build; keep a safe no-op contract.
+    // Binding surface: real execution requires a linked slint-interpreter backend.
     return 0;
 }
 

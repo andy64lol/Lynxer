@@ -363,7 +363,7 @@ LYNXER_OPTIMIZER_DEPRECATED_FIXTURE := $(LYNXER_DIR)/examples/optimizer_deprecat
 # Formatter fixture: a deliberately messy source file and its canonical form.
 LYNXER_FORMATTER_INPUT := $(LYNXER_DIR)/examples/formatter_input.lynx
 LYNXER_FORMATTER_EXPECTED := $(LYNXER_DIR)/examples/formatter_expected.lynx
-LYNXER_LIST_STDLIB_MODULES := cli colorlib collections compress crypto csv debug email encoding fileIO game graphics gtk html image js json lua markdown math \
+LYNXER_LIST_STDLIB_MODULES := cli colorlib collections collections_rt compress crypto csv debug email encoding fileIO game graphics gtk html image js json lua markdown math \
 	multiprocessing network numutils os path pdf qt random raylib re regex server shell slint sound sqldb sys linux-amd64 linux-arm64 text time toml tui turtle typing uuid watch winAPI-amd64 winAPI-arm64 xml yaml
 # Import-parity fixtures (interpreted vs compiled).
 LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module testPathImport importAll importAll_collision importAll_local_collision functions_fn macros milestone6_math_native stdlib_encoding stdlib_crypto stdlib_compress stdlib_json stdlib_uuid \
@@ -841,12 +841,17 @@ $(LYNXER_DIR)/stdlib/qt.so.rust: $(LYNXER_RUST_DIR)/qt/src/lib.rs $(LYNXER_RUST_
 	$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/qt/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/qt
 	cp $(LYNXER_RUST_TARGET_DIR)/qt/release/$(LYNXER_CDYLIB_PREFIX)lynxer_qt$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/qt.so
 
-.PHONY: buildGtkStdlib buildQtStdlib buildSlintStdlib buildGtkStdlibRust buildQtStdlibRust
+$(LYNXER_DIR)/stdlib/slint.so.rust: $(LYNXER_RUST_DIR)/slint/src/lib.rs $(LYNXER_RUST_DIR)/slint/Cargo.toml
+	$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/slint/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/slint
+	cp $(LYNXER_RUST_TARGET_DIR)/slint/release/$(LYNXER_CDYLIB_PREFIX)lynxer_slint$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/slint.so
+
+.PHONY: buildGtkStdlib buildQtStdlib buildSlintStdlib buildGtkStdlibRust buildQtStdlibRust buildSlintStdlibRust
 buildGtkStdlib: $(LYNXER_DIR)/stdlib/gtk.so
 buildQtStdlib: $(LYNXER_DIR)/stdlib/qt.so
 buildSlintStdlib: $(LYNXER_DIR)/stdlib/slint.so
 buildGtkStdlibRust: $(LYNXER_DIR)/stdlib/gtk.so.rust
 buildQtStdlibRust: $(LYNXER_DIR)/stdlib/qt.so.rust
+buildSlintStdlibRust: $(LYNXER_DIR)/stdlib/slint.so.rust
 
 # Rust backends: self-contained cdylibs exporting lynxer_module_init_v1 and
 # their ops, copied to lynxer/stdlib/<name>.so for the interpreter to dlopen.

@@ -1,33 +1,29 @@
 # slint
 
-Slint UI bindings (native backend).
+Slint UI binding for Lynxer.
 
-## Import
+## Functions
 
-```lynx
-import("slint");
-```
+- `slintAvailable() -> int`: returns `1` when the Slint backend is available.
+- `slintVersion() -> str`: backend/version string.
+- `slintRunString(source) -> int`: compile+run Slint source (returns `1` on success, `0` on failure).
+- `slintRunFile(path) -> int`: compile+run a `.slint` file.
+- `slintPreviewString(source) -> str`: small source preview/diagnostic string.
 
-## Availability
+## Backends
 
-- C++ backend (`lynxer/stdlib/slint.cpp`) is built as a normal stdlib module.
-- Runtime availability depends on whether the backend was built with Slint support (`LYNXER_HAS_SLINT`). In this default build it reports unavailable and returns safe sentinel values.
+- **Rust backend (binding):** `lynxer/rust/slint` (`lynxer_slint` cdylib) binds to `slint-interpreter`. Build with `make buildSlintStdlibRust`.
+- **C++ backend (fallback/binding):** `lynxer/stdlib/slint.cpp` provides the same safe ABI surface and can detect a Slint runtime.
 
-## API
+The C++ fallback returns safe `0`/sentinel values when a real Slint runtime is not linked. The Rust backend is the intended real binding.
 
-- `available() -> bool`
-- `version() -> str`
-- `runString(str source) -> int` (returns 0 on unavailable/failure)
-- `runFile(str path) -> int` (returns 0 on unavailable/failure)
-- `previewString(str source) -> str` (returns a small deterministic preview like `len=...;first=...`)
-
-## Example
+## Usage
 
 ```lynx
-fn setup(){ import("slint"); }
-fn main(){
-    println(slint.previewString("Hello Slint"));
-    println(slint.available());
+fn main() {
+    import("slint");
+    println(slint.slintAvailable());
+    println(slint.slintPreviewString("export component App inherits Window {}"));
     return 0;
 }
 ```
