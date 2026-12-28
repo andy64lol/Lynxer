@@ -335,6 +335,19 @@ jobs:
           ./lynxer/lynxer.exe --compile-native /tmp/hello.lynx --arch windows-x64 -o /tmp/hello_win_x64.exe
           ./lynxer/lynxer.exe --compile-native /tmp/hello.lynx --arch windows-arm64 -o /tmp/hello_win_arm64.exe
           file /tmp/hello_win_x64.exe /tmp/hello_win_arm64.exe
+      - name: Native compiler smoke (Windows x64 extra)
+        if: matrix.target == 'windows-amd64'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cat > /tmp/arith.lynx <<'LYNX'
+          fn setup(){}
+          fn main(){ int a = 2; int b = 5; println(a + b * 3); }
+          LYNX
+          ./lynxer/lynxer.exe --compile-native /tmp/arith.lynx -o /tmp/arith_native.exe
+          out="$(/tmp/arith_native.exe)"
+          test "$out" = "17"
+
       - name: Collect Lynxer runtime DLLs
         shell: msys2 {0}
         run: |
