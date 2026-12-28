@@ -1222,7 +1222,7 @@ expected="lynxer: $(LYNXER_DIR)/examples/m3_const.lynx:5:5: [LE000 variableIsCon
 	output="$$($(CLYX) $(LYNXER_DIR)/examples/m3_vargroup.lynx 2>&1)"; \
 	status=$$?; \
 	set -e; \
-expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [LE000 vargroupAndLegacyClassFieldAssignmentRequiresAnExplicitType] Vargroup and legacy class-field assignment requires an explicit type"; \
+expected="lynxer: $(LYNXER_DIR)/examples/m3_vargroup.lynx:8:5: [LE000 dictVargroupAndLegacyClassFieldAssignmentRequiresAnExplicitType] Dict/vargroup and legacy class-field assignment requires an explicit type"; \
 	case "$$output" in "$$expected"*) ;; \
 	*) echo "expected vargroup explicit-type error: $$expected"; \
 	echo "received (status $$status): $$output"; exit 1;; \

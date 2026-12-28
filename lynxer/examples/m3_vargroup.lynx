@@ -5,6 +5,6 @@ fn main(){
         str title = "Engineer",
         int years = 5
     };
-    int profile.years = 6;
+    profile.years = 6;
     println(profile.years);
 }
