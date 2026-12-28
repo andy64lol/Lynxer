@@ -177,6 +177,7 @@ Any future callback must be declared here before the module ships.
 | `random` | C++ | none — seeded generator lives in the backend | none |
 | `gtk` | C++ | **integer handles** in backend widget registry | caller: `widgetDestroy(handle)` where appropriate |
 | `qt` | C++ | **integer handles** in backend QObject registry | caller: widget lifecycle managed by Qt/parent; no explicit release API yet |
+| `slint` | C++ | none (stateless stub/API bridge) | none |
 | `raylib` | Rust | **raw pointer handles** for non-scalar structs (no registry); scalar-only structs are flattened by value | caller: `<struct>Free(handle)` (exactly once) |
 | `re` | Rust | none | none |
 | `regex` | Rust | none — the named-pattern cache lives in the backend | none |

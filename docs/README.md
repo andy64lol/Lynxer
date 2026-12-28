@@ -131,6 +131,7 @@ need no shared library.
 | [graphics](stdlib/graphics.md) | Rust | `macroquad` (`rust/graphics`) |
 | [gtk](stdlib/gtk.md) | C++/Rust | GTK3 (`gtk+-3.0`, pkg-config) |
 | [qt](stdlib/qt.md) | C++/Rust | Qt5 Widgets (`Qt5Widgets`, pkg-config) |
+| [slint](stdlib/slint.md) | C++ | Optional Slint runtime (`LYNXER_HAS_SLINT` for linked backend) |
 | [image](stdlib/image.md) | Rust | `image` (`rust/image`) |
 | [ini](stdlib/ini.md) | Rust | `rust-ini` (`rust/ini`) |
 | [js](stdlib/js.md) | native | the `node` binary |

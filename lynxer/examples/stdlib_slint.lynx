@@ -1,0 +1,7 @@
+fn setup(){ import("slint"); }
+fn main(){
+    // Smoke test: module loads and basic preview works without GUI runtime.
+    println(slint.previewString("Hello Slint"));
+    println(slint.available());
+    return 0;
+}

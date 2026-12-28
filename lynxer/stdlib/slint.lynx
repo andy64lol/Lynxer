@@ -1,0 +1,22 @@
+////
+Lynxer standard library: slint.
+Slint UI bindings (native backend).
+
+The backend exposes a small handle-free API for checking availability and
+running Slint UI definitions from a .slint source string/file. It is designed
+as a lightweight integration point: when Slint runtime support is not present,
+calls return safe sentinel values (0/false/empty string).
+
+Callbacks into Lynx are not supported. Use this module for simple UI startup
+and scripted previews.
+////
+
+fn setup(){
+    importAs("slint.so", "nativeSlint");
+}
+
+fn available() -> bool { return nativeSlint.slintAvailable() isnt 0; }
+fn version() -> str { return nativeSlint.slintVersion(); }
+fn runString(str source) -> int { return nativeSlint.slintRunString(source); }
+fn runFile(str path) -> int { return nativeSlint.slintRunFile(path); }
+fn previewString(str source) -> str { return nativeSlint.slintPreviewString(source); }

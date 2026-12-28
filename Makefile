@@ -364,11 +364,11 @@ LYNXER_OPTIMIZER_DEPRECATED_FIXTURE := $(LYNXER_DIR)/examples/optimizer_deprecat
 LYNXER_FORMATTER_INPUT := $(LYNXER_DIR)/examples/formatter_input.lynx
 LYNXER_FORMATTER_EXPECTED := $(LYNXER_DIR)/examples/formatter_expected.lynx
 LYNXER_LIST_STDLIB_MODULES := cli colorlib compress crypto csv debug email encoding fileIO game graphics gtk html image js json lua markdown math \
-	multiprocessing network numutils os path pdf qt random raylib re regex server shell sound sqldb sys linux-amd64 linux-arm64 text time toml tui turtle typing uuid watch winAPI-amd64 winAPI-arm64 xml yaml
+	multiprocessing network numutils os path pdf qt random raylib re regex server shell slint sound sqldb sys linux-amd64 linux-arm64 text time toml tui turtle typing uuid watch winAPI-amd64 winAPI-arm64 xml yaml
 # Import-parity fixtures (interpreted vs compiled).
 LYNXER_PARITY_FIXTURES := native_stdlibs native_aggregate milestone6_module testPathImport importAll importAll_collision importAll_local_collision functions_fn macros milestone6_math_native stdlib_encoding stdlib_crypto stdlib_compress stdlib_json stdlib_uuid \
  stdlib_toml stdlib_ini stdlib_xml stdlib_yaml stdlib_watch stdlib_numutils stdlib_sound \
-	stdlib_re stdlib_path stdlib_text stdlib_game stdlib_graphics stdlib_gtk stdlib_image stdlib_image_svg stdlib_image_formats stdlib_lua stdlib_qt stdlib_raylib stdlib_sqldb stdlib_tui deprecated_operators optimizer \
+	stdlib_re stdlib_path stdlib_text stdlib_game stdlib_graphics stdlib_gtk stdlib_image stdlib_image_svg stdlib_image_formats stdlib_lua stdlib_qt stdlib_raylib stdlib_slint stdlib_sqldb stdlib_tui deprecated_operators optimizer \
 	lowlevel_memory lowlevel_syscalls lowlevel_arch language_fields ownership \
 	templates class_template_deprecations foo_example range_for exists
 LYNXER_PARITY_FIXTURES := $(filter-out $(LYNXER_DISPLAY_FIXTURES),$(LYNXER_PARITY_FIXTURES))
@@ -841,9 +841,10 @@ $(LYNXER_DIR)/stdlib/qt.so.rust: $(LYNXER_RUST_DIR)/qt/src/lib.rs $(LYNXER_RUST_
 	$(LYNXER_CARGO) build --release --manifest-path $(LYNXER_RUST_DIR)/qt/Cargo.toml --target-dir $(LYNXER_RUST_TARGET_DIR)/qt
 	cp $(LYNXER_RUST_TARGET_DIR)/qt/release/$(LYNXER_CDYLIB_PREFIX)lynxer_qt$(LYNXER_CDYLIB_SUFFIX) $(LYNXER_DIR)/stdlib/qt.so
 
-.PHONY: buildGtkStdlib buildQtStdlib buildGtkStdlibRust buildQtStdlibRust
+.PHONY: buildGtkStdlib buildQtStdlib buildSlintStdlib buildGtkStdlibRust buildQtStdlibRust
 buildGtkStdlib: $(LYNXER_DIR)/stdlib/gtk.so
 buildQtStdlib: $(LYNXER_DIR)/stdlib/qt.so
+buildSlintStdlib: $(LYNXER_DIR)/stdlib/slint.so
 buildGtkStdlibRust: $(LYNXER_DIR)/stdlib/gtk.so.rust
 buildQtStdlibRust: $(LYNXER_DIR)/stdlib/qt.so.rust
 
