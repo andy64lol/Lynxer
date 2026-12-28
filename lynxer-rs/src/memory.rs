@@ -1119,37 +1119,41 @@ fn memory_protect(args: &[Value], line: i32, column: i32) -> Result<Value, Diagn
     }
     #[cfg(windows)]
     {
+        let _ = mode;
         return Err(fail(
             "memoryProtect() is only supported on POSIX hosts",
             line,
             column,
         ));
     }
-    let protection = match mode.as_str() {
-        "read" => MemoryProtection::Read,
-        "readwrite" => MemoryProtection::ReadWrite,
-        "execute" => MemoryProtection::Execute,
-        "none" => MemoryProtection::None,
-        _ => {
-            return Err(fail(
-                "memoryProtect() mode must be 'read', 'readwrite', 'execute' or 'none'",
-                line,
-                column,
-            ));
-        }
-    };
-    let mut memory = state().lock().expect("memory registry mutex poisoned");
-    let (start, end) = allocation_range(
-        &memory,
-        address,
-        0,
-        size as usize,
-        "memoryProtect()",
-        line,
-        column,
-    )?;
-    update_protection(&mut memory, address, start, end, protection);
-    Ok(Value::None)
+    #[cfg(not(windows))]
+    {
+        let protection = match mode.as_str() {
+            "read" => MemoryProtection::Read,
+            "readwrite" => MemoryProtection::ReadWrite,
+            "execute" => MemoryProtection::Execute,
+            "none" => MemoryProtection::None,
+            _ => {
+                return Err(fail(
+                    "memoryProtect() mode must be 'read', 'readwrite', 'execute' or 'none'",
+                    line,
+                    column,
+                ));
+            }
+        };
+        let mut memory = state().lock().expect("memory registry mutex poisoned");
+        let (start, end) = allocation_range(
+            &memory,
+            address,
+            0,
+            size as usize,
+            "memoryProtect()",
+            line,
+            column,
+        )?;
+        update_protection(&mut memory, address, start, end, protection);
+        Ok(Value::None)
+    }
 }
 
 fn set(args: &[Value], line: i32, column: i32) -> Result<Value, Diagnostic> {
