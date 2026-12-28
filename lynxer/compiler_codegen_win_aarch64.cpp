@@ -28,10 +28,8 @@ uint32_t bl(int32_t imm26){ return 0x94000000u | ((uint32_t)imm26 & 0x03FFFFFFu)
 uint32_t bcond(int cond,int32_t imm19){ return 0x54000000u | (((uint32_t)imm19 & 0x7FFFFu)<<5) | ((uint32_t)cond&0xf); }
 uint32_t ldr_uoff(int t,int n,int imm12_scaled){ return 0xF9400000u | ((uint32_t)(imm12_scaled&0xfff)<<10) | rn(n) | rt(t); }
 uint32_t str_uoff(int t,int n,int imm12_scaled){ return 0xF9000000u | ((uint32_t)(imm12_scaled&0xfff)<<10) | rn(n) | rt(t); }
-uint32_t ldr_reg(int t,int n){ return ldr_uoff(t,n,0); }
 uint32_t strb_imm(int t,int n,int imm12){ return 0x39000000u | ((uint32_t)(imm12&0xfff)<<10) | rn(n) | rt(t); }
 uint32_t ret_instr(){ return 0xD65F03C0u; }
-uint32_t blr(int n){ return 0xD63F0000u | rn(n); }
 uint32_t adr(int d,int32_t imm){ uint32_t immlo=(uint32_t)imm&3; uint32_t immhi=((uint32_t)imm>>2)&0x7ffff; return 0x10000000u | (immlo<<29) | (immhi<<5) | rd(d); }
 void emit_mov_imm64(std::vector<uint8_t>& c,int d,uint64_t v){ for(int hw=0;hw<4;++hw){ uint16_t chunk=(uint16_t)((v>>(16*hw))&0xffff); if(hw==0) emit32(c,movz(d,chunk,hw)); else emit32(c,movk(d,chunk,hw)); } }
 
@@ -64,8 +62,22 @@ void emitCallImport(std::vector<uint8_t>& code, std::vector<Fixup>& fixups, cons
 WinA64CodegenResult emitWinA64Pe(const IrModule& module, const std::string& outputPath) {
     WinA64CodegenResult result;
     std::vector<uint8_t> rodata; std::vector<uint64_t> stringOffsets;
-    for(const auto& s: module.strings){ while(rodata.size()%8!=0) rodata.push_back(0); stringOffsets.push_back((uint64_t)rodata.size()); uint64_t len=s.size(); for(int i=0;i<8;i++) rodata.push_back((uint8_t)((len>>(8*i))&0xff)); rodata.insert(rodata.end(), s.begin(), s.end()); rodata.push_back(0); }
-    while(rodata.size()%8!=0) rodata.push_back(0); uint64_t newlineOffset=rodata.size(); { uint64_t len=1; for(int i=0;i<8;i++) rodata.push_back((uint8_t)((len>>(8*i))&0xff)); rodata.push_back('\n'); rodata.push_back(0); }
+    for(const auto& s: module.strings){
+        while(rodata.size()%8!=0) rodata.push_back(0);
+        stringOffsets.push_back((uint64_t)rodata.size());
+        uint64_t len=s.size();
+        for(int i=0;i<8;i++) rodata.push_back((uint8_t)((len>>(8*i))&0xff));
+        rodata.insert(rodata.end(), s.begin(), s.end());
+        rodata.push_back(0);
+    }
+    while(rodata.size()%8!=0) rodata.push_back(0);
+    uint64_t newlineOffset=rodata.size();
+    {
+        uint64_t len=1;
+        for(int i=0;i<8;i++) rodata.push_back((uint8_t)((len>>(8*i))&0xff));
+        rodata.push_back('\n');
+        rodata.push_back(0);
+    }
 
     std::vector<uint8_t> code; std::unordered_map<std::string,size_t> labels; std::vector<Fixup> fixups;
     auto bindLabel=[&](const std::string& n){ labels[n]=code.size(); };
@@ -152,7 +164,6 @@ WinA64CodegenResult emitWinA64Pe(const IrModule& module, const std::string& outp
     std::vector<std::string> impNames={"ExitProcess","GetStdHandle","WriteFile"};
     std::vector<uint8_t> idata; idata.resize(40,0);
     auto idataPut16=[&](uint16_t v){ idata.push_back((uint8_t)(v&0xff)); idata.push_back((uint8_t)((v>>8)&0xff)); };
-    auto idataPut32=[&](uint32_t v){ for(int i=0;i<4;i++) idata.push_back((uint8_t)((v>>(8*i))&0xff)); };
     auto idataPut64=[&](uint64_t v){ for(int i=0;i<8;i++) idata.push_back((uint8_t)((v>>(8*i))&0xff)); };
     uint32_t iltRva=rdataRVA+(uint32_t)idata.size(); std::vector<uint32_t> iltSlots; for(size_t i=0;i<impNames.size();++i){ iltSlots.push_back(rdataRVA+(uint32_t)idata.size()); idataPut64(0);} idataPut64(0);
     uint32_t iatRva=rdataRVA+(uint32_t)idata.size(); std::vector<uint32_t> iatSlots; for(size_t i=0;i<impNames.size();++i){ iatSlots.push_back(rdataRVA+(uint32_t)idata.size()); idataPut64(0);} idataPut64(0);
@@ -172,7 +183,8 @@ WinA64CodegenResult emitWinA64Pe(const IrModule& module, const std::string& outp
         else { auto it=labels.find(fx.target); if(it==labels.end()) continue; uint64_t target=imageBase+textRVA+(uint64_t)it->second; uint64_t pc=imageBase+textRVA+(uint64_t)fx.pos; int64_t delta=(int64_t)target-(int64_t)pc; int32_t imm26=(int32_t)(delta/4); if(fx.kind==Fixup::BL26) patch32(text,fx.pos,bl(imm26)); else if(fx.kind==Fixup::BR26) patch32(text,fx.pos,b(imm26)); else if(fx.kind==Fixup::BCOND19){ uint32_t orig=0; std::memcpy(&orig,&text[fx.pos],4); uint32_t cond=orig&0xf; patch32(text,fx.pos,bcond(cond,(int32_t)(delta/4))); } }
     }
 
-    while(text.size()<textRawSize) text.push_back(0); while(idata.size()<idataRawSize) idata.push_back(0);
+    while(text.size()<textRawSize) text.push_back(0);
+    while(idata.size()<idataRawSize) idata.push_back(0);
     uint32_t sizeOfImage=(uint32_t)alignUp(rdataRVA+idataVirtSize,sectAlign);
     std::vector<uint8_t> out(headersSize,0);
     out[0]='M'; out[1]='Z'; put32b(out,0x3C,0x80);

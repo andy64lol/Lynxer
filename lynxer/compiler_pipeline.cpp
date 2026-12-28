@@ -765,7 +765,7 @@ struct Lowerer {
         }
         currentFunction = &function;
         // require contracts
-        for (const auto& req : function.requires) {
+        for (const auto& req : function.preconditions) {
             auto cv = lowerExpr(*req.expression);
             if (!cv) return false;
             std::string okL = newLabel("req.ok");

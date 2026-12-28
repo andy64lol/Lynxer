@@ -2720,9 +2720,19 @@ impl<'a> Interpreter<'a> {
             }
             return Ok(receiver);
         }
-        let definition = self.program.structs.get(type_name).ok_or_else(|| {
-            Diagnostic::new(format!("unknown struct '{type_name}'"), line, column)
-        })?;
+        let definition = if let Some(def) = self.program.structs.get(type_name) {
+            def
+        } else {
+            let suffix = format!(".{type_name}");
+            self.program
+                .structs
+                .iter()
+                .find(|(name, _)| name.ends_with(&suffix) || name.as_str() == type_name)
+                .map(|(_, def)| def)
+                .ok_or_else(|| {
+                    Diagnostic::new(format!("unknown struct '{type_name}'"), line, column)
+                })?
+        };
         if arguments.len() != definition.fields.len() {
             return Err(Diagnostic::new(
                 format!(
@@ -2822,7 +2832,14 @@ impl<'a> Interpreter<'a> {
     }
 
     fn find_struct_method(&self, struct_name: &str, method_name: &str) -> Option<Function> {
-        let definition = self.program.structs.get(struct_name)?;
+        let definition = self.program.structs.get(struct_name).or_else(|| {
+            let suffix = format!(".{struct_name}");
+            self.program
+                .structs
+                .iter()
+                .find(|(name, _)| name.ends_with(&suffix) || name.as_str() == struct_name)
+                .map(|(_, def)| def)
+        })?;
         definition
             .methods
             .iter()

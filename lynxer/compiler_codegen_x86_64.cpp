@@ -21,7 +21,6 @@ void emitRexW(std::vector<uint8_t>& c) { emit8(c, 0x48); } // REX.W
 void emitMovRaxImm64(std::vector<uint8_t>& c, uint64_t v) { emitRexW(c); emit8(c, 0xB8); emit64(c, v); }
 void emitMovRdiImm64(std::vector<uint8_t>& c, uint64_t v) { emitRexW(c); emit8(c, 0xBF); emit64(c, v); }
 void emitMovRdxImm64(std::vector<uint8_t>& c, uint64_t v) { emitRexW(c); emit8(c, 0xBA); emit64(c, v); }
-void emitMovRsiImm64(std::vector<uint8_t>& c, uint64_t v) { emit8(c,0x48); emit8(c,0xBE); emit64(c, v); }
 void emitMovR10Imm64(std::vector<uint8_t>& c, uint64_t v) { emit8(c,0x49); emit8(c,0xBA); emit64(c, v); }
 void emitMovR8Imm64(std::vector<uint8_t>& c, uint64_t v)  { emit8(c,0x49); emit8(c,0xB8); emit64(c, v); }
 void emitMovR9Imm64(std::vector<uint8_t>& c, uint64_t v)  { emit8(c,0x49); emit8(c,0xB9); emit64(c, v); }
@@ -70,8 +69,6 @@ struct RegAlloc {
 };
 
 enum Phys { PH_R12=0, PH_R13=1, PH_R14=2, PH_R15=3, PH_RBX=4 };
-
-static bool isCalleeSaved(int phys) { return phys >= PH_R12; }
 
 RegAlloc allocateRegs(const IrFunction& fn) {
     RegAlloc a;
@@ -228,11 +225,6 @@ CodegenResult emitX86_64Elf(const IrModule& module, const std::string& outputPat
         auto emitBlockJmp = [&](const std::string& target) {
             emit8(code, 0xE9);
             BlockFixup bf; bf.pos = code.size(); bf.target = target; bf.kind = BlockFixup::Jmp;
-            blockFixups.push_back(bf); emit32(code, 0);
-        };
-        auto emitBlockJe = [&](const std::string& target) {
-            emit8(code, 0x0F); emit8(code, 0x84);
-            BlockFixup bf; bf.pos = code.size(); bf.target = target; bf.kind = BlockFixup::Je;
             blockFixups.push_back(bf); emit32(code, 0);
         };
         auto emitBlockJne = [&](const std::string& target) {

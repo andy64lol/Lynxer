@@ -36,7 +36,6 @@ ElfWriteResult writeElf64Executable(const std::string& outputPath,
     const uint64_t codeFileOff = alignUp(headersSize, 16);
     const uint64_t codeAddr = kBase + codeFileOff;
     const uint64_t rodataFileOff = alignUp(codeFileOff + code.size(), 16);
-    const uint64_t rodataAddr = kBase + rodataFileOff;
     const uint64_t fileSize = rodata.empty() ? (codeFileOff + code.size()) : (rodataFileOff + rodata.size());
 
     std::vector<uint8_t> out(fileSize, 0);

@@ -937,7 +937,7 @@ pub fn emit_x86_64_elf(module: &IrModule, output_path: &str) -> CodegenResult {
         ret(&mut code);
 
         // memory builtins (native runtime)
-        let mut emit_mmap = |code: &mut Vec<u8>| {
+        let emit_mmap = |code: &mut Vec<u8>| {
             // expects len in rsi
             mov_rdi_imm64(code, 0);
             mov_rdx_imm64(code, 3);

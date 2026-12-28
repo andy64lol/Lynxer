@@ -621,7 +621,7 @@ Function Parser::parseFunction(const std::string& kind, bool topLevel) {
         cc.expression = std::move(expr);
         cc.line = clause.line;
         cc.column = clause.column;
-        if (clause.text == "require") function.requires.push_back(std::move(cc));
+        if (clause.text == "require") function.preconditions.push_back(std::move(cc));
         else function.ensures.push_back(std::move(cc));
     }
     const std::string savedConstructorParent = currentConstructorParent_;

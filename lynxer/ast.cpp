@@ -2310,7 +2310,7 @@ Value invokeFunction(
         }
 
         // require contracts
-        for (const auto& req : function.requires) {
+        for (const auto& req : function.preconditions) {
             Value ok = req.expression->evaluate(environment);
             if (!isTruthy(ok)) {
                 throw SourceError("require contract failed in function '" + function.name + "'", req.line, req.column);

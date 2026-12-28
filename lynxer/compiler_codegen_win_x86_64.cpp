@@ -26,7 +26,6 @@ void movRbpRsp(std::vector<uint8_t>& c){rexW(c);emit8(c,0x89);emit8(c,0xE5);}
 void subRspImm32(std::vector<uint8_t>& c,uint32_t n){rexW(c);emit8(c,0x81);emit8(c,0xEC);emit32(c,n);} 
 void addRspImm32(std::vector<uint8_t>& c,uint32_t n){rexW(c);emit8(c,0x81);emit8(c,0xC4);emit32(c,n);} 
 void ret(std::vector<uint8_t>& c){emit8(c,0xC3);} 
-void movRaxToRcx(std::vector<uint8_t>& c){rexW(c);emit8(c,0x89);emit8(c,0xC1);} 
 void storeRaxToStack(std::vector<uint8_t>& c,int32_t disp){rexW(c);emit8(c,0x89);emit8(c,0x85);emit32(c,(uint32_t)disp);} 
 void loadRaxFromStack(std::vector<uint8_t>& c,int32_t disp){rexW(c);emit8(c,0x8B);emit8(c,0x85);emit32(c,(uint32_t)disp);} 
 
@@ -255,7 +254,6 @@ WinX64CodegenResult emitWinX64Pe(const IrModule& module, const std::string& outp
     // Layout idata: descriptor(20)*2 + ILT entries + IAT entries + hint/names + dll name
     std::vector<uint8_t> idata;
     auto idataPut16=[&](uint16_t v){ idata.push_back((uint8_t)(v&0xff)); idata.push_back((uint8_t)((v>>8)&0xff)); };
-    auto idataPut32=[&](uint32_t v){ for(int i=0;i<4;i++) idata.push_back((uint8_t)((v>>(8*i))&0xff)); };
     auto idataPut64=[&](uint64_t v){ for(int i=0;i<8;i++) idata.push_back((uint8_t)((v>>(8*i))&0xff)); };
     // reserve descriptors: 2 entries (one real, one null) = 40 bytes
     idata.resize(40, 0);

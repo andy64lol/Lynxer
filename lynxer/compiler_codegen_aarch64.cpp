@@ -29,7 +29,6 @@ uint32_t rt2(int r){return (uint32_t)((r&31)<<10);}
 // basic instructions
 uint32_t movz(int d,int imm16,int hw){ return 0xD2800000u | ((uint32_t)(hw&3)<<21) | ((uint32_t)(imm16&0xffff)<<5) | rd(d); }
 uint32_t movk(int d,int imm16,int hw){ return 0xF2800000u | ((uint32_t)(hw&3)<<21) | ((uint32_t)(imm16&0xffff)<<5) | rd(d); }
-uint32_t movn(int d,int imm16,int hw){ return 0x92800000u | ((uint32_t)(hw&3)<<21) | ((uint32_t)(imm16&0xffff)<<5) | rd(d); }
 uint32_t orr_mov(int d,int n){ return 0xAA0003E0u | rm(n) | rd(d); } // mov d,n (ORR Xd,XZR,Xn)
 uint32_t add_rr(int d,int n,int m){ return 0x8B000000u | rm(m) | rn(n) | rd(d); }
 uint32_t sub_rr(int d,int n,int m){ return 0xCB000000u | rm(m) | rn(n) | rd(d); }
@@ -48,11 +47,8 @@ uint32_t b(int32_t imm26){ return 0x14000000u | ((uint32_t)imm26 & 0x03FFFFFFu);
 uint32_t bl(int32_t imm26){ return 0x94000000u | ((uint32_t)imm26 & 0x03FFFFFFu); }
 uint32_t bcond(int cond,int32_t imm19){ return 0x54000000u | (((uint32_t)imm19 & 0x7FFFFu)<<5) | ((uint32_t)cond&0xf); }
 uint32_t cbz(int t,int32_t imm19){ return 0xB4000000u | (((uint32_t)imm19 & 0x7FFFFu)<<5) | rt(t); }
-uint32_t cbnz(int t,int32_t imm19){ return 0xB5000000u | (((uint32_t)imm19 & 0x7FFFFu)<<5) | rt(t); }
 uint32_t ldr_uoff(int t,int n,int imm12_scaled){ return 0xF9400000u | ((uint32_t)(imm12_scaled&0xfff)<<10) | rn(n) | rt(t); }
 uint32_t str_uoff(int t,int n,int imm12_scaled){ return 0xF9000000u | ((uint32_t)(imm12_scaled&0xfff)<<10) | rn(n) | rt(t); }
-uint32_t ldp_so(int t1,int t2,int n,int imm7_scaled){ return 0xA9400000u | (((uint32_t)imm7_scaled&0x7f)<<15) | rt2(t2) | rn(n) | rt(t1); }
-uint32_t stp_so(int t1,int t2,int n,int imm7_scaled){ return 0xA9000000u | (((uint32_t)imm7_scaled&0x7f)<<15) | rt2(t2) | rn(n) | rt(t1); }
 uint32_t ret_instr(){ return 0xD65F03C0u; }
 uint32_t svc0(){ return 0xD4000001u; }
 uint32_t adr(int d,int32_t imm){ uint32_t immlo=(uint32_t)imm&3; uint32_t immhi=((uint32_t)imm>>2)&0x7ffff; return 0x10000000u | (immlo<<29) | (immhi<<5) | rd(d); }
@@ -192,8 +188,6 @@ AArch64CodegenResult emitAArch64Elf(const IrModule& module, const std::string& o
         std::unordered_map<std::string,size_t> blockPos;
         struct BlockFix { size_t pos; std::string target; bool cond; int condCode; };
         std::vector<BlockFix> bfix;
-        auto emitBr=[&](const std::string& t){ fixups.push_back({code.size(), "block."+fn.name+"."+t, Fixup::BR26}); emit32(code,b(0)); };
-        auto emitBCond=[&](int cond,const std::string& t){ fixups.push_back({code.size(), "block."+fn.name+"."+t, Fixup::BCOND19}); emit32(code,bcond(cond,0)); };
 
         for (const auto& block : fn.blocks) {
             labels["block."+fn.name+"."+block.label] = code.size();

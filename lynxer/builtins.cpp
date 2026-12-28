@@ -2236,14 +2236,14 @@ Value builtinMemoryReallocate(const std::vector<Value>& args, Environment&,
         fail("memoryReallocate() arguments cannot be negative", line, column);
     }
     const std::uintptr_t oldAddress = static_cast<std::uintptr_t>(address);
-    void* base = reinterpret_cast<void*>(oldAddress);
     if (address != 0) {
+        void* base = reinterpret_cast<void*>(oldAddress);
         validateMemory(base, 0, 0, line, column);
         // The old element/field metadata no longer matches the new size, and
         // `realloc` may free `base`, so drop it first.
         forgetMemoryMetadata(base);
     }
-    void* pointer = std::realloc(base, static_cast<std::size_t>(size));
+    void* pointer = std::realloc(reinterpret_cast<void*>(oldAddress), static_cast<std::size_t>(size));
     if (pointer == nullptr && size != 0) {
         fail("memoryReallocate() failed: out of memory", line, column);
     }
@@ -2251,10 +2251,11 @@ Value builtinMemoryReallocate(const std::vector<Value>& args, Environment&,
         // Use the recorded integer address for the registry, not the pointer
         // `realloc` may have freed.
         void* old = reinterpret_cast<void*>(oldAddress);
+        (void)old;
         std::lock_guard<std::recursive_mutex> guard(memoryRegistryMutex());
-        liveAllocations().erase(old);
-        if (pointer != old) {
-            freedAllocations().insert(old);
+        liveAllocations().erase(reinterpret_cast<void*>(oldAddress));
+        if (reinterpret_cast<std::uintptr_t>(pointer) != oldAddress) {
+            freedAllocations().insert(reinterpret_cast<void*>(oldAddress));
         }
     }
     trackAllocation(pointer, static_cast<std::size_t>(size));

@@ -45,6 +45,7 @@ const SCALAR_TYPES: &[&str] = &[
     "functionAddress",
     "bytes",
     "vargroup",
+    "dict",
     "int32x4",
     "int64x2",
     "float32x4",
@@ -2211,7 +2212,7 @@ impl Parser {
                     return Ok(Expression::List(elements));
                 }
                 if token.text == "{" {
-                    return self.parse_vargroup_literal(&token);
+                    return self.parse_dict_literal(&token);
                 }
                 Err(Diagnostic::new(
                     "expected an expression",
@@ -2222,22 +2223,22 @@ impl Parser {
         }
     }
 
-    fn parse_vargroup_literal(&mut self, token: &Token) -> Result<Expression, Diagnostic> {
+    fn parse_dict_literal(&mut self, token: &Token) -> Result<Expression, Diagnostic> {
         let mut fields = Vec::new();
         let mut names = HashSet::new();
         while !self.check_symbol("}") {
             if self.current().kind == TokenKind::End {
-                return Err(self.fail_at("unterminated vargroup literal", token));
+                return Err(self.fail_at("unterminated dict literal", token));
             }
             let constant = self.match_keyword("const");
-            let type_token = self.expect_identifier("expected field type in vargroup")?;
-            let name = self.expect_identifier("expected field name in vargroup")?;
+            let type_token = self.expect_identifier("expected field type in dict")?;
+            let name = self.expect_identifier("expected field name in dict")?;
             if !names.insert(name.text.clone()) {
                 return Err(
-                    self.fail_at(format!("duplicate vargroup field '{}'", name.text), &name)
+                    self.fail_at(format!("duplicate dict field '{}'", name.text), &name)
                 );
             }
-            self.expect_symbol("=", "expected '=' after vargroup field name")?;
+            self.expect_symbol("=", "expected '=' after dict field name")?;
             let value = self.parse_expression()?;
             fields.push(VargroupField {
                 type_name: type_token.text,
@@ -2257,10 +2258,10 @@ impl Parser {
                 continue;
             }
             if !self.check_symbol("}") {
-                return Err(self.fail("expected ',' or ';' between vargroup fields"));
+                return Err(self.fail("expected ',' or ';' between dict fields"));
             }
         }
-        self.expect_symbol("}", "expected '}' after vargroup literal")?;
+        self.expect_symbol("}", "expected '}' after dict literal")?;
         Ok(Expression::Vargroup(fields))
     }
 

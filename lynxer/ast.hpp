@@ -696,7 +696,7 @@ struct Function {
     bool isGlobal = false;
     bool isFileFunction = false;
     bool isLambda = false;
-    std::vector<ContractClause> requires;
+    std::vector<ContractClause> preconditions;
     std::vector<ContractClause> ensures;
     StatementList statements;
     std::vector<std::shared_ptr<Function>> nestedFunctions;

@@ -10,10 +10,11 @@ using RegisterFunction = int (*)(const char*, const char*, const char*);
 using RegisterConstant = int (*)(const char*, std::int64_t);
 using RegisterType = int (*)(const char*, const char*);
 static const char* stable(std::string value) { thread_local std::string r; r=std::move(value); return r.c_str(); }
+struct PcloseDeleter { void operator()(FILE* f) const { if (f) pclose(f); } };
 extern "C" std::int64_t shell_runShell(const char* command) { return std::system(command); }
 extern "C" const char* shell_runShellCapture(const char* command) {
     std::array<char,256> buffer{}; std::string output;
-    std::unique_ptr<FILE, decltype(&pclose)> pipe(popen(command,"r"), pclose);
+    std::unique_ptr<FILE, PcloseDeleter> pipe(popen(command,"r"));
     if (!pipe) return stable("");
     while (fgets(buffer.data(), buffer.size(), pipe.get())) output += buffer.data();
     return stable(output);
@@ -24,7 +25,7 @@ extern "C" std::int64_t shell_runShellSilent(const char* command) {
 extern "C" const char* shell_runShellErr(const char* command) {
     std::array<char,256> buffer{}; std::string output;
     const std::string full = std::string(command) + " 2>&1 1>/dev/null";
-    std::unique_ptr<FILE, decltype(&pclose)> pipe(popen(full.c_str(),"r"), pclose);
+    std::unique_ptr<FILE, PcloseDeleter> pipe(popen(full.c_str(),"r"));
     if (!pipe) return stable("");
     while (fgets(buffer.data(), buffer.size(), pipe.get())) output += buffer.data();
     return stable(output);

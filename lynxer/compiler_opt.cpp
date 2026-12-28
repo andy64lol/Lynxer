@@ -9,11 +9,6 @@ namespace compiler {
 
 namespace {
 
-bool isConst(const IrInstr& ins) {
-    return ins.op == IrOp::ConstI64 || ins.op == IrOp::ConstF64 ||
-           ins.op == IrOp::ConstBool || ins.op == IrOp::ConstStr;
-}
-
 bool isPure(const IrInstr& ins) {
     switch (ins.op) {
         case IrOp::ConstI64:
