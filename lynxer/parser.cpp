@@ -783,6 +783,12 @@ void Parser::parseStructDefinition() {
             classMethod.sourceLine = method.line;
             classMethod.sourceColumn = method.column;
             classMethod.params = parseParameters();
+            if (match("-")) {
+                expectText(">", "expected '>' after '-' in return type");
+                classMethod.returnType = parseTypeName("expected return type after '->'");
+            } else if (match(":")) {
+                classMethod.returnType = parseTypeName("expected return type after ':'");
+            }
             const std::string savedConstructorParent = currentConstructorParent_;
             currentConstructorParent_.clear();
             classMethod.body = parseBlock("method body");
@@ -888,6 +894,12 @@ void Parser::parseClassOrTemplate(bool isTemplate) {
             classMethod.sourceLine = method.line;
             classMethod.sourceColumn = method.column;
             classMethod.params = parseParameters();
+            if (match("-")) {
+                expectText(">", "expected '>' after '-' in return type");
+                classMethod.returnType = parseTypeName("expected return type after '->'");
+            } else if (match(":")) {
+                classMethod.returnType = parseTypeName("expected return type after ':'");
+            }
             const std::string savedConstructorParent =
                 currentConstructorParent_;
             currentConstructorParent_ = method.text == "init"

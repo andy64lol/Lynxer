@@ -25,6 +25,7 @@ struct ClassMethod {
     int sourceLine = 0;
     int sourceColumn = 0;
     std::vector<std::pair<std::string, std::string>> params;  // type, name
+    std::string returnType;
     StatementList body;
 };
 
