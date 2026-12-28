@@ -29,11 +29,17 @@ struct ClassMethod {
     StatementList body;
 };
 
+struct StructGenericParam {
+    std::string typeName;   // T
+    std::string bindsField;  // value (field name to infer from)
+};
+
 struct StructDef {
     std::string name;
     std::vector<NamedField> fields;
     std::vector<ClassMethod> methods;
     std::shared_ptr<void> moduleEnvironment;
+    std::vector<StructGenericParam> genericParams;
 };
 
 struct ClassFieldDef {

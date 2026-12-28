@@ -1352,6 +1352,25 @@ Value NewExpression::evaluate(Environment& environment) const {
                                   std::to_string(arguments.size()),
                               line_, column_);
         }
+        std::unordered_map<std::string, std::string> genericBindings;
+        auto inferTypeName = [](const Value& v) -> std::string {
+            if (std::holds_alternative<std::int64_t>(v)) return "int";
+            if (std::holds_alternative<double>(v)) return "double";
+            if (std::holds_alternative<bool>(v)) return "bool";
+            if (std::holds_alternative<std::string>(v)) return "str";
+            if (const auto* rec = std::get_if<std::shared_ptr<RecordValue>>(&v)) return (*rec && !(*rec)->typeName.empty()) ? (*rec)->typeName : "any";
+            if (std::holds_alternative<std::shared_ptr<List>>(v)) return "list";
+            if (std::holds_alternative<std::shared_ptr<EnumValue>>(v)) return std::get<std::shared_ptr<EnumValue>>(v)->enumName;
+            return "any";
+        };
+        for (const auto& gp : structDef->genericParams) {
+            for (std::size_t i = 0; i < structDef->fields.size(); ++i) {
+                if (structDef->fields[i].name == gp.bindsField) {
+                    genericBindings[gp.typeName] = inferTypeName(arguments[i]);
+                    break;
+                }
+            }
+        }
         auto record = std::make_shared<RecordValue>();
         record->typeName = typeName_;
         record->displayName = typeName_;
@@ -1359,6 +1378,8 @@ Value NewExpression::evaluate(Environment& environment) const {
         for (std::size_t index = 0; index < structDef->fields.size(); ++index) {
             RecordField field;
             field.type = structDef->fields[index].type;
+            auto gb = genericBindings.find(field.type);
+            if (gb != genericBindings.end()) field.type = gb->second;
             field.name = structDef->fields[index].name;
             field.value = Environment::convertForType(
                 std::move(arguments[index]), field.type, line_, column_);

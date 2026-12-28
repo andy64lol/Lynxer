@@ -766,9 +766,22 @@ void Parser::parseStructDefinition() {
     if (TypeRegistry::instance().hasNamedType(name.text)) {
         fail("duplicate named type '" + name.text + "'", name);
     }
-    expectText("{", "expected '{' before struct body");
     StructDef definition;
     definition.name = name.text;
+    std::vector<std::string> pushedGenerics;
+    if (match("(")) {
+        while (!checkText(")")) {
+            expectText("type", "expected 'type' in struct generic parameter");
+            const Token genericType = expect(TokenKind::Identifier, "expected generic type name");
+            expectText("of", "expected 'of' after generic type name");
+            const Token bindsField = expect(TokenKind::Identifier, "expected field name to bind generic type");
+            definition.genericParams.push_back({genericType.text, bindsField.text});
+            if (genericTypeNames_.insert(genericType.text).second) pushedGenerics.push_back(genericType.text);
+            if (!match(",")) break;
+        }
+        expectText(")", "expected ')' after struct generic parameters");
+    }
+    expectText("{", "expected '{' before struct body");
     while (!checkText("}")) {
         if ((checkText("local") || checkText("fn")) &&
             peekAt(1).kind == TokenKind::Identifier &&
@@ -806,6 +819,7 @@ void Parser::parseStructDefinition() {
         definition.fields.push_back({type, field.text, false});
     }
     expectText("}", "expected '}' after struct definition");
+    for (const auto& g : pushedGenerics) genericTypeNames_.erase(g);
     TypeRegistry::instance().addStruct(std::move(definition));
     (void)start;
 }
