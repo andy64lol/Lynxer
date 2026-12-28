@@ -2791,15 +2791,40 @@ impl<'a> Interpreter<'a> {
                 column,
             ));
         }
+        let mut generic_bindings: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        let infer_type_name = |v: &Value| -> String {
+            match v {
+                Value::Int(_) => "int".to_string(),
+                Value::Float(_) => "double".to_string(),
+                Value::Bool(_) => "bool".to_string(),
+                Value::Str(_) => "str".to_string(),
+                Value::List(_) => "list".to_string(),
+                Value::Struct(s) => s.type_name.clone(),
+                Value::Enum(e) => e.enum_name.clone(),
+                _ => "any".to_string(),
+            }
+        };
+        for gp in &definition.generic_params {
+            for (i, f) in definition.fields.iter().enumerate() {
+                if f.name == gp.binds_field {
+                    if let Some(arg) = arguments.get(i) {
+                        generic_bindings.insert(gp.type_name.clone(), infer_type_name(arg));
+                    }
+                    break;
+                }
+            }
+        }
         let mut fields = Vec::with_capacity(arguments.len());
         for (field, value) in definition.fields.iter().zip(arguments) {
+            let mut field_type = field.type_name.clone();
+            if let Some(bound) = generic_bindings.get(&field_type) { field_type = bound.clone(); }
             fields.push((
                 field.name.clone(),
                 crate::value::VargroupFieldValue {
-                    type_name: field.type_name.clone(),
+                    type_name: field_type.clone(),
                     value: self.convert_with_type_bindings(
                         value,
-                        &field.type_name,
+                        &field_type,
                         line,
                         column,
                     )?,

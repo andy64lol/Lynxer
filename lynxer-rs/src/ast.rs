@@ -58,10 +58,17 @@ pub struct TemplateDefinition {
 }
 
 #[derive(Debug, Clone)]
+pub struct StructGenericParam {
+    pub type_name: String,
+    pub binds_field: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct StructDefinition {
     pub name: String,
     pub fields: Vec<EnumField>,
     pub methods: Vec<Function>,
+    pub generic_params: Vec<StructGenericParam>,
 }
 
 #[derive(Debug, Clone)]

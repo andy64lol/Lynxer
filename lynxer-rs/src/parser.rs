@@ -428,6 +428,29 @@ impl Parser {
             return Err(self.fail_at(format!("duplicate named type '{}'", name.text), &name));
         }
 
+        let mut generic_params = Vec::new();
+        let mut pushed_generics = Vec::new();
+        if self.match_symbol("(") {
+            while !self.check_symbol(")") {
+                if !(self.current().kind == TokenKind::Identifier && self.current().text == "type") {
+                    return Err(self.fail("expected 'type' in struct generic parameter"));
+                }
+                self.advance(); // type
+                let generic_type = self.expect_identifier("expected generic type name")?;
+                if !(self.current().kind == TokenKind::Identifier && self.current().text == "of") {
+                    return Err(self.fail("expected 'of' after generic type name"));
+                }
+                self.advance(); // of
+                let binds_field = self.expect_identifier("expected field name to bind generic type")?;
+                if self.generic_type_names.insert(generic_type.text.clone()) {
+                    pushed_generics.push(generic_type.text.clone());
+                }
+                generic_params.push(crate::ast::StructGenericParam { type_name: generic_type.text, binds_field: binds_field.text });
+                if !self.match_symbol(",") { break; }
+            }
+            self.expect_symbol(")", "expected ')' after struct generic parameters")?;
+        }
+
         self.expect_symbol("{", "expected '{' before struct body")?;
         let mut fields = Vec::new();
         let mut field_names = HashSet::new();
@@ -467,10 +490,12 @@ impl Parser {
             });
         }
         self.expect_symbol("}", "expected '}' after struct definition")?;
+        for g in pushed_generics { self.generic_type_names.remove(&g); }
         Ok(StructDefinition {
             name: name.text,
             fields,
             methods,
+            generic_params,
         })
     }
 
