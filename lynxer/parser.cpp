@@ -1544,12 +1544,12 @@ StatementPtr Parser::parseSimpleStatement(bool requireSemicolon) {
     }
     if (checkText("const")) {
         advance();
-        if (checkText("vargroup")) {
+        if (checkText("vargroup") || checkText("dict")) {
             return parseVargroupDeclaration(true);
         }
         return parseDeclaration(true);
     }
-    if (checkText("vargroup")) {
+    if (checkText("vargroup") || checkText("dict")) {
         return parseVargroupDeclaration(false);
     }
     if (isTypeName(current()) &&
@@ -1703,18 +1703,24 @@ StatementPtr Parser::parseTypedDotAssignment() {
 }
 
 StatementPtr Parser::parseVargroupDeclaration(bool constant) {
-    const Token type = expectText("vargroup", "expected 'vargroup'");
+    Token type = current();
+    if (checkText("vargroup")) {
+        type = advance();
+        warn("'vargroup' is deprecated; use 'dict' instead", type);
+    } else {
+        type = expectText("dict", "expected 'dict'");
+    }
     const Token name = expect(TokenKind::Identifier, "expected variable name");
-    expectText("=", "expected '=' in vargroup declaration");
+    expectText("=", "expected '=' in dict declaration");
     ExpressionPtr value = parsePrimary();
-    expectText(";", "expected ';' after vargroup declaration");
+    expectText(";", "expected ';' after dict declaration");
     if (constant) {
         return std::make_unique<DeclarationStatement>(
-            "vargroup", name.text, std::move(value), type.line, type.column,
+            "dict", name.text, std::move(value), type.line, type.column,
             true);
     }
     return std::make_unique<DeclarationStatement>(
-        "vargroup", name.text, std::move(value), type.line, type.column);
+        "dict", name.text, std::move(value), type.line, type.column);
 }
 
 StatementPtr Parser::parseAssignmentOrExpressionStatement(bool requireSemicolon) {
@@ -2339,21 +2345,21 @@ ExpressionPtr Parser::parsePrimary() {
                 constant = true;
                 advance();
             }
-            const std::string type = parseTypeName("expected vargroup field type");
+            const std::string type = parseTypeName("expected dict field type");
             const Token name =
-                expect(TokenKind::Identifier, "expected vargroup field name");
-            expectText("=", "expected '=' after vargroup field name");
+                expect(TokenKind::Identifier, "expected dict field name");
+            expectText("=", "expected '=' after dict field name");
             fields.push_back(
                 {type, name.text, parseExpression(), constant});
             if (!match(",")) {
                 match(";");
                 if (!checkText("}")) {
-                    fail("expected ',' or ';' between vargroup fields",
+                    fail("expected ',' or ';' between dict fields",
                          current());
                 }
             }
         }
-        expectText("}", "expected '}' after vargroup literal");
+        expectText("}", "expected '}' after dict literal");
         return std::make_unique<VarGroupLiteralExpression>(std::move(fields));
     }
     fail("expected an expression", token);

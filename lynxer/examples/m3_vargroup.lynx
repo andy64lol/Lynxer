@@ -1,10 +1,10 @@
 fn setup(){}
 
 fn main(){
-    vargroup profile = {
+    dict profile = {
         str title = "Engineer",
         int years = 5
     };
-    profile.years = 6;
+    int profile.years = 6;
     println(profile.years);
 }

@@ -475,19 +475,19 @@ std::string infer(Context& context, const Expression& expression) {
             dynamic_cast<const AddVarGroupExpression*>(&expression)) {
         (void)infer(context, add->target());
         (void)infer(context, add->valueExpr());
-        return "vargroup";
+        return "dict";
     }
     if (const auto* remove =
             dynamic_cast<const RemoveVarGroupExpression*>(&expression)) {
         (void)infer(context, remove->target());
-        return "vargroup";
+        return "dict";
     }
     if (const auto* group =
             dynamic_cast<const VarGroupLiteralExpression*>(&expression)) {
         for (const auto& field : group->fields()) {
             (void)infer(context, *field.value);
         }
-        return "vargroup";
+        return "dict";
     }
     if (const auto* interpolation =
             dynamic_cast<const InterpStringExpression*>(&expression)) {

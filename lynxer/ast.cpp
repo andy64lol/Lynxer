@@ -1453,7 +1453,7 @@ VarGroupLiteralExpression::VarGroupLiteralExpression(
 Value VarGroupLiteralExpression::evaluate(Environment& environment) const {
     auto record = std::make_shared<RecordValue>();
     record->kind = RecordKind::VarGroup;
-    record->displayName = "vargroup";
+    record->displayName = "dict";
     for (const auto& definition : fields_) {
         RecordField field;
         field.type = environment.resolveTypeName(definition.type);
@@ -1938,7 +1938,7 @@ void DotAssignmentStatement::execute(Environment& environment) const {
     RecordValue* record = baseRecord->get();
     if (record->kind == RecordKind::VarGroup && type_.empty()) {
         throw SourceError(
-            "Vargroup and legacy class-field assignment requires an explicit "
+            "Dict/vargroup and legacy class-field assignment requires an explicit "
             "type", line_, column_);
     }
     for (std::size_t index = 1; index + 1 < path_.size(); ++index) {

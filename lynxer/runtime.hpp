@@ -69,7 +69,7 @@ struct RecordField {
 };
 
 struct RecordValue {
-    std::string typeName;  // struct/class name; empty for vargroups
+    std::string typeName;  // struct/class name; empty for dict/vargroups
     std::string displayName;
     RecordKind kind = RecordKind::VarGroup;
     std::vector<RecordField> fields;

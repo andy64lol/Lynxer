@@ -966,7 +966,7 @@ Value Environment::convertForType(Value value, const std::string& type,
     } else if (type == "object" &&
                std::holds_alternative<std::shared_ptr<ObjectValue>>(value)) {
         return value;
-    } else if (type == "vargroup") {
+    } else if (type == "vargroup" || type == "dict") {
         if (const auto* record =
                 std::get_if<std::shared_ptr<RecordValue>>(&value);
             record != nullptr && *record != nullptr &&
@@ -1201,7 +1201,7 @@ std::string typeNameOf(const Value& value) {
     }
     if (const auto* record = std::get_if<std::shared_ptr<RecordValue>>(&value)) {
         return (*record)->kind == RecordKind::VarGroup
-                   ? "vargroup"
+                   ? "dict"
                    : (*record)->typeName;
     }
     if (const auto* enumValue = std::get_if<std::shared_ptr<EnumValue>>(&value)) {

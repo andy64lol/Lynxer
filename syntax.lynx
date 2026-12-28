@@ -398,18 +398,18 @@ fn main(){
     println("enum: ", status.Ready, ", ", describeStatus(status.Ready), ", ",
             describeStatus(status.Failed("disk")));
 
-    vargroup profile = {
+    dict profile = {
         str title = "Engineer",
         int years = 5
     };
     int profile.years = 6;
-    println("vargroup: ", profile.title, ", ", profile.years);
+    println("dict: ", profile.title, ", ", profile.years);
 
-    vargroup nestedGroup = {
+    dict nestedGroup = {
         int n = 1,
-        vargroup sub = { str k = "x" }
+        dict sub = { str k = "x" }
     };
-    println("vargroup nested: ", nestedGroup.sub.k);
+    println("dict nested: ", nestedGroup.sub.k);
 
     // ------------------------------------------------------------ codeblocks
     codeblock savedBlock = {
