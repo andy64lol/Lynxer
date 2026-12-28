@@ -610,19 +610,22 @@ Function Parser::parseFunction(const std::string& kind, bool topLevel) {
         !function.codeblockParameters.empty()) {
         fail("entry-point functions cannot declare codeblock parameters", name);
     }
-    // Function contracts: require(<bool expr>) / ensure(<bool expr>)
+    // Function contracts: require(<bool expr>[, ...]) / ensure(<bool expr>[, ...])
+    // Multiple conditions are allowed; all must be true.
     while (current().kind == TokenKind::Identifier &&
            (current().text == "require" || current().text == "ensure")) {
         const Token clause = advance();
         expectText("(", "expected '(' after '" + clause.text + "'");
-        ExpressionPtr expr = parseExpression();
+        do {
+            ExpressionPtr expr = parseExpression();
+            ContractClause cc;
+            cc.expression = std::move(expr);
+            cc.line = clause.line;
+            cc.column = clause.column;
+            if (clause.text == "require") function.preconditions.push_back(std::move(cc));
+            else function.ensures.push_back(std::move(cc));
+        } while (match(","));
         expectText(")", "expected ')' after " + clause.text + " condition");
-        ContractClause cc;
-        cc.expression = std::move(expr);
-        cc.line = clause.line;
-        cc.column = clause.column;
-        if (clause.text == "require") function.preconditions.push_back(std::move(cc));
-        else function.ensures.push_back(std::move(cc));
     }
     const std::string savedConstructorParent = currentConstructorParent_;
     currentConstructorParent_.clear();

@@ -793,7 +793,8 @@ impl Parser {
                 &name,
             ));
         }
-        // Function contracts: require(<expr>) / ensure(<expr>)
+        // Function contracts: require(<expr>[, ...]) / ensure(<expr>[, ...])
+        // Multiple conditions are allowed; all must be true.
         let mut requires = Vec::new();
         let mut ensures = Vec::new();
         while self.current().kind == TokenKind::Identifier
@@ -801,10 +802,13 @@ impl Parser {
         {
             let clause = self.advance();
             self.expect_symbol("(", &format!("expected '(' after '{}'", clause.text))?;
-            let expression = self.parse_expression()?;
+            loop {
+                let expression = self.parse_expression()?;
+                let cc = ContractClause { expression, line: clause.line, column: clause.column };
+                if clause.text == "require" { requires.push(cc); } else { ensures.push(cc); }
+                if !self.match_symbol(",") { break; }
+            }
             self.expect_symbol(")", &format!("expected ')' after {} condition", clause.text))?;
-            let cc = ContractClause { expression, line: clause.line, column: clause.column };
-            if clause.text == "require" { requires.push(cc); } else { ensures.push(cc); }
         }
         let statements = self.parse_block("function body")?;
         self.generic_type_names = outer_generic_types;
