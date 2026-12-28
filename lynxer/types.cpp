@@ -44,6 +44,13 @@ void TypeRegistry::forEachClass(
     }
 }
 
+void TypeRegistry::forEachStruct(
+    const std::function<void(StructDef&)>& visitor) {
+    for (auto& entry : structs_) {
+        visitor(entry.second);
+    }
+}
+
 void TypeRegistry::addStruct(StructDef def) {
     structs_.emplace(def.name, std::move(def));
 }

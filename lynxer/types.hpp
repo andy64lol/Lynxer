@@ -33,6 +33,7 @@ struct StructDef {
     std::string name;
     std::vector<NamedField> fields;
     std::vector<ClassMethod> methods;
+    std::shared_ptr<void> moduleEnvironment;
 };
 
 struct ClassFieldDef {
@@ -52,6 +53,7 @@ struct ClassDef {
     // are also materialized as fields, so `this.name` works inside methods.
     bool isTemplate = false;
     std::vector<std::pair<std::string, std::string>> constructorParams;
+    std::shared_ptr<void> moduleEnvironment;
 };
 
 struct EnumVariant {
@@ -76,9 +78,9 @@ public:
 
     bool hasNamedType(const std::string& name) const;
 
-    // Visits every registered class in place, for whole-program passes such as
-    // the AST optimizer that must reach class members the parser stored here.
+    // Visits every registered class/struct in place.
     void forEachClass(const std::function<void(ClassDef&)>& visitor);
+    void forEachStruct(const std::function<void(StructDef&)>& visitor);
 
     void addStruct(StructDef def);
     void addClass(ClassDef def);

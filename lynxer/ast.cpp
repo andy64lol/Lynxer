@@ -1283,8 +1283,11 @@ Value MethodCallExpression::evaluate(Environment& environment) const {
             for (const auto& argument : arguments_) {
                 arguments.push_back(argument->evaluate(environment));
             }
+            Environment& methodEnv = classDef->moduleEnvironment
+                ? *static_cast<Environment*>(classDef->moduleEnvironment.get())
+                : environment;
             return runClassMethod(*record, *method, std::move(arguments),
-                                  environment, line_, column_);
+                                  methodEnv, line_, column_);
         }
         noFieldError(**record, method_, line_, column_);
     }
@@ -1298,8 +1301,11 @@ Value MethodCallExpression::evaluate(Environment& environment) const {
                 for (const auto& argument : arguments_) {
                     arguments.push_back(argument->evaluate(environment));
                 }
+                Environment& methodEnv = structDef->moduleEnvironment
+                    ? *static_cast<Environment*>(structDef->moduleEnvironment.get())
+                    : environment;
                 return runClassMethod(*record, *method, std::move(arguments),
-                                      environment, line_, column_);
+                                      methodEnv, line_, column_);
             }
         }
         noFieldError(**record, method_, line_, column_);
@@ -1333,7 +1339,10 @@ Value NewExpression::evaluate(Environment& environment) const {
                 field.value = Value{};
                 record->fields.push_back(std::move(field));
             }
-            runClassMethod(record, *initMethod, std::move(arguments), environment, line_, column_);
+            Environment& methodEnv = structDef->moduleEnvironment
+                ? *static_cast<Environment*>(structDef->moduleEnvironment.get())
+                : environment;
+            runClassMethod(record, *initMethod, std::move(arguments), methodEnv, line_, column_);
             return record;
         }
         if (arguments.size() != structDef->fields.size()) {
@@ -1422,8 +1431,11 @@ Value NewExpression::evaluate(Environment& environment) const {
         }
         if (const ClassMethod* constructor =
                 findClassMethod(classDef, "init")) {
+            Environment& methodEnv = classDef->moduleEnvironment
+                ? *static_cast<Environment*>(classDef->moduleEnvironment.get())
+                : environment;
             runClassMethod(record, *constructor, std::move(arguments),
-                           environment, line_, column_);
+                           methodEnv, line_, column_);
             return record;
         }
         if (!arguments.empty()) {
@@ -2753,6 +2765,16 @@ void ImportStatement::execute(Environment& environment) const {
     if (resolvedPath.has_parent_path()) {
         moduleEnvironment->setSourceDirectory(resolvedPath.parent_path().string());
     }
+    TypeRegistry::instance().forEachStruct([&](StructDef& def) {
+        if (!def.moduleEnvironment && source.find("struct " + def.name) != std::string::npos) {
+            def.moduleEnvironment = moduleEnvironment;
+        }
+    });
+    TypeRegistry::instance().forEachClass([&](ClassDef& def) {
+        if (!def.moduleEnvironment && (source.find("class " + def.name) != std::string::npos || source.find("template " + def.name) != std::string::npos)) {
+            def.moduleEnvironment = moduleEnvironment;
+        }
+    });
     for (const auto& entry : *functions) {
         moduleEnvironment->registerFunction(
             entry.first,
