@@ -28,6 +28,8 @@ const SCALAR_TYPES: &[&str] = &[
     "byte",
     "int8",
     "int16",
+    "dict",
+    "vargroup",
     "int32",
     "int64",
     "uint8",
@@ -338,7 +340,10 @@ impl Parser {
     }
 
     fn is_type_name(&self, token: &Token) -> bool {
-        token.kind == TokenKind::Identifier
+        let is_ident_like = token.kind == TokenKind::Identifier
+            || ((token.text == "dict" || token.text == "vargroup")
+                && token.kind == TokenKind::Keyword);
+        is_ident_like
             && (SCALAR_TYPES.contains(&token.text.as_str())
                 || self.named_types.contains(&token.text)
                 || self.generic_type_names.contains(&token.text))
@@ -935,6 +940,11 @@ impl Parser {
     }
 
     fn parse_type_name(&mut self, message: &str) -> Result<String, Diagnostic> {
+        if self.current().kind == TokenKind::Keyword
+            && (self.current().text == "dict" || self.current().text == "vargroup")
+        {
+            return Ok(self.advance().text);
+        }
         Ok(self.expect_identifier(message)?.text)
     }
 
