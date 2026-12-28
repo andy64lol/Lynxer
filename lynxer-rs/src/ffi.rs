@@ -301,8 +301,8 @@ fn build_ffi_value(value: &Value, arena: &mut FfiValueArena) -> *const FfiValue 
             let fields_ptr = boxed.as_ptr();
             let count = boxed.len() as i64;
             arena.field_arrays.push(boxed);
-            let (type_name, type_name_length) = arena.str_bytes("vargroup");
-            let (display_name, display_name_length) = arena.str_bytes("vargroup");
+            let (type_name, type_name_length) = arena.str_bytes("dict");
+            let (display_name, display_name_length) = arena.str_bytes("dict");
             arena.value_ptr(FfiValue {
                 tag: 7,
                 value: FfiValueUnion {

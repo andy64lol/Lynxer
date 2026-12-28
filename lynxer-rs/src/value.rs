@@ -100,7 +100,7 @@ impl Value {
             Value::Object(_) => "object",
             Value::List(_) => "list",
             Value::Tuple(_) => "tuple",
-            Value::Vargroup(_) => "vargroup",
+            Value::Vargroup(_) => "dict",
             Value::Enum(_) => "enum",
             Value::Struct(_) => "struct",
             Value::Function(_) => "function",

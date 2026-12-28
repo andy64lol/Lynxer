@@ -380,7 +380,7 @@ fn infer(
             for field in fields {
                 infer(context, diagnostics, &field.value);
             }
-            "vargroup".to_string()
+            "dict".to_string()
         }
         Expression::EnumVariant { .. } => String::new(),
         Expression::New {

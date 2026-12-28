@@ -75,6 +75,7 @@ struct Module {
     source: String,
     frames: Vec<HashMap<String, Variable>>,
     functions: HashMap<String, Function>,
+    structs: HashMap<String, crate::ast::StructDefinition>,
 }
 
 pub struct Interpreter<'a> {
@@ -90,6 +91,8 @@ pub struct Interpreter<'a> {
     imported: HashMap<String, String>,
     /// Qualified call name to `(namespace, function name)`.
     module_functions: HashMap<String, (String, String)>,
+    /// Structs imported from modules (module-scoped structs merged for lookup).
+    imported_structs: HashMap<String, crate::ast::StructDefinition>,
     /// Functions brought in by `importAll()`.
     wildcard_functions: HashMap<String, (String, String)>,
     /// Native functions registered by imported shared libraries.
@@ -240,6 +243,7 @@ impl<'a> Interpreter<'a> {
             modules: HashMap::new(),
             imported: HashMap::new(),
             module_functions: HashMap::new(),
+            imported_structs: HashMap::new(),
             wildcard_functions: HashMap::new(),
             native_functions: HashMap::new(),
             native_constants: HashMap::new(),
@@ -2721,17 +2725,24 @@ impl<'a> Interpreter<'a> {
             return Ok(receiver);
         }
         let definition = if let Some(def) = self.program.structs.get(type_name) {
-            def
-        } else {
+            def.clone()
+        } else if let Some(def) = {
             let suffix = format!(".{type_name}");
             self.program
                 .structs
                 .iter()
                 .find(|(name, _)| name.ends_with(&suffix) || name.as_str() == type_name)
-                .map(|(_, def)| def)
-                .ok_or_else(|| {
-                    Diagnostic::new(format!("unknown struct '{type_name}'"), line, column)
-                })?
+                .map(|(_, def)| def.clone())
+        } {
+            def
+        } else if let Some(def) = self.imported_structs.get(type_name).cloned() {
+            def
+        } else if let Some(def) = self.modules.values().find_map(|m| m.structs.get(type_name).cloned()) {
+            def
+        } else if let Some(def) = self.current_module.as_ref().and_then(|name| self.modules.get(name)).and_then(|m| m.structs.get(type_name).cloned()) {
+            def
+        } else {
+            return Err(Diagnostic::new(format!("unknown struct '{type_name}'"), line, column));
         };
         if arguments.len() != definition.fields.len() {
             return Err(Diagnostic::new(
@@ -2832,14 +2843,27 @@ impl<'a> Interpreter<'a> {
     }
 
     fn find_struct_method(&self, struct_name: &str, method_name: &str) -> Option<Function> {
-        let definition = self.program.structs.get(struct_name).or_else(|| {
-            let suffix = format!(".{struct_name}");
-            self.program
-                .structs
-                .iter()
-                .find(|(name, _)| name.ends_with(&suffix) || name.as_str() == struct_name)
-                .map(|(_, def)| def)
-        })?;
+        let definition = self
+            .program
+            .structs
+            .get(struct_name)
+            .cloned()
+            .or_else(|| {
+                let suffix = format!(".{struct_name}");
+                self.program
+                    .structs
+                    .iter()
+                    .find(|(name, _)| name.ends_with(&suffix) || name.as_str() == struct_name)
+                    .map(|(_, def)| def.clone())
+            })
+            .or_else(|| self.imported_structs.get(struct_name).cloned())
+            .or_else(|| self.modules.values().find_map(|m| m.structs.get(struct_name).cloned()))
+            .or_else(|| {
+                self.current_module
+                    .as_ref()
+                    .and_then(|name| self.modules.get(name))
+                    .and_then(|m| m.structs.get(struct_name).cloned())
+            })?;
         definition
             .methods
             .iter()
@@ -3952,6 +3976,7 @@ impl<'a> Interpreter<'a> {
                 source: source.clone(),
                 frames: vec![HashMap::new()],
                 functions: report.program.functions.clone(),
+                structs: report.program.structs.clone(),
             };
             if let Some(setup) = report.program.functions.get("setup").cloned() {
                 for parameter in &setup.parameters {
@@ -4001,6 +4026,9 @@ impl<'a> Interpreter<'a> {
                     format!("{namespace}.{function_name}"),
                     (namespace.clone(), function_name.clone()),
                 );
+            }
+            for (name, def) in report.program.structs.clone() {
+                self.imported_structs.entry(name).or_insert(def);
             }
         }
         self.imported.insert(key, namespace.clone());
@@ -4146,6 +4174,7 @@ impl<'a> Interpreter<'a> {
                 source: String::new(),
                 frames: vec![module_frame],
                 functions: HashMap::new(),
+                structs: HashMap::new(),
             },
         );
         std::mem::swap(&mut self.native_constants, &mut module.constants);

@@ -178,7 +178,7 @@ pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<
             }
             _ => Err(mismatch()),
         },
-        "vargroup" => {
+        "vargroup" | "dict" => {
             if matches!(value, Value::Vargroup(_)) {
                 Ok(value)
             } else {
