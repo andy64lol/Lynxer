@@ -406,6 +406,20 @@ printlnf(pattern); // n is {n}</code></pre>
 <li><a href="vargroups.html">vargroups</a> — typed records with defaults and dot access.</li>
 <li><a href="lists.html">lists</a> — <code>list</code> and <code>tuple</code> values and their builtins.</li>
 </ul>
+<h2 id="type-aliases">Type aliases</h2>
+<p>Type aliases can be declared in <code>fn setup()</code>:</p>
+<pre><code>fn setup() {
+    type MyInt = int;
+    type MyStr = str;
+}
+
+fn main() {
+    MyInt x = 7;
+    MyStr s = &quot;hi&quot;;
+    println(x);
+    return 0;
+}</code></pre>
+<p>An alias resolves to its target type.</p>
 <h2 id="naming-conventions">Naming conventions</h2>
 <p>Lynxer does not enforce a single naming style, but the builtins, stdlib, and examples follow these conventions:</p>
 <ul>

@@ -60,7 +60,7 @@ std::string Environment::resolveTypeName(const std::string& type) const {
             return found->second;
         }
     }
-    return type;
+    return TypeRegistry::instance().resolveTypeAlias(type);
 }
 
 Value Environment::convertWithTypeBindings(Value value,

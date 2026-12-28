@@ -73,6 +73,7 @@ pub struct Parser {
     structs: HashMap<String, StructDefinition>,
     templates: HashMap<String, TemplateDefinition>,
     classes: HashMap<String, ClassDefinition>,
+    type_aliases: HashMap<String, String>,
     named_types: HashSet<String>,
     generic_type_names: HashSet<String>,
     current_constructor_parent: Option<String>,
@@ -90,6 +91,7 @@ impl Parser {
             structs: HashMap::new(),
             templates: HashMap::new(),
             classes: HashMap::new(),
+            type_aliases: HashMap::new(),
             named_types: HashSet::new(),
             generic_type_names: HashSet::new(),
             current_constructor_parent: None,
@@ -237,6 +239,7 @@ impl Parser {
                 structs: std::mem::take(&mut self.structs),
                 templates: std::mem::take(&mut self.templates),
                 classes: std::mem::take(&mut self.classes),
+                type_aliases: std::mem::take(&mut self.type_aliases),
             },
             warnings: std::mem::take(&mut self.warnings),
         })
@@ -984,6 +987,23 @@ impl Parser {
     fn parse_statement_unlocated(&mut self) -> Result<Statement, Diagnostic> {
         let start = self.current().clone();
         let text = start.text.clone();
+        if text == "type" && self.peek(1).kind == TokenKind::Identifier && self.peek(2).text == "=" {
+            let keyword = self.advance();
+            let name = self.expect_identifier("expected type alias name")?;
+            self.expect_symbol("=", "expected '=' in type alias")?;
+            let target = self.parse_type_name("expected target type in type alias")?;
+            self.expect_symbol(";", "expected ';' after type alias")?;
+            if self.named_types.contains(&name.text) || SCALAR_TYPES.contains(&name.text.as_str()) {
+                return Err(self.fail_at(format!("type alias '{}' conflicts with an existing type", name.text), &name));
+            }
+            self.named_types.insert(name.text.clone());
+            self.type_aliases.insert(name.text, target);
+            return Ok(Statement {
+                kind: StatementKind::Expression(Expression::Int(0)),
+                line: keyword.line,
+                column: keyword.column,
+            });
+        }
         match text.as_str() {
             "build" => {
                 self.advance();

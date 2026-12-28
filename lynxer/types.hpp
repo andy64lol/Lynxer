@@ -77,6 +77,8 @@ public:
     EnumDef* findEnum(const std::string& name);
 
     bool hasNamedType(const std::string& name) const;
+    bool hasTypeAlias(const std::string& name) const;
+    std::string resolveTypeAlias(const std::string& name) const;
 
     // Visits every registered class/struct in place.
     void forEachClass(const std::function<void(ClassDef&)>& visitor);
@@ -85,6 +87,7 @@ public:
     void addStruct(StructDef def);
     void addClass(ClassDef def);
     void addEnum(EnumDef def);
+    void addTypeAlias(std::string name, std::string target);
 
 private:
     TypeRegistry() = default;
@@ -92,6 +95,7 @@ private:
     std::unordered_map<std::string, StructDef> structs_;
     std::unordered_map<std::string, ClassDef> classes_;
     std::unordered_map<std::string, EnumDef> enums_;
+    std::unordered_map<std::string, std::string> typeAliases_;
 };
 
 // Class helpers walk the single-inheritance chain from the requested class

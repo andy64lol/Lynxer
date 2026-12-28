@@ -107,7 +107,7 @@ future work.
 - [ ] Generic structs and enums — extend generics beyond function parameters.
 - [ ] Generic collections — support arbitrary key/value types in HashMap, HashSet, etc.
 - [ ] Explicit generic constraints — define requirements for generic types and functions.
-- [ ] Type aliases — create alternative names for existing types.
+- [x] Type aliases — create alternative names for existing types. (basic: `type Name = Existing;` in `fn setup()`; C++ + Rust)
 - [ ] Union types — allow variables and parameters to accept multiple types.
 - [ ] Compile-time programming — add comptime functions, constants and assertions.
 - [ ] LIR (Lynxer Intermediate Representation) — introduce an intermediate compiler representation.

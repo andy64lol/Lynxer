@@ -14,6 +14,7 @@ pub struct Program {
     pub structs: HashMap<String, StructDefinition>,
     pub templates: HashMap<String, TemplateDefinition>,
     pub classes: HashMap<String, ClassDefinition>,
+    pub type_aliases: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

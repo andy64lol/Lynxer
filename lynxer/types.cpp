@@ -15,6 +15,7 @@ void TypeRegistry::reset() {
     instance().structs_.clear();
     instance().classes_.clear();
     instance().enums_.clear();
+    instance().typeAliases_.clear();
 }
 
 StructDef* TypeRegistry::findStruct(const std::string& name) {
@@ -34,7 +35,22 @@ EnumDef* TypeRegistry::findEnum(const std::string& name) {
 
 bool TypeRegistry::hasNamedType(const std::string& name) const {
     return structs_.count(name) != 0 || classes_.count(name) != 0 ||
-           enums_.count(name) != 0;
+           enums_.count(name) != 0 || typeAliases_.count(name) != 0;
+}
+
+bool TypeRegistry::hasTypeAlias(const std::string& name) const {
+    return typeAliases_.count(name) != 0;
+}
+
+std::string TypeRegistry::resolveTypeAlias(const std::string& name) const {
+    std::string current = name;
+    std::unordered_set<std::string> seen;
+    while (true) {
+        auto it = typeAliases_.find(current);
+        if (it == typeAliases_.end()) return current;
+        if (!seen.insert(current).second) return current; // cycle guard
+        current = it->second;
+    }
 }
 
 void TypeRegistry::forEachClass(
@@ -61,6 +77,10 @@ void TypeRegistry::addClass(ClassDef def) {
 
 void TypeRegistry::addEnum(EnumDef def) {
     enums_.emplace(def.name, std::move(def));
+}
+
+void TypeRegistry::addTypeAlias(std::string name, std::string target) {
+    typeAliases_[std::move(name)] = std::move(target);
 }
 
 bool classIsA(const std::string& actual, const std::string& expected) {
@@ -120,6 +140,10 @@ std::vector<const ClassDef*> classLineage(const ClassDef* definition) {
 bool typeMatches(const std::string& type, const Value& value) {
     if (type == "any" || type.empty()) {
         return true;
+    }
+    const std::string resolved = TypeRegistry::instance().resolveTypeAlias(type);
+    if (resolved != type) {
+        return typeMatches(resolved, value);
     }
     if (const auto* enumValue = std::get_if<std::shared_ptr<EnumValue>>(&value)) {
         return *enumValue != nullptr && (*enumValue)->enumName == type;

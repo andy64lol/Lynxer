@@ -435,6 +435,26 @@ body — most often `setup()` — not at file scope. Both arguments must be stri
 - [vargroups.md](vargroups.md) — typed records with defaults and dot access.
 - [lists.md](lists.md) — `list` and `tuple` values and their builtins.
 
+## Type aliases
+
+Type aliases can be declared in `fn setup()`:
+
+```lynx
+fn setup() {
+    type MyInt = int;
+    type MyStr = str;
+}
+
+fn main() {
+    MyInt x = 7;
+    MyStr s = "hi";
+    println(x);
+    return 0;
+}
+```
+
+An alias resolves to its target type.
+
 ## Naming conventions
 
 Lynxer does not enforce a single naming style, but the builtins, stdlib, and examples follow these conventions:

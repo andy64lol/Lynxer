@@ -4,8 +4,39 @@
 
 use crate::error::Diagnostic;
 use crate::value::Value;
+use std::collections::{HashMap, HashSet};
+use std::cell::RefCell;
+
+thread_local! {
+    static TYPE_ALIASES: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+}
+
+pub fn set_type_aliases(aliases: HashMap<String, String>) {
+    TYPE_ALIASES.with(|cell| *cell.borrow_mut() = aliases);
+}
+
+pub fn clear_type_aliases() {
+    TYPE_ALIASES.with(|cell| cell.borrow_mut().clear());
+}
+
+fn resolve_alias(name: &str) -> String {
+    TYPE_ALIASES.with(|cell| {
+        let map = cell.borrow();
+        let mut current = name.to_string();
+        let mut seen = HashSet::new();
+        loop {
+            if !seen.insert(current.clone()) { return current; }
+            match map.get(&current) {
+                Some(next) => current = next.clone(),
+                None => return current,
+            }
+        }
+    })
+}
 
 pub fn convert(value: Value, type_name: &str, line: i32, column: i32) -> Result<Value, Diagnostic> {
+    let resolved = resolve_alias(type_name);
+    let type_name = resolved.as_str();
     let mismatch = || {
         Diagnostic::new(
             format!("value cannot be assigned to type '{type_name}'"),

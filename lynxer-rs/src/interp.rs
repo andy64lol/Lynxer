@@ -233,6 +233,7 @@ fn collect_exec_names(_statements: &[Statement], out: &mut Vec<String>) {
 
 impl<'a> Interpreter<'a> {
     pub fn new(program: &'a Program) -> Self {
+        crate::types::set_type_aliases(program.type_aliases.clone());
         Self {
             program,
             frames: vec![HashMap::new()],

@@ -1076,6 +1076,22 @@ std::unordered_map<std::string, Function> Parser::parseProgram(
 }
 
 StatementPtr Parser::parseStatement() {
+    if (checkKeyword("type") && peekAt(1).kind == TokenKind::Identifier && peekAt(2).text == "=") {
+        const Token keyword = advance(); // type
+        const Token name = expect(TokenKind::Identifier, "expected type alias name");
+        expectText("=", "expected '=' in type alias");
+        const std::string target = parseTypeName("expected target type in type alias");
+        expectText(";", "expected ';' after type alias");
+        if (!functionStack_.empty() && functionStack_.back()->name != "setup") {
+            fail("type aliases must be declared in fn setup()", keyword);
+        }
+        if (TypeRegistry::instance().hasNamedType(name.text)) {
+            fail("type alias '" + name.text + "' conflicts with an existing type", name);
+        }
+        TypeRegistry::instance().addTypeAlias(name.text, target);
+        return std::make_unique<ExpressionStatement>(
+            std::make_unique<LiteralExpression>(Value{std::int64_t{0}}));
+    }
     if (checkText("build") && peekAt(1).kind == TokenKind::Identifier) {
         advance();
         const Token type =
