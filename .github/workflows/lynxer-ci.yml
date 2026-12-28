@@ -348,6 +348,16 @@ jobs:
           out="$(/tmp/arith_native.exe)"
           test "$out" = "17"
 
+      - name: Build and test Wynxer on Windows
+        shell: msys2 {0}
+        run: |
+          make buildWynxer LYNXER_CXX=${{ matrix.compiler }}
+          make testWynxer LYNXER_CXX=${{ matrix.compiler }}
+      - name: Build and test Bobcat on Windows
+        shell: msys2 {0}
+        run: |
+          make buildBobcat LYNXER_CXX=${{ matrix.compiler }}
+          make testBobcat LYNXER_CXX=${{ matrix.compiler }}
       - name: Collect Lynxer runtime DLLs
         shell: msys2 {0}
         run: |
