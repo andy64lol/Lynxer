@@ -1316,6 +1316,26 @@ Value NewExpression::evaluate(Environment& environment) const {
 
     if (const StructDef* structDef =
             TypeRegistry::instance().findStruct(typeName_)) {
+        const ClassMethod* initMethod = nullptr;
+        for (const auto& method : structDef->methods) {
+            if (method.name == "init") { initMethod = &method; break; }
+        }
+        if (initMethod != nullptr) {
+            auto record = std::make_shared<RecordValue>();
+            record->typeName = typeName_;
+            record->displayName = typeName_;
+            record->kind = RecordKind::Struct;
+            for (const auto& fieldDef : structDef->fields) {
+                RecordField field;
+                field.type = fieldDef.type;
+                field.name = fieldDef.name;
+                field.constant = fieldDef.constant;
+                field.value = Value{};
+                record->fields.push_back(std::move(field));
+            }
+            runClassMethod(record, *initMethod, std::move(arguments), environment, line_, column_);
+            return record;
+        }
         if (arguments.size() != structDef->fields.size()) {
             throw SourceError("struct '" + typeName_ + "' expects " +
                                   std::to_string(structDef->fields.size()) +

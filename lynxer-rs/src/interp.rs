@@ -2744,6 +2744,26 @@ impl<'a> Interpreter<'a> {
         } else {
             return Err(Diagnostic::new(format!("unknown struct '{type_name}'"), line, column));
         };
+        let init_method = definition.methods.iter().find(|m| m.name == "init").cloned();
+        if let Some(init_method) = init_method {
+            let mut fields = Vec::with_capacity(definition.fields.len());
+            for field in &definition.fields {
+                fields.push((
+                    field.name.clone(),
+                    crate::value::VargroupFieldValue {
+                        type_name: field.type_name.clone(),
+                        value: Value::None,
+                        constant: false,
+                    },
+                ));
+            }
+            let receiver = Value::Struct(std::rc::Rc::new(crate::value::StructValue {
+                type_name: type_name.to_string(),
+                fields: std::rc::Rc::new(std::cell::RefCell::new(fields)),
+            }));
+            self.invoke_method(&init_method, receiver.clone(), arguments, Vec::new(), line, column)?;
+            return Ok(receiver);
+        }
         if arguments.len() != definition.fields.len() {
             return Err(Diagnostic::new(
                 format!(
