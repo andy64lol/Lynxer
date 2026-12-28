@@ -422,12 +422,29 @@ impl Parser {
             return Err(self.fail_at(format!("duplicate named type '{}'", name.text), &name));
         }
 
-        self.expect_symbol("{", "expected '{' before struct fields")?;
+        self.expect_symbol("{", "expected '{' before struct body")?;
         let mut fields = Vec::new();
         let mut field_names = HashSet::new();
+        let mut methods = Vec::new();
+        let mut method_names = HashSet::new();
         while !self.check_symbol("}") {
             if self.current().kind == TokenKind::End {
                 return Err(self.fail_at("unterminated struct definition", &name));
+            }
+            if matches!(self.current().text.as_str(), "fn" | "local")
+                && self.peek(1).kind == TokenKind::Identifier
+                && self.peek(2).text == "("
+            {
+                let keyword = self.current().text.clone();
+                let method = self.parse_function(&keyword)?;
+                if !method_names.insert(method.name.clone()) {
+                    return Err(self.fail_at(
+                        format!("duplicate struct method '{}'", method.name),
+                        &name,
+                    ));
+                }
+                methods.push(method);
+                continue;
             }
             let type_name = self.parse_type_name("expected struct field type")?;
             let field_name = self.expect_identifier("expected struct field name")?;
@@ -447,6 +464,7 @@ impl Parser {
         Ok(StructDefinition {
             name: name.text,
             fields,
+            methods,
         })
     }
 

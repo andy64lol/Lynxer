@@ -2374,7 +2374,8 @@ impl<'a> Interpreter<'a> {
                 if let Some(Value::Struct(receiver)) = receiver {
                     let method = self
                         .find_template_method(&receiver.type_name, variant_name)
-                        .or_else(|| self.find_class_method(&receiver.type_name, variant_name));
+                        .or_else(|| self.find_class_method(&receiver.type_name, variant_name))
+                        .or_else(|| self.find_struct_method(&receiver.type_name, variant_name));
                     if let Some(method) = method {
                         return self.invoke_method(
                             &method,
@@ -2818,6 +2819,15 @@ impl<'a> Interpreter<'a> {
             current = definition.parent.as_deref();
         }
         None
+    }
+
+    fn find_struct_method(&self, struct_name: &str, method_name: &str) -> Option<Function> {
+        let definition = self.program.structs.get(struct_name)?;
+        definition
+            .methods
+            .iter()
+            .find(|method| method.name == method_name)
+            .cloned()
     }
 
     fn resolve_function(&self, name: &str) -> Option<Function> {

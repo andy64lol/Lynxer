@@ -60,6 +60,7 @@ pub struct TemplateDefinition {
 pub struct StructDefinition {
     pub name: String,
     pub fields: Vec<EnumField>,
+    pub methods: Vec<Function>,
 }
 
 #[derive(Debug, Clone)]
