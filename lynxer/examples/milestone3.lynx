@@ -48,7 +48,7 @@ fn main(){
     counter.increment();
     println(counter.get());
 
-    vargroup profile = {
+    dict profile = {
         str title = "Engineer",
         int years = 5
     };

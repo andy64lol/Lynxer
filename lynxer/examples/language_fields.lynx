@@ -1,6 +1,6 @@
 ////
 Regression fixture for two language fixes: compound assignment on a field
-(`this.value += x`, `instance.field *= x`, and the typed vargroup form
+(`this.value += x`, `instance.field *= x`, and the typed dict form
 `int p.n += x`), and `-> none` return annotations.
 ////
 
@@ -34,7 +34,7 @@ fn main(){
     counter.value *= 2;
     println("counter ", counter.value);
 
-    vargroup record = { int total = 3 };
+    dict record = { int total = 3 };
     int record.total += 4;
     println("record ", record.total);
 
