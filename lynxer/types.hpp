@@ -20,17 +20,18 @@ struct NamedField {
     bool constant = false;
 };
 
-struct StructDef {
-    std::string name;
-    std::vector<NamedField> fields;
-};
-
 struct ClassMethod {
     std::string name;
     int sourceLine = 0;
     int sourceColumn = 0;
     std::vector<std::pair<std::string, std::string>> params;  // type, name
     StatementList body;
+};
+
+struct StructDef {
+    std::string name;
+    std::vector<NamedField> fields;
+    std::vector<ClassMethod> methods;
 };
 
 struct ClassFieldDef {
@@ -95,6 +96,8 @@ private:
 bool classIsA(const std::string& actual, const std::string& expected);
 const ClassMethod* findClassMethod(const ClassDef* definition,
                                    const std::string& name);
+const ClassMethod* findStructMethod(const StructDef* definition,
+                                    const std::string& name);
 std::vector<const ClassDef*> classLineage(const ClassDef* definition);
 
 // Whether a runtime value satisfies a Lynxer declaration type (docs/types.md

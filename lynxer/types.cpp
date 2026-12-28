@@ -86,6 +86,17 @@ const ClassMethod* findClassMethod(const ClassDef* definition,
     return nullptr;
 }
 
+const ClassMethod* findStructMethod(const StructDef* definition,
+                                    const std::string& name) {
+    if (definition == nullptr) return nullptr;
+    for (const ClassMethod& method : definition->methods) {
+        if (method.name == name) {
+            return &method;
+        }
+    }
+    return nullptr;
+}
+
 std::vector<const ClassDef*> classLineage(const ClassDef* definition) {
     TypeRegistry& registry = TypeRegistry::instance();
     std::vector<const ClassDef*> lineage;

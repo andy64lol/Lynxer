@@ -1270,23 +1270,39 @@ Value MethodCallExpression::evaluate(Environment& environment) const {
                               "' has no method '" + method_ + "'",
                           line_, column_);
     }
-    if ((*record)->kind != RecordKind::Class) {
+    if ((*record)->kind == RecordKind::Class) {
+        const ClassDef* classDef =
+            TypeRegistry::instance().findClass((*record)->typeName);
+        if (classDef == nullptr) {
+            throw SourceError("unknown class '" + (*record)->typeName + "'",
+                              line_, column_);
+        }
+        if (const ClassMethod* method = findClassMethod(classDef, method_)) {
+            std::vector<Value> arguments;
+            arguments.reserve(arguments_.size());
+            for (const auto& argument : arguments_) {
+                arguments.push_back(argument->evaluate(environment));
+            }
+            return runClassMethod(*record, *method, std::move(arguments),
+                                  environment, line_, column_);
+        }
         noFieldError(**record, method_, line_, column_);
     }
-    const ClassDef* classDef =
-        TypeRegistry::instance().findClass((*record)->typeName);
-    if (classDef == nullptr) {
-        throw SourceError("unknown class '" + (*record)->typeName + "'",
-                          line_, column_);
-    }
-    if (const ClassMethod* method = findClassMethod(classDef, method_)) {
-        std::vector<Value> arguments;
-        arguments.reserve(arguments_.size());
-        for (const auto& argument : arguments_) {
-            arguments.push_back(argument->evaluate(environment));
+    if ((*record)->kind == RecordKind::Struct) {
+        const StructDef* structDef =
+            TypeRegistry::instance().findStruct((*record)->typeName);
+        if (structDef != nullptr) {
+            if (const ClassMethod* method = findStructMethod(structDef, method_)) {
+                std::vector<Value> arguments;
+                arguments.reserve(arguments_.size());
+                for (const auto& argument : arguments_) {
+                    arguments.push_back(argument->evaluate(environment));
+                }
+                return runClassMethod(*record, *method, std::move(arguments),
+                                      environment, line_, column_);
+            }
         }
-        return runClassMethod(*record, *method, std::move(arguments),
-                              environment, line_, column_);
+        noFieldError(**record, method_, line_, column_);
     }
     noFieldError(**record, method_, line_, column_);
 }

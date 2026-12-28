@@ -763,10 +763,33 @@ void Parser::parseStructDefinition() {
     if (TypeRegistry::instance().hasNamedType(name.text)) {
         fail("duplicate named type '" + name.text + "'", name);
     }
-    expectText("{", "expected '{' before struct fields");
+    expectText("{", "expected '{' before struct body");
     StructDef definition;
     definition.name = name.text;
     while (!checkText("}")) {
+        if ((checkText("local") || checkText("fn")) &&
+            peekAt(1).kind == TokenKind::Identifier &&
+            peekAt(2).text == "(") {
+            const Token methodKeyword = advance();
+            if (emitDeprecationWarnings_ && methodKeyword.text == "local") {
+                warn("'local' function declarations are deprecated; use 'fn'",
+                     methodKeyword);
+            }
+            const Token method =
+                expect(TokenKind::Identifier, "expected method name");
+            expectText("(", "expected '(' after method name");
+            ClassMethod classMethod;
+            classMethod.name = method.text;
+            classMethod.sourceLine = method.line;
+            classMethod.sourceColumn = method.column;
+            classMethod.params = parseParameters();
+            const std::string savedConstructorParent = currentConstructorParent_;
+            currentConstructorParent_.clear();
+            classMethod.body = parseBlock("method body");
+            currentConstructorParent_ = savedConstructorParent;
+            definition.methods.push_back(std::move(classMethod));
+            continue;
+        }
         const std::string type = parseTypeName("expected struct field type");
         const Token field =
             expect(TokenKind::Identifier, "expected struct field name");
