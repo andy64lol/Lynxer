@@ -1,0 +1,26 @@
+fn setup(){ import("collections"); }
+fn main(){
+    any m = collections.hashMapNew();
+    m.put("a", 1);
+    m.put("b", 2);
+    println(m.get("a"));
+    println(m.has("b"));
+    println(m.size());
+
+    any s = collections.hashSetNew();
+    s.add("x"); s.add("y"); s.add("x");
+    println(s.size()); println(s.has("y"));
+
+    any q = collections.vecDequeNew();
+    q.pushBack(1); q.pushFront(0); q.pushBack(2);
+    println(q.popFront()); println(q.popBack()); println(q.size());
+
+    any h = collections.binaryHeapNew();
+    h.push(3); h.push(1); h.push(2);
+    println(h.pop()); println(h.pop()); println(h.peek());
+
+    any l = collections.linkedListNew();
+    l.pushBack(10); l.pushFront(5); l.pushBack(20);
+    println(l.get(1)); println(l.popFront()); println(l.size());
+    return 0;
+}

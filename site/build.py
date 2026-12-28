@@ -45,7 +45,7 @@ GROUPS: list[tuple[str, list[str]]] = [
 ]
 
 STDLIB_MODULES = [
-    "cli", "colorlib", "compress", "crypto", "csv", "debug", "email", "encoding", "fileIO", "game", "graphics", "gtk", "html",
+    "cli", "collections", "colorlib", "compress", "crypto", "csv", "debug", "email", "encoding", "fileIO", "game", "graphics", "gtk", "html",
     "image", "ini",
     "js", "json",
     "lua", "markdown", "math", "multiprocessing", "network", "numutils", "os", "path", "pdf", "qt", "random", "raylib", "re",

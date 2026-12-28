@@ -119,6 +119,7 @@ need no shared library.
 
 | Module | Backend | Implementation |
 | --- | --- | --- |
+| [collections](stdlib/collections.md) | Pure Lynx | - |
 | [cli](stdlib/cli.md) | native | POSIX process/env/terminal APIs |
 | [colorlib](stdlib/colorlib.md) | pure | ANSI escape sequences |
 | [compress](stdlib/compress.md) | Rust | `flate2`/`zstd`/`brotli`/`lz4_flex`/`zip`/`tar` (`rust/compress`) |

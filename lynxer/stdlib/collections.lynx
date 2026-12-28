@@ -1,0 +1,265 @@
+////
+Lynxer standard library: collections.
+Pure-Lynx collection types built on structs and list builtins.
+////
+
+fn setup(){}
+
+struct HashMap {
+    list keys;
+    list values;
+    int count;
+
+    fn put(any key, any value) {
+        int i = 0;
+        while (i < this.count) {
+            any k = listGet(this.keys, i);
+            if (k is key) {
+                this.values = listSet(this.values, i, value);
+                return 0;
+            }
+            i = i + 1;
+        }
+        this.keys = listPush(this.keys, key);
+        this.values = listPush(this.values, value);
+        this.count = this.count + 1;
+        return 0;
+    }
+
+    fn get(any key) {
+        int i = 0;
+        while (i < this.count) {
+            any k = listGet(this.keys, i);
+            if (k is key) { return listGet(this.values, i); }
+            i = i + 1;
+        }
+        return 0;
+    }
+
+    fn has(any key) {
+        int i = 0;
+        while (i < this.count) {
+            any k = listGet(this.keys, i);
+            if (k is key) { return true; }
+            i = i + 1;
+        }
+        return false;
+    }
+
+    fn remove(any key) {
+        int i = 0;
+        while (i < this.count) {
+            any k = listGet(this.keys, i);
+            if (k is key) {
+                list nk = [];
+                list nv = [];
+                int j = 0;
+                while (j < this.count) {
+                    if (j isnt i) {
+                        nk = listPush(nk, listGet(this.keys, j));
+                        nv = listPush(nv, listGet(this.values, j));
+                    }
+                    j = j + 1;
+                }
+                this.keys = nk;
+                this.values = nv;
+                this.count = this.count - 1;
+                return true;
+            }
+            i = i + 1;
+        }
+        return false;
+    }
+
+    fn size() { return this.count; }
+}
+
+struct HashSet {
+    list values;
+    int count;
+
+    fn add(any value) {
+        int i = 0;
+        while (i < this.count) {
+            any v = listGet(this.values, i);
+            if (v is value) { return false; }
+            i = i + 1;
+        }
+        this.values = listPush(this.values, value);
+        this.count = this.count + 1;
+        return true;
+    }
+
+    fn has(any value) {
+        int i = 0;
+        while (i < this.count) {
+            any v = listGet(this.values, i);
+            if (v is value) { return true; }
+            i = i + 1;
+        }
+        return false;
+    }
+
+    fn remove(any value) {
+        int i = 0;
+        while (i < this.count) {
+            any v = listGet(this.values, i);
+            if (v is value) {
+                list nv = [];
+                int j = 0;
+                while (j < this.count) {
+                    if (j isnt i) { nv = listPush(nv, listGet(this.values, j)); }
+                    j = j + 1;
+                }
+                this.values = nv;
+                this.count = this.count - 1;
+                return true;
+            }
+            i = i + 1;
+        }
+        return false;
+    }
+
+    fn size() { return this.count; }
+}
+
+struct VecDeque {
+    list items;
+    int count;
+
+    fn pushBack(any value) { this.items = listPush(this.items, value); this.count = this.count + 1; }
+    fn pushFront(any value) {
+        list n = [];
+        n = listPush(n, value);
+        int i = 0;
+        while (i < this.count) { n = listPush(n, listGet(this.items, i)); i = i + 1; }
+        this.items = n;
+        this.count = this.count + 1;
+    }
+    fn popBack() {
+        any v = listGet(this.items, this.count - 1);
+        list n = [];
+        int i = 0;
+        while (i < this.count - 1) { n = listPush(n, listGet(this.items, i)); i = i + 1; }
+        this.items = n;
+        this.count = this.count - 1;
+        return v;
+    }
+    fn popFront() {
+        any v = listGet(this.items, 0);
+        list n = [];
+        int i = 1;
+        while (i < this.count) { n = listPush(n, listGet(this.items, i)); i = i + 1; }
+        this.items = n;
+        this.count = this.count - 1;
+        return v;
+    }
+    fn peekFront() { return listGet(this.items, 0); }
+    fn peekBack() { return listGet(this.items, this.count - 1); }
+    fn size() { return this.count; }
+}
+
+struct BinaryHeap {
+    list items;
+    int count;
+
+    fn push(any value) {
+        this.items = listPush(this.items, value);
+        this.count = this.count + 1;
+        int i = this.count - 1;
+        while (i > 0) {
+            int parent = (i - 1) /% 2;
+            any a = listGet(this.items, i);
+            any b = listGet(this.items, parent);
+            if (a < b) {
+                any tmp = listGet(this.items, parent);
+                this.items = listSet(this.items, parent, listGet(this.items, i));
+                this.items = listSet(this.items, i, tmp);
+                i = parent;
+            } else {
+                i = 0;
+            }
+        }
+    }
+
+    fn pop() {
+        any top = listGet(this.items, 0);
+        int last = this.count - 1;
+        this.items = listSet(this.items, 0, listGet(this.items, last));
+        list n = [];
+        int j = 0;
+        while (j < last) { n = listPush(n, listGet(this.items, j)); j = j + 1; }
+        this.items = n;
+        this.count = last;
+        int i = 0;
+        bool done = false;
+        while (done is false) {
+            int left = i * 2 + 1;
+            int right = i * 2 + 2;
+            int smallest = i;
+            if (left < this.count) {
+                any lv = listGet(this.items, left);
+                any sv = listGet(this.items, smallest);
+                if (lv < sv) { smallest = left; }
+            }
+            if (right < this.count) {
+                any rv = listGet(this.items, right);
+                any sv2 = listGet(this.items, smallest);
+                if (rv < sv2) { smallest = right; }
+            }
+            if (smallest is i) {
+                done = true;
+            } else {
+                any tmp = listGet(this.items, i);
+                this.items = listSet(this.items, i, listGet(this.items, smallest));
+                this.items = listSet(this.items, smallest, tmp);
+                i = smallest;
+            }
+        }
+        return top;
+    }
+
+    fn peek() { return listGet(this.items, 0); }
+    fn size() { return this.count; }
+}
+
+struct LinkedList {
+    list items;
+    int count;
+
+    fn pushBack(any value) { this.items = listPush(this.items, value); this.count = this.count + 1; }
+    fn pushFront(any value) {
+        list n = [];
+        n = listPush(n, value);
+        int i = 0;
+        while (i < this.count) { n = listPush(n, listGet(this.items, i)); i = i + 1; }
+        this.items = n;
+        this.count = this.count + 1;
+    }
+    fn popBack() {
+        any v = listGet(this.items, this.count - 1);
+        list n = [];
+        int i = 0;
+        while (i < this.count - 1) { n = listPush(n, listGet(this.items, i)); i = i + 1; }
+        this.items = n;
+        this.count = this.count - 1;
+        return v;
+    }
+    fn popFront() {
+        any v = listGet(this.items, 0);
+        list n = [];
+        int i = 1;
+        while (i < this.count) { n = listPush(n, listGet(this.items, i)); i = i + 1; }
+        this.items = n;
+        this.count = this.count - 1;
+        return v;
+    }
+    fn get(int index) { return listGet(this.items, index); }
+    fn size() { return this.count; }
+}
+
+fn hashMapNew() -> HashMap { return new HashMap([], [], 0); }
+fn hashSetNew() -> HashSet { return new HashSet([], 0); }
+fn vecDequeNew() -> VecDeque { return new VecDeque([], 0); }
+fn binaryHeapNew() -> BinaryHeap { return new BinaryHeap([], 0); }
+fn linkedListNew() -> LinkedList { return new LinkedList([], 0); }
