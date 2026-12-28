@@ -101,3 +101,26 @@ Keep a task only while implementation is intended. Keep hardware, security,
 platform-policy, compatibility and deliberate semantic constraints outside this
 plan in [docs/removed-features.md](docs/removed-features.md), not as implied
 future work.
+
+## Backlog (requested)
+
+- [ ] Generic structs and enums — extend generics beyond function parameters.
+- [ ] Generic collections — support arbitrary key/value types in HashMap, HashSet, etc.
+- [ ] Explicit generic constraints — define requirements for generic types and functions.
+- [ ] Type aliases — create alternative names for existing types.
+- [ ] Union types — allow variables and parameters to accept multiple types.
+- [ ] Compile-time programming — add comptime functions, constants and assertions.
+- [ ] LIR (Lynxer Intermediate Representation) — introduce an intermediate compiler representation.
+- [ ] Register allocation — improve native compiler code generation.
+- [ ] Advanced optimizations — inlining, constant propagation and dead-code elimination.
+- [ ] SIMD instruction selection — improve automatic SIMD generation.
+- [ ] LSP workspace indexing — index unopened project files.
+- [ ] LSP rename support — rename symbols across files.
+- [ ] LSP formatting — built-in code formatting.
+- [ ] Imported-module completion — autocomplete imported functions and types.
+- [ ] Signature help — display function parameters while typing.
+- [ ] Native testing framework — test discovery, assertions, suites and setup/teardown.
+- [ ] Typed collection iterators — improve iteration and type safety.
+- [ ] Custom hashing and equality — allow user-defined behavior for collections.
+- [ ] Ordered maps and sets — add deterministic iteration order.
+- [ ] Improved AArch64 backend — expand native compiler support.
