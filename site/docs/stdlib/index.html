@@ -101,6 +101,7 @@
 <h3 class="sidebar-group-title">Standard Library</h3><ul class="sidebar-group">
 <li><a href="index.html" class="active">All modules</a></li>
 <li><a href="cli.html">cli</a></li>
+<li><a href="collections.html">collections</a></li>
 <li><a href="colorlib.html">colorlib</a></li>
 <li><a href="compress.html">compress</a></li>
 <li><a href="crypto.html">crypto</a></li>
@@ -111,6 +112,7 @@
 <li><a href="fileIO.html">fileIO</a></li>
 <li><a href="game.html">game</a></li>
 <li><a href="graphics.html">graphics</a></li>
+<li><a href="gtk.html">gtk</a></li>
 <li><a href="html.html">html</a></li>
 <li><a href="image.html">image</a></li>
 <li><a href="ini.html">ini</a></li>
@@ -125,12 +127,14 @@
 <li><a href="os.html">os</a></li>
 <li><a href="path.html">path</a></li>
 <li><a href="pdf.html">pdf</a></li>
+<li><a href="qt.html">qt</a></li>
 <li><a href="random.html">random</a></li>
 <li><a href="raylib.html">raylib</a></li>
 <li><a href="re.html">re</a></li>
 <li><a href="regex.html">regex</a></li>
 <li><a href="server.html">server</a></li>
 <li><a href="shell.html">shell</a></li>
+<li><a href="slint.html">slint</a></li>
 <li><a href="sound.html">sound</a></li>
 <li><a href="sqldb.html">sqldb</a></li>
 <li><a href="sys.html">sys</a></li>
@@ -166,9 +170,10 @@
             <div class="search-results" aria-live="polite"></div>
         </div>
 <h1 id="standard-library">Standard library</h1>
-<p>Lynxer ships 50 modules. Each has a <code>.lynx</code> wrapper and a native backend behind the shared native-module ABI; pick one below or from the sidebar.</p>
+<p>Lynxer ships 54 modules. Each has a <code>.lynx</code> wrapper and a native backend behind the shared native-module ABI; pick one below or from the sidebar.</p>
 <ul>
 <li><a href="cli.html"><code>cli</code></a> — Command-line helpers: arguments, environment, terminal queries, process execution and Click/Typer-style command…</li>
+<li><a href="collections.html"><code>collections</code></a> — Native-backed collection types for Lynxer (C++ runtime backend + Lynx struct wrappers).</li>
 <li><a href="colorlib.html"><code>colorlib</code></a> — ANSI colour and text-style helpers for terminal output.</li>
 <li><a href="compress.html"><code>compress</code></a> — gzip, zlib, zstd, bzip2, brotli and lz4 streams, plus ZIP and TAR archives.</li>
 <li><a href="crypto.html"><code>crypto</code></a> — Hashes, HMAC, constant-time comparison, OS randomness and Ed25519 signatures.</li>
@@ -179,6 +184,7 @@
 <li><a href="fileIO.html"><code>fileIO</code></a> — File reading, writing, copying, moving and metadata helpers.</li>
 <li><a href="game.html"><code>game</code></a> — 2-D game toolkit for Lynxer. The drawing, input and window layer is a Rust library built on…</li>
 <li><a href="graphics.html"><code>graphics</code></a> — General-purpose drawing, window, input and immediate-mode UI toolkit, backed by macroquad through the native module…</li>
+<li><a href="gtk.html"><code>gtk</code></a> — GTK3 GUI bindings (optional native C++ backend).</li>
 <li><a href="html.html"><code>html</code></a> — Parse HTML with the HTML5 parser and query it with CSS selectors. Documents and selected elements cross the native…</li>
 <li><a href="image.html"><code>image</code></a> — Image loading, creation, transforms, pixels, and encoding. The backend is a Rust <code>cdylib</code> built with the <code>image</code>…</li>
 <li><a href="ini.html"><code>ini</code></a> — INI parsing and serialization.</li>
@@ -193,12 +199,14 @@
 <li><a href="os.html"><code>os</code></a> — Filesystem, process, environment and platform helpers.</li>
 <li><a href="path.html"><code>path</code></a> — <code>pathlib</code>-style path manipulation and filesystem helpers.</li>
 <li><a href="pdf.html"><code>pdf</code></a> — Generate simple text PDFs, extract text, and inspect page count/version. PDF bytes are transported as base64…</li>
+<li><a href="qt.html"><code>qt</code></a> — Qt5 Widgets GUI bindings (optional native C++ backend).</li>
 <li><a href="random.html"><code>random</code></a> — Seeded pseudo-random number and character helpers.</li>
 <li><a href="raylib.html"><code>raylib</code></a> — The <code>raylib</code> module exposes (almost) every function of <a href="https://www.raylib.com/">raylib</a> 6.0 to Lynxer. It is a Rust…</li>
 <li><a href="re.html"><code>re</code></a> — Regular expressions with familiar Python pattern syntax.</li>
 <li><a href="regex.html"><code>regex</code></a> — Extended regular-expression helpers with a named compiled-pattern cache.</li>
 <li><a href="server.html"><code>server</code></a> — HTTP and WebSocket server backed by Rust <a href="https://docs.rs/axum"><code>axum</code></a> on <a href="https://docs.rs/tokio"><code>tokio</code></a>. Pair it…</li>
 <li><a href="shell.html"><code>shell</code></a> — Run external shell commands and inspect available shells.</li>
+<li><a href="slint.html"><code>slint</code></a> — Slint UI binding for Lynxer.</li>
 <li><a href="sound.html"><code>sound</code></a> — The <code>sound</code> module provides audio playback functionality using Rust's <code>rodio</code> and <code>cpal</code> crates.</li>
 <li><a href="sqldb.html"><code>sqldb</code></a> — The <code>sqldb</code> module provides SQLite database functionality using Rust's <code>rusqlite</code> crate.</li>
 <li><a href="sys.html"><code>sys</code></a> — Runtime, process and platform information.</li>

@@ -435,6 +435,17 @@ body — most often `setup()` — not at file scope. Both arguments must be stri
 - [vargroups.md](vargroups.md) — typed records with defaults and dot access.
 - [lists.md](lists.md) — `list` and `tuple` values and their builtins.
 
+## Naming conventions
+
+Lynxer does not enforce a single naming style, but the builtins, stdlib, and examples follow these conventions:
+
+- **Builtins/functions/methods:** `camelCase` (e.g. `listGet`, `memoryAllocate`, `printLine`).
+- **Types/keywords:** lowercase (`int`, `str`, `bool`, `list`, `dict`, `any`, `float`, `double`).
+- **Struct/class/enum names:** `PascalCase` (e.g. `Point`, `HashMap`).
+- **Variables/fields/parameters:** `lowerCamelCase` or short lowercase names.
+
+Use whatever style fits your project, but prefer consistency within a file/module.
+
 ## Not supported
 
 See [limitations.md](limitations.md) for the complete list. The most common

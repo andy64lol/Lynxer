@@ -101,6 +101,7 @@
 <h3 class="sidebar-group-title">Standard Library</h3><ul class="sidebar-group">
 <li><a href="stdlib/index.html">All modules</a></li>
 <li><a href="stdlib/cli.html">cli</a></li>
+<li><a href="stdlib/collections.html">collections</a></li>
 <li><a href="stdlib/colorlib.html">colorlib</a></li>
 <li><a href="stdlib/compress.html">compress</a></li>
 <li><a href="stdlib/crypto.html">crypto</a></li>
@@ -111,6 +112,7 @@
 <li><a href="stdlib/fileIO.html">fileIO</a></li>
 <li><a href="stdlib/game.html">game</a></li>
 <li><a href="stdlib/graphics.html">graphics</a></li>
+<li><a href="stdlib/gtk.html">gtk</a></li>
 <li><a href="stdlib/html.html">html</a></li>
 <li><a href="stdlib/image.html">image</a></li>
 <li><a href="stdlib/ini.html">ini</a></li>
@@ -125,12 +127,14 @@
 <li><a href="stdlib/os.html">os</a></li>
 <li><a href="stdlib/path.html">path</a></li>
 <li><a href="stdlib/pdf.html">pdf</a></li>
+<li><a href="stdlib/qt.html">qt</a></li>
 <li><a href="stdlib/random.html">random</a></li>
 <li><a href="stdlib/raylib.html">raylib</a></li>
 <li><a href="stdlib/re.html">re</a></li>
 <li><a href="stdlib/regex.html">regex</a></li>
 <li><a href="stdlib/server.html">server</a></li>
 <li><a href="stdlib/shell.html">shell</a></li>
+<li><a href="stdlib/slint.html">slint</a></li>
 <li><a href="stdlib/sound.html">sound</a></li>
 <li><a href="stdlib/sqldb.html">sqldb</a></li>
 <li><a href="stdlib/sys.html">sys</a></li>
@@ -261,6 +265,9 @@
 <tr><td><code>os</code></td><td>C++</td><td>none</td><td>none</td></tr>
 <tr><td><code>path</code></td><td>C++</td><td>none — paths are strings</td><td>none</td></tr>
 <tr><td><code>random</code></td><td>C++</td><td>none — seeded generator lives in the backend</td><td>none</td></tr>
+<tr><td><code>gtk</code></td><td>C++</td><td><strong>integer handles</strong> in backend widget registry</td><td>caller: <code>widgetDestroy(handle)</code> where appropriate</td></tr>
+<tr><td><code>qt</code></td><td>C++</td><td><strong>integer handles</strong> in backend QObject registry</td><td>caller: widget lifecycle managed by Qt/parent; no explicit release API yet</td></tr>
+<tr><td><code>slint</code></td><td>C++</td><td>none (stateless stub/API bridge)</td><td>none</td></tr>
 <tr><td><code>raylib</code></td><td>Rust</td><td><strong>raw pointer handles</strong> for non-scalar structs (no registry); scalar-only structs are flattened by value</td><td>caller: <code>&lt;struct&gt;Free(handle)</code> (exactly once)</td></tr>
 <tr><td><code>re</code></td><td>Rust</td><td>none</td><td>none</td></tr>
 <tr><td><code>regex</code></td><td>Rust</td><td>none — the named-pattern cache lives in the backend</td><td>none</td></tr>

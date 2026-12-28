@@ -101,6 +101,7 @@
 <h3 class="sidebar-group-title">Standard Library</h3><ul class="sidebar-group">
 <li><a href="stdlib/index.html">All modules</a></li>
 <li><a href="stdlib/cli.html">cli</a></li>
+<li><a href="stdlib/collections.html">collections</a></li>
 <li><a href="stdlib/colorlib.html">colorlib</a></li>
 <li><a href="stdlib/compress.html">compress</a></li>
 <li><a href="stdlib/crypto.html">crypto</a></li>
@@ -111,6 +112,7 @@
 <li><a href="stdlib/fileIO.html">fileIO</a></li>
 <li><a href="stdlib/game.html">game</a></li>
 <li><a href="stdlib/graphics.html">graphics</a></li>
+<li><a href="stdlib/gtk.html">gtk</a></li>
 <li><a href="stdlib/html.html">html</a></li>
 <li><a href="stdlib/image.html">image</a></li>
 <li><a href="stdlib/ini.html">ini</a></li>
@@ -125,12 +127,14 @@
 <li><a href="stdlib/os.html">os</a></li>
 <li><a href="stdlib/path.html">path</a></li>
 <li><a href="stdlib/pdf.html">pdf</a></li>
+<li><a href="stdlib/qt.html">qt</a></li>
 <li><a href="stdlib/random.html">random</a></li>
 <li><a href="stdlib/raylib.html">raylib</a></li>
 <li><a href="stdlib/re.html">re</a></li>
 <li><a href="stdlib/regex.html">regex</a></li>
 <li><a href="stdlib/server.html">server</a></li>
 <li><a href="stdlib/shell.html">shell</a></li>
+<li><a href="stdlib/slint.html">slint</a></li>
 <li><a href="stdlib/sound.html">sound</a></li>
 <li><a href="stdlib/sqldb.html">sqldb</a></li>
 <li><a href="stdlib/sys.html">sys</a></li>
@@ -402,6 +406,15 @@ printlnf(pattern); // n is {n}</code></pre>
 <li><a href="vargroups.html">vargroups</a> — typed records with defaults and dot access.</li>
 <li><a href="lists.html">lists</a> — <code>list</code> and <code>tuple</code> values and their builtins.</li>
 </ul>
+<h2 id="naming-conventions">Naming conventions</h2>
+<p>Lynxer does not enforce a single naming style, but the builtins, stdlib, and examples follow these conventions:</p>
+<ul>
+<li><strong>Builtins/functions/methods:</strong> <code>camelCase</code> (e.g. <code>listGet</code>, <code>memoryAllocate</code>, <code>printLine</code>).</li>
+<li><strong>Types/keywords:</strong> lowercase (<code>int</code>, <code>str</code>, <code>bool</code>, <code>list</code>, <code>dict</code>, <code>any</code>, <code>float</code>, <code>double</code>).</li>
+<li><strong>Struct/class/enum names:</strong> <code>PascalCase</code> (e.g. <code>Point</code>, <code>HashMap</code>).</li>
+<li><strong>Variables/fields/parameters:</strong> <code>lowerCamelCase</code> or short lowercase names.</li>
+</ul>
+<p>Use whatever style fits your project, but prefer consistency within a file/module.</p>
 <h2 id="not-supported">Not supported</h2>
 <p>See <a href="limitations.html">limitations</a> for the complete list. The most common surprises are <code>\x</code>/<code>\u</code> escapes, the <code>.lynxc</code> bytecode format, and the not-planned modules (<code>tkinter</code>, <code>tkinterPlus</code>, <code>turtle</code>, <code>venv</code>).</p>
     </main>

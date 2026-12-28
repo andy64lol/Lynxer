@@ -101,6 +101,7 @@
 <h3 class="sidebar-group-title">Standard Library</h3><ul class="sidebar-group">
 <li><a href="stdlib/index.html">All modules</a></li>
 <li><a href="stdlib/cli.html">cli</a></li>
+<li><a href="stdlib/collections.html">collections</a></li>
 <li><a href="stdlib/colorlib.html">colorlib</a></li>
 <li><a href="stdlib/compress.html">compress</a></li>
 <li><a href="stdlib/crypto.html">crypto</a></li>
@@ -111,6 +112,7 @@
 <li><a href="stdlib/fileIO.html">fileIO</a></li>
 <li><a href="stdlib/game.html">game</a></li>
 <li><a href="stdlib/graphics.html">graphics</a></li>
+<li><a href="stdlib/gtk.html">gtk</a></li>
 <li><a href="stdlib/html.html">html</a></li>
 <li><a href="stdlib/image.html">image</a></li>
 <li><a href="stdlib/ini.html">ini</a></li>
@@ -125,12 +127,14 @@
 <li><a href="stdlib/os.html">os</a></li>
 <li><a href="stdlib/path.html">path</a></li>
 <li><a href="stdlib/pdf.html">pdf</a></li>
+<li><a href="stdlib/qt.html">qt</a></li>
 <li><a href="stdlib/random.html">random</a></li>
 <li><a href="stdlib/raylib.html">raylib</a></li>
 <li><a href="stdlib/re.html">re</a></li>
 <li><a href="stdlib/regex.html">regex</a></li>
 <li><a href="stdlib/server.html">server</a></li>
 <li><a href="stdlib/shell.html">shell</a></li>
+<li><a href="stdlib/slint.html">slint</a></li>
 <li><a href="stdlib/sound.html">sound</a></li>
 <li><a href="stdlib/sqldb.html">sqldb</a></li>
 <li><a href="stdlib/sys.html">sys</a></li>
@@ -183,6 +187,7 @@
 <tr><th>Document</th><th>What it covers</th></tr>
 <tr><td><a href="language.html">language</a></td><td>Program structure, variables, operators, control flow, functions, scoping, interpolation</td></tr>
 <tr><td><a href="functions.html">functions</a></td><td><code>fn</code> declarations, nested and module-qualified calls, named <code>lambda</code>, inferred generic parameters, and caller-supplied codeblocks</td></tr>
+<tr><td><a href="contracts-and-exists.html">contracts-and-exists</a></td><td>Function <code>require</code>/<code>ensure</code> contracts and <code>exists</code> checks</td></tr>
 <tr><td><a href="deprecated.html">deprecated</a></td><td>Complete deprecated syntax and API migration reference</td></tr>
 <tr><td><a href="macros.html">macros</a></td><td>File-scoped macros, <code>pub</code> exports, token arguments and codeblock parameters</td></tr>
 <tr><td><a href="operators.html">operators</a></td><td>The operator set and precedence</td></tr>
@@ -249,6 +254,7 @@ lynxer/lynxer --list-stdlibs</code></pre>
 <p>There are 50 bundled modules. A module is exposed to Lynxer by <code>stdlib/&lt;name&gt;.lynx</code> and backed by a <code>stdlib/&lt;name&gt;.so</code>. The backends marked <em>Rust</em> come from the <code>lynxer_stdlib</code> package under <code>rust/</code> (<code>json</code> is its own package in the same workspace); <em>pure</em> modules are written in Lynxer only and need no shared library.</p>
 <table>
 <tr><th>Module</th><th>Backend</th><th>Implementation</th></tr>
+<tr><td><a href="stdlib/collections.html">collections</a></td><td>Pure Lynx</td><td>-</td></tr>
 <tr><td><a href="stdlib/cli.html">cli</a></td><td>native</td><td>POSIX process/env/terminal APIs</td></tr>
 <tr><td><a href="stdlib/colorlib.html">colorlib</a></td><td>pure</td><td>ANSI escape sequences</td></tr>
 <tr><td><a href="stdlib/compress.html">compress</a></td><td>Rust</td><td><code>flate2</code>/<code>zstd</code>/<code>brotli</code>/<code>lz4_flex</code>/<code>zip</code>/<code>tar</code> (<code>rust/compress</code>)</td></tr>
@@ -259,6 +265,9 @@ lynxer/lynxer --list-stdlibs</code></pre>
 <tr><td><a href="stdlib/fileIO.html">fileIO</a></td><td>native</td><td><code>&lt;fstream&gt;</code>, <code>&lt;filesystem&gt;</code></td></tr>
 <tr><td><a href="stdlib/game.html">game</a></td><td>Rust</td><td><code>macroquad</code> (<code>rust/game</code>)</td></tr>
 <tr><td><a href="stdlib/graphics.html">graphics</a></td><td>Rust</td><td><code>macroquad</code> (<code>rust/graphics</code>)</td></tr>
+<tr><td><a href="stdlib/gtk.html">gtk</a></td><td>C++/Rust</td><td>GTK3 (<code>gtk+-3.0</code>, pkg-config)</td></tr>
+<tr><td><a href="stdlib/qt.html">qt</a></td><td>C++/Rust</td><td>Qt5 Widgets (<code>Qt5Widgets</code>, pkg-config)</td></tr>
+<tr><td><a href="stdlib/slint.html">slint</a></td><td>C++</td><td>Optional Slint runtime (<code>LYNXER_HAS_SLINT</code> for linked backend)</td></tr>
 <tr><td><a href="stdlib/image.html">image</a></td><td>Rust</td><td><code>image</code> (<code>rust/image</code>)</td></tr>
 <tr><td><a href="stdlib/ini.html">ini</a></td><td>Rust</td><td><code>rust-ini</code> (<code>rust/ini</code>)</td></tr>
 <tr><td><a href="stdlib/js.html">js</a></td><td>native</td><td>the <code>node</code> binary</td></tr>
