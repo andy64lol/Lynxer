@@ -93,6 +93,7 @@ pub struct Interpreter<'a> {
     module_functions: HashMap<String, (String, String)>,
     /// Structs imported from modules (module-scoped structs merged for lookup).
     imported_structs: HashMap<String, crate::ast::StructDefinition>,
+    imported_struct_modules: HashMap<String, String>,
     /// Functions brought in by `importAll()`.
     wildcard_functions: HashMap<String, (String, String)>,
     /// Native functions registered by imported shared libraries.
@@ -244,6 +245,7 @@ impl<'a> Interpreter<'a> {
             imported: HashMap::new(),
             module_functions: HashMap::new(),
             imported_structs: HashMap::new(),
+            imported_struct_modules: HashMap::new(),
             wildcard_functions: HashMap::new(),
             native_functions: HashMap::new(),
             native_constants: HashMap::new(),
@@ -2819,7 +2821,7 @@ impl<'a> Interpreter<'a> {
         method.parameters.insert(
             0,
             crate::ast::Parameter {
-                type_name,
+                type_name: type_name.clone(),
                 name: "this".to_string(),
                 default: None,
                 infers_generic_type: false,
@@ -2827,6 +2829,16 @@ impl<'a> Interpreter<'a> {
         );
         let mut method_arguments = vec![receiver];
         method_arguments.extend(arguments);
+        let module_name = self.imported_struct_modules.get(&type_name).cloned();
+        if let Some(namespace) = module_name {
+            let module_functions = self.modules.get(&namespace).map(|m| m.functions.clone()).unwrap_or_default();
+            let saved_module = self.current_module.replace(namespace);
+            let saved_module_functions = std::mem::replace(&mut self.current_module_functions, module_functions);
+            let result = self.invoke_with_codeblocks(&method, method_arguments, codeblocks, line, column);
+            self.current_module = saved_module;
+            self.current_module_functions = saved_module_functions;
+            return result;
+        }
         self.invoke_with_codeblocks(&method, method_arguments, codeblocks, line, column)
     }
 
@@ -4048,6 +4060,7 @@ impl<'a> Interpreter<'a> {
                 );
             }
             for (name, def) in report.program.structs.clone() {
+                self.imported_struct_modules.entry(name.clone()).or_insert(namespace.clone());
                 self.imported_structs.entry(name).or_insert(def);
             }
         }
