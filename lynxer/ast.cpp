@@ -3702,9 +3702,29 @@ void VariableExpression::dump(std::ostream& out, int indent) const {
 }
 
 ExistsExpression::ExistsExpression(std::string typeName, std::string name, int line, int column)
-    : typeName_(std::move(typeName)), name_(std::move(name)), line_(line), column_(column) {}
+    : typeName_(std::move(typeName)), name_(std::move(name)), target_(nullptr), line_(line), column_(column) {}
+
+ExistsExpression::ExistsExpression(ExpressionPtr target, int line, int column)
+    : typeName_(), name_(), target_(std::move(target)), line_(line), column_(column) {}
 
 Value ExistsExpression::evaluate(Environment& environment) const {
+    if (target_) {
+        try {
+            Value value = target_->evaluate(environment);
+            if (typeName_.empty()) return true;
+            return typeMatches(typeName_, value);
+        } catch (const SourceError& e) {
+            const std::string msg = e.what();
+            if (msg.find("has no field") != std::string::npos ||
+                msg.find("out of bounds") != std::string::npos ||
+                msg.find("unknown variable") != std::string::npos ||
+                msg.find("does not exist") != std::string::npos ||
+                msg.find("undefined") != std::string::npos) {
+                return false;
+            }
+            throw;
+        }
+    }
     if (!environment.hasVariable(name_)) {
         return false;
     }
@@ -3722,7 +3742,8 @@ Value ExistsExpression::evaluate(Environment& environment) const {
 void ExistsExpression::dump(std::ostream& out, int indent) const {
     dumpScalarLine(out, indent, "ExistsExpression");
     if (!typeName_.empty()) dumpStringField(out, indent, "type", typeName_);
-    dumpStringField(out, indent, "name", name_);
+    if (target_) dumpExprField(out, indent, "target", target_.get());
+    else dumpStringField(out, indent, "name", name_);
 }
 
 void UnaryExpression::dump(std::ostream& out, int indent) const {

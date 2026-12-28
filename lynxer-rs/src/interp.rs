@@ -1535,6 +1535,19 @@ impl<'a> Interpreter<'a> {
                     }
                 }
             },
+            Expression::ExistsExpr { target, .. } => {
+                match self.evaluate(target) {
+                    Ok(_) => Ok(Value::Bool(true)),
+                    Err(e) => {
+                        let msg = e.message.clone();
+                        if msg.contains("has no field") || msg.contains("out of bounds") || msg.contains("unknown variable") || msg.contains("does not exist") || msg.contains("undefined") {
+                            Ok(Value::Bool(false))
+                        } else {
+                            Err(e)
+                        }
+                    }
+                }
+            }
             Expression::Exists { type_name, name, line, column } => {
                 // Resolve aliases like get() does, but treat moved bindings as existing.
                 let mut current = name.as_str();

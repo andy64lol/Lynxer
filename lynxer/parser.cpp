@@ -2317,10 +2317,15 @@ ExpressionPtr Parser::parsePrimary() {
             advance(); // consume 'exists'
             return std::make_unique<ExistsExpression>("", token.text, token.line, token.column);
         }
-        return parsePostfix(
+        auto expr = parsePostfix(
             std::make_unique<VariableExpression>(token.text, token.line,
                                                   token.column),
             token);
+        if (current().kind == TokenKind::Identifier && current().text == "exists") {
+            advance(); // consume 'exists'
+            return std::make_unique<ExistsExpression>(std::move(expr), token.line, token.column);
+        }
+        return expr;
     }
     if (token.text == "(") {
         if (checkText(")")) {

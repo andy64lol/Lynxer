@@ -548,6 +548,10 @@ fn infer(
             }
             "bool".to_string()
         }
+        Expression::ExistsExpr { target, .. } => {
+            infer(context, diagnostics, target);
+            "bool".to_string()
+        }
         Expression::Unary {
             operation, operand, ..
         } => {

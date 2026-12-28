@@ -2165,7 +2165,16 @@ impl Parser {
                         line: token.line,
                         column: token.column,
                     };
-                    self.parse_postfix(expression, &token)
+                    let expr = self.parse_postfix(expression, &token)?;
+                    if self.current().kind == TokenKind::Identifier && self.current().text == "exists" {
+                        let exists_tok = self.advance();
+                        return Ok(Expression::ExistsExpr {
+                            target: Box::new(expr),
+                            line: exists_tok.line,
+                            column: exists_tok.column,
+                        });
+                    }
+                    Ok(expr)
                 }
             },
             _ => {
@@ -3186,6 +3195,7 @@ fn expression_location(expression: &Expression) -> (i32, i32) {
         | Expression::Coerce { line, column, .. }
         | Expression::Variable { line, column, .. }
         | Expression::Exists { line, column, .. }
+        | Expression::ExistsExpr { line, column, .. }
         | Expression::Unary { line, column, .. }
         | Expression::Binary { line, column, .. }
         | Expression::Call { line, column, .. }

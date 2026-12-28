@@ -70,6 +70,7 @@ class ExistsExpression final : public Expression {
 public:
     void dump(std::ostream& out, int indent) const override;
     ExistsExpression(std::string typeName, std::string name, int line, int column);
+    ExistsExpression(ExpressionPtr target, int line, int column);
 
     Value evaluate(Environment& environment) const override;
 
@@ -79,6 +80,7 @@ public:
 private:
     std::string typeName_; // empty => no type check
     std::string name_;
+    ExpressionPtr target_;
     int line_;
     int column_;
 };

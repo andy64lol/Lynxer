@@ -307,6 +307,11 @@ pub enum Expression {
         line: i32,
         column: i32,
     },
+    ExistsExpr {
+        target: Box<Expression>,
+        line: i32,
+        column: i32,
+    },
     Unary {
         operation: String,
         operand: Box<Expression>,
