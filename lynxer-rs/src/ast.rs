@@ -72,9 +72,16 @@ pub struct StructDefinition {
 }
 
 #[derive(Debug, Clone)]
+pub struct EnumGenericParam {
+    pub type_name: String,
+    pub binds_field: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct EnumDefinition {
     pub name: String,
     pub variants: Vec<EnumVariant>,
+    pub generic_params: Vec<EnumGenericParam>,
 }
 
 #[derive(Debug, Clone)]

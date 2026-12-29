@@ -67,9 +67,15 @@ struct EnumVariant {
     std::vector<NamedField> fields;
 };
 
+struct EnumGenericParam {
+    std::string typeName;   // T
+    std::string bindsField;  // field name to infer from
+};
+
 struct EnumDef {
     std::string name;
     std::vector<EnumVariant> variants;
+    std::vector<EnumGenericParam> genericParams;
 };
 
 class TypeRegistry {

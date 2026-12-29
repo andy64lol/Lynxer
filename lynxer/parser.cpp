@@ -981,10 +981,23 @@ void Parser::parseEnumDefinition() {
     if (TypeRegistry::instance().hasNamedType(name.text)) {
         fail("duplicate named type '" + name.text + "'", name);
     }
-    expectText("=", "expected '=' after enum name");
-    expectText("[", "expected '[' before enum variants");
     EnumDef definition;
     definition.name = name.text;
+    std::vector<std::string> pushedGenerics;
+    if (match("(")) {
+        while (!checkText(")")) {
+            expectText("type", "expected 'type' in enum generic parameter");
+            const Token genericType = expect(TokenKind::Identifier, "expected generic type name");
+            expectText("of", "expected 'of' after generic type name");
+            const Token bindsField = expect(TokenKind::Identifier, "expected field name to bind generic type");
+            definition.genericParams.push_back({genericType.text, bindsField.text});
+            if (genericTypeNames_.insert(genericType.text).second) pushedGenerics.push_back(genericType.text);
+            if (!match(",")) break;
+        }
+        expectText(")", "expected ')' after enum generic parameters");
+    }
+    expectText("=", "expected '=' after enum name");
+    expectText("[", "expected '[' before enum variants");
     while (!checkText("]")) {
         const Token variantName =
             expect(TokenKind::Identifier, "expected enum variant name");
@@ -1024,6 +1037,7 @@ void Parser::parseEnumDefinition() {
         }
         advance();
     }
+    for (const auto& g : pushedGenerics) genericTypeNames_.erase(g);
     TypeRegistry::instance().addEnum(std::move(definition));
 }
 

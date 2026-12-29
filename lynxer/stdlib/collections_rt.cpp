@@ -36,6 +36,9 @@ static std::unordered_map<std::int64_t, std::list<LNode>> g_lists;
 
 static const char* stable(const std::string& s){ thread_local std::string out; out=s; return out.c_str(); }
 static const char* stable_c(const char* s){ return s? s : ""; }
+static std::string keyFromInt(std::int64_t v){ return "i:" + std::to_string(v); }
+static std::string keyFromFloat(double v){ return "f:" + std::to_string(v); }
+static std::string keyFromBool(std::int64_t v){ return std::string("b:") + (v?"1":"0"); }
 
 extern "C" {
 
@@ -56,6 +59,19 @@ const char* lynx_collectionsRtMapGetStr(std::int64_t id, const char* key){ auto 
 double lynx_collectionsRtMapGetFloat(std::int64_t id, const char* key){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0.0; auto it2=it->second.find(key?key:""); if(it2==it->second.end()) return 0.0; return it2->second.f; }
 const char* lynx_collectionsRtMapKeys(std::int64_t id){ auto it=g_maps.find(id); if(it==g_maps.end()) return stable_c(""); std::string out; bool first=true; for(auto &kv: it->second){ if(!first) out.push_back('\x1f'); out+=kv.first; first=false; } return stable(out); }
 
+
+std::int64_t lynx_collectionsRtMapSetIntKeyInt(std::int64_t id, std::int64_t key, std::int64_t v){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; it->second[keyFromInt(key)]=makeInt(v); return 1; }
+std::int64_t lynx_collectionsRtMapSetIntKeyStr(std::int64_t id, std::int64_t key, const char* v){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; it->second[keyFromInt(key)]=makeStr(v); return 1; }
+std::int64_t lynx_collectionsRtMapSetIntKeyFloat(std::int64_t id, std::int64_t key, double v){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; it->second[keyFromInt(key)]=makeFloat(v); return 1; }
+std::int64_t lynx_collectionsRtMapSetIntKeyBool(std::int64_t id, std::int64_t key, std::int64_t v){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; it->second[keyFromInt(key)]=makeBool(v); return 1; }
+std::int64_t lynx_collectionsRtMapGetIntKeyInt(std::int64_t id, std::int64_t key){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; auto it2=it->second.find(keyFromInt(key)); if(it2==it->second.end()) return 0; return it2->second.i; }
+const char* lynx_collectionsRtMapGetIntKeyStr(std::int64_t id, std::int64_t key){ auto it=g_maps.find(id); if(it==g_maps.end()) return stable_c(""); auto it2=it->second.find(keyFromInt(key)); if(it2==it->second.end()) return stable_c(""); return stable(it2->second.s); }
+double lynx_collectionsRtMapGetIntKeyFloat(std::int64_t id, std::int64_t key){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0.0; auto it2=it->second.find(keyFromInt(key)); if(it2==it->second.end()) return 0.0; return it2->second.f; }
+std::int64_t lynx_collectionsRtMapHasIntKey(std::int64_t id, std::int64_t key){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; return it->second.find(keyFromInt(key))!=it->second.end(); }
+std::int64_t lynx_collectionsRtMapDeleteIntKey(std::int64_t id, std::int64_t key){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; return it->second.erase(keyFromInt(key))>0; }
+std::int64_t lynx_collectionsRtSetAddInt(std::int64_t id, std::int64_t v){ auto it=g_sets.find(id); if(it==g_sets.end()) return 0; return it->second.insert(keyFromInt(v)).second?1:0; }
+std::int64_t lynx_collectionsRtSetHasInt(std::int64_t id, std::int64_t v){ auto it=g_sets.find(id); if(it==g_sets.end()) return 0; return it->second.count(keyFromInt(v))?1:0; }
+std::int64_t lynx_collectionsRtSetDeleteInt(std::int64_t id, std::int64_t v){ auto it=g_sets.find(id); if(it==g_sets.end()) return 0; return it->second.erase(keyFromInt(v))>0; }
 // HashSet (string)
 std::int64_t lynx_collectionsRtSetNew(void){ auto id=nextId++; g_sets[id]={}; return id; }
 std::int64_t lynx_collectionsRtSetFree(std::int64_t id){ return g_sets.erase(id)>0; }
@@ -136,6 +152,15 @@ int lynxer_module_init_v1(RegisterFunction reg, RegisterConstant, RegisterType) 
     ok &= reg("mapGetStr", "lynx_collectionsRtMapGetStr", "cdecl:cstring(int64,cstring)");
     ok &= reg("mapGetFloat", "lynx_collectionsRtMapGetFloat", "cdecl:float64(int64,cstring)");
     ok &= reg("mapKeys", "lynx_collectionsRtMapKeys", "cdecl:cstring(int64)");
+    ok &= reg("mapSetIntKeyInt", "lynx_collectionsRtMapSetIntKeyInt", "cdecl:int64(int64,int64,int64)");
+    ok &= reg("mapSetIntKeyStr", "lynx_collectionsRtMapSetIntKeyStr", "cdecl:int64(int64,int64,cstring)");
+    ok &= reg("mapSetIntKeyFloat", "lynx_collectionsRtMapSetIntKeyFloat", "cdecl:int64(int64,int64,float64)");
+    ok &= reg("mapSetIntKeyBool", "lynx_collectionsRtMapSetIntKeyBool", "cdecl:int64(int64,int64,int64)");
+    ok &= reg("mapGetIntKeyInt", "lynx_collectionsRtMapGetIntKeyInt", "cdecl:int64(int64,int64)");
+    ok &= reg("mapGetIntKeyStr", "lynx_collectionsRtMapGetIntKeyStr", "cdecl:cstring(int64,int64)");
+    ok &= reg("mapGetIntKeyFloat", "lynx_collectionsRtMapGetIntKeyFloat", "cdecl:float64(int64,int64)");
+    ok &= reg("mapHasIntKey", "lynx_collectionsRtMapHasIntKey", "cdecl:int64(int64,int64)");
+    ok &= reg("mapDeleteIntKey", "lynx_collectionsRtMapDeleteIntKey", "cdecl:int64(int64,int64)");
 
     ok &= reg("setNew", "lynx_collectionsRtSetNew", "cdecl:int64()");
     ok &= reg("setFree", "lynx_collectionsRtSetFree", "cdecl:int64(int64)");
@@ -145,6 +170,9 @@ int lynxer_module_init_v1(RegisterFunction reg, RegisterConstant, RegisterType) 
     ok &= reg("setDelete", "lynx_collectionsRtSetDelete", "cdecl:int64(int64,cstring)");
     ok &= reg("setClear", "lynx_collectionsRtSetClear", "cdecl:int64(int64)");
     ok &= reg("setValues", "lynx_collectionsRtSetValues", "cdecl:cstring(int64)");
+    ok &= reg("setAddInt", "lynx_collectionsRtSetAddInt", "cdecl:int64(int64,int64)");
+    ok &= reg("setHasInt", "lynx_collectionsRtSetHasInt", "cdecl:int64(int64,int64)");
+    ok &= reg("setDeleteInt", "lynx_collectionsRtSetDeleteInt", "cdecl:int64(int64,int64)");
 
     ok &= reg("dequeNew", "lynx_collectionsRtDequeNew", "cdecl:int64()");
     ok &= reg("dequeFree", "lynx_collectionsRtDequeFree", "cdecl:int64(int64)");

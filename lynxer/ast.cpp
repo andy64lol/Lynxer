@@ -1242,13 +1242,35 @@ Value MethodCallExpression::evaluate(Environment& environment) const {
                                     std::to_string(arguments_.size()),
                                 line_, column_);
                         }
+                        std::unordered_map<std::string, std::string> genericBindings;
+                        auto inferTypeName = [](const Value& v) -> std::string {
+                            if (std::holds_alternative<std::int64_t>(v)) return "int";
+                            if (std::holds_alternative<double>(v)) return "double";
+                            if (std::holds_alternative<bool>(v)) return "bool";
+                            if (std::holds_alternative<std::string>(v)) return "str";
+                            if (const auto* rec = std::get_if<std::shared_ptr<RecordValue>>(&v)) return (*rec && !(*rec)->typeName.empty()) ? (*rec)->typeName : "any";
+                            if (std::holds_alternative<std::shared_ptr<List>>(v)) return "list";
+                            if (std::holds_alternative<std::shared_ptr<EnumValue>>(v)) return std::get<std::shared_ptr<EnumValue>>(v)->enumName;
+                            return "any";
+                        };
+                        for (const auto& gp : enumDef->genericParams) {
+                            for (std::size_t index = 0; index < variant.fields.size(); ++index) {
+                                if (variant.fields[index].name == gp.bindsField) {
+                                    genericBindings[gp.typeName] = inferTypeName(arguments_[index]->evaluate(environment));
+                                    break;
+                                }
+                            }
+                        }
                         std::vector<Value> payload;
                         std::vector<std::string> fieldNames;
                         for (std::size_t index = 0;
                              index < variant.fields.size(); ++index) {
+                            Value arg = arguments_[index]->evaluate(environment);
+                            std::string fieldType = variant.fields[index].type;
+                            auto gb = genericBindings.find(fieldType);
+                            if (gb != genericBindings.end()) fieldType = gb->second;
                             payload.push_back(Environment::convertForType(
-                                arguments_[index]->evaluate(environment),
-                                variant.fields[index].type, line_, column_));
+                                std::move(arg), fieldType, line_, column_));
                             fieldNames.push_back(variant.fields[index].name);
                         }
                         return std::make_shared<EnumValue>(EnumValue{

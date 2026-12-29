@@ -11,6 +11,12 @@ struct HashMap {
     fn size() -> int { import("collections_rt.so"); return collections_rt.mapSize(this._h); }
     fn clear() -> bool { import("collections_rt.so"); collections_rt.mapClear(this._h); return true; }
     fn keys() -> str { import("collections_rt.so"); return collections_rt.mapKeys(this._h); }
+    fn putIntKey(int key, int value) -> bool { import("collections_rt.so"); collections_rt.mapSetIntKeyInt(this._h, key, value); return true; }
+    fn putIntKeyStr(int key, str value) -> bool { import("collections_rt.so"); collections_rt.mapSetIntKeyStr(this._h, key, value); return true; }
+    fn getIntKey(int key) -> int { import("collections_rt.so"); return collections_rt.mapGetIntKeyInt(this._h, key); }
+    fn getIntKeyStr(int key) -> str { import("collections_rt.so"); return collections_rt.mapGetIntKeyStr(this._h, key); }
+    fn hasIntKey(int key) -> bool { import("collections_rt.so"); return collections_rt.mapHasIntKey(this._h, key) is 1; }
+    fn deleteIntKey(int key) -> bool { import("collections_rt.so"); return collections_rt.mapDeleteIntKey(this._h, key) is 1; }
 }
 
 struct HashSet {
@@ -21,6 +27,9 @@ struct HashSet {
     fn size() -> int { import("collections_rt.so"); return collections_rt.setSize(this._h); }
     fn clear() -> bool { import("collections_rt.so"); collections_rt.setClear(this._h); return true; }
     fn values() -> str { import("collections_rt.so"); return collections_rt.setValues(this._h); }
+    fn addInt(int value) -> bool { import("collections_rt.so"); return collections_rt.setAddInt(this._h, value) is 1; }
+    fn hasInt(int value) -> bool { import("collections_rt.so"); return collections_rt.setHasInt(this._h, value) is 1; }
+    fn deleteInt(int value) -> bool { import("collections_rt.so"); return collections_rt.setDeleteInt(this._h, value) is 1; }
 }
 
 struct VecDeque {

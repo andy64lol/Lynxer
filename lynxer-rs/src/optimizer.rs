@@ -450,6 +450,7 @@ mod tests {
             structs: HashMap::new(),
             templates: HashMap::new(),
             classes: HashMap::new(),
+            type_aliases: HashMap::new(),
         }
     }
 

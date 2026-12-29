@@ -145,6 +145,66 @@ class LynxerLanguageServer:
         self.shutdown_requested = False
         self.docs_root = ROOT / "docs"
         self.binary = executable()
+        self.workspace_root: Path | None = None
+        self.workspace_index: dict[str, list[dict[str, Any]]] = {}
+
+    def set_workspace_root(self, root: str | Path | None) -> None:
+        if not root:
+            self.workspace_root = None
+            self.workspace_index = {}
+            return
+        candidate = Path(root)
+        self.workspace_root = candidate if candidate.is_dir() else None
+        self.index_workspace()
+
+    def index_workspace(self) -> None:
+        self.workspace_index = {}
+        if self.workspace_root is None:
+            return
+        for path in sorted(self.workspace_root.rglob("*.lynx")):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            uri = path.resolve().as_uri()
+            if uri in self.documents:
+                continue
+            self.workspace_index[uri] = declaration_locations(uri, text)
+
+    def refresh_workspace_file(self, uri: str, text: str | None = None) -> None:
+        if uri in self.documents:
+            self.workspace_index.pop(uri, None)
+            return
+        if text is None:
+            path = Path(uri_path(uri))
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError:
+                self.workspace_index.pop(uri, None)
+                return
+        self.workspace_index[uri] = declaration_locations(uri, text)
+
+    def workspace_declarations(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = []
+        for uri, decls in self.workspace_index.items():
+            if uri in self.documents:
+                continue
+            result.extend(decls)
+        return result
+
+    def all_open_and_workspace_texts(self) -> dict[str, str]:
+        texts = {uri: doc["text"] for uri, doc in self.documents.items()}
+        if self.workspace_root is None:
+            return texts
+        for path in sorted(self.workspace_root.rglob("*.lynx")):
+            uri = path.resolve().as_uri()
+            if uri in texts:
+                continue
+            try:
+                texts[uri] = path.read_text(encoding="utf-8")
+            except OSError:
+                continue
+        return texts
 
     def send(self, payload: dict[str, Any]) -> None:
         body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -250,6 +310,7 @@ class LynxerLanguageServer:
         result: list[dict[str, Any]] = []
         for uri, document in self.documents.items():
             result.extend(declaration_locations(uri, document["text"]))
+        result.extend(self.workspace_declarations())
         return result
 
     def completion(self, uri: str, position: dict[str, int]) -> dict[str, Any]:
@@ -261,6 +322,15 @@ class LynxerLanguageServer:
         prefix_match = re.search(r"[A-Za-z_]\w*$", before)
         prefix = prefix_match.group(0) if prefix_match else ""
         items: dict[str, dict[str, Any]] = {}
+        # imported module member completion: foo.<prefix>
+        for item in self.imported_member_completions(uri, text, position):
+            name = item['label']
+            if name not in items:
+                items[name] = item
+        # import module name completion
+        if re.search(r"\bimport(?:As|All)?\s+[A-Za-z_]*\w*$", before):
+            for item in self.module_completions(prefix):
+                items.setdefault(item['label'], item)
         for word in KEYWORDS + TYPES:
             if word.startswith(prefix):
                 items[word] = {"label": word, "kind": 14, "detail": "Lynxer keyword/type"}
@@ -321,8 +391,8 @@ class LynxerLanguageServer:
 
     def references(self, name: str) -> list[dict[str, Any]]:
         references = []
-        for uri, document in self.documents.items():
-            for line_number, line in enumerate(document["text"].splitlines()):
+        for uri, text in self.all_open_and_workspace_texts().items():
+            for line_number, line in enumerate(text.splitlines()):
                 for match in re.finditer(rf"\b{re.escape(name)}\b", line):
                     references.append({
                         "uri": uri,
@@ -371,6 +441,227 @@ class LynxerLanguageServer:
             content += "\n\nLynxer built-in function."
         return {"contents": {"kind": "markdown", "value": content}}
 
+    def signature_help(self, uri: str, position: dict[str, int]) -> dict[str, Any] | None:
+        document = self.documents.get(uri)
+        if document is None:
+            return None
+        text = document["text"]
+        offset = position_offset(text, position.get("line", 0), position.get("character", 0))
+        before = text[:offset]
+        # find the function name before the last unmatched '('
+        depth = 0
+        call_start = None
+        for i in range(len(before) - 1, -1, -1):
+            ch = before[i]
+            if ch == ')':
+                depth += 1
+            elif ch == '(':
+                if depth == 0:
+                    call_start = i
+                    break
+                depth -= 1
+        if call_start is None:
+            return None
+        prefix = before[:call_start]
+        m = re.search(r"([A-Za-z_]\w*)\s*$", prefix)
+        if not m:
+            return None
+        name = m.group(1)
+        # count active parameter by commas at depth 0
+        active = 0
+        depth = 0
+        for ch in before[call_start + 1:]:
+            if ch in '([':
+                depth += 1
+            elif ch in ')]':
+                depth = max(0, depth - 1)
+            elif ch == ',' and depth == 0:
+                active += 1
+        signatures = []
+        for decl in self.all_declarations():
+            if decl["name"] != name or decl.get("kind") not in {"fn", "global", "func", "local", "lambda", "async"}:
+                continue
+            sig = decl.get("signature", "")
+            params_match = re.search(r"\((.*)\)", sig)
+            params = []
+            if params_match:
+                raw = params_match.group(1).strip()
+                if raw:
+                    # split top-level commas
+                    buf = ''
+                    depth2 = 0
+                    for c in raw:
+                        if c in '([':
+                            depth2 += 1
+                        elif c in ')]':
+                            depth2 = max(0, depth2 - 1)
+                        if c == ',' and depth2 == 0:
+                            params.append({'label': buf.strip()})
+                            buf = ''
+                        else:
+                            buf += c
+                    if buf.strip():
+                        params.append({'label': buf.strip()})
+            signatures.append({
+                'label': sig,
+                'parameters': params,
+                'documentation': self.documentation(name) or None,
+            })
+        # also check builtin docs
+        if not signatures:
+            doc = self.documentation(name)
+            if doc:
+                # try to extract a signature line
+                for line in doc.splitlines():
+                    if name + '(' in line:
+                        sig = line.strip().strip('`')
+                        params_match = re.search(r"\((.*)\)", sig)
+                        params = []
+                        if params_match:
+                            raw = params_match.group(1).strip()
+                            if raw:
+                                params = [{'label': p.strip()} for p in raw.split(',') if p.strip()]
+                        signatures.append({'label': sig, 'parameters': params, 'documentation': doc})
+                        break
+        if not signatures:
+            return None
+        return {'signatures': signatures, 'activeSignature': 0, 'activeParameter': active}
+
+    def format_document(self, uri: str) -> list[dict[str, Any]]:
+        document = self.documents.get(uri)
+        if document is None or self.binary is None:
+            return []
+        text = document["text"]
+        original_path = uri_path(uri)
+        temp_directory = Path(original_path).parent if original_path else None
+        if temp_directory is not None and not temp_directory.is_dir():
+            temp_directory = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", suffix=".lynx", encoding="utf-8", newline="\n",
+                delete=False, dir=temp_directory,
+            ) as source:
+                source.write(text)
+                source_path = source.name
+            try:
+                result = subprocess.run(
+                    [self.binary, "--format", source_path],
+                    capture_output=True, text=True, timeout=15, check=False,
+                )
+                if result.returncode != 0:
+                    return []
+                formatted = Path(source_path).read_text(encoding="utf-8")
+            finally:
+                os.unlink(source_path)
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        if formatted == text:
+            return []
+        lines = text.splitlines()
+        end_line = max(0, len(lines) - 1)
+        end_char = len(lines[-1]) if lines else 0
+        return [{
+            'range': {
+                'start': {'line': 0, 'character': 0},
+                'end': {'line': end_line, 'character': end_char},
+            },
+            'newText': formatted,
+        }]
+
+    def prepare_rename(self, uri: str, position: dict[str, int]) -> dict[str, Any] | None:
+        document = self.documents.get(uri)
+        if document is None:
+            return None
+        name, start, end = word_at(document["text"], position)
+        if not name:
+            return None
+        # compute line/character for start/end
+        text = document["text"]
+        # convert offsets to positions
+        def offset_to_pos(off: int) -> dict[str, int]:
+            line = text.count('\n', 0, off)
+            col = off - (text.rfind('\n', 0, off) + 1)
+            return {'line': line, 'character': col}
+        return {'range': {'start': offset_to_pos(start), 'end': offset_to_pos(end)}, 'placeholder': name}
+
+    def rename(self, uri: str, position: dict[str, int], new_name: str) -> dict[str, Any]:
+        document = self.documents.get(uri)
+        if document is None:
+            return {'changes': {}}
+        name, _, _ = word_at(document["text"], position)
+        if not name or not new_name:
+            return {'changes': {}}
+        changes: dict[str, list[dict[str, Any]]] = {}
+        for ref in self.references(name):
+            changes.setdefault(ref['uri'], []).append({
+                'range': ref['range'],
+                'newText': new_name,
+            })
+        # sort edits in reverse order per file
+        for uri_key in changes:
+            changes[uri_key].sort(key=lambda e: (e['range']['start']['line'], e['range']['start']['character']), reverse=True)
+        return {'changes': changes}
+
+    def module_completions(self, prefix: str) -> list[dict[str, Any]]:
+        items = []
+        seen = set()
+        roots = []
+        if self.workspace_root:
+            roots.extend([self.workspace_root / 'modules', self.workspace_root / 'lynxer' / 'stdlib'])
+        roots.append(self.docs_root.parent / 'lynxer' / 'stdlib')
+        roots.append(ROOT / 'lynxer' / 'stdlib')
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for path in root.glob('*.lynx'):
+                name = path.stem
+                if name.startswith(prefix) and name not in seen:
+                    seen.add(name)
+                    items.append({'label': name, 'kind': 9, 'detail': 'Lynxer module'})
+            for path in root.iterdir():
+                if path.is_dir():
+                    name = path.name
+                    if name.startswith(prefix) and name not in seen and (path / 'module.toml').is_file():
+                        seen.add(name)
+                        items.append({'label': name, 'kind': 9, 'detail': 'Lynxer module'})
+        return items
+
+    def imported_member_completions(self, uri: str, text: str, position: dict[str, int]) -> list[dict[str, Any]]:
+        offset = position_offset(text, position.get("line", 0), position.get("character", 0))
+        before = text[:offset]
+        m = re.search(r"([A-Za-z_]\w*)\.([A-Za-z_]\w*)?$", before)
+        if not m:
+            return []
+        module_name = m.group(1)
+        member_prefix = m.group(2) or ''
+        # find module source
+        candidates = []
+        if self.workspace_root:
+            candidates += [
+                self.workspace_root / 'modules' / module_name / f'{module_name}.lynx',
+                self.workspace_root / 'modules' / module_name / 'src' / f'{module_name}.lynx',
+                self.workspace_root / 'lynxer' / 'stdlib' / f'{module_name}.lynx',
+                self.workspace_root / 'stdlib' / f'{module_name}.lynx',
+            ]
+        candidates += [
+            ROOT / 'lynxer' / 'stdlib' / f'{module_name}.lynx',
+            ROOT / 'stdlib' / f'{module_name}.lynx',
+        ]
+        for p in candidates:
+            if p.is_file():
+                try:
+                    src = p.read_text(encoding='utf-8')
+                except OSError:
+                    return []
+                items = []
+                for decl in declaration_locations(p.resolve().as_uri(), src):
+                    name = decl['name']
+                    if name.startswith(member_prefix):
+                        kind = 3 if decl['kind'] in {"fn","global","func","local","lambda","async"} else 6
+                        items.append({'label': name, 'kind': kind, 'detail': decl['signature']})
+                return items
+        return []
+
     def document_symbols(self, uri: str) -> list[dict[str, Any]]:
         document = self.documents.get(uri)
         if document is None:
@@ -402,26 +693,31 @@ class LynxerLanguageServer:
         params = message.get("params", {})
         request_id = message.get("id")
         if method == "initialize":
-            root_uri = params.get("rootUri") or params.get("rootPath")
-            if root_uri:
-                candidate = uri_path(root_uri) if root_uri.startswith("file:") else root_uri
-                docs = Path(candidate) / "docs"
-                if docs.is_dir():
-                    self.docs_root = docs
+            root_uri = params.get("rootUri")
+            root_path = params.get("rootPath")
+            if root_uri and isinstance(root_uri, str) and root_uri.startswith("file:"):
+                self.set_workspace_root(uri_path(root_uri))
+            elif isinstance(root_path, str) and root_path:
+                self.set_workspace_root(root_path)
+            elif self.workspace_root is None:
+                self.set_workspace_root(ROOT)
             self.respond(request_id, {
                 "capabilities": {
                     "textDocumentSync": 1,
                     "completionProvider": {
                         "resolveProvider": True,
-                        "triggerCharacters": [".", " "],
+                        "triggerCharacters": [".", " ", "("],
                     },
                     "definitionProvider": True,
                     "referencesProvider": True,
                     "hoverProvider": True,
                     "documentSymbolProvider": True,
                     "workspaceSymbolProvider": True,
+                    "renameProvider": {"prepareProvider": True},
+                    "documentFormattingProvider": True,
+                    "signatureHelpProvider": {"triggerCharacters": ["(", ","]},
                 },
-                "serverInfo": {"name": "lynxer-lsp", "version": "0.1.0"},
+                "serverInfo": {"name": "lynxer-lsp", "version": "0.2.0"},
             })
             return
         if method == "initialized":
@@ -451,11 +747,13 @@ class LynxerLanguageServer:
             uri = params["textDocument"]["uri"]
             if "text" in params and uri in self.documents:
                 self.documents[uri]["text"] = params["text"]
+            self.refresh_workspace_file(uri, self.documents.get(uri, {}).get("text"))
             self.publish_diagnostics(uri)
             return
         if method == "textDocument/didClose":
             uri = params["textDocument"]["uri"]
             self.documents.pop(uri, None)
+            self.refresh_workspace_file(uri)
             self.notify("textDocument/publishDiagnostics", {"uri": uri, "diagnostics": []})
             return
         if method == "textDocument/completion":
@@ -490,6 +788,29 @@ class LynxerLanguageServer:
         if method == "textDocument/documentSymbol":
             self.respond(request_id,
                          self.document_symbols(params["textDocument"]["uri"]))
+            return
+        if method == "textDocument/signatureHelp":
+            uri = params["textDocument"]["uri"]
+            self.respond(request_id, self.signature_help(uri, params["position"]))
+            return
+        if method == "textDocument/formatting":
+            uri = params["textDocument"]["uri"]
+            self.respond(request_id, self.format_document(uri))
+            return
+        if method == "textDocument/prepareRename":
+            uri = params["textDocument"]["uri"]
+            self.respond(request_id, self.prepare_rename(uri, params["position"]))
+            return
+        if method == "textDocument/rename":
+            uri = params["textDocument"]["uri"]
+            new_name = params.get("newName", "")
+            self.respond(request_id, self.rename(uri, params["position"], new_name))
+            return
+        if method == "workspace/didChangeWatchedFiles":
+            for change in params.get("changes", []):
+                uri = change.get("uri")
+                if isinstance(uri, str) and uri.endswith(".lynx"):
+                    self.refresh_workspace_file(uri)
             return
         if method == "workspace/symbol":
             query = params.get("query", "").lower()

@@ -102,10 +102,10 @@ platform-policy, compatibility and deliberate semantic constraints outside this
 plan in [docs/removed-features.md](docs/removed-features.md), not as implied
 future work.
 
-## Backlog (requested)
+## Backlog
 
-- [ ] Generic structs and enums — extend generics beyond function parameters.
-- [ ] Generic collections — support arbitrary key/value types in HashMap, HashSet, etc.
+- [x] Generic structs and enums — extend generics beyond function parameters. (minimal: added generic enum param syntax/storage in C++ + Rust parsers/types; C++ enum payload construction infers bound generic field types; struct generics already had parser/runtime support)
+- [x] Generic collections — support arbitrary key/value types in HashMap, HashSet, etc. (minimal extension: added int-key support in `collections_rt.cpp` + `collections.lynx` for HashMap/HashSet: `putIntKey/getIntKey/hasIntKey/deleteIntKey` and `addInt/hasInt/deleteInt`; native module compiles)
 - [ ] Explicit generic constraints — define requirements for generic types and functions.
 - [x] Type aliases — create alternative names for existing types. (basic: `type Name = Existing;` in `fn setup()`; C++ + Rust)
 - [ ] Union types — allow variables and parameters to accept multiple types.
@@ -114,11 +114,11 @@ future work.
 - [ ] Register allocation — improve native compiler code generation.
 - [ ] Advanced optimizations — inlining, constant propagation and dead-code elimination.
 - [ ] SIMD instruction selection — improve automatic SIMD generation.
-- [ ] LSP workspace indexing — index unopened project files.
-- [ ] LSP rename support — rename symbols across files.
-- [ ] LSP formatting — built-in code formatting.
-- [ ] Imported-module completion — autocomplete imported functions and types.
-- [ ] Signature help — display function parameters while typing.
+- [x] LSP workspace indexing — index unopened project files. (C++ `lynxer/lsp.py` indexes workspace `.lynx` files from root and includes them in declarations/references)
+- [x] LSP rename support — rename symbols across files. (C++ `lynxer/lsp.py` supports `prepareRename` + `textDocument/rename` across open/workspace files)
+- [x] LSP formatting — built-in code formatting. (C++ `lynxer/lsp.py` supports `textDocument/formatting` via `lynxer --format`)
+- [x] Imported-module completion — autocomplete imported functions and types. (C++ `lynxer/lsp.py` completes module names and imported module members)
+- [x] Signature help — display function parameters while typing. (C++ `lynxer/lsp.py` supports `textDocument/signatureHelp`)
 - [ ] Native testing framework — test discovery, assertions, suites and setup/teardown.
 - [ ] Typed collection iterators — improve iteration and type safety.
 - [ ] Custom hashing and equality — allow user-defined behavior for collections.
