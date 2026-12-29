@@ -758,6 +758,7 @@ impl Parser {
             export_signature: Some(signature.text.clone()),
             requires: Vec::new(),
             ensures: Vec::new(),
+            generic_constraints: Vec::new(),
             statements: Vec::new(),
             line: name.line,
             column: name.column,
@@ -846,6 +847,24 @@ impl Parser {
                 &name,
             ));
         }
+        // Generic constraints: where T:number, U:integer
+        let mut generic_constraints = Vec::new();
+        if self.current().kind == TokenKind::Identifier && self.current().text == "where" {
+            self.advance();
+            loop {
+                let type_name = self.expect_identifier("expected generic type name in where constraint")?;
+                if self.match_symbol(":") {
+                    // ok
+                } else if self.current().kind == TokenKind::Identifier && self.current().text == "is" {
+                    self.advance();
+                } else {
+                    return Err(self.fail("expected ':' or 'is' in generic constraint"));
+                }
+                let constraint = self.expect_identifier("expected generic constraint name")?;
+                generic_constraints.push(crate::ast::GenericConstraint { type_name: type_name.text, constraint: constraint.text });
+                if !self.match_symbol(",") { break; }
+            }
+        }
         // Function contracts: require(<expr>[, ...]) / ensure(<expr>[, ...])
         // Multiple conditions are allowed; all must be true.
         let mut requires = Vec::new();
@@ -873,6 +892,7 @@ impl Parser {
             export_signature: None,
             requires,
             ensures,
+            generic_constraints,
             statements,
             line: name.line,
             column: name.column,

@@ -396,7 +396,16 @@ std::string Parser::parseTypeName(const std::string& message) {
     if (!check(TokenKind::Identifier)) {
         fail(message, current());
     }
-    return advance().text;
+    std::string type = advance().text;
+    while (checkText("|")) {
+        // union type: A|B|C
+        advance();
+        if (!check(TokenKind::Identifier)) {
+            fail("expected type name after '|'", current());
+        }
+        type += "|" + advance().text;
+    }
+    return type;
 }
 
 void Parser::expandMacros() {
@@ -609,6 +618,25 @@ Function Parser::parseFunction(const std::string& kind, bool topLevel) {
     if ((name.text == "setup" || name.text == "main") &&
         !function.codeblockParameters.empty()) {
         fail("entry-point functions cannot declare codeblock parameters", name);
+    }
+    // Generic constraints: where T:number, U:integer
+    if (current().kind == TokenKind::Identifier && current().text == "where") {
+        advance();
+        do {
+            const Token typeNameTok = expect(TokenKind::Identifier, "expected generic type name in where constraint");
+            if (match(":")) {
+                // ok
+            } else if (current().kind == TokenKind::Identifier && current().text == "is") {
+                advance();
+            } else {
+                fail("expected ':' or 'is' in generic constraint", current());
+            }
+            const Token constraintTok = expect(TokenKind::Identifier, "expected generic constraint name");
+            GenericConstraint gc;
+            gc.typeName = typeNameTok.text;
+            gc.constraint = constraintTok.text;
+            function.genericConstraints.push_back(std::move(gc));
+        } while (match(","));
     }
     // Function contracts: require(<bool expr>[, ...]) / ensure(<bool expr>[, ...])
     // Multiple conditions are allowed; all must be true.

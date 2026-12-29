@@ -104,6 +104,12 @@ pub struct ContractClause {
 }
 
 #[derive(Debug, Clone)]
+pub struct GenericConstraint {
+    pub type_name: String,
+    pub constraint: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct Function {
     pub name: String,
     pub parameters: Vec<Parameter>,
@@ -112,6 +118,7 @@ pub struct Function {
     pub export_signature: Option<String>,
     pub requires: Vec<ContractClause>,
     pub ensures: Vec<ContractClause>,
+    pub generic_constraints: Vec<GenericConstraint>,
     pub statements: Vec<Statement>,
     pub line: i32,
     pub column: i32,

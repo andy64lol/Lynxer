@@ -2384,6 +2384,23 @@ Value invokeFunction(
                 Variable{"codeblock", block, false});
         }
 
+        // explicit generic constraints
+        for (const auto& gc : function.genericConstraints) {
+            const std::string bound = environment.resolveTypeName(gc.typeName);
+            auto satisfies = [&](const std::string& c) -> bool {
+                if (c == "any") return true;
+                if (c == "number" || c == "numeric") return bound == "int" || bound == "int8" || bound == "int16" || bound == "int32" || bound == "int64" || bound == "uint8" || bound == "uint16" || bound == "uint32" || bound == "uint64" || bound == "float" || bound == "float32" || bound == "float64" || bound == "double" || bound == "num";
+                if (c == "integer" || c == "intlike") return bound == "int" || bound == "int8" || bound == "int16" || bound == "int32" || bound == "int64" || bound == "uint8" || bound == "uint16" || bound == "uint32" || bound == "uint64";
+                if (c == "float" || c == "floating") return bound == "float" || bound == "float32" || bound == "float64" || bound == "double";
+                if (c == "string" || c == "str") return bound == "str" || bound == "string";
+                if (c == "bool" || c == "boolean") return bound == "bool";
+                return bound == c;
+            };
+            if (!satisfies(gc.constraint)) {
+                throw SourceError("generic type '" + gc.typeName + "' bound to '" + bound + "' does not satisfy constraint '" + gc.constraint + "' in function '" + function.name + "'", line, column);
+            }
+        }
+
         // require contracts
         for (const auto& req : function.preconditions) {
             Value ok = req.expression->evaluate(environment);

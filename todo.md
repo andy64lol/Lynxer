@@ -106,9 +106,9 @@ future work.
 
 - [x] Generic structs and enums — extend generics beyond function parameters. (minimal: added generic enum param syntax/storage in C++ + Rust parsers/types; C++ enum payload construction infers bound generic field types; struct generics already had parser/runtime support)
 - [x] Generic collections — support arbitrary key/value types in HashMap, HashSet, etc. (minimal extension: added int-key support in `collections_rt.cpp` + `collections.lynx` for HashMap/HashSet: `putIntKey/getIntKey/hasIntKey/deleteIntKey` and `addInt/hasInt/deleteInt`; native module compiles)
-- [ ] Explicit generic constraints — define requirements for generic types and functions.
+- [x] Explicit generic constraints — define requirements for generic types and functions. (minimal: C++/Rust parse `where T:number,...` on functions; C++ enforces bound generic type against basic constraints like number/integer/float/str/bool/any or exact type name)
 - [x] Type aliases — create alternative names for existing types. (basic: `type Name = Existing;` in `fn setup()`; C++ + Rust)
-- [ ] Union types — allow variables and parameters to accept multiple types.
+- [x] Union types — allow variables and parameters to accept multiple types. (minimal: C++ parser accepts `A|B` type names; C++ `convertForType` tries union members in order)
 - [ ] Compile-time programming — add comptime functions, constants and assertions.
 - [ ] LIR (Lynxer Intermediate Representation) — introduce an intermediate compiler representation.
 - [ ] Register allocation — improve native compiler code generation.

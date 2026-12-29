@@ -843,6 +843,25 @@ Value Environment::convertForType(Value value, const std::string& type,
     if (type == "any") {
         return value;
     }
+    if (type.find('|') != std::string::npos) {
+        std::string part;
+        std::string lastError;
+        for (size_t i = 0; i <= type.size(); ++i) {
+            if (i == type.size() || type[i] == '|') {
+                if (!part.empty()) {
+                    try {
+                        return convertForType(value, part, line, column);
+                    } catch (const SourceError& e) {
+                        lastError = e.what();
+                    }
+                }
+                part.clear();
+            } else {
+                part.push_back(type[i]);
+            }
+        }
+        fail("value '" + valueToString(value) + "' does not match union type '" + type + "'", line, column);
+    }
     if (type == "none") {
         // A `-> none` function (or a value-less builtin) converts to `none`,
         // and only to `none`. Without this branch every `-> none` call failed

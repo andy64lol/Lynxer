@@ -688,6 +688,11 @@ struct ContractClause {
     int column = 0;
 };
 
+struct GenericConstraint {
+    std::string typeName;
+    std::string constraint; // e.g. number, integer, float, str, bool, any
+};
+
 struct Function {
     std::string name;
     int sourceLine = 0;
@@ -700,6 +705,7 @@ struct Function {
     bool isLambda = false;
     std::vector<ContractClause> preconditions;
     std::vector<ContractClause> ensures;
+    std::vector<GenericConstraint> genericConstraints;
     StatementList statements;
     std::vector<std::shared_ptr<Function>> nestedFunctions;
 };
