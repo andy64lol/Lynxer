@@ -777,7 +777,13 @@ class LynxerLanguageServer:
             name, _, _ = word_at(self.documents.get(uri, {}).get("text", ""),
                                  params["position"])
             matches = self.definition(name)
-            self.respond(request_id, matches[0] if len(matches) == 1 else matches)
+            same = [m for m in matches if m.get("uri") == uri]
+            if len(same) == 1:
+                self.respond(request_id, same[0])
+            elif len(matches) == 1:
+                self.respond(request_id, matches[0])
+            else:
+                self.respond(request_id, same if same else matches)
             return
         if method == "textDocument/references":
             uri = params["textDocument"]["uri"]
