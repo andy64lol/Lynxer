@@ -11,6 +11,7 @@ struct HashMap {
     fn size() -> int { import("collections_rt.so"); return collections_rt.mapSize(this._h); }
     fn clear() -> bool { import("collections_rt.so"); collections_rt.mapClear(this._h); return true; }
     fn keys() -> str { import("collections_rt.so"); return collections_rt.mapKeys(this._h); }
+    fn keyAt(int index) -> str { import("collections_rt.so"); return collections_rt.mapKeyAt(this._h, index); }
     fn putIntKey(int key, int value) -> bool { import("collections_rt.so"); collections_rt.mapSetIntKeyInt(this._h, key, value); return true; }
     fn putIntKeyStr(int key, str value) -> bool { import("collections_rt.so"); collections_rt.mapSetIntKeyStr(this._h, key, value); return true; }
     fn getIntKey(int key) -> int { import("collections_rt.so"); return collections_rt.mapGetIntKeyInt(this._h, key); }
@@ -84,17 +85,18 @@ fn binaryHeapNew() -> BinaryHeap { import("collections_rt.so"); return new Binar
 fn linkedListNew() -> LinkedList { import("collections_rt.so"); return new LinkedList(collections_rt.listNew()); }
 
 struct HashMapIter {
-    str _keys;
+    int _h;
     int _index;
-    fn hasNext() -> bool { return this._index < len(split(this._keys, "\x1f")); }
+    int _size;
+    fn hasNext() -> bool { return this._index < this._size; }
     fn next() -> str {
-        list parts = split(this._keys, "\x1f");
-        str v = parts[this._index];
+        import("collections_rt.so");
+        str v = collections_rt.mapKeyAt(this._h, this._index);
         this._index = this._index + 1;
         return v;
     }
 }
 
 fn hashMapIter(HashMap m) -> HashMapIter {
-    return new HashMapIter(m.keys(), 0);
+    return new HashMapIter(m._h, 0, m.size());
 }

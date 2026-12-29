@@ -58,6 +58,7 @@ std::int64_t lynx_collectionsRtMapGetInt(std::int64_t id, const char* key){ auto
 const char* lynx_collectionsRtMapGetStr(std::int64_t id, const char* key){ auto it=g_maps.find(id); if(it==g_maps.end()) return stable_c(""); auto it2=it->second.find(key?key:""); if(it2==it->second.end()) return stable_c(""); return stable(it2->second.s); }
 double lynx_collectionsRtMapGetFloat(std::int64_t id, const char* key){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0.0; auto it2=it->second.find(key?key:""); if(it2==it->second.end()) return 0.0; return it2->second.f; }
 const char* lynx_collectionsRtMapKeys(std::int64_t id){ auto it=g_maps.find(id); if(it==g_maps.end()) return stable_c(""); std::string out; bool first=true; for(auto &kv: it->second){ if(!first) out.push_back('\x1f'); out+=kv.first; first=false; } return stable(out); }
+const char* lynx_collectionsRtMapKeyAt(std::int64_t id, std::int64_t index){ auto it=g_maps.find(id); if(it==g_maps.end()) return stable_c(""); if(index<0 || (size_t)index>=it->second.size()) return stable_c(""); auto it2=it->second.begin(); std::advance(it2,(size_t)index); return stable(it2->first); }
 
 
 std::int64_t lynx_collectionsRtMapSetIntKeyInt(std::int64_t id, std::int64_t key, std::int64_t v){ auto it=g_maps.find(id); if(it==g_maps.end()) return 0; it->second[keyFromInt(key)]=makeInt(v); return 1; }
@@ -152,6 +153,7 @@ int lynxer_module_init_v1(RegisterFunction reg, RegisterConstant, RegisterType) 
     ok &= reg("mapGetStr", "lynx_collectionsRtMapGetStr", "cdecl:cstring(int64,cstring)");
     ok &= reg("mapGetFloat", "lynx_collectionsRtMapGetFloat", "cdecl:float64(int64,cstring)");
     ok &= reg("mapKeys", "lynx_collectionsRtMapKeys", "cdecl:cstring(int64)");
+    ok &= reg("mapKeyAt", "lynx_collectionsRtMapKeyAt", "cdecl:cstring(int64,int64)");
     ok &= reg("mapSetIntKeyInt", "lynx_collectionsRtMapSetIntKeyInt", "cdecl:int64(int64,int64,int64)");
     ok &= reg("mapSetIntKeyStr", "lynx_collectionsRtMapSetIntKeyStr", "cdecl:int64(int64,int64,cstring)");
     ok &= reg("mapSetIntKeyFloat", "lynx_collectionsRtMapSetIntKeyFloat", "cdecl:int64(int64,int64,float64)");
