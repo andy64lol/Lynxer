@@ -26,6 +26,7 @@ how values are converted. For a runnable overview see
 | `function` | a Lynxer function value | can be stored, returned, passed, and called; see [functions.md](functions.md#function-values) |
 | `functionAddress` | a native function address | integer handle |
 | `struct` / `template` / `class` / `enum` name | a value of that named type | see the dedicated pages |
+| `A|B` (union) | a value accepted by any union member type | checked in order; first matching member wins |
 
 `none` is a **value**, not a declarator type: write `any x = none;`. It may be
 used as a return annotation (`-> none`), where it accepts only the no-value
@@ -37,6 +38,18 @@ within a call, later parameters using `T`, local variables declared as `T`,
 and the return annotation can use that type. See
 [function parameters](functions.md#parameters-and-defaults) for an example
 and restrictions.
+
+## Union types
+
+A parameter, variable, or return type may name a union with `|`:
+
+```lynx
+fn show(int|str value) -> any {
+    return value;
+}
+```
+
+The value is accepted if it converts to any union member (checked left to right).
 
 ## Fixed-width numeric types
 

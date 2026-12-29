@@ -18,6 +18,16 @@ enum status = [
 - A variant is either a bare name (`Ready`) or a name with typed fields
   (`Failed(str reason)`).
 - Payload types and arity are checked when the variant is constructed.
+- Generic enums can declare type parameters bound to a payload field:
+
+  ```lynx
+  enum Boxed(type T of value) = [
+      Some(T value),
+      Empty
+  ]{}
+  ```
+
+  The generic type is inferred from the bound payload field when constructing a variant.
 
 ## Construction
 

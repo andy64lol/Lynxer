@@ -156,6 +156,16 @@ explicitly as an argument remains available to the receiving function.
   The generic parameter itself cannot have a default value; exported C
   functions and template/class methods do not support inferred generic
   parameters.
+- Generic constraints can be declared with `where` after the return type:
+
+  ```lynx
+  fn addOne(type T of x, T x) -> T where T:number {
+      return x + 1;
+  }
+  ```
+
+  Supported constraint names include `number`/`numeric`, `integer`, `float`,
+  `str`/`string`, `bool`/`boolean`, `any`, or an exact type name.
 - Template and class methods are the exception: their parameters are typed but
   may **not** have defaults (see [templates.md](templates.md) and
   [classes.md](classes.md)).
