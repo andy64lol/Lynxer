@@ -49,7 +49,7 @@ STDLIB_MODULES = [
     "image", "ini",
     "js", "json",
     "lua", "markdown", "math", "multiprocessing", "network", "numutils", "os", "path", "pdf", "qt", "random", "raylib", "re",
-    "regex", "server", "shell", "slint", "sound", "sqldb", "sys", "linux-amd64", "linux-arm64", "text", "time", "toml", "tui",
+    "regex", "server", "shell", "slint", "sound", "sqldb", "sys", "linux-amd64", "linux-arm64", "test", "text", "time", "toml", "tui",
     "turtle", "typing", "uuid", "watch", "winAPI-amd64", "winAPI-arm64", "winpipe", "winreg", "xml", "yaml",
 ]
 

@@ -140,6 +140,7 @@
 <li><a href="stdlib/sys.html">sys</a></li>
 <li><a href="stdlib/linux-amd64.html">linux-amd64</a></li>
 <li><a href="stdlib/linux-arm64.html">linux-arm64</a></li>
+<li><a href="stdlib/test.html">test</a></li>
 <li><a href="stdlib/text.html">text</a></li>
 <li><a href="stdlib/time.html">time</a></li>
 <li><a href="stdlib/toml.html">toml</a></li>
@@ -180,7 +181,10 @@
 <li>The variant list is <code>[ ... ]</code> and the trailing <code>{ ... }</code> body is <strong>required</strong>; omitting it fails with <code>expected &#x27;{&#x27; after enum variants</code> (use <code>{}</code> when empty).</li>
 <li>A variant is either a bare name (<code>Ready</code>) or a name with typed fields (<code>Failed(str reason)</code>).</li>
 <li>Payload types and arity are checked when the variant is constructed.</li>
+<li>Generic enums can declare type parameters bound to a payload field:</li>
 </ul>
+<p>``<code>lynx enum Boxed(type T of value) = [ Some(T value), Empty ]{} </code>``</p>
+<p>The generic type is inferred from the bound payload field when constructing a variant.</p>
 <h2 id="construction">Construction</h2>
 <pre><code>any a = status.Ready;
 any b = status.Failed(&quot;disk&quot;);</code></pre>

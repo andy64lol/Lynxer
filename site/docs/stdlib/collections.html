@@ -140,6 +140,7 @@
 <li><a href="sys.html">sys</a></li>
 <li><a href="linux-amd64.html">linux-amd64</a></li>
 <li><a href="linux-arm64.html">linux-arm64</a></li>
+<li><a href="test.html">test</a></li>
 <li><a href="text.html">text</a></li>
 <li><a href="time.html">time</a></li>
 <li><a href="toml.html">toml</a></li>
@@ -173,11 +174,11 @@
 <p>Native-backed collection types for Lynxer (C++ runtime backend + Lynx struct wrappers).</p>
 <h2 id="types">Types</h2>
 <ul>
-<li><code>HashMap</code> — real hash table (<code>unordered_map</code>) keyed by string.</li>
-<li><code>HashSet</code> — real hash set (<code>unordered_set</code>) of strings.</li>
-<li><code>VecDeque</code> — real double-ended queue (<code>std::deque</code>).</li>
-<li><code>BinaryHeap</code> — real min-heap (<code>priority_queue</code>, int64).</li>
-<li><code>LinkedList</code> — real doubly-linked list (<code>std::list</code>).</li>
+<li><code>HashMap</code> — ordered map (deterministic iteration order, backed by <code>std::map</code>) keyed by string/int key forms.</li>
+<li><code>HashSet</code> — ordered set (deterministic iteration order, backed by <code>std::set</code>) of string/int values.</li>
+<li><code>VecDeque</code> — double-ended queue (<code>std::deque</code>).</li>
+<li><code>BinaryHeap</code> — min-heap (<code>priority_queue</code>, int64).</li>
+<li><code>LinkedList</code> — doubly-linked list (<code>std::list</code>).</li>
 </ul>
 <h2 id="usage">Usage</h2>
 <pre><code>fn main() {
@@ -188,6 +189,14 @@
     println(m.get(&quot;a&quot;));
     println(m.has(&quot;a&quot;));
 
+    // int-key support (generic key extension)
+    m.putIntKey(42, 7);
+    println(m.getIntKey(42));
+
+    any s = collections.hashSetNew();
+    s.addInt(10);
+    println(s.hasInt(10));
+
     any q = collections.vecDequeNew();
     q.pushBack(1);
     q.pushFront(0);
@@ -195,11 +204,24 @@
 
     return 0;
 }</code></pre>
+<h2 id="iteration">Iteration</h2>
+<p><code>HashMap</code> keys can be iterated with the minimal iterator helper:</p>
+<pre><code>any it = collections.hashMapIter(m);
+while (it.hasNext()) {
+    println(it.next());
+}</code></pre>
+<h2 id="custom-hashing--equality">Custom hashing / equality</h2>
+<p>Keys are explicit strings, so callers can control hashing/equality by choosing the key. Helpers:</p>
+<ul>
+<li><code>collections.collectionKey(kind, value)</code> -&gt; <code>&quot;kind:value&quot;</code></li>
+<li><code>collections.collectionHashInt(value)</code> -&gt; <code>&quot;i:&lt;value&gt;&quot;</code></li>
+</ul>
 <h2 id="notes">Notes</h2>
 <ul>
-<li>The public API is exposed by <code>lynxer/stdlib/collections.lynx</code> as struct wrappers.</li>
-<li>The underlying data structures are implemented natively in <code>lynxer/stdlib/collections_rt.cpp</code> (exported as <code>collections_rt.so</code>).</li>
-<li><code>HashMap</code>/<code>HashSet</code> use string keys/values for lookups; typed getters/setters are provided for common cases (int/str).</li>
+<li>Public API is exposed by <code>lynxer/stdlib/collections.lynx</code>.</li>
+<li>Native backend: <code>lynxer/stdlib/collections_rt.cpp</code> (exported as <code>collections_rt.so</code>).</li>
+<li><code>HashMap</code>/<code>HashSet</code> support string keys and int-key helpers (<code>putIntKey/getIntKey/hasIntKey/deleteIntKey</code>, <code>addInt/hasInt/deleteInt</code>).</li>
+<li>Map/set iteration order is deterministic (sorted key order).</li>
 </ul>
     </main>
 </div>

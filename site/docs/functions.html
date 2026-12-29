@@ -140,6 +140,7 @@
 <li><a href="stdlib/sys.html">sys</a></li>
 <li><a href="stdlib/linux-amd64.html">linux-amd64</a></li>
 <li><a href="stdlib/linux-arm64.html">linux-arm64</a></li>
+<li><a href="stdlib/test.html">test</a></li>
 <li><a href="stdlib/text.html">text</a></li>
 <li><a href="stdlib/time.html">time</a></li>
 <li><a href="stdlib/toml.html">toml</a></li>
@@ -253,6 +254,11 @@ fn main() {
 <p>fn keep(type T of first, T second) -&gt; T { return second; }</p>
 <p>fn main() { int number = keep(1, 2); str word = keep("one", "two"); println(number); // 2 println(word);   // two } ```</p>
 <p><code>T</code> can also be used for local declarations. Each call infers its own type; within one call, arguments using the same <code>T</code> must have the same Lynxer type. The generic parameter itself cannot have a default value; exported C functions and template/class methods do not support inferred generic parameters.</p>
+<ul>
+<li>Generic constraints can be declared with <code>where</code> after the return type:</li>
+</ul>
+<p>``<code>lynx fn addOne(type T of x, T x) -&gt; T where T:number { return x + 1; } </code>``</p>
+<p>Supported constraint names include <code>number</code>/<code>numeric</code>, <code>integer</code>, <code>float</code>, <code>str</code>/<code>string</code>, <code>bool</code>/<code>boolean</code>, <code>any</code>, or an exact type name.</p>
 <ul>
 <li>Template and class methods are the exception: their parameters are typed but may <strong>not</strong> have defaults (see <a href="templates.html">templates</a> and <a href="classes.html">classes</a>).</li>
 </ul>
