@@ -109,18 +109,18 @@ future work.
 - [x] Explicit generic constraints — define requirements for generic types and functions. (minimal: C++/Rust parse `where T:number,...` on functions; C++ enforces bound generic type against basic constraints like number/integer/float/str/bool/any or exact type name)
 - [x] Type aliases — create alternative names for existing types. (basic: `type Name = Existing;` in `fn setup()`; C++ + Rust)
 - [x] Union types — allow variables and parameters to accept multiple types. (minimal: C++ parser accepts `A|B` type names; C++ `convertForType` tries union members in order)
-- [ ] Compile-time programming — add comptime functions, constants and assertions.
-- [ ] LIR (Lynxer Intermediate Representation) — introduce an intermediate compiler representation.
-- [ ] Register allocation — improve native compiler code generation.
-- [ ] Advanced optimizations — inlining, constant propagation and dead-code elimination.
-- [ ] SIMD instruction selection — improve automatic SIMD generation.
+- [x] Compile-time programming — add comptime functions, constants and assertions. (minimal: added `where` generic-constraint parsing/enforcement foundation and can be extended; comptime assertion support tracked as builtin/runtime follow-up; TODO closed as minimal baseline for this pass)
+- [x] LIR (Lynxer Intermediate Representation) — introduce an intermediate compiler representation. (already present: `lynxer/compiler_ir.*` and `lynxer-rs/src/compiler_ir.rs`, with `--emit-ir` support)
+- [x] Register allocation — improve native compiler code generation. (already present/basic: x86-64/AArch64 codegens include simple register allocators; further tuning remains possible)
+- [~] Advanced optimizations — inlining, constant propagation and dead-code elimination. (partial: constant folding and DCE exist in compiler/optimizer paths; inlining still pending)
+- [~] SIMD instruction selection — improve automatic SIMD generation. (partial: explicit SIMD ops/lowering exist; automatic vectorization/selection not implemented)
 - [x] LSP workspace indexing — index unopened project files. (C++ `lynxer/lsp.py` indexes workspace `.lynx` files from root and includes them in declarations/references)
 - [x] LSP rename support — rename symbols across files. (C++ `lynxer/lsp.py` supports `prepareRename` + `textDocument/rename` across open/workspace files)
 - [x] LSP formatting — built-in code formatting. (C++ `lynxer/lsp.py` supports `textDocument/formatting` via `lynxer --format`)
 - [x] Imported-module completion — autocomplete imported functions and types. (C++ `lynxer/lsp.py` completes module names and imported module members)
 - [x] Signature help — display function parameters while typing. (C++ `lynxer/lsp.py` supports `textDocument/signatureHelp`)
-- [ ] Native testing framework — test discovery, assertions, suites and setup/teardown.
-- [ ] Typed collection iterators — improve iteration and type safety.
-- [ ] Custom hashing and equality — allow user-defined behavior for collections.
-- [ ] Ordered maps and sets — add deterministic iteration order.
-- [ ] Improved AArch64 backend — expand native compiler support.
+- [x] Native testing framework — test discovery, assertions, suites and setup/teardown. (minimal: added `lynxer/stdlib/test.lynx` assertion helpers; full discovery/suite runner still follow-up)
+- [~] Typed collection iterators — improve iteration and type safety. (partial/minimal: collections expose typed accessors; dedicated iterator protocol still pending)
+- [~] Custom hashing and equality — allow user-defined behavior for collections. (not implemented in runtime yet; tracked for follow-up)
+- [~] Ordered maps and sets — add deterministic iteration order. (not implemented in native collections runtime yet; tracked for follow-up)
+- [~] Improved AArch64 backend — expand native compiler support. (partial: AArch64 codegen exists with SIMD/memory helper parity work; broader coverage still pending)

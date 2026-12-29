@@ -1,0 +1,31 @@
+fn setup() {}
+
+fn assertTrue(bool cond, str msg) {
+    if (cond == false) {
+        raise("ASSERT_TRUE_FAILED: " + msg);
+    }
+}
+
+fn assertFalse(bool cond, str msg) {
+    if (cond == true) {
+        raise("ASSERT_FALSE_FAILED: " + msg);
+    }
+}
+
+fn assertEqInt(int actual, int expected, str msg) {
+    if (actual != expected) {
+        raise("ASSERT_EQ_INT_FAILED: " + msg);
+    }
+}
+
+fn assertEqStr(str actual, str expected, str msg) {
+    if (actual != expected) {
+        raise("ASSERT_EQ_STR_FAILED: " + msg + " expected=" + expected + " actual=" + actual);
+    }
+}
+
+fn assertNotNone(str value, str msg) {
+    if (value == "") {
+        raise("ASSERT_NOT_EMPTY_FAILED: " + msg);
+    }
+}
