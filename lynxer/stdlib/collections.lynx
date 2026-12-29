@@ -77,6 +77,24 @@ struct LinkedList {
 
 fn hashMapNew() -> HashMap { import("collections_rt.so"); return new HashMap(collections_rt.mapNew()); }
 fn hashSetNew() -> HashSet { import("collections_rt.so"); return new HashSet(collections_rt.setNew()); }
+fn collectionKey(str kind, str value) -> str { return kind + ":" + value; }
+fn collectionHashInt(int value) -> str { return "i:" + toString(value); }
 fn vecDequeNew() -> VecDeque { import("collections_rt.so"); return new VecDeque(collections_rt.dequeNew()); }
 fn binaryHeapNew() -> BinaryHeap { import("collections_rt.so"); return new BinaryHeap(collections_rt.heapNew()); }
 fn linkedListNew() -> LinkedList { import("collections_rt.so"); return new LinkedList(collections_rt.listNew()); }
+
+struct HashMapIter {
+    str _keys;
+    int _index;
+    fn hasNext() -> bool { return this._index < len(split(this._keys, "\x1f")); }
+    fn next() -> str {
+        list parts = split(this._keys, "\x1f");
+        str v = parts[this._index];
+        this._index = this._index + 1;
+        return v;
+    }
+}
+
+fn hashMapIter(HashMap m) -> HashMapIter {
+    return new HashMapIter(m.keys(), 0);
+}

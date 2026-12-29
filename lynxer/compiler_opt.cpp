@@ -91,7 +91,22 @@ bool foldInstruction(IrInstr& ins, const std::unordered_map<int, ConstVal>& env,
 
     if (ins.args.size() == 2) {
         ConstVal a, b;
-        if (!getConst(env, ins.args[0], a) || !getConst(env, ins.args[1], b)) return false;
+        bool hasA = getConst(env, ins.args[0], a);
+        bool hasB = getConst(env, ins.args[1], b);
+        // identity / simple instruction selection
+        if (hasB && b.type == IrType::I64) {
+            if (ins.op == IrOp::Add && b.i64 == 0) { ins.op = IrOp::Move; ins.args = {ins.args[0]}; stats.constFolded++; return true; }
+            if (ins.op == IrOp::Sub && b.i64 == 0) { ins.op = IrOp::Move; ins.args = {ins.args[0]}; stats.constFolded++; return true; }
+            if (ins.op == IrOp::Mul && b.i64 == 1) { ins.op = IrOp::Move; ins.args = {ins.args[0]}; stats.constFolded++; return true; }
+            if (ins.op == IrOp::Mul && b.i64 == 0) { makeI64(0); stats.constFolded++; return true; }
+            if (ins.op == IrOp::Div && b.i64 == 1) { ins.op = IrOp::Move; ins.args = {ins.args[0]}; stats.constFolded++; return true; }
+        }
+        if (hasA && a.type == IrType::I64) {
+            if (ins.op == IrOp::Add && a.i64 == 0) { ins.op = IrOp::Move; ins.args = {ins.args[1]}; stats.constFolded++; return true; }
+            if (ins.op == IrOp::Mul && a.i64 == 1) { ins.op = IrOp::Move; ins.args = {ins.args[1]}; stats.constFolded++; return true; }
+            if (ins.op == IrOp::Mul && a.i64 == 0) { makeI64(0); stats.constFolded++; return true; }
+        }
+        if (!hasA || !hasB) return false;
         if (a.type == IrType::I64 && b.type == IrType::I64) {
             switch (ins.op) {
                 case IrOp::Add: makeI64(a.i64 + b.i64); stats.constFolded++; return true;
@@ -257,8 +272,52 @@ void optimizeFunction(IrFunction& fn, IrOptStats& stats) {
 
 } // namespace
 
+static bool tryGetConstReturn(const IrFunction& fn, IrInstr& outConst, IrValue& outRet) {
+    if (!fn.params.empty()) return false;
+    if (fn.blocks.size() != 1) return false;
+    const auto& insns = fn.blocks[0].instructions;
+    if (insns.size() != 2) return false;
+    const auto& c = insns[0];
+    const auto& r = insns[1];
+    if (!(c.op == IrOp::ConstI64 || c.op == IrOp::ConstF64 || c.op == IrOp::ConstBool || c.op == IrOp::ConstStr)) return false;
+    if (!c.dst.has_value() || c.args.empty()) return false;
+    if (r.op != IrOp::Ret || r.args.size() != 1) return false;
+    if (r.args[0].kind != IrValue::Kind::Reg || r.args[0].reg != *c.dst) return false;
+    outConst = c;
+    outRet = r.args[0];
+    return true;
+}
+
 IrOptStats optimizeIrModule(IrModule& module) {
     IrOptStats stats;
+    // Tiny inlining: zero-arg functions that return a constant.
+    std::unordered_map<std::string, IrInstr> constReturns;
+    for (const auto& fn : module.functions) {
+        IrInstr c; IrValue rv;
+        if (tryGetConstReturn(fn, c, rv)) constReturns[fn.name] = c;
+    }
+    if (!constReturns.empty()) {
+        for (auto& fn : module.functions) {
+            for (auto& block : fn.blocks) {
+                std::vector<IrInstr> rewritten;
+                rewritten.reserve(block.instructions.size());
+                for (auto& ins : block.instructions) {
+                    if (ins.op == IrOp::Call && ins.args.empty()) {
+                        auto it = constReturns.find(ins.symbol);
+                        if (it != constReturns.end() && ins.dst.has_value()) {
+                            IrInstr c = it->second;
+                            c.dst = ins.dst;
+                            rewritten.push_back(std::move(c));
+                            stats.constFolded++; // count as optimization
+                            continue;
+                        }
+                    }
+                    rewritten.push_back(std::move(ins));
+                }
+                block.instructions = std::move(rewritten);
+            }
+        }
+    }
     for (auto& fn : module.functions) {
         optimizeFunction(fn, stats);
     }

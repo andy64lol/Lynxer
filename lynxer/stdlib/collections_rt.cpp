@@ -3,8 +3,8 @@
 #include <deque>
 #include <list>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
+#include <map>
+#include <set>
 #include <vector>
 #include <queue>
 #include <functional>
@@ -27,12 +27,12 @@ static Tagged makeFloat(double v){ Tagged t; t.kind=Tagged::FLOAT; t.f=v; return
 static Tagged makeBool(std::int64_t v){ Tagged t; t.kind=Tagged::BOOL; t.i = v?1:0; return t; }
 
 static std::int64_t nextId = 1;
-static std::unordered_map<std::int64_t, std::unordered_map<std::string, Tagged>> g_maps;
-static std::unordered_map<std::int64_t, std::unordered_set<std::string>> g_sets;
-static std::unordered_map<std::int64_t, std::deque<Tagged>> g_deques;
-static std::unordered_map<std::int64_t, std::priority_queue<std::int64_t, std::vector<std::int64_t>, std::greater<std::int64_t>>> g_heaps;
+static std::map<std::int64_t, std::map<std::string, Tagged>> g_maps;
+static std::map<std::int64_t, std::set<std::string>> g_sets;
+static std::map<std::int64_t, std::deque<Tagged>> g_deques;
+static std::map<std::int64_t, std::priority_queue<std::int64_t, std::vector<std::int64_t>, std::greater<std::int64_t>>> g_heaps;
 struct LNode { Tagged v; };
-static std::unordered_map<std::int64_t, std::list<LNode>> g_lists;
+static std::map<std::int64_t, std::list<LNode>> g_lists;
 
 static const char* stable(const std::string& s){ thread_local std::string out; out=s; return out.c_str(); }
 static const char* stable_c(const char* s){ return s? s : ""; }
