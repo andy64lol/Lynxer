@@ -2,14 +2,14 @@ divisionByZero
 true
 division-finally
 1
-user-raised: userRaised
+user-raised: GE001
 raise-finally
 inner-finally
-outer-catch: userRaised
+outer-catch: GE001
 break-finally
 finally-only-body
 finally-only
 return-finally
 7
 legacy-catch: legacy
-userRaised
+GE001

@@ -29,6 +29,8 @@ ensure(result > 0)
 }
 
 fn setup(){
+    errorNamespace("GE");
+    warningNamespace("GW");
     importAs("math", "m");
     importAs("typing", "types");
     import("text");
@@ -312,7 +314,7 @@ fn main(){
     }
 
     try {
-        raise("custom failure", "customFailure");
+        raise("custom failure\n", 1);
     } catch {
         println("try/catch: raised error handled");
     }

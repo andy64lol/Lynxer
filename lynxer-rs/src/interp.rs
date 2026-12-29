@@ -36,6 +36,19 @@ enum Flow {
     Return(Value),
 }
 
+static ERROR_NAMESPACE: std::sync::OnceLock<std::sync::Mutex<String>> = std::sync::OnceLock::new();
+static WARNING_NAMESPACE: std::sync::OnceLock<std::sync::Mutex<String>> = std::sync::OnceLock::new();
+
+fn error_namespace() -> String {
+    ERROR_NAMESPACE.get_or_init(|| std::sync::Mutex::new("GE".to_string())).lock().unwrap().clone()
+}
+fn warning_namespace() -> String {
+    WARNING_NAMESPACE.get_or_init(|| std::sync::Mutex::new("GW".to_string())).lock().unwrap().clone()
+}
+fn set_error_namespace(v: String) { *ERROR_NAMESPACE.get_or_init(|| std::sync::Mutex::new("GE".to_string())).lock().unwrap() = v; }
+fn set_warning_namespace(v: String) { *WARNING_NAMESPACE.get_or_init(|| std::sync::Mutex::new("GW".to_string())).lock().unwrap() = v; }
+fn format_user_code(ns: &str, n: i64) -> String { format!("{}{:03}", ns, if n < 0 { 0 } else { n }) }
+
 fn ownership_copy(value: &Value) -> Value {
     match value {
         Value::List(items) => Value::List(std::rc::Rc::new(items.as_ref().clone())),
@@ -3361,18 +3374,38 @@ impl<'a> Interpreter<'a> {
                 }
                 Ok(Value::None)
             }
+            "errorNamespace" => {
+                if arguments.len() != 1 || !matches!(arguments[0], Value::Str(_)) {
+                    return Err(Diagnostic::new("errorNamespace(name) expects one string", line, column));
+                }
+                let ns = value_to_string(&arguments[0]);
+                if ns.is_empty() { return Err(Diagnostic::new("errorNamespace(name) cannot be empty", line, column)); }
+                if ns == "LE" || ns == "LW" { return Err(Diagnostic::new(format!("error namespace '{}' is reserved", ns), line, column)); }
+                set_error_namespace(ns);
+                Ok(Value::None)
+            }
+            "warningNamespace" => {
+                if arguments.len() != 1 || !matches!(arguments[0], Value::Str(_)) {
+                    return Err(Diagnostic::new("warningNamespace(name) expects one string", line, column));
+                }
+                let ns = value_to_string(&arguments[0]);
+                if ns.is_empty() { return Err(Diagnostic::new("warningNamespace(name) cannot be empty", line, column)); }
+                if ns == "LE" || ns == "LW" { return Err(Diagnostic::new(format!("warning namespace '{}' is reserved", ns), line, column)); }
+                set_warning_namespace(ns);
+                Ok(Value::None)
+            }
             "raise" => {
                 if arguments.len() != 2
                     || !matches!(arguments[0], Value::Str(_))
-                    || !matches!(arguments[1], Value::Str(_))
+                    || !matches!(arguments[1], Value::Int(_))
                 {
                     return Err(Diagnostic::new(
-                        "raise(message, code) expects two strings",
+                        "raise(message, code) expects a string and an integer",
                         line,
                         column,
                     ));
                 }
-                let code = value_to_string(&arguments[1]);
+                let code = format_user_code(&error_namespace(), match &arguments[1] { Value::Int(v)=>*v, _=>0 });
                 Err(
                     Diagnostic::new(value_to_string(&arguments[0]), line, column)
                         .with_code(&code),
@@ -3381,17 +3414,17 @@ impl<'a> Interpreter<'a> {
             "warn" => {
                 if arguments.len() != 2
                     || !matches!(arguments[0], Value::Str(_))
-                    || !matches!(arguments[1], Value::Str(_))
+                    || !matches!(arguments[1], Value::Int(_))
                 {
                     return Err(Diagnostic::new(
-                        "warn(message, code) expects two strings",
+                        "warn(message, code) expects a string and an integer",
                         line,
                         column,
                     ));
                 }
-                let code = crate::error::named_code_for(&value_to_string(&arguments[1]));
+                let code = format_user_code(&warning_namespace(), match &arguments[1] { Value::Int(v)=>*v, _=>0 });
                 let message = value_to_string(&arguments[0]);
-                eprintln!("{}:{}: warning[{}]: {}", line, column, crate::error::display_code(&code), message);
+                eprint!("{}:{}: warning[{}]: {}", line, column, code, message);
                 Ok(Value::None)
             }
             "exceptionInfo" => {

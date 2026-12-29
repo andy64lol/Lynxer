@@ -5,7 +5,7 @@ Linux arm64 syscall standard library. The module name selects the host architect
 fn setup() {
     importAs("syscalls_native.so", "nativeSyscalls");
     if (nativeSyscalls.platform() isnt "linux") {
-        raise("linux-arm64 requires a Linux runtime", "error");
+        raise("linux-arm64 requires a Linux runtime", 1);
     }
     if (nativeSyscalls.architecture() isnt "arm64") {
         raise("linux-arm64 requires a Linux arm64 runtime; this process is " +

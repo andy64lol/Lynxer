@@ -1998,6 +1998,8 @@ static BUILTIN_NAMES: &[&str] = &[
     "processWrite",
     "raise",
     "warn",
+    "errorNamespace",
+    "warningNamespace",
     "range",
     "rawPy",
     "rawPyx",

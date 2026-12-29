@@ -273,7 +273,7 @@ pub enum CatchSelector {
     All,
     /// `catch (str name) { ... }`.
     Bind(String),
-    /// `catch (divisionByZero)` / `catch (LE015)`.
+    /// `catch (divisionByZero)` / `catch (LE009)`.
     Code(String),
 }
 

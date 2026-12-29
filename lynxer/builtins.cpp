@@ -665,13 +665,55 @@ Value builtinSentinel(const std::vector<Value>& args, Environment&, int line,
     return std::make_shared<SentinelValue>(SentinelValue{name});
 }
 
+static std::string g_errorNamespace = "GE";
+static std::string g_warningNamespace = "GW";
+
+static std::string formatUserCode(const std::string& ns, std::int64_t n) {
+    if (n < 0) n = 0;
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%s%03lld", ns.c_str(), static_cast<long long>(n));
+    return std::string(buf);
+}
+
+Value builtinErrorNamespace(const std::vector<Value>& args, Environment&, int line,
+                            int column) {
+    if (args.size() != 1 || !std::holds_alternative<std::string>(args[0])) {
+        fail("errorNamespace(name) expects one string", line, column);
+    }
+    const std::string ns = std::get<std::string>(args[0]);
+    if (ns.empty()) {
+        fail("errorNamespace(name) cannot be empty", line, column);
+    }
+    if (ns == "LE" || ns == "LW") {
+        fail("error namespace '" + ns + "' is reserved", line, column);
+    }
+    g_errorNamespace = ns;
+    return {};
+}
+
+Value builtinWarningNamespace(const std::vector<Value>& args, Environment&, int line,
+                              int column) {
+    if (args.size() != 1 || !std::holds_alternative<std::string>(args[0])) {
+        fail("warningNamespace(name) expects one string", line, column);
+    }
+    const std::string ns = std::get<std::string>(args[0]);
+    if (ns.empty()) {
+        fail("warningNamespace(name) cannot be empty", line, column);
+    }
+    if (ns == "LE" || ns == "LW") {
+        fail("warning namespace '" + ns + "' is reserved", line, column);
+    }
+    g_warningNamespace = ns;
+    return {};
+}
+
 Value builtinRaise(const std::vector<Value>& args, Environment&, int line,
                    int column) {
     if (args.size() != 2 || !std::holds_alternative<std::string>(args[0]) ||
-        !std::holds_alternative<std::string>(args[1])) {
-        fail("raise(message, code) expects two strings", line, column);
+        !std::holds_alternative<std::int64_t>(args[1])) {
+        fail("raise(message, code) expects a string and an integer", line, column);
     }
-    const std::string code = namedCodeFor(std::get<std::string>(args[1]));
+    const std::string code = formatUserCode(g_errorNamespace, std::get<std::int64_t>(args[1]));
     throw SourceError(std::get<std::string>(args[0]), line, column, "",
                       code);
 }
@@ -679,13 +721,13 @@ Value builtinRaise(const std::vector<Value>& args, Environment&, int line,
 Value builtinWarn(const std::vector<Value>& args, Environment&, int line,
                   int column) {
     if (args.size() != 2 || !std::holds_alternative<std::string>(args[0]) ||
-        !std::holds_alternative<std::string>(args[1])) {
-        fail("warn(message, code) expects two strings", line, column);
+        !std::holds_alternative<std::int64_t>(args[1])) {
+        fail("warn(message, code) expects a string and an integer", line, column);
     }
-    const std::string code = namedCodeFor(std::get<std::string>(args[1]));
+    const std::string code = formatUserCode(g_warningNamespace, std::get<std::int64_t>(args[1]));
     std::cerr << line << ":" << column << ": "
-              << "warning[" << displayCode(code) << "]: "
-              << std::get<std::string>(args[0]) << '\n';
+              << "warning[" << code << "]: "
+              << std::get<std::string>(args[0]);
     return {};
 }
 
@@ -6821,6 +6863,8 @@ const std::unordered_map<std::string, Handler>& handlerTable() {
         {"sentinel", builtinSentinel},
         {"raise", builtinRaise},
         {"warn", builtinWarn},
+        {"errorNamespace", builtinErrorNamespace},
+        {"warningNamespace", builtinWarningNamespace},
         {"exceptionInfo", builtinExceptionInfo},
         {"exceptionCode", builtinExceptionCode},
         {"object", builtinObject},

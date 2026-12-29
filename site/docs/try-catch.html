@@ -215,19 +215,38 @@
 <li>if it already exists, it must be a mutable <code>str</code> or <code>any</code> variable and is reassigned;</li>
 <li>otherwise the catch clause raises a runtime error, which propagates after <code>finally</code> executes.</li>
 </ul>
+<h2 id="errorwarning-namespaces-setup">Error/warning namespaces (setup)</h2>
+<p>Define the namespace used for user <code>raise()</code> / <code>warn()</code> codes in <code>setup()</code>:</p>
+<pre><code>fn setup() {
+    errorNamespace(&quot;GE&quot;);
+    warningNamespace(&quot;GW&quot;);
+}</code></pre>
+<ul>
+<li><code>LE</code> and <code>LW</code> are reserved (built-in Lynxer diagnostics).</li>
+<li>The namespace is used as the prefix for integer codes (<code>GE001</code>, <code>GW001</code>, ...).</li>
+</ul>
 <h2 id="raise"><code>raise</code></h2>
 <pre><code>raise(message, code)</code></pre>
-<p>Raises a catchable runtime error with the supplied string <code>message</code> and string <code>code</code>. Both arguments are required strings; otherwise Lynxer raises <code>raise(message, code) expects two strings</code>.</p>
-<p>The <code>code</code> can be used by a code-specific <code>catch</code> clause:</p>
-<pre><code>try {
-    raise(&quot;bad input&quot;, &quot;badInput&quot;);
-} catch (badInput) {
-    println(exceptionCode()); // badInput
+<p>Raises a catchable runtime error with the supplied string <code>message</code> and integer <code>code</code>. The code is formatted using the configured error namespace (default <code>GE</code>).</p>
+<pre><code>fn setup() { errorNamespace(&quot;GE&quot;); }
+
+fn main() {
+    try {
+        raise(&quot;Something went wrong!\n&quot;, 1);
+    } catch (GE001) {
+        println(exceptionCode()); // GE001
+    }
 }</code></pre>
+<p><code>raise()</code> does not append an automatic newline to the message.</p>
 <h2 id="warn"><code>warn</code></h2>
 <pre><code>warn(message, code)</code></pre>
-<p>Emits a non-fatal warning diagnostic with the supplied string <code>message</code> and string <code>code</code> (similar shape to <code>raise</code>, but does not throw).</p>
-<pre><code>warn(&quot;something looks odd&quot;, &quot;lintUnusedVariable&quot;);</code></pre>
+<p>Emits a non-fatal warning diagnostic with the supplied string <code>message</code> and integer <code>code</code> (same shape as <code>raise</code>, but does not throw). The code uses the configured warning namespace (default <code>GW</code>).</p>
+<pre><code>fn setup() { warningNamespace(&quot;GW&quot;); }
+
+fn main() {
+    warn(&quot;something looks odd\n&quot;, 1);
+}</code></pre>
+<p><code>warn()</code> does not append an automatic newline to the message.</p>
 <h2 id="exceptioncode"><code>exceptionCode()</code></h2>
 <pre><code>exceptionCode() -&gt; str</code></pre>
 <p>Returns the stable code for the active catch handler, or <code>&quot;&quot;</code> outside a catch handler. A code-specific handler can use it without declaring a local:</p>

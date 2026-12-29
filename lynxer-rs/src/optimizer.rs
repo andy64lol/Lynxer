@@ -287,7 +287,7 @@ fn fold_expr(expr: &mut Expression, stats: &mut Stats) {
     }
 }
 
-/// Deprecated spellings must reach the runtime so it still emits the LE012
+/// Deprecated spellings must reach the runtime so it still emits the LW004
 /// warning; folding them here would silently drop that warning. Mirrors
 /// `warn_deprecated_operator` in `interp.rs`.
 fn is_deprecated_binary(op: &str) -> bool {
@@ -337,7 +337,7 @@ fn value_to_expr(value: &Value) -> Option<Expression> {
 }
 
 /// Deprecated unary spellings must reach the runtime so it still emits the
-/// LE012 warning; folding them here would silently drop that warning.
+/// LW004 warning; folding them here would silently drop that warning.
 fn is_deprecated_unary(op: &str) -> bool {
     matches!(op, "!!" | "~" | "bitnot")
 }

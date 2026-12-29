@@ -2,30 +2,30 @@ fn setup() {}
 
 fn assertTrue(bool cond, str msg) {
     if (cond == false) {
-        raise("ASSERT_TRUE_FAILED: " + msg, "assertTrueFailed");
+        raise("ASSERT_TRUE_FAILED: " + msg, 1);
     }
 }
 
 fn assertFalse(bool cond, str msg) {
     if (cond == true) {
-        raise("ASSERT_FALSE_FAILED: " + msg, "assertFalseFailed");
+        raise("ASSERT_FALSE_FAILED: " + msg, 2);
     }
 }
 
 fn assertEqInt(int actual, int expected, str msg) {
     if (actual != expected) {
-        raise("ASSERT_EQ_INT_FAILED: " + msg, "assertEqIntFailed");
+        raise("ASSERT_EQ_INT_FAILED: " + msg, 3);
     }
 }
 
 fn assertEqStr(str actual, str expected, str msg) {
     if (actual != expected) {
-        raise("ASSERT_EQ_STR_FAILED: " + msg + " expected=" + expected + " actual=" + actual, "assertEqStrFailed");
+        raise("ASSERT_EQ_STR_FAILED: " + msg + " expected=" + expected + " actual=" + actual, 4);
     }
 }
 
 fn assertNotNone(str value, str msg) {
     if (value == "") {
-        raise("ASSERT_NOT_EMPTY_FAILED: " + msg, "assertNotEmptyFailed");
+        raise("ASSERT_NOT_EMPTY_FAILED: " + msg, 5);
     }
 }

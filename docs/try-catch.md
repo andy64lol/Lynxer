@@ -91,25 +91,43 @@ contains the message, not the traceback:
 - otherwise the catch clause raises a runtime error, which propagates after
   `finally` executes.
 
+## Error/warning namespaces (setup)
+
+Define the namespace used for user `raise()` / `warn()` codes in `setup()`:
+
+```lynx
+fn setup() {
+    errorNamespace("GE");
+    warningNamespace("GW");
+}
+```
+
+- `LE` and `LW` are reserved (built-in Lynxer diagnostics).
+- The namespace is used as the prefix for integer codes (`GE001`, `GW001`, ...).
+
 ## `raise`
 
 ```lynx
 raise(message, code)
 ```
 
-Raises a catchable runtime error with the supplied string `message` and string
-`code`. Both arguments are required strings; otherwise Lynxer raises
-`raise(message, code) expects two strings`.
-
-The `code` can be used by a code-specific `catch` clause:
+Raises a catchable runtime error with the supplied string `message` and integer
+`code`. The code is formatted using the configured error namespace (default
+`GE`).
 
 ```lynx
-try {
-    raise("bad input", "badInput");
-} catch (badInput) {
-    println(exceptionCode()); // badInput
+fn setup() { errorNamespace("GE"); }
+
+fn main() {
+    try {
+        raise("Something went wrong!\n", 1);
+    } catch (GE001) {
+        println(exceptionCode()); // GE001
+    }
 }
 ```
+
+`raise()` does not append an automatic newline to the message.
 
 ## `warn`
 
@@ -118,11 +136,18 @@ warn(message, code)
 ```
 
 Emits a non-fatal warning diagnostic with the supplied string `message` and
-string `code` (similar shape to `raise`, but does not throw).
+integer `code` (same shape as `raise`, but does not throw). The code uses the
+configured warning namespace (default `GW`).
 
 ```lynx
-warn("something looks odd", "lintUnusedVariable");
+fn setup() { warningNamespace("GW"); }
+
+fn main() {
+    warn("something looks odd\n", 1);
+}
 ```
+
+`warn()` does not append an automatic newline to the message.
 
 ## `exceptionCode()`
 

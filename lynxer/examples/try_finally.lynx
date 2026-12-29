@@ -1,4 +1,4 @@
-fn setup(){ }
+fn setup(){ errorNamespace("GE"); warningNamespace("GW"); }
 
 fn returnValue() -> int {
     try {
@@ -26,10 +26,10 @@ fn main(){
     println(caught);
 
     try {
-        raise("custom message", "userRaised");
+        raise("custom message", 1);
     } catch (divisionByZero) {
         println("wrong-user-raised");
-    } catch (userRaised) {
+    } catch (GE001) {
         println("user-raised: ", exceptionCode());
     } finally {
         println("raise-finally");
@@ -37,13 +37,13 @@ fn main(){
 
     try {
         try {
-            raise("propagate", "userRaised");
+            raise("propagate", 1);
         } catch (divisionByZero) {
             println("wrong-inner-catch");
         } finally {
             println("inner-finally");
         }
-    } catch (userRaised) {
+    } catch (GE001) {
         println("outer-catch: ", exceptionCode());
     }
 
@@ -64,7 +64,7 @@ fn main(){
     println(returnValue());
 
     try {
-        raise("legacy", "userRaised");
+        raise("legacy", 1);
     } catch (str message) {
         println("legacy-catch: ", message);
         println(exceptionCode());
