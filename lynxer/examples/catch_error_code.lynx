@@ -3,7 +3,7 @@ fn setup(){ }
 fn main(){
     try {
         int value = 1 /% 0;
-    } catch (LE015) {
+    } catch (LE009) {
         println("numeric: ", exceptionCode());
     }
 

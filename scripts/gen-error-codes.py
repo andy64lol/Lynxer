@@ -16,15 +16,36 @@ SOURCE = ROOT / "lynxer" / "errorcodes.txt"
 HEADER = ROOT / "lynxer" / "errorcodes.hpp"
 
 
+def is_warning(name: str) -> bool:
+    return name.startswith("deprecated") or name.startswith("lint") or name == "setupFunctionMissing"
+
+
+def code_for(name: str, warning_index: int, error_index: int) -> str:
+    if is_warning(name):
+        return f"LW{warning_index:03d}"
+    return f"LE{error_index:03d}"
+
+
 def render(codes: list[str]) -> str:
+    mapping: list[tuple[str, str]] = []
+    w = 0
+    e = 0
+    for name in codes:
+        if is_warning(name):
+            w += 1
+            mapping.append((name, f"LW{w:03d}"))
+        else:
+            e += 1
+            mapping.append((name, f"LE{e:03d}"))
+
     lines = [
         "#pragma once",
         "",
-        "// Stable numeric diagnostic codes (LE001 ...). Generated from",
+        "// Stable numeric diagnostic codes (LE### errors, LW### warnings). Generated from",
         "// lynxer/errorcodes.txt by scripts/gen-error-codes.py.",
         "// The named codes in error.hpp remain the primary category names;",
         "// these numbers give each diagnostic a short, greppable identifier.",
-        "// Both spellings work in `catch`, e.g. catch (LE001) and",
+        "// Both spellings work in `catch` for error codes, e.g. catch (LE001) and",
         "// catch (binaryOperatorUnsupported).",
         "",
         "#include <string>",
@@ -33,16 +54,16 @@ def render(codes: list[str]) -> str:
         "",
         "inline const char* leCodeFor(const std::string& name) {",
     ]
-    lines += [f'    if (name == "{name}") return "LE{i:03d}";'
-              for i, name in enumerate(codes, 1)]
+    lines += [f'    if (name == "{name}") return "{code}";'
+              for name, code in mapping]
     lines += [
         '    return "LE000";',
         "}",
         "",
         "inline std::string namedCodeFor(const std::string& code) {",
     ]
-    lines += [f'    if (code == "LE{i:03d}") return "{name}";'
-              for i, name in enumerate(codes, 1)]
+    lines += [f'    if (code == "{code}") return "{name}";'
+              for name, code in mapping]
     lines += [
         "    return code;",
         "}",

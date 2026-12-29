@@ -9,7 +9,7 @@ run cleanup in an optional `finally` block.
 ```lynx
 try {
     int value = 1 /% 0;
-} catch (LE015) {
+} catch (LE009) {
     println("matched code: ", exceptionCode());
 } catch (str error) {
     println("other failure: ", error);
@@ -21,7 +21,7 @@ try {
 `catch(errorCode)` matches only the named diagnostic code and does not declare a
 variable. `exceptionCode()` returns the active code, and `exceptionInfo()`
 returns the formatted traceback. The numeric `LE###` spelling also works
-(`catch (LE015)` is the same as `catch (divisionByZero)`) and the parser
+(`catch (LE009)` is the same as `catch (divisionByZero)`) and the parser
 normalises it to the named form. `catch(str error)` remains a catch-all for
 compatibility and binds the error message to `error`; a bare `catch` is also a
 catch-all without a binding. Multiple code-specific handlers are allowed. A
@@ -44,10 +44,10 @@ Only catchable runtime errors are considered. Catch clauses are checked in
 source order; the first matching code-specific clause or catch-all runs. If no
 clause matches, the error continues propagating after `finally` runs.
 
-Examples of diagnostic codes include `divisionByZero` (`LE015`),
-`numericValueExpected` (`LE050`), `stringUnterminated` (`LE059`),
-`macroDuplicated` (`LE031`), `nativeValueResultNull` (`LE046`), and
-`structHasNoField` (`LE060`). The complete message and code reference is
+Examples of diagnostic codes include `divisionByZero` (`LE009`),
+`numericValueExpected` (`LE039`), `stringUnterminated` (`LE047`),
+`macroDuplicated` (`LE020`), `nativeValueResultNull` (`LE035`), and
+`structHasNoField` (`LE048`). The complete message and code reference is
 [errorlist.md](errorlist.md). The `LE###` numbers are generated from
 `lynxer/errorcodes.txt`; `scripts/check-error-codes.sh` keeps the table, the
 list and the emitted codes in sync.

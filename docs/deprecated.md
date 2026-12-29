@@ -31,7 +31,7 @@ The `global.` prefix is **no longer supported**. Using `global.name` is a parse
 error:
 
 ```
-program.lynx:2:20: error[LE011 deprecatedGlobalPrefix]: the 'global.' prefix is no longer supported; use 'trim' instead
+program.lynx:2:20: error[LW003 deprecatedGlobalPrefix]: the 'global.' prefix is no longer supported; use 'trim' instead
 ```
 
 Use the bare name for builtins and same-module functions, and

@@ -1,6 +1,6 @@
 # integerLiteralOutOfRange
 
-- Code: `LE021`
+- Code: `LE015`
 - Name: `integerLiteralOutOfRange`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 21).

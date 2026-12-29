@@ -186,7 +186,7 @@
 <p>Legacy function declaration keywords produce a deprecation warning recommending <code>fn</code>. Call same-module functions by name, imported functions through <code>&lt;module&gt;.&lt;name&gt;(...)</code>, and nested functions through their hierarchy. The former <code>global.</code> and <code>local.</code> function prefixes are unnecessary.</p>
 <h3 id="the-global-prefix">The <code>global.</code> prefix</h3>
 <p>The <code>global.</code> prefix is <strong>no longer supported</strong>. Using <code>global.name</code> is a parse error:</p>
-<pre><code>program.lynx:2:20: error[LE011 deprecatedGlobalPrefix]: the &#x27;global.&#x27; prefix is no longer supported; use &#x27;trim&#x27; instead</code></pre>
+<pre><code>program.lynx:2:20: error[LW003 deprecatedGlobalPrefix]: the &#x27;global.&#x27; prefix is no longer supported; use &#x27;trim&#x27; instead</code></pre>
 <p>Use the bare name for builtins and same-module functions, and <code>&lt;module&gt;.&lt;name&gt;(...)</code> for imported module members:</p>
 <pre><code>fn main() {
     println(&quot;hello&quot;);        // builtin

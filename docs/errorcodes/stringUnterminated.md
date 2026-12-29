@@ -1,6 +1,6 @@
 # stringUnterminated
 
-- Code: `LE059`
+- Code: `LE047`
 - Name: `stringUnterminated`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 59).

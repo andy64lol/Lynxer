@@ -154,21 +154,22 @@ impl Warning {
     }
 }
 
-/// "LE066 valueTypeMismatch": the spelling every diagnostic is printed with.
+/// "LE054 valueTypeMismatch": the spelling every diagnostic is printed with.
 pub fn display_code(name: &str) -> String {
     format!("{} {}", le_code(name), name)
 }
 
-/// `namedCodeFor`: accept either the name or its LE number, so
-/// `catch (LE015)` and `catch (divisionByZero)` are the same handler.
+/// `namedCodeFor`: accept either the name or its LE/LW number, so
+/// `catch (LE009)` and `catch (divisionByZero)` are the same handler.
 pub fn named_code_for(code: &str) -> String {
-    if let Some(digits) = code.strip_prefix("LE") {
+    if let Some(digits) = code.strip_prefix("LE").or_else(|| code.strip_prefix("LW")) {
         if digits.len() == 3 && digits.chars().all(|character| character.is_ascii_digit()) {
-            if let Ok(index) = digits.parse::<usize>() {
-                if index >= 1 {
-                    if let Some(name) = ERROR_CODE_TABLE.lines().nth(index - 1) {
-                        return name.trim().to_string();
-                    }
+            // numeric lookup by scanning the table for matching display code
+            let target = code.trim().to_string();
+            for name in ERROR_CODE_TABLE.lines() {
+                let name = name.trim();
+                if !name.is_empty() && le_code(name) == target {
+                    return name.to_string();
                 }
             }
         }
@@ -176,11 +177,21 @@ pub fn named_code_for(code: &str) -> String {
     code.to_string()
 }
 
-/// The LE number for a diagnostic name, or LE000 when the name has no entry.
+fn is_warning_name(name: &str) -> bool {
+    name.starts_with("deprecated") || name.starts_with("lint") || name == "setupFunctionMissing"
+}
+
+/// The LE/LW number for a diagnostic name, or LE000 when the name has no entry.
 pub fn le_code(name: &str) -> String {
-    for (index, line) in ERROR_CODE_TABLE.lines().enumerate() {
-        if line.trim() == name {
-            return format!("LE{:03}", index + 1);
+    let mut w = 0usize;
+    let mut e = 0usize;
+    for line in ERROR_CODE_TABLE.lines() {
+        let n = line.trim();
+        if n.is_empty() { continue; }
+        if is_warning_name(n) { w += 1; } else { e += 1; }
+        if n == name {
+            if is_warning_name(n) { return format!("LW{:03}", w); }
+            return format!("LE{:03}", e);
         }
     }
     "LE000".to_string()
@@ -514,10 +525,10 @@ mod tests {
 
     #[test]
     fn known_names_resolve_to_codes() {
-        assert_eq!(le_code("variableUnknown"), "LE067");
-        assert_eq!(le_code("divisionByZero"), "LE015");
+        assert_eq!(le_code("variableUnknown"), "LE055");
+        assert_eq!(le_code("divisionByZero"), "LE009");
         assert_eq!(le_code("notACode"), "LE000");
-        assert_eq!(display_code("valueTypeMismatch"), "LE066 valueTypeMismatch");
+        assert_eq!(display_code("valueTypeMismatch"), "LE054 valueTypeMismatch");
     }
 
     #[test]
@@ -537,7 +548,7 @@ mod tests {
 
     #[test]
     fn le_numbers_normalise_to_names_for_catch() {
-        assert_eq!(named_code_for("LE015"), "divisionByZero");
+        assert_eq!(named_code_for("LE009"), "divisionByZero");
         assert_eq!(named_code_for("divisionByZero"), "divisionByZero");
         assert_eq!(named_code_for("LE999"), "LE999");
     }

@@ -1,6 +1,6 @@
 # macroInvocationUnterminated
 
-- Code: `LE034`
+- Code: `LE023`
 - Name: `macroInvocationUnterminated`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 34).
