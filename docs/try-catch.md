@@ -111,6 +111,19 @@ try {
 }
 ```
 
+## `warn`
+
+```lynx
+warn(message, code)
+```
+
+Emits a non-fatal warning diagnostic with the supplied string `message` and
+string `code` (similar shape to `raise`, but does not throw).
+
+```lynx
+warn("something looks odd", "lintUnusedVariable");
+```
+
 ## `exceptionCode()`
 
 ```lynx

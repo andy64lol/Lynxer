@@ -676,6 +676,19 @@ Value builtinRaise(const std::vector<Value>& args, Environment&, int line,
                       code);
 }
 
+Value builtinWarn(const std::vector<Value>& args, Environment&, int line,
+                  int column) {
+    if (args.size() != 2 || !std::holds_alternative<std::string>(args[0]) ||
+        !std::holds_alternative<std::string>(args[1])) {
+        fail("warn(message, code) expects two strings", line, column);
+    }
+    const std::string code = namedCodeFor(std::get<std::string>(args[1]));
+    std::cerr << line << ":" << column << ": "
+              << "warning[" << displayCode(code) << "]: "
+              << std::get<std::string>(args[0]) << '\n';
+    return {};
+}
+
 Value builtinExceptionInfo(const std::vector<Value>& args, Environment&,
                            int line, int column) {
     requireArity(args, 0, "exceptionInfo() takes no arguments", line, column);
@@ -6807,6 +6820,7 @@ const std::unordered_map<std::string, Handler>& handlerTable() {
         {"floatOf", builtinFloatOf},
         {"sentinel", builtinSentinel},
         {"raise", builtinRaise},
+        {"warn", builtinWarn},
         {"exceptionInfo", builtinExceptionInfo},
         {"exceptionCode", builtinExceptionCode},
         {"object", builtinObject},

@@ -224,6 +224,10 @@
 } catch (badInput) {
     println(exceptionCode()); // badInput
 }</code></pre>
+<h2 id="warn"><code>warn</code></h2>
+<pre><code>warn(message, code)</code></pre>
+<p>Emits a non-fatal warning diagnostic with the supplied string <code>message</code> and string <code>code</code> (similar shape to <code>raise</code>, but does not throw).</p>
+<pre><code>warn(&quot;something looks odd&quot;, &quot;lintUnusedVariable&quot;);</code></pre>
 <h2 id="exceptioncode"><code>exceptionCode()</code></h2>
 <pre><code>exceptionCode() -&gt; str</code></pre>
 <p>Returns the stable code for the active catch handler, or <code>&quot;&quot;</code> outside a catch handler. A code-specific handler can use it without declaring a local:</p>

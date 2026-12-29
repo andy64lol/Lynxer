@@ -3378,6 +3378,22 @@ impl<'a> Interpreter<'a> {
                         .with_code(&code),
                 )
             }
+            "warn" => {
+                if arguments.len() != 2
+                    || !matches!(arguments[0], Value::Str(_))
+                    || !matches!(arguments[1], Value::Str(_))
+                {
+                    return Err(Diagnostic::new(
+                        "warn(message, code) expects two strings",
+                        line,
+                        column,
+                    ));
+                }
+                let code = crate::error::named_code_for(&value_to_string(&arguments[1]));
+                let message = value_to_string(&arguments[0]);
+                eprintln!("{}:{}: warning[{}]: {}", line, column, crate::error::display_code(&code), message);
+                Ok(Value::None)
+            }
             "exceptionInfo" => {
                 require_arity(
                     &arguments,
