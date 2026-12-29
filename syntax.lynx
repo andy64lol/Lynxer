@@ -312,7 +312,7 @@ fn main(){
     }
 
     try {
-        raise("custom failure");
+        raise("custom failure", "customFailure");
     } catch {
         println("try/catch: raised error handled");
     }

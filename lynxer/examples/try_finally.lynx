@@ -26,7 +26,7 @@ fn main(){
     println(caught);
 
     try {
-        raise("custom message");
+        raise("custom message", "userRaised");
     } catch (divisionByZero) {
         println("wrong-user-raised");
     } catch (userRaised) {
@@ -37,7 +37,7 @@ fn main(){
 
     try {
         try {
-            raise("propagate");
+            raise("propagate", "userRaised");
         } catch (divisionByZero) {
             println("wrong-inner-catch");
         } finally {
@@ -64,7 +64,7 @@ fn main(){
     println(returnValue());
 
     try {
-        raise("legacy");
+        raise("legacy", "userRaised");
     } catch (str message) {
         println("legacy-catch: ", message);
         println(exceptionCode());

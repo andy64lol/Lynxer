@@ -35,7 +35,7 @@ fn main(){
     tui.printColumns("[\"a\",\"bb\",\"ccc\"]", true, false);
     tui.printAligned("mid", "right", true);
     tui.printPadded("pad", 1, 2, 1, 2);
-    try { raise("fixture exception"); } catch(str error) {
+    try { raise("fixture exception", "fixtureError"); } catch(str error) {
         tui.printException();
     }
     tui.installTraceback(true);

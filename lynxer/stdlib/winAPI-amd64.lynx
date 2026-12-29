@@ -56,7 +56,7 @@ fn handleValue(any value) {
     if (returnType(value) is "int") {
         return value;
     }
-    raise("expected a HANDLE_amd64 or integer handle");
+    raise("expected a HANDLE_amd64 or integer handle", "error");
 }
 
 fn windowValue(any value) {
@@ -66,7 +66,7 @@ fn windowValue(any value) {
     if (returnType(value) is "int") {
         return value;
     }
-    raise("expected an HWND_amd64 or integer handle");
+    raise("expected an HWND_amd64 or integer handle", "error");
 }
 
 fn socketValue(any value) {
@@ -76,7 +76,7 @@ fn socketValue(any value) {
     if (returnType(value) is "int") {
         return value;
     }
-    raise("expected a SOCKET_amd64 or integer socket");
+    raise("expected a SOCKET_amd64 or integer socket", "error");
 }
 
 fn getProcessId() {

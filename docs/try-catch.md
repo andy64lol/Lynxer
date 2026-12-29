@@ -94,13 +94,22 @@ contains the message, not the traceback:
 ## `raise`
 
 ```lynx
-raise(message)
+raise(message, code)
 ```
 
-Raises a catchable runtime error with code `userRaised` and the supplied string
-message. The argument must be a string; otherwise Lynxer raises
-`raise(message) expects one string`. Custom error codes and user-defined error
-types are not currently supported.
+Raises a catchable runtime error with the supplied string `message` and string
+`code`. Both arguments are required strings; otherwise Lynxer raises
+`raise(message, code) expects two strings`.
+
+The `code` can be used by a code-specific `catch` clause:
+
+```lynx
+try {
+    raise("bad input", "badInput");
+} catch (badInput) {
+    println(exceptionCode()); // badInput
+}
+```
 
 ## `exceptionCode()`
 

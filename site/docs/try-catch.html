@@ -216,8 +216,14 @@
 <li>otherwise the catch clause raises a runtime error, which propagates after <code>finally</code> executes.</li>
 </ul>
 <h2 id="raise"><code>raise</code></h2>
-<pre><code>raise(message)</code></pre>
-<p>Raises a catchable runtime error with code <code>userRaised</code> and the supplied string message. The argument must be a string; otherwise Lynxer raises <code>raise(message) expects one string</code>. Custom error codes and user-defined error types are not currently supported.</p>
+<pre><code>raise(message, code)</code></pre>
+<p>Raises a catchable runtime error with the supplied string <code>message</code> and string <code>code</code>. Both arguments are required strings; otherwise Lynxer raises <code>raise(message, code) expects two strings</code>.</p>
+<p>The <code>code</code> can be used by a code-specific <code>catch</code> clause:</p>
+<pre><code>try {
+    raise(&quot;bad input&quot;, &quot;badInput&quot;);
+} catch (badInput) {
+    println(exceptionCode()); // badInput
+}</code></pre>
 <h2 id="exceptioncode"><code>exceptionCode()</code></h2>
 <pre><code>exceptionCode() -&gt; str</code></pre>
 <p>Returns the stable code for the active catch handler, or <code>&quot;&quot;</code> outside a catch handler. A code-specific handler can use it without declaring a local:</p>

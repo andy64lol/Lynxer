@@ -3362,16 +3362,20 @@ impl<'a> Interpreter<'a> {
                 Ok(Value::None)
             }
             "raise" => {
-                if arguments.len() != 1 || !matches!(arguments[0], Value::Str(_)) {
+                if arguments.len() != 2
+                    || !matches!(arguments[0], Value::Str(_))
+                    || !matches!(arguments[1], Value::Str(_))
+                {
                     return Err(Diagnostic::new(
-                        "raise(message) expects one string",
+                        "raise(message, code) expects two strings",
                         line,
                         column,
                     ));
                 }
+                let code = value_to_string(&arguments[1]);
                 Err(
                     Diagnostic::new(value_to_string(&arguments[0]), line, column)
-                        .with_code("userRaised"),
+                        .with_code(&code),
                 )
             }
             "exceptionInfo" => {

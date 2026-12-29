@@ -667,11 +667,13 @@ Value builtinSentinel(const std::vector<Value>& args, Environment&, int line,
 
 Value builtinRaise(const std::vector<Value>& args, Environment&, int line,
                    int column) {
-    if (args.size() != 1 || !std::holds_alternative<std::string>(args[0])) {
-        fail("raise(message) expects one string", line, column);
+    if (args.size() != 2 || !std::holds_alternative<std::string>(args[0]) ||
+        !std::holds_alternative<std::string>(args[1])) {
+        fail("raise(message, code) expects two strings", line, column);
     }
+    const std::string code = namedCodeFor(std::get<std::string>(args[1]));
     throw SourceError(std::get<std::string>(args[0]), line, column, "",
-                      "userRaised");
+                      code);
 }
 
 Value builtinExceptionInfo(const std::vector<Value>& args, Environment&,
