@@ -94,12 +94,22 @@ def main() -> int:
                 f"lynxer-rs-{target}{rust_suffix}",
                 f"lynxer-rs-{target}{rust_suffix}",
             )
+
+        debug_arch = {"linux-amd64": "linux-x86_64", "linux-arm64": "linux-aarch64"}
+        for target in ("linux-amd64", "linux-arm64"):
+            arch = debug_arch[target]
+            for component in ("lynxer", "lynxer-rs", "wynxer", "bobcat"):
+                copy_artifact_file(
+                    f"{component}-debug-{target}",
+                    f"{component}-*-debug-{arch}.tar.gz",
+                    f"{component}-debug-{target}.tar.gz",
+                )
     except (FileNotFoundError, OSError) as exc:
         return fail(str(exc))
 
     assets = sorted(OUTPUT.iterdir())
-    if len(assets) != 16:
-        return fail(f"expected 16 product assets, staged {len(assets)}")
+    if len(assets) != 24:
+        return fail(f"expected 24 product assets, staged {len(assets)}")
 
     print(f"Prepared {len(assets)} release assets:")
     for path in assets:

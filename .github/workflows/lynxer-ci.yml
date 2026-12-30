@@ -932,7 +932,7 @@ jobs:
   publish-release:
     name: Publish Lynxer, Bobcat and Wynxer
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ build-linux, build-windows, build-windows-installer, build-bobcat, build-wynxer, build-lynxer-rs-linux, build-lynxer-rs-windows, parity-lynxer-rs-windows, native-module-msvc ]
+    needs: [ build-linux, build-windows, build-windows-installer, build-bobcat, build-wynxer, build-lynxer-rs-linux, build-lynxer-rs-windows, parity-lynxer-rs-windows, native-module-msvc, debug-bundles-linux ]
     runs-on: ubuntu-latest
     permissions:
       actions: read
