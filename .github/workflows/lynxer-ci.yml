@@ -839,6 +839,96 @@ jobs:
           path: dist/native_signatures.dll
           if-no-files-found: error
 
+  debug-bundles-linux:
+    name: Debug bundle ${{ matrix.component }} on ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: lynxer
+            target: linux-amd64
+            runs_on: ubuntu-24.04
+            make_target: distDebug
+            artifact: lynxer-*-debug-linux-x86_64.tar.gz
+            artifact_name: lynxer-debug-linux-amd64
+          - component: lynxer
+            target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+            make_target: distDebug
+            artifact: lynxer-*-debug-linux-aarch64.tar.gz
+            artifact_name: lynxer-debug-linux-arm64
+          - component: lynxer-rs
+            target: linux-amd64
+            runs_on: ubuntu-24.04
+            make_target: distRustLynxerDebug
+            artifact: lynxer-rs-*-debug-linux-x86_64.tar.gz
+            artifact_name: lynxer-rs-debug-linux-amd64
+          - component: lynxer-rs
+            target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+            make_target: distRustLynxerDebug
+            artifact: lynxer-rs-*-debug-linux-aarch64.tar.gz
+            artifact_name: lynxer-rs-debug-linux-arm64
+          - component: wynxer
+            target: linux-amd64
+            runs_on: ubuntu-24.04
+            make_target: distWynxerDebug
+            artifact: wynxer-*-debug-linux-x86_64.tar.gz
+            artifact_name: wynxer-debug-linux-amd64
+          - component: wynxer
+            target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+            make_target: distWynxerDebug
+            artifact: wynxer-*-debug-linux-aarch64.tar.gz
+            artifact_name: wynxer-debug-linux-arm64
+          - component: bobcat
+            target: linux-amd64
+            runs_on: ubuntu-24.04
+            make_target: distBobcatDebug
+            artifact: bobcat-*-debug-linux-x86_64.tar.gz
+            artifact_name: bobcat-debug-linux-amd64
+          - component: bobcat
+            target: linux-arm64
+            runs_on: ubuntu-24.04-arm
+            make_target: distBobcatDebug
+            artifact: bobcat-*-debug-linux-aarch64.tar.gz
+            artifact_name: bobcat-debug-linux-arm64
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            lynxer/rust -> ../build/rust
+            lynxer-rs -> target
+            wynxer -> target
+            bobcat -> target
+
+      - name: Install Linux build dependencies
+        run: |
+          bash .github/scripts/apt-install.sh \
+            build-essential clang cmake libclang-dev pkg-config libasound2-dev libffi-dev \
+            libgtk-3-dev qtbase5-dev \
+            libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxi-dev \
+            libxinerama-dev libxcursor-dev libxxf86vm-dev libxkbcommon-dev \
+            libwayland-dev libudev-dev
+
+      - name: Build debug bundle
+        run: make ${{ matrix.make_target }}
+
+      - name: Upload debug bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
+
   publish-release:
     name: Publish Lynxer, Bobcat and Wynxer
     if: startsWith(github.ref, 'refs/tags/v')
