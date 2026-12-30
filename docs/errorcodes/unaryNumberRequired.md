@@ -1,6 +1,6 @@
 # unaryNumberRequired
 
-- Code: `LE051`
+- Code: `LE052`
 - Name: `unaryNumberRequired`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 63).

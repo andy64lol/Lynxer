@@ -154,9 +154,18 @@ impl Warning {
     }
 }
 
-/// "LE054 valueTypeMismatch": the spelling every diagnostic is printed with.
+/// "LE055 valueTypeMismatch": the spelling every diagnostic is printed with.
+/// Custom/user codes (e.g. GE001) are displayed as-is; unknown fallback names keep LE000.
 pub fn display_code(name: &str) -> String {
-    format!("{} {}", le_code(name), name)
+    let mapped = le_code(name);
+    if mapped == "LE000" && name != "LE000" {
+        let is_user_code = !name.is_empty() && name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+        if is_user_code {
+            return name.to_string();
+        }
+        return format!("LE000 {}", name);
+    }
+    format!("{} {}", mapped, name)
 }
 
 /// `namedCodeFor`: accept either the name or its LE/LW number, so
@@ -178,7 +187,13 @@ pub fn named_code_for(code: &str) -> String {
 }
 
 fn is_warning_name(name: &str) -> bool {
-    name.starts_with("deprecated") || name.starts_with("lint") || name == "setupFunctionMissing"
+    if name.starts_with("deprecated") || name == "setupFunctionMissing" {
+        return true;
+    }
+    if name.starts_with("lint") {
+        return name != "lintTypeMismatch";
+    }
+    false
 }
 
 /// The LE/LW number for a diagnostic name, or LE000 when the name has no entry.
@@ -504,7 +519,7 @@ pub fn render_error(display: &str, source: &str, error: &Diagnostic) -> String {
     message
 }
 
-/// `<file>:<line>:<col>: warning[LE### name]: message`, the parser-warning
+/// `<file>:<line>:<col>: warning[LW### name]: message`, the parser-warning
 /// format used by `Parser::warn` in the C++ build.
 pub fn render_warning(display: &str, warning: &Warning) -> String {
     let color = stderr_color();
@@ -525,10 +540,10 @@ mod tests {
 
     #[test]
     fn known_names_resolve_to_codes() {
-        assert_eq!(le_code("variableUnknown"), "LE055");
+        assert_eq!(le_code("variableUnknown"), "LE056");
         assert_eq!(le_code("divisionByZero"), "LE009");
         assert_eq!(le_code("notACode"), "LE000");
-        assert_eq!(display_code("valueTypeMismatch"), "LE054 valueTypeMismatch");
+        assert_eq!(display_code("valueTypeMismatch"), "LE055 valueTypeMismatch");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # parserExpected
 
-- Code: `LE041`
+- Code: `LE042`
 - Name: `parserExpected`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 52).

@@ -240,7 +240,7 @@ fn reports_unknown_variables() {
     let output = run_source("fn setup(){}\nfn main(){ println(missing); }\n", "");
     assert!(!output.status.success());
     assert!(
-        stderr(&output).contains("[LE067 variableUnknown] unknown variable 'missing'"),
+        stderr(&output).contains("[LE056 variableUnknown] unknown variable 'missing'"),
         "stderr: {}",
         stderr(&output)
     );
@@ -252,7 +252,7 @@ fn warns_about_missing_setup_but_runs() {
     assert!(output.status.success(), "stderr: {}", stderr(&output));
     assert_eq!(stdout(&output), "ok\n");
     assert!(
-        stderr(&output).contains("warning[LE056 setupFunctionMissing]"),
+        stderr(&output).contains("warning[LW011 setupFunctionMissing]"),
         "stderr: {}",
         stderr(&output)
     );
@@ -328,7 +328,7 @@ fn main(){
 #[test]
 fn catches_errors_runs_finally_and_reports_uncaught_raises() {
     let output = run_source(
-        r#"fn setup(){}
+        r#"fn setup(){ errorNamespace("GE"); }
 fn f() -> int { try { return 1; } finally { println("fin-return"); } }
 fn main(){
     try { int z = 1 % 0; } catch (str e) {
@@ -336,15 +336,15 @@ fn main(){
         println("code=", exceptionCode());
         println("hasTraceback=", returnLength(exceptionInfo()) > 0);
     }
-    try { raise("boom"); } catch (userRaised) { println("raised"); }
-    try { int y = 1 % 0; } catch (LE015) { println("caught by LE code"); }
+    try { raise("boom", 1); } catch (GE001) { println("raised"); }
+    try { int y = 1 % 0; } catch (LE009) { println("caught by LE code"); }
     try { int z = 1 % 0; } catch (divisionByZero) { println("caught by name"); }
-    try { } catch (LE015) { println("wrong"); } finally { println("finally1"); }
+    try { } catch (LE009) { println("wrong"); } finally { println("finally1"); }
     int x = 0;
     try { x = 1; } finally { println("finally2"); }
     println(x);
     println(f());
-    try { raise("unhandled"); } catch (nope) { println("no"); }
+    try { raise("unhandled", 2); } catch (GE999) { println("no"); }
     println("unreachable");
 }
 "#,
@@ -356,7 +356,7 @@ fn main(){
         "caught: division by zero\ncode=divisionByZero\nhasTraceback=true\nraised\ncaught by LE code\ncaught by name\nfinally1\nfinally2\n1\nfin-return\n1\n"
     );
     assert!(
-        stderr(&output).contains("[LE000 userRaised] unhandled"),
+        stderr(&output).contains("[GE002] unhandled"),
         "stderr: {}",
         stderr(&output)
     );
@@ -384,15 +384,15 @@ fn dotted_call_errors_match_the_cpp_diagnostics() {
     let cases = [
         (
             "fn setup(){}\nfn main(){ println(foo.bar()); }\n",
-            "[LE067 variableUnknown] unknown variable 'foo'",
+            "[LE056 variableUnknown] unknown variable 'foo'",
         ),
         (
             "fn setup(){}\nfn main(){ int x = 1; println(x.foo()); }\n",
-            "[LE037 methodUnknown] value of type 'int' has no method 'foo'",
+            "[LE027 methodUnknown] value of type 'int' has no method 'foo'",
         ),
         (
             "fn setup(){ import(\"colorlib\"); }\nfn main(){ println(colorlib.nope()); }\n",
-            "[LE020 functionUnknown] unknown function 'colorlib.nope'",
+            "[LE014 functionUnknown] unknown function 'colorlib.nope'",
         ),
     ];
     for (source, expected) in cases {
@@ -1309,7 +1309,7 @@ fn main(){ println(-9223372036854775808 /% -1); }
     );
     assert!(!none.status.success());
     assert!(
-        stderr(&none).contains("LE016 fieldAccessOnNone"),
+        stderr(&none).contains("LE010 fieldAccessOnNone"),
         "stderr: {}",
         stderr(&none)
     );
@@ -1319,7 +1319,7 @@ fn main(){ println(-9223372036854775808 /% -1); }
         "",
     );
     assert!(!unknown.status.success());
-    assert!(stderr(&unknown).contains("LE017 fieldUnknown"));
+    assert!(stderr(&unknown).contains("LE011 fieldUnknown"));
 }
 
 #[cfg(unix)]
@@ -1529,11 +1529,11 @@ fn lint_reports_unused_variables_and_type_mismatches() {
     assert!(!output.status.success());
     let errors = stderr(&output);
     assert!(
-        errors.contains("warning[LE027 lintUnusedVariable]: unused variable 'unused'"),
+        errors.contains("warning[LW010 lintUnusedVariable]: unused variable 'unused'"),
         "stderr: {errors}"
     );
     assert!(
-        errors.contains("error[LE024 lintTypeMismatch]"),
+        errors.contains("error[LE017 lintTypeMismatch]"),
         "stderr: {errors}"
     );
 }
@@ -1546,7 +1546,7 @@ fn lint_requires_an_entry_point_like_the_reference() {
     let _ = std::fs::remove_file(&path);
     assert!(!output.status.success());
     assert!(
-        stderr(&output).contains("[LE036 mainFunctionMissing] program must define fn main()"),
+        stderr(&output).contains("[LE026 mainFunctionMissing] program must define fn main()"),
         "stderr: {}",
         stderr(&output)
     );

@@ -97,6 +97,15 @@ LYNXER_LTO_LDFLAGS :=
 endif
 
 LYNXER_CXXFLAGS ?= -std=c++17 -O2 -DNDEBUG -ffunction-sections -fdata-sections $(LYNXER_LTO_CXXFLAGS) -Wall -Wextra -pedantic $(LYNXER_PLATFORM_FLAGS) $(LYNXER_ISA_CXXFLAGS)
+
+# Debug build (`make debugLynxer`): -O0 -g with asserts on (no -DNDEBUG, no
+# LTO/gc-sections). Objects live under lynxer/build/debug/ so a debug build
+# never reuses or overwrites the release objects. The linked Rust staticlibs
+# remain the release archives, so only the C++ side carries debug symbols.
+LYNXER_DEBUG_DIR := $(LYNXER_DIR)/build/debug
+LYNXER_DEBUG_TARGET := $(LYNXER_DEBUG_DIR)/lynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
+LYNXER_DEBUG_OBJECTS := $(patsubst $(LYNXER_DIR)/%.cpp,$(LYNXER_DEBUG_DIR)/%.o,$(LYNXER_SOURCES))
+LYNXER_DEBUG_CXXFLAGS := -std=c++17 -O0 -g -Wall -Wextra -pedantic $(LYNXER_PLATFORM_FLAGS) $(LYNXER_ISA_CXXFLAGS)
 # The interpreter is a standalone product; drop unused sections at link time.
 LYNXER_EXE_LDFLAGS ?= -Wl,--gc-sections $(LYNXER_LTO_LDFLAGS)
 LYNXER_MODULE_LDFLAGS ?=
@@ -232,14 +241,17 @@ RUST_LYNXER_MANIFEST := $(RUST_LYNXER_DIR)/Cargo.toml
 RUST_LYNXER_TARGET ?=
 RUST_LYNXER_TARGET_FLAG := $(if $(RUST_LYNXER_TARGET),--target $(RUST_LYNXER_TARGET),)
 RUST_LYNXER_BIN := $(RUST_LYNXER_DIR)/target/$(if $(RUST_LYNXER_TARGET),$(RUST_LYNXER_TARGET)/,)release/lynxer-rs$(if $(LYNXER_ON_WINDOWS),.exe,)
+RUST_LYNXER_DEBUG_BIN := $(RUST_LYNXER_DIR)/target/$(if $(RUST_LYNXER_TARGET),$(RUST_LYNXER_TARGET)/,)debug/lynxer-rs$(if $(LYNXER_ON_WINDOWS),.exe,)
 RUST_LYNXER_CARGO ?= $(LYNXER_CARGO)
 WYNXER_TARGET_DIR := $(WYNXER_DIR)/target
 WYNXER_BIN := $(WYNXER_TARGET_DIR)/release/wynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
+WYNXER_DEBUG_BIN := $(WYNXER_TARGET_DIR)/debug/wynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
 
 # --- Bobcat: the unified terminal + GUI IDE (bobcat/) -----------------------
 BOBCAT_DIR := bobcat
 BOBCAT_MANIFEST := $(BOBCAT_DIR)/Cargo.toml
 BOBCAT_BIN := $(BOBCAT_DIR)/target/release/bobcat$(if $(LYNXER_ON_WINDOWS),.exe,)
+BOBCAT_DEBUG_BIN := $(BOBCAT_DIR)/target/debug/bobcat$(if $(LYNXER_ON_WINDOWS),.exe,)
 
 # Every stdlib backend, C++ and Rust. Nothing here is conditional.
 LYNXER_NATIVE_BUILT := $(LYNXER_NATIVE_MODULES) $(LYNXER_RUST_MODULES)
@@ -441,7 +453,7 @@ endif
 SYSCALL_OTHER_ARCH := $(if $(filter amd64,$(SYSCALL_ARCH)),arm64,amd64)
 
 .PHONY: all cargo lynxerToolchain rustToolchain build buildAll buildLynxer buildLynxerArch packageArch buildLynxerArm64 test testAll testLynxer testPackageManifests testLynxerGui testLynxerInstall testLynxerProject testLynxerGlobalDeprecation testLynxerAmd64Syscalls testLynxerArm64Syscalls check checkAll checkLynxerVersion clean cleanLynxer cleanArch cleanAll buildRustLynxer stageRustLynxer distRustLynxer testRustLynxer checkRustLynxer fuzzRustLynxer diffRustLynxer benchRustLynxer lintRustLynxer cleanRustLynxer help
-.PHONY: buildStdlib dist sdk benchLynxer testLynxerEmit where checkAur srcinfo
+.PHONY: buildStdlib dist sdk benchLynxer testLynxerEmit where checkAur srcinfo debugLynxer debugRustLynxer debugAll distDebug distRustLynxerDebug debugWynxer distWynxerDebug debugBobcat distBobcatDebug
 .PHONY: buildWynxer testWynxer checkWynxer cleanWynxer buildBobcat testBobcat checkBobcat cleanBobcat
 .PHONY: lint lintWynxer lintBobcat lintPython
 
@@ -522,10 +534,17 @@ LYNXER_VERSION := $(shell sed -n 's/^version *= *//p' $(LYNXER_DIR)/lynxer.confi
 LYNXER_DIST_OS := $(if $(LYNXER_ON_WINDOWS),windows,$(shell uname -s 2>/dev/null | tr '[:upper:]' '[:lower:]'))
 LYNXER_DIST_ARCH := $(shell uname -m 2>/dev/null || echo unknown)
 LYNXER_DIST_NAME := lynxer-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+LYNXER_DEBUG_DIST_NAME := lynxer-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-debug-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
 
 RUST_LYNXER_RUNTIME_DIR := $(dir $(RUST_LYNXER_BIN))
 RUST_LYNXER_SHARED := $(RUST_LYNXER_RUNTIME_DIR)$(notdir $(LYNXER_SHARED))
 RUST_LYNXER_DIST_NAME := lynxer-rs-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+RUST_LYNXER_DEBUG_DIST_NAME := lynxer-rs-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-debug-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+
+WYNXER_DIST_NAME := wynxer-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+WYNXER_DEBUG_DIST_NAME := wynxer-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-debug-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+BOBCAT_DIST_NAME := bobcat-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
+BOBCAT_DEBUG_DIST_NAME := bobcat-$(if $(LYNXER_VERSION),$(LYNXER_VERSION),dev)-debug-$(LYNXER_DIST_OS)-$(LYNXER_DIST_ARCH)
 
 dist: buildLynxer
 	@rm -rf $(DIST_DIR)/$(LYNXER_DIST_NAME)
@@ -539,6 +558,16 @@ dist: buildLynxer
 	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(LYNXER_DIST_NAME).tar.gz $(LYNXER_DIST_NAME)
 	@echo "OK: bundle at $(DIST_DIR)/$(LYNXER_DIST_NAME).tar.gz"
 
+# Debug bundle: debug interpreter + stdlib/config (same layout as dist).
+distDebug: debugLynxer buildStdlib
+	@rm -rf $(DIST_DIR)/$(LYNXER_DEBUG_DIST_NAME)
+	@mkdir -p $(DIST_DIR)/$(LYNXER_DEBUG_DIST_NAME)
+	@cp $(LYNXER_DEBUG_TARGET) $(DIST_DIR)/$(LYNXER_DEBUG_DIST_NAME)/lynxer$(if $(LYNXER_ON_WINDOWS),.exe,)
+	@cp -r $(LYNXER_DIR)/stdlib $(DIST_DIR)/$(LYNXER_DEBUG_DIST_NAME)/stdlib
+	@if [ -f $(LYNXER_DIR)/lynxer.config ]; then cp $(LYNXER_DIR)/lynxer.config $(DIST_DIR)/$(LYNXER_DEBUG_DIST_NAME)/; fi
+	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(LYNXER_DEBUG_DIST_NAME).tar.gz $(LYNXER_DEBUG_DIST_NAME)
+	@echo "OK: debug bundle at $(DIST_DIR)/$(LYNXER_DEBUG_DIST_NAME).tar.gz"
+
 # Binary plus every stdlib module, C++ and Rust alike.
 buildLynxer: lynxerToolchain $(LYNXER_TARGET) $(LYNXER_NATIVE_BUILT) $(LYNXER_SHARED_BUILT) sdk
 	@echo "✓ Lynxer build complete: $(LYNXER_TARGET)"
@@ -548,6 +577,11 @@ buildLynxer: lynxerToolchain $(LYNXER_TARGET) $(LYNXER_NATIVE_BUILT) $(LYNXER_SH
 		echo "error: forbidden Lynxer version 'Lynxer 0.1.9b1' detected; aborting."; \
 		exit 1; \
 	fi
+# Debug counterpart of buildLynxer: interpreter only (-O0 -g, asserts on),
+# no stdlib modules or SDK. Output: lynxer/build/debug/lynxer.
+debugLynxer: lynxerToolchain $(LYNXER_DEBUG_TARGET)
+	@echo "✓ Lynxer debug build complete: $(abspath $(LYNXER_DEBUG_TARGET))"
+	@"$(LYNXER_DEBUG_TARGET)" --version
 # Every stdlib module on its own: both the C++ native modules and the Rust
 # backends, without building the interpreter, embedding runtime or SDK. Cargo
 # is still required (and gated) because the Rust backends are built by cargo.
@@ -601,6 +635,14 @@ buildRustLynxer: rustToolchain
 	$(RUST_LYNXER_CARGO) build --release --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
 	@echo "✓ Rust Lynxer build complete: $(abspath $(RUST_LYNXER_BIN))"
 
+# Debug counterpart of buildRustLynxer: Cargo debug profile (-O0 + debuginfo).
+debugRustLynxer: rustToolchain
+	$(RUST_LYNXER_CARGO) build --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
+	@echo "✓ Rust Lynxer debug build complete: $(abspath $(RUST_LYNXER_DEBUG_BIN))"
+
+# Both debug builds.
+debugAll: debugLynxer debugRustLynxer
+
 # Pure-Rust interpreter: no C++ tool ABI, no liblynxer bundling.
 stageRustLynxer: buildRustLynxer
 	@echo "✓ Rust Lynxer staged: $(abspath $(RUST_LYNXER_BIN))"
@@ -616,6 +658,18 @@ distRustLynxer: buildRustLynxer
 	@if [ -f $(LYNXER_DIR)/lynxer.config ]; then cp $(LYNXER_DIR)/lynxer.config $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME)/; fi
 	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME).tar.gz $(RUST_LYNXER_DIST_NAME)
 	@echo "OK: Rust Lynxer bundle at $(DIST_DIR)/$(RUST_LYNXER_DIST_NAME).tar.gz"
+
+distRustLynxerDebug: debugRustLynxer
+	@mkdir -p $(DIST_DIR)
+	@rm -rf $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME)
+	@mkdir -p $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME)/stdlib
+	@cp $(RUST_LYNXER_DEBUG_BIN) $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME)/lynxer-rs$(if $(LYNXER_ON_WINDOWS),.exe,)
+	@cp -r $(LYNXER_DIR)/stdlib/*.lynx $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME)/stdlib/ 2>/dev/null || true
+	@cp $(LYNXER_DIR)/stdlib/*.so $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME)/stdlib/ 2>/dev/null || true
+	@cp $(LYNXER_DIR)/stdlib/*.dll $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME)/stdlib/ 2>/dev/null || true
+	@if [ -f $(LYNXER_DIR)/lynxer.config ]; then cp $(LYNXER_DIR)/lynxer.config $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME)/; fi
+	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME).tar.gz $(RUST_LYNXER_DEBUG_DIST_NAME)
+	@echo "OK: Rust Lynxer debug bundle at $(DIST_DIR)/$(RUST_LYNXER_DEBUG_DIST_NAME).tar.gz"
 
 testRustLynxer: rustToolchain
 	$(RUST_LYNXER_CARGO) test --manifest-path $(RUST_LYNXER_MANIFEST) $(RUST_LYNXER_TARGET_FLAG)
@@ -646,6 +700,18 @@ buildWynxer: rustToolchain
 	$(WYNXER_CARGO) build --release --manifest-path $(WYNXER_DIR)/Cargo.toml
 	@echo "✓ Wynxer build complete: $(abspath $(WYNXER_BIN))"
 
+debugWynxer: rustToolchain
+	$(WYNXER_CARGO) build --manifest-path $(WYNXER_DIR)/Cargo.toml
+	@echo "✓ Wynxer debug build complete: $(abspath $(WYNXER_DEBUG_BIN))"
+
+distWynxerDebug: debugWynxer
+	@mkdir -p $(DIST_DIR)
+	@rm -rf $(DIST_DIR)/$(WYNXER_DEBUG_DIST_NAME)
+	@mkdir -p $(DIST_DIR)/$(WYNXER_DEBUG_DIST_NAME)
+	@cp $(WYNXER_DEBUG_BIN) $(DIST_DIR)/$(WYNXER_DEBUG_DIST_NAME)/
+	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(WYNXER_DEBUG_DIST_NAME).tar.gz $(WYNXER_DEBUG_DIST_NAME)
+	@echo "OK: Wynxer debug bundle at $(DIST_DIR)/$(WYNXER_DEBUG_DIST_NAME).tar.gz"
+
 testWynxer: rustToolchain
 	$(WYNXER_CARGO) test --manifest-path $(WYNXER_DIR)/Cargo.toml
 	@echo "✓ Wynxer tests passed."
@@ -666,6 +732,18 @@ cleanWynxer:
 buildBobcat: rustToolchain
 	$(WYNXER_CARGO) build --release --workspace --manifest-path $(BOBCAT_MANIFEST)
 	@echo "✓ Bobcat build complete: $(abspath $(BOBCAT_BIN))"
+
+debugBobcat: rustToolchain
+	$(WYNXER_CARGO) build --workspace --manifest-path $(BOBCAT_MANIFEST)
+	@echo "✓ Bobcat debug build complete: $(abspath $(BOBCAT_DEBUG_BIN))"
+
+distBobcatDebug: debugBobcat
+	@mkdir -p $(DIST_DIR)
+	@rm -rf $(DIST_DIR)/$(BOBCAT_DEBUG_DIST_NAME)
+	@mkdir -p $(DIST_DIR)/$(BOBCAT_DEBUG_DIST_NAME)
+	@cp $(BOBCAT_DEBUG_BIN) $(DIST_DIR)/$(BOBCAT_DEBUG_DIST_NAME)/
+	@tar -C $(DIST_DIR) -czf $(DIST_DIR)/$(BOBCAT_DEBUG_DIST_NAME).tar.gz $(BOBCAT_DEBUG_DIST_NAME)
+	@echo "OK: Bobcat debug bundle at $(DIST_DIR)/$(BOBCAT_DEBUG_DIST_NAME).tar.gz"
 
 testBobcat: rustToolchain
 	$(WYNXER_CARGO) test --workspace --manifest-path $(BOBCAT_MANIFEST)
@@ -786,6 +864,12 @@ $(LYNXER_TARGET): $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_S
 	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) $(LYNXER_EXE_LDFLAGS) $(LYNXER_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB) -o $@ \
 	    $(LYNXER_PLATFORM_LIBS) $(LYNXER_FFI_LINK_LIBS)
 
+# Debug interpreter: same link as the release target, minus gc-sections/LTO.
+$(LYNXER_DEBUG_TARGET): $(LYNXER_DEBUG_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB)
+	@mkdir -p $(dir $@)
+	$(LYNXER_CXX) $(LYNXER_DEBUG_CXXFLAGS) $(LYNXER_DEBUG_OBJECTS) $(LYNXER_FFI_STATICLIB) $(LYNXER_OPTIMIZER_STATICLIB) $(LYNXER_CONFIG_STATICLIB) $(LYNXER_LEXER_STATICLIB) -o $@ \
+	    $(LYNXER_PLATFORM_LIBS) $(LYNXER_FFI_LINK_LIBS)
+
 # The embedding runtime: the same objects without `main.o`. Windows uses a
 # DEF file and produces a MinGW import library; ELF uses a version script.
 ifeq ($(LYNXER_ON_WINDOWS),1)
@@ -817,6 +901,10 @@ $(LYNXER_TARGET)-arm64: $(LYNXER_OBJECTS_ARM64) $(LYNXER_FFI_STATICLIB)
 
 $(LYNXER_DIR)/%.o: $(LYNXER_DIR)/%.cpp $(LYNXER_HEADERS) $(LYNXER_FFI_ABI_HEADER)
 	$(LYNXER_CXX) $(LYNXER_CXXFLAGS) -c $< -o $@
+
+$(LYNXER_DEBUG_DIR)/%.o: $(LYNXER_DIR)/%.cpp $(LYNXER_HEADERS) $(LYNXER_FFI_ABI_HEADER)
+	@mkdir -p $(dir $@)
+	$(LYNXER_CXX) $(LYNXER_DEBUG_CXXFLAGS) -c $< -o $@
 
 $(LYNXER_DIR)/%.o-arm64: $(LYNXER_DIR)/%.cpp $(LYNXER_HEADERS) $(LYNXER_FFI_ABI_HEADER)
 	@command -v aarch64-linux-gnu-g++ >/dev/null || { echo "error: aarch64-linux-gnu-g++ not found"; exit 1; }
@@ -1032,7 +1120,7 @@ expected="program must define fn main()"; \
 	output="$$($(CLYX) $(LYNXER_ERROR_FIXTURE) 2>&1)"; \
 	status=$$?; \
 	set -e; \
-expected="lynxer: $(LYNXER_ERROR_FIXTURE):4:8: [LE067 variableUnknown] unknown variable 'missing'"; \
+expected="lynxer: $(LYNXER_ERROR_FIXTURE):4:8: [LE056 variableUnknown] unknown variable 'missing'"; \
 	case "$$output" in "$$expected"*) ;; \
 	*) echo "expected source-located error: $$expected"; \
 	echo "received (status $$status): $$output"; exit 1;; \
@@ -1713,6 +1801,8 @@ cleanAll: clean cleanLynxer cleanArch cleanWynxer cleanBobcat
 where:
 	@echo "Lynxer build outputs (absolute paths):"
 	@echo "  Interpreter executable : $(abspath $(LYNXER_TARGET))"
+	@echo "  Debug interpreter      : $(abspath $(LYNXER_DEBUG_TARGET))"
+	@echo "  Rust debug interpreter : $(abspath $(RUST_LYNXER_DEBUG_BIN))"
 	@echo "  ARM64 interpreter      : $(abspath $(LYNXER_TARGET)-arm64)"
 	@echo "  Embedding SDK          : $(abspath $(LYNXER_SDK_DIR))"
 	@echo "  Runtime bundle         : $(abspath $(DIST_DIR)/$(LYNXER_DIST_NAME).tar.gz)"
@@ -1738,6 +1828,9 @@ help:
 	@echo "  make sdk                               Stage the embedding SDK headers/libs"
 	@echo "  make buildWynxer                       Build the Wynxer web language (release)"
 	@echo "  make buildRustLynxer                   Build the Rust interpreter port"
+	@echo "  make debugLynxer                       Build the C++ interpreter (debug, -O0 -g)"
+	@echo "  make debugRustLynxer                   Build the Rust interpreter port (debug)"
+	@echo "  make debugAll                          Build both debug interpreters"
 	@echo "  make stageRustLynxer                   Build and stage the Rust port binary"
 	@echo "  make distRustLynxer                    Bundle the standalone Rust port into dist/"
 	@echo "  make testRustLynxer                    Run the Rust port's tests"

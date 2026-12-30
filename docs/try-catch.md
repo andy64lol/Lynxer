@@ -45,9 +45,9 @@ source order; the first matching code-specific clause or catch-all runs. If no
 clause matches, the error continues propagating after `finally` runs.
 
 Examples of diagnostic codes include `divisionByZero` (`LE009`),
-`numericValueExpected` (`LE039`), `stringUnterminated` (`LE047`),
-`macroDuplicated` (`LE020`), `nativeValueResultNull` (`LE035`), and
-`structHasNoField` (`LE048`). The complete message and code reference is
+`numericValueExpected` (`LE040`), `stringUnterminated` (`LE048`),
+`macroDuplicated` (`LE021`), `nativeValueResultNull` (`LE036`), and
+`structHasNoField` (`LE049`). The complete message and code reference is
 [errorlist.md](errorlist.md). The `LE###` numbers are generated from
 `lynxer/errorcodes.txt`; `scripts/check-error-codes.sh` keeps the table, the
 list and the emitted codes in sync.

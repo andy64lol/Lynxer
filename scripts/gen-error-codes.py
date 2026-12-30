@@ -17,7 +17,12 @@ HEADER = ROOT / "lynxer" / "errorcodes.hpp"
 
 
 def is_warning(name: str) -> bool:
-    return name.startswith("deprecated") or name.startswith("lint") or name == "setupFunctionMissing"
+    if name.startswith("deprecated") or name == "setupFunctionMissing":
+        return True
+    if name.startswith("lint"):
+        # lintTypeMismatch is reported as an error; the others are warnings.
+        return name != "lintTypeMismatch"
+    return False
 
 
 def code_for(name: str, warning_index: int, error_index: int) -> str:
@@ -74,8 +79,21 @@ def render(codes: list[str]) -> str:
         "    return namedCodeFor(left) == namedCodeFor(right);",
         "}",
         "",
+        "inline bool isKnownDiagnosticCode(const std::string& name) {",
+        '    return std::string(leCodeFor(name)) != "LE000" || name == "LE000";',
+        "}",
+        "",
         "inline std::string displayCode(const std::string& name) {",
-        '    return std::string(leCodeFor(name)) + " " + name;',
+        "    const std::string mapped = leCodeFor(name);",
+        "    if (mapped == \"LE000\" && name != \"LE000\") {",
+        "        // Custom/user code (e.g. GE001) is displayed as-is; unknown",
+        "        // fallback diagnostic names keep the LE000 prefix.",
+        "        bool userCode = !name.empty();",
+        "        for (char c : name) { if (!( (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') )) { userCode = false; break; } }",
+        "        if (userCode) return name;",
+                '        return std::string("LE000 ") + name;', 
+        "    }",
+        "    return mapped + \" \" + name;",
         "}",
         "",
         "} // namespace lynxer",

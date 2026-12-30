@@ -1,6 +1,6 @@
 # macroUnknown
 
-- Code: `LE024`
+- Code: `LE025`
 - Name: `macroUnknown`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 35).

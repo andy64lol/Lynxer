@@ -1,6 +1,6 @@
 # nativeValueInvalid
 
-- Code: `LE033`
+- Code: `LE034`
 - Name: `nativeValueInvalid`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 44).

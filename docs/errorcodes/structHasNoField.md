@@ -1,6 +1,6 @@
 # structHasNoField
 
-- Code: `LE048`
+- Code: `LE049`
 - Name: `structHasNoField`
 
 This diagnostic code is defined in `lynxer/errorcodes.txt` (line 60).
