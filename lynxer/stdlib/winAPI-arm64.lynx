@@ -17,7 +17,7 @@ fn requireArchitecture(str expected) {
     str actual = nativeWinApi.architecture();
     if (actual isnt expected) {
         raise("winAPI-" + expected + " requires a Windows " + expected +
-              " runtime; this process is " + actual);
+              " runtime; this process is " + actual, 1);
     }
 }
 
@@ -84,7 +84,7 @@ fn getProcessId() {
     any result = nativeWinApi.call("getProcessId", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getProcessId() failed: " + error);
+        raise("winAPI.getProcessId() failed: " + error, 1);
     }
     return result;
 }
@@ -94,7 +94,7 @@ fn getLastError() {
     any result = nativeWinApi.call("getLastError", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getLastError() failed: " + error);
+        raise("winAPI.getLastError() failed: " + error, 1);
     }
     return result;
 }
@@ -104,7 +104,7 @@ fn closeHandle(any arg0) {
     any result = nativeWinApi.call("closeHandle", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.closeHandle() failed: " + error);
+        raise("winAPI.closeHandle() failed: " + error, 1);
     }
     return result;
 }
@@ -114,7 +114,7 @@ fn getCurrentDirectory() {
     any result = nativeWinApi.call("getCurrentDirectory", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getCurrentDirectory() failed: " + error);
+        raise("winAPI.getCurrentDirectory() failed: " + error, 1);
     }
     return result;
 }
@@ -124,7 +124,7 @@ fn getComputerName() {
     any result = nativeWinApi.call("getComputerName", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getComputerName() failed: " + error);
+        raise("winAPI.getComputerName() failed: " + error, 1);
     }
     return result;
 }
@@ -134,7 +134,7 @@ fn getTempPath() {
     any result = nativeWinApi.call("getTempPath", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getTempPath() failed: " + error);
+        raise("winAPI.getTempPath() failed: " + error, 1);
     }
     return result;
 }
@@ -144,7 +144,7 @@ fn getSystemDirectory() {
     any result = nativeWinApi.call("getSystemDirectory", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getSystemDirectory() failed: " + error);
+        raise("winAPI.getSystemDirectory() failed: " + error, 1);
     }
     return result;
 }
@@ -154,7 +154,7 @@ fn getWindowsDirectory() {
     any result = nativeWinApi.call("getWindowsDirectory", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getWindowsDirectory() failed: " + error);
+        raise("winAPI.getWindowsDirectory() failed: " + error, 1);
     }
     return result;
 }
@@ -164,7 +164,7 @@ fn getModuleFileName() {
     any result = nativeWinApi.call("getModuleFileName", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getModuleFileName() failed: " + error);
+        raise("winAPI.getModuleFileName() failed: " + error, 1);
     }
     return result;
 }
@@ -174,7 +174,7 @@ fn getTickCount() {
     any result = nativeWinApi.call("getTickCount", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getTickCount() failed: " + error);
+        raise("winAPI.getTickCount() failed: " + error, 1);
     }
     return result;
 }
@@ -184,7 +184,7 @@ fn getDiskFreeBytes(any arg0) {
     any result = nativeWinApi.call("getDiskFreeBytes", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getDiskFreeBytes() failed: " + error);
+        raise("winAPI.getDiskFreeBytes() failed: " + error, 1);
     }
     return result;
 }
@@ -194,7 +194,7 @@ fn getKnownFolderPath(any arg0) {
     any result = nativeWinApi.call("getKnownFolderPath", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getKnownFolderPath() failed: " + error);
+        raise("winAPI.getKnownFolderPath() failed: " + error, 1);
     }
     return result;
 }
@@ -204,7 +204,7 @@ fn getUserName() {
     any result = nativeWinApi.call("getUserName", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getUserName() failed: " + error);
+        raise("winAPI.getUserName() failed: " + error, 1);
     }
     return result;
 }
@@ -214,7 +214,7 @@ fn isUserAnAdmin() {
     any result = nativeWinApi.call("isUserAnAdmin", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.isUserAnAdmin() failed: " + error);
+        raise("winAPI.isUserAnAdmin() failed: " + error, 1);
     }
     return result;
 }
@@ -224,7 +224,7 @@ fn getSystemMetrics(any arg0) {
     any result = nativeWinApi.call("getSystemMetrics", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getSystemMetrics() failed: " + error);
+        raise("winAPI.getSystemMetrics() failed: " + error, 1);
     }
     return result;
 }
@@ -234,7 +234,7 @@ fn getLogicalDrives() {
     any result = nativeWinApi.call("getLogicalDrives", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getLogicalDrives() failed: " + error);
+        raise("winAPI.getLogicalDrives() failed: " + error, 1);
     }
     return result;
 }
@@ -244,7 +244,7 @@ fn getDriveType(any arg0) {
     any result = nativeWinApi.call("getDriveType", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getDriveType() failed: " + error);
+        raise("winAPI.getDriveType() failed: " + error, 1);
     }
     return result;
 }
@@ -254,7 +254,7 @@ fn getOSVersion() {
     any result = nativeWinApi.call("getOSVersion", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getOSVersion() failed: " + error);
+        raise("winAPI.getOSVersion() failed: " + error, 1);
     }
     return result;
 }
@@ -264,7 +264,7 @@ fn getLocaleName() {
     any result = nativeWinApi.call("getLocaleName", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getLocaleName() failed: " + error);
+        raise("winAPI.getLocaleName() failed: " + error, 1);
     }
     return result;
 }
@@ -274,7 +274,7 @@ fn getTimeZoneName() {
     any result = nativeWinApi.call("getTimeZoneName", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getTimeZoneName() failed: " + error);
+        raise("winAPI.getTimeZoneName() failed: " + error, 1);
     }
     return result;
 }
@@ -284,7 +284,7 @@ fn getSystemTime() {
     any result = nativeWinApi.call("getSystemTime", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getSystemTime() failed: " + error);
+        raise("winAPI.getSystemTime() failed: " + error, 1);
     }
     return result;
 }
@@ -294,7 +294,7 @@ fn getSystemInfo() {
     any result = nativeWinApi.call("getSystemInfo", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getSystemInfo() failed: " + error);
+        raise("winAPI.getSystemInfo() failed: " + error, 1);
     }
     return result;
 }
@@ -304,7 +304,7 @@ fn getMemoryStatus() {
     any result = nativeWinApi.call("getMemoryStatus", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getMemoryStatus() failed: " + error);
+        raise("winAPI.getMemoryStatus() failed: " + error, 1);
     }
     return result;
 }
@@ -314,7 +314,7 @@ fn getPowerStatus() {
     any result = nativeWinApi.call("getPowerStatus", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getPowerStatus() failed: " + error);
+        raise("winAPI.getPowerStatus() failed: " + error, 1);
     }
     return result;
 }
@@ -324,7 +324,7 @@ fn getVolumeInfo(any arg0) {
     any result = nativeWinApi.call("getVolumeInfo", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getVolumeInfo() failed: " + error);
+        raise("winAPI.getVolumeInfo() failed: " + error, 1);
     }
     return result;
 }
@@ -334,7 +334,7 @@ fn getDiskSpace(any arg0) {
     any result = nativeWinApi.call("getDiskSpace", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getDiskSpace() failed: " + error);
+        raise("winAPI.getDiskSpace() failed: " + error, 1);
     }
     return result;
 }
@@ -344,7 +344,7 @@ fn getACP() {
     any result = nativeWinApi.call("getACP", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getACP() failed: " + error);
+        raise("winAPI.getACP() failed: " + error, 1);
     }
     return result;
 }
@@ -354,7 +354,7 @@ fn getOEMCP() {
     any result = nativeWinApi.call("getOEMCP", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getOEMCP() failed: " + error);
+        raise("winAPI.getOEMCP() failed: " + error, 1);
     }
     return result;
 }
@@ -364,7 +364,7 @@ fn getCommandLine() {
     any result = nativeWinApi.call("getCommandLine", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getCommandLine() failed: " + error);
+        raise("winAPI.getCommandLine() failed: " + error, 1);
     }
     return result;
 }
@@ -374,7 +374,7 @@ fn getCurrentProcess() {
     any result = nativeWinApi.call("getCurrentProcess", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getCurrentProcess() failed: " + error);
+        raise("winAPI.getCurrentProcess() failed: " + error, 1);
     }
     return result;
 }
@@ -384,7 +384,7 @@ fn getModuleHandle(any arg0) {
     any result = nativeWinApi.call("getModuleHandle", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getModuleHandle() failed: " + error);
+        raise("winAPI.getModuleHandle() failed: " + error, 1);
     }
     return result;
 }
@@ -394,7 +394,7 @@ fn getActiveProcessorCount(any arg0) {
     any result = nativeWinApi.call("getActiveProcessorCount", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getActiveProcessorCount() failed: " + error);
+        raise("winAPI.getActiveProcessorCount() failed: " + error, 1);
     }
     return result;
 }
@@ -404,7 +404,7 @@ fn formatMessage(any arg0) {
     any result = nativeWinApi.call("formatMessage", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.formatMessage() failed: " + error);
+        raise("winAPI.formatMessage() failed: " + error, 1);
     }
     return result;
 }
@@ -414,7 +414,7 @@ fn sleep(any arg0) {
     any result = nativeWinApi.call("sleep", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.sleep() failed: " + error);
+        raise("winAPI.sleep() failed: " + error, 1);
     }
     return result;
 }
@@ -424,7 +424,7 @@ fn beep(any arg0, any arg1) {
     any result = nativeWinApi.call("beep", [arg0, arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.beep() failed: " + error);
+        raise("winAPI.beep() failed: " + error, 1);
     }
     return result;
 }
@@ -434,7 +434,7 @@ fn outputDebugString(any arg0) {
     any result = nativeWinApi.call("outputDebugString", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.outputDebugString() failed: " + error);
+        raise("winAPI.outputDebugString() failed: " + error, 1);
     }
     return result;
 }
@@ -444,7 +444,7 @@ fn getEnvironmentVariable(any arg0) {
     any result = nativeWinApi.call("getEnvironmentVariable", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getEnvironmentVariable() failed: " + error);
+        raise("winAPI.getEnvironmentVariable() failed: " + error, 1);
     }
     return result;
 }
@@ -454,7 +454,7 @@ fn setEnvironmentVariable(any arg0, any arg1) {
     any result = nativeWinApi.call("setEnvironmentVariable", [arg0, arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.setEnvironmentVariable() failed: " + error);
+        raise("winAPI.setEnvironmentVariable() failed: " + error, 1);
     }
     return result;
 }
@@ -464,7 +464,7 @@ fn expandEnvironmentStrings(any arg0) {
     any result = nativeWinApi.call("expandEnvironmentStrings", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.expandEnvironmentStrings() failed: " + error);
+        raise("winAPI.expandEnvironmentStrings() failed: " + error, 1);
     }
     return result;
 }
@@ -474,7 +474,7 @@ fn createFile(any arg0, any arg1) {
     any result = nativeWinApi.call("createFile", [arg0, arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.createFile() failed: " + error);
+        raise("winAPI.createFile() failed: " + error, 1);
     }
     return result;
 }
@@ -484,7 +484,7 @@ fn readFile(any arg0, any arg1) {
     any result = nativeWinApi.call("readFile", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.readFile() failed: " + error);
+        raise("winAPI.readFile() failed: " + error, 1);
     }
     return result;
 }
@@ -494,7 +494,7 @@ fn writeFile(any arg0, any arg1) {
     any result = nativeWinApi.call("writeFile", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.writeFile() failed: " + error);
+        raise("winAPI.writeFile() failed: " + error, 1);
     }
     return result;
 }
@@ -504,7 +504,7 @@ fn fileSize(any arg0) {
     any result = nativeWinApi.call("fileSize", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.fileSize() failed: " + error);
+        raise("winAPI.fileSize() failed: " + error, 1);
     }
     return result;
 }
@@ -514,7 +514,7 @@ fn seekFile(any arg0, any arg1) {
     any result = nativeWinApi.call("seekFile", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.seekFile() failed: " + error);
+        raise("winAPI.seekFile() failed: " + error, 1);
     }
     return result;
 }
@@ -524,7 +524,7 @@ fn deleteFile(any arg0) {
     any result = nativeWinApi.call("deleteFile", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.deleteFile() failed: " + error);
+        raise("winAPI.deleteFile() failed: " + error, 1);
     }
     return result;
 }
@@ -534,7 +534,7 @@ fn copyFile(any arg0, any arg1, any arg2) {
     any result = nativeWinApi.call("copyFile", [arg0, arg1, arg2]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.copyFile() failed: " + error);
+        raise("winAPI.copyFile() failed: " + error, 1);
     }
     return result;
 }
@@ -544,7 +544,7 @@ fn moveFile(any arg0, any arg1) {
     any result = nativeWinApi.call("moveFile", [arg0, arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.moveFile() failed: " + error);
+        raise("winAPI.moveFile() failed: " + error, 1);
     }
     return result;
 }
@@ -554,7 +554,7 @@ fn createDirectory(any arg0) {
     any result = nativeWinApi.call("createDirectory", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.createDirectory() failed: " + error);
+        raise("winAPI.createDirectory() failed: " + error, 1);
     }
     return result;
 }
@@ -564,7 +564,7 @@ fn removeDirectory(any arg0) {
     any result = nativeWinApi.call("removeDirectory", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.removeDirectory() failed: " + error);
+        raise("winAPI.removeDirectory() failed: " + error, 1);
     }
     return result;
 }
@@ -574,7 +574,7 @@ fn getFileAttributes(any arg0) {
     any result = nativeWinApi.call("getFileAttributes", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getFileAttributes() failed: " + error);
+        raise("winAPI.getFileAttributes() failed: " + error, 1);
     }
     return result;
 }
@@ -584,7 +584,7 @@ fn setFileAttributes(any arg0, any arg1) {
     any result = nativeWinApi.call("setFileAttributes", [arg0, arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.setFileAttributes() failed: " + error);
+        raise("winAPI.setFileAttributes() failed: " + error, 1);
     }
     return result;
 }
@@ -594,7 +594,7 @@ fn getFullPathName(any arg0) {
     any result = nativeWinApi.call("getFullPathName", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getFullPathName() failed: " + error);
+        raise("winAPI.getFullPathName() failed: " + error, 1);
     }
     return result;
 }
@@ -604,7 +604,7 @@ fn flushFileBuffers(any arg0) {
     any result = nativeWinApi.call("flushFileBuffers", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.flushFileBuffers() failed: " + error);
+        raise("winAPI.flushFileBuffers() failed: " + error, 1);
     }
     return result;
 }
@@ -614,7 +614,7 @@ fn getTempFileName(any arg0) {
     any result = nativeWinApi.call("getTempFileName", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getTempFileName() failed: " + error);
+        raise("winAPI.getTempFileName() failed: " + error, 1);
     }
     return result;
 }
@@ -624,7 +624,7 @@ fn setCurrentDirectory(any arg0) {
     any result = nativeWinApi.call("setCurrentDirectory", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.setCurrentDirectory() failed: " + error);
+        raise("winAPI.setCurrentDirectory() failed: " + error, 1);
     }
     return result;
 }
@@ -634,7 +634,7 @@ fn getFileType(any arg0) {
     any result = nativeWinApi.call("getFileType", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getFileType() failed: " + error);
+        raise("winAPI.getFileType() failed: " + error, 1);
     }
     return result;
 }
@@ -644,7 +644,7 @@ fn getFileTime(any arg0) {
     any result = nativeWinApi.call("getFileTime", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getFileTime() failed: " + error);
+        raise("winAPI.getFileTime() failed: " + error, 1);
     }
     return result;
 }
@@ -654,7 +654,7 @@ fn shellOpen(any arg0) {
     any result = nativeWinApi.call("shellOpen", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.shellOpen() failed: " + error);
+        raise("winAPI.shellOpen() failed: " + error, 1);
     }
     return result;
 }
@@ -664,7 +664,7 @@ fn shellOpenWith(any arg0, any arg1, any arg2) {
     any result = nativeWinApi.call("shellOpenWith", [arg0, arg1, arg2]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.shellOpenWith() failed: " + error);
+        raise("winAPI.shellOpenWith() failed: " + error, 1);
     }
     return result;
 }
@@ -674,7 +674,7 @@ fn messageBox(any arg0, any arg1) {
     any result = nativeWinApi.call("messageBox", [arg0, arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.messageBox() failed: " + error);
+        raise("winAPI.messageBox() failed: " + error, 1);
     }
     return result;
 }
@@ -684,7 +684,7 @@ fn clipboardGet() {
     any result = nativeWinApi.call("clipboardGet", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.clipboardGet() failed: " + error);
+        raise("winAPI.clipboardGet() failed: " + error, 1);
     }
     return result;
 }
@@ -694,7 +694,7 @@ fn clipboardSet(any arg0) {
     any result = nativeWinApi.call("clipboardSet", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.clipboardSet() failed: " + error);
+        raise("winAPI.clipboardSet() failed: " + error, 1);
     }
     return result;
 }
@@ -704,7 +704,7 @@ fn notify(any arg0, any arg1) {
     any result = nativeWinApi.call("notify", [arg0, arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.notify() failed: " + error);
+        raise("winAPI.notify() failed: " + error, 1);
     }
     return result;
 }
@@ -714,7 +714,7 @@ fn createNamedPipe(any arg0) {
     any result = nativeWinApi.call("createNamedPipe", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.createNamedPipe() failed: " + error);
+        raise("winAPI.createNamedPipe() failed: " + error, 1);
     }
     return result;
 }
@@ -724,7 +724,7 @@ fn connectNamedPipe(any arg0) {
     any result = nativeWinApi.call("connectNamedPipe", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.connectNamedPipe() failed: " + error);
+        raise("winAPI.connectNamedPipe() failed: " + error, 1);
     }
     return result;
 }
@@ -734,7 +734,7 @@ fn openNamedPipe(any arg0) {
     any result = nativeWinApi.call("openNamedPipe", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.openNamedPipe() failed: " + error);
+        raise("winAPI.openNamedPipe() failed: " + error, 1);
     }
     return result;
 }
@@ -744,7 +744,7 @@ fn readNamedPipe(any arg0, any arg1) {
     any result = nativeWinApi.call("readNamedPipe", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.readNamedPipe() failed: " + error);
+        raise("winAPI.readNamedPipe() failed: " + error, 1);
     }
     return result;
 }
@@ -754,7 +754,7 @@ fn writeNamedPipe(any arg0, any arg1) {
     any result = nativeWinApi.call("writeNamedPipe", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.writeNamedPipe() failed: " + error);
+        raise("winAPI.writeNamedPipe() failed: " + error, 1);
     }
     return result;
 }
@@ -764,7 +764,7 @@ fn disconnectNamedPipe(any arg0) {
     any result = nativeWinApi.call("disconnectNamedPipe", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.disconnectNamedPipe() failed: " + error);
+        raise("winAPI.disconnectNamedPipe() failed: " + error, 1);
     }
     return result;
 }
@@ -774,7 +774,7 @@ fn peekNamedPipe(any arg0) {
     any result = nativeWinApi.call("peekNamedPipe", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.peekNamedPipe() failed: " + error);
+        raise("winAPI.peekNamedPipe() failed: " + error, 1);
     }
     return result;
 }
@@ -784,7 +784,7 @@ fn getCurrentThreadId() {
     any result = nativeWinApi.call("getCurrentThreadId", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getCurrentThreadId() failed: " + error);
+        raise("winAPI.getCurrentThreadId() failed: " + error, 1);
     }
     return result;
 }
@@ -794,7 +794,7 @@ fn openProcess(any arg0) {
     any result = nativeWinApi.call("openProcess", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.openProcess() failed: " + error);
+        raise("winAPI.openProcess() failed: " + error, 1);
     }
     return result;
 }
@@ -804,7 +804,7 @@ fn terminateProcess(any arg0, any arg1) {
     any result = nativeWinApi.call("terminateProcess", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.terminateProcess() failed: " + error);
+        raise("winAPI.terminateProcess() failed: " + error, 1);
     }
     return result;
 }
@@ -814,7 +814,7 @@ fn getExitCodeProcess(any arg0) {
     any result = nativeWinApi.call("getExitCodeProcess", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getExitCodeProcess() failed: " + error);
+        raise("winAPI.getExitCodeProcess() failed: " + error, 1);
     }
     return result;
 }
@@ -824,7 +824,7 @@ fn createProcess(any arg0) {
     any result = nativeWinApi.call("createProcess", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.createProcess() failed: " + error);
+        raise("winAPI.createProcess() failed: " + error, 1);
     }
     return result;
 }
@@ -834,7 +834,7 @@ fn waitForSingleObject(any arg0, any arg1) {
     any result = nativeWinApi.call("waitForSingleObject", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.waitForSingleObject() failed: " + error);
+        raise("winAPI.waitForSingleObject() failed: " + error, 1);
     }
     return result;
 }
@@ -844,7 +844,7 @@ fn getPriorityClass(any arg0) {
     any result = nativeWinApi.call("getPriorityClass", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getPriorityClass() failed: " + error);
+        raise("winAPI.getPriorityClass() failed: " + error, 1);
     }
     return result;
 }
@@ -854,7 +854,7 @@ fn setPriorityClass(any arg0, any arg1) {
     any result = nativeWinApi.call("setPriorityClass", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.setPriorityClass() failed: " + error);
+        raise("winAPI.setPriorityClass() failed: " + error, 1);
     }
     return result;
 }
@@ -864,7 +864,7 @@ fn getStdHandle(any arg0) {
     any result = nativeWinApi.call("getStdHandle", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getStdHandle() failed: " + error);
+        raise("winAPI.getStdHandle() failed: " + error, 1);
     }
     return result;
 }
@@ -874,7 +874,7 @@ fn getConsoleMode(any arg0) {
     any result = nativeWinApi.call("getConsoleMode", [handleValue(arg0)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getConsoleMode() failed: " + error);
+        raise("winAPI.getConsoleMode() failed: " + error, 1);
     }
     return result;
 }
@@ -884,7 +884,7 @@ fn setConsoleMode(any arg0, any arg1) {
     any result = nativeWinApi.call("setConsoleMode", [handleValue(arg0), arg1]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.setConsoleMode() failed: " + error);
+        raise("winAPI.setConsoleMode() failed: " + error, 1);
     }
     return result;
 }
@@ -894,7 +894,7 @@ fn setConsoleTitle(any arg0) {
     any result = nativeWinApi.call("setConsoleTitle", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.setConsoleTitle() failed: " + error);
+        raise("winAPI.setConsoleTitle() failed: " + error, 1);
     }
     return result;
 }
@@ -904,7 +904,7 @@ fn getConsoleOutputCP() {
     any result = nativeWinApi.call("getConsoleOutputCP", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getConsoleOutputCP() failed: " + error);
+        raise("winAPI.getConsoleOutputCP() failed: " + error, 1);
     }
     return result;
 }
@@ -914,7 +914,7 @@ fn setConsoleOutputCP(any arg0) {
     any result = nativeWinApi.call("setConsoleOutputCP", [arg0]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.setConsoleOutputCP() failed: " + error);
+        raise("winAPI.setConsoleOutputCP() failed: " + error, 1);
     }
     return result;
 }
@@ -924,7 +924,7 @@ fn getConsoleWindow() {
     any result = nativeWinApi.call("getConsoleWindow", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getConsoleWindow() failed: " + error);
+        raise("winAPI.getConsoleWindow() failed: " + error, 1);
     }
     return result;
 }
@@ -934,7 +934,7 @@ fn getConsoleScreenBufferInfo() {
     any result = nativeWinApi.call("getConsoleScreenBufferInfo", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getConsoleScreenBufferInfo() failed: " + error);
+        raise("winAPI.getConsoleScreenBufferInfo() failed: " + error, 1);
     }
     return result;
 }
@@ -944,7 +944,7 @@ fn queryPerformanceCounter() {
     any result = nativeWinApi.call("queryPerformanceCounter", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.queryPerformanceCounter() failed: " + error);
+        raise("winAPI.queryPerformanceCounter() failed: " + error, 1);
     }
     return result;
 }
@@ -954,7 +954,7 @@ fn queryPerformanceFrequency() {
     any result = nativeWinApi.call("queryPerformanceFrequency", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.queryPerformanceFrequency() failed: " + error);
+        raise("winAPI.queryPerformanceFrequency() failed: " + error, 1);
     }
     return result;
 }
@@ -964,7 +964,7 @@ fn tcpConnect(str host, int port) {
     any result = nativeWinApi.call("tcpConnect", [host, port]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.tcpConnect() failed: " + error);
+        raise("winAPI.tcpConnect() failed: " + error, 1);
     }
     return result;
 }
@@ -974,7 +974,7 @@ fn tcpListen(str host, int port) {
     any result = nativeWinApi.call("tcpListen", [host, port]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.tcpListen() failed: " + error);
+        raise("winAPI.tcpListen() failed: " + error, 1);
     }
     return result;
 }
@@ -984,7 +984,7 @@ fn tcpAccept(any socket) {
     any result = nativeWinApi.call("tcpAccept", [socketValue(socket)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.tcpAccept() failed: " + error);
+        raise("winAPI.tcpAccept() failed: " + error, 1);
     }
     return result;
 }
@@ -994,7 +994,7 @@ fn socketLocalPort(any socket) {
     any result = nativeWinApi.call("socketLocalPort", [socketValue(socket)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.socketLocalPort() failed: " + error);
+        raise("winAPI.socketLocalPort() failed: " + error, 1);
     }
     return result;
 }
@@ -1004,7 +1004,7 @@ fn socketSend(any socket, str data) {
     any result = nativeWinApi.call("socketSend", [socketValue(socket), data]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.socketSend() failed: " + error);
+        raise("winAPI.socketSend() failed: " + error, 1);
     }
     return result;
 }
@@ -1014,7 +1014,7 @@ fn socketReceive(any socket, int maxBytes) {
     any result = nativeWinApi.call("socketReceive", [socketValue(socket), maxBytes]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.socketReceive() failed: " + error);
+        raise("winAPI.socketReceive() failed: " + error, 1);
     }
     return result;
 }
@@ -1024,7 +1024,7 @@ fn socketShutdown(any socket, str direction) {
     any result = nativeWinApi.call("socketShutdown", [socketValue(socket), direction]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.socketShutdown() failed: " + error);
+        raise("winAPI.socketShutdown() failed: " + error, 1);
     }
     return result;
 }
@@ -1034,7 +1034,7 @@ fn closeSocket(any socket) {
     any result = nativeWinApi.call("closeSocket", [socketValue(socket)]);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.closeSocket() failed: " + error);
+        raise("winAPI.closeSocket() failed: " + error, 1);
     }
     return result;
 }
@@ -1044,7 +1044,7 @@ fn getSocketError() {
     any result = nativeWinApi.call("getSocketError", []);
     str error = nativeWinApi.lastError();
     if (error isnt "") {
-        raise("winAPI.getSocketError() failed: " + error);
+        raise("winAPI.getSocketError() failed: " + error, 1);
     }
     return result;
 }

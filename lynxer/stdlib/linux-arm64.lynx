@@ -7,9 +7,9 @@ fn setup() {
     if (nativeSyscalls.platform() isnt "linux") {
         raise("linux-arm64 requires a Linux runtime", 1);
     }
-    if (nativeSyscalls.architecture() isnt "arm64") {
-        raise("linux-arm64 requires a Linux arm64 runtime; this process is " +
-              nativeSyscalls.architecture());
+    if (nativeSyscalls.architecture() isnt "amd64") {
+        raise("linux-amd64 requires a Linux amd64 runtime; this process is " +
+              nativeSyscalls.architecture(), 1);
     }
 }
 
@@ -17,7 +17,7 @@ fn invoke(str name, int count, int a0 = 0, int a1 = 0, int a2 = 0,
           int a3 = 0, int a4 = 0, int a5 = 0) -> int {
     int result = nativeSyscalls.call(name, count, a0, a1, a2, a3, a4, a5);
     if (result is -1) {
-        raise(nativeSyscalls.lastError());
+        raise(nativeSyscalls.lastError(), 1);
     }
     return result;
 }

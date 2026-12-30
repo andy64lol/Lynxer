@@ -10,7 +10,7 @@ fn setup(){ importAs("sqldb.so", "nativeSqlDb"); }
 fn checkedResult(str result) -> str {
     if(returnLength(result) >= 7){
         if(substring(result, 0, 7) is "ERROR: "){
-            raise(substring(result, 7, returnLength(result)));
+            raise(substring(result, 7, returnLength(result)), 1);
         }
     }
     return result;
