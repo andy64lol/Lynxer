@@ -7,8 +7,8 @@ fn setup() {
     if (nativeSyscalls.platform() isnt "linux") {
         raise("linux-arm64 requires a Linux runtime", 1);
     }
-    if (nativeSyscalls.architecture() isnt "amd64") {
-        raise("linux-amd64 requires a Linux amd64 runtime; this process is " +
+    if (nativeSyscalls.architecture() isnt "arm64") {
+        raise("linux-arm64 requires a Linux arm64 runtime; this process is " +
               nativeSyscalls.architecture(), 1);
     }
 }
