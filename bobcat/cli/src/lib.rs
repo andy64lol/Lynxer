@@ -817,8 +817,8 @@ pub fn run(arguments: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let mut terminal = Terminal::new(backend)?;
 
     let mut app = App::new();
-    // Launcher arguments: --wynxer <path> / --lynxer <path> select explicit
-    // engine binaries; the first positional argument is a file to open.
+    // Launcher arguments: --wynxer <path> / --lynxer <path> / --lynxer-rs <path>
+    // select explicit engine binaries; the first positional argument is a file to open.
     let mut args = arguments.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -827,7 +827,7 @@ pub fn run(arguments: &[String]) -> Result<(), Box<dyn std::error::Error>> {
                     app.wynxer_bin = path.clone();
                 }
             }
-            "--lynxer" => {
+            "--lynxer" | "--lynxer-rs" => {
                 if let Some(path) = args.next() {
                     app.lynxer_bin = path.clone();
                 }

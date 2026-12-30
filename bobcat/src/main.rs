@@ -159,7 +159,8 @@ fn print_help() {
            bobcat --help          show this help\n\
          \n\
          Remaining arguments are passed to the IDE:\n\
-           --lynxer <path>        interpreter used for Run / Lint / Format\n\
+           --lynxer <path>        interpreter used for Run / Lint / Format
+           --lynxer-rs <path>     Rust interpreter used for Run / Lint / Format\n\
            --wynxer <path>        compiler used for .wynx / .wpf projects"
     );
 }

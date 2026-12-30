@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "bobcat"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "bobcat-cli",
  "bobcat-ide",
@@ -337,7 +337,7 @@ dependencies = [
 
 [[package]]
 name = "bobcat-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "bobcat-ide"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "iced",
  "image",

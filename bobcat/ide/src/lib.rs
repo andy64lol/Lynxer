@@ -82,16 +82,16 @@ enum CommandMode {
     Format,
 }
 
-/// A launcher can pass `--lynxer <path>` / `--wynxer <path>` to preselect an
-/// engine, so Run/Lint/Format work even when it is not on PATH.
+/// A launcher can pass `--lynxer <path>` / `--lynxer-rs <path>` / `--wynxer <path>`
+/// to preselect an engine, so Run/Lint/Format work even when it is not on PATH.
 fn engine_path_from_args(
     args: impl IntoIterator<Item = String>,
-    flag: &str,
+    flags: &[&str],
     default: &str,
 ) -> String {
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
-        if arg == flag {
+        if flags.iter().any(|f| arg == *f) {
             if let Some(path) = args.next() {
                 if !path.trim().is_empty() {
                     return path;
@@ -236,13 +236,13 @@ impl Ide {
             status,
             lynxer_path: engine_path_from_args(
                 arguments.iter().cloned(),
-                "--lynxer",
+                &["--lynxer", "--lynxer-rs"],
                 "lynxer",
             ),
             lynxer_version: String::new(),
             wynxer_path: engine_path_from_args(
                 arguments.iter().cloned(),
-                "--wynxer",
+                &["--wynxer"],
                 "wynxer",
             ),
             wynxer_version: String::new(),
