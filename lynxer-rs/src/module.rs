@@ -250,6 +250,13 @@ pub fn stdlib_directory() -> PathBuf {
                     return candidate;
                 }
             }
+            // Installed layout: <prefix>/bin/lynxer-rs with stdlib in <prefix>/lib/lynxer-rs/stdlib.
+            for relative in ["../lib/lynxer/stdlib", "../lib/lynxer-rs/stdlib"] {
+                let candidate = parent.join(relative);
+                if candidate.is_dir() {
+                    return candidate;
+                }
+            }
             let mut ancestor = Some(parent);
             for _ in 0..4 {
                 let Some(directory) = ancestor else { break };
@@ -288,6 +295,9 @@ fn stdlib_roots() -> Vec<PathBuf> {
             add(parent.join("stdlib"));
             add(parent.join("lib/lynxer/stdlib"));
             add(parent.join("lib/lynxer-rs/stdlib"));
+            // Installed layout: <prefix>/bin/lynxer-rs with stdlib in <prefix>/lib/lynxer-rs/stdlib.
+            add(parent.join("../lib/lynxer/stdlib"));
+            add(parent.join("../lib/lynxer-rs/stdlib"));
             // `lynxer-rs/target/<profile>/lynxer-rs` in the source tree.
             let mut ancestor = Some(parent);
             for _ in 0..4 {
