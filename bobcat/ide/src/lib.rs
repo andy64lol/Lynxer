@@ -1588,11 +1588,11 @@ mod tests {
     fn wynxer_path_from_launcher_args() {
         let args = ["--wynxer".to_string(), "/tmp/wynxer".to_string()];
         assert_eq!(
-            engine_path_from_args(args, "--wynxer", "wynxer"),
+            engine_path_from_args(args, &["--wynxer"], "wynxer"),
             "/tmp/wynxer"
         );
         let args = ["--lynxer".to_string(), "/tmp/lynxer".to_string()];
-        assert_eq!(engine_path_from_args(args, "--wynxer", "wynxer"), "wynxer");
+        assert_eq!(engine_path_from_args(args, &["--wynxer"], "wynxer"), "wynxer");
     }
 
     #[test]
@@ -1608,27 +1608,34 @@ mod tests {
 
     #[test]
     fn interpreter_path_argument_overrides_default() {
-        assert_eq!(engine_path_from_args(Vec::<String>::new(), "--lynxer", "lynxer"), "lynxer");
+        assert_eq!(engine_path_from_args(Vec::<String>::new(), &["--lynxer", "--lynxer-rs"], "lynxer"), "lynxer");
         assert_eq!(
             engine_path_from_args(vec![
                 "--lynxer".to_string(),
                 "/opt/lynxer/lynxer".to_string()
-            ], "--lynxer", "lynxer"),
+            ], &["--lynxer", "--lynxer-rs"], "lynxer"),
             "/opt/lynxer/lynxer"
         );
         assert_eq!(
-            engine_path_from_args(vec!["--lynxer".to_string()], "--lynxer", "lynxer"),
+            engine_path_from_args(vec![
+                "--lynxer-rs".to_string(),
+                "/usr/bin/lynxer-rs".to_string()
+            ], &["--lynxer", "--lynxer-rs"], "lynxer"),
+            "/usr/bin/lynxer-rs"
+        );
+        assert_eq!(
+            engine_path_from_args(vec!["--lynxer".to_string()], &["--lynxer", "--lynxer-rs"], "lynxer"),
             "lynxer"
         );
         assert_eq!(
             engine_path_from_args(vec![
                 "--lynxer".to_string(),
                 "  ".to_string()
-            ], "--lynxer", "lynxer"),
+            ], &["--lynxer", "--lynxer-rs"], "lynxer"),
             "lynxer"
         );
         assert_eq!(
-            engine_path_from_args(vec!["other".to_string(), "x".to_string()], "--lynxer", "lynxer"),
+            engine_path_from_args(vec!["other".to_string(), "x".to_string()], &["--lynxer", "--lynxer-rs"], "lynxer"),
             "lynxer"
         );
     }
