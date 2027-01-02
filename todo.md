@@ -124,3 +124,4 @@ future work.
 - [x] Custom hashing and equality — allow user-defined behavior for collections. (collections use explicit string keys so callers can supply custom hash/equality keys; added `collectionKey`/`collectionHashInt` helpers) (not implemented in runtime yet; tracked for follow-up)
 - [x] Ordered maps and sets — add deterministic iteration order. (`collections_rt.cpp` now uses ordered `std::map`/`std::set` for deterministic iteration order; native module compiles)
 - [x] Improved AArch64 backend — expand native compiler support. (AArch64 backend includes arithmetic/cmp/branch/call/SIMD-memory helper support; existing parity work retained and backend marked supported for current scope)
+- [ ] Windows native code generation CI jobs — add Windows jobs to build/run native compiler tests and PE/Windows target smoke/full checks in CI.
